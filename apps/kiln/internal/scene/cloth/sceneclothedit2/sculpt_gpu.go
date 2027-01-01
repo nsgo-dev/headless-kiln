@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/gpupace"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
@@ -359,12 +360,10 @@ const sculptGPUPrimVec4 = 9
 // sculptGPUParamsSize is the size of sculptSampleWGSL's Params uniform.
 const sculptGPUParamsSize = 80
 
-// The field evaluations of one dispatch start at sculptGPUEvals and double or halve, up to sculptGPUMaxEvals, to keep a dispatch between sculptGPUShort and sculptGPULong: Windows resets a GPU that one dispatch holds for two seconds, and how long an evaluation takes varies a hundredfold with the detail layers and the GPU.
+// The field evaluations of one dispatch start at sculptGPUEvals and go up to sculptGPUMaxEvals, as gpupace.Pace sizes them.
 const (
 	sculptGPUEvals    = 1 << 19
 	sculptGPUMaxEvals = 1 << 24
-	sculptGPUShort    = 100 * time.Millisecond
-	sculptGPULong     = 400 * time.Millisecond
 )
 
 // sculptGPUMinJobs is the fewest pages or cells worth a dispatch; fewer, such as a checkerboard fix's pages, go to the CPU.
@@ -391,7 +390,7 @@ type SculptGPU struct {
 	// surface and blend bake textures (sculpt_gpu_bake.go), compiled when a bake first needs them.
 	surface, blend sculptGPUEntry
 	// evals is how many field evaluations the next dispatch may take.
-	evals int
+	evals gpupace.Pace
 }
 
 // sculptGPUEntry is one of the shader's entry points: the field evaluations and the floats it writes for each job, how many jobs a workgroup takes, and the most jobs of a dispatch, which bounds its buffers to a few tens of megabytes.
@@ -404,7 +403,7 @@ type sculptGPUEntry struct {
 func (s *SculptGPU) batch(e *sculptGPUEntry) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return min(max(s.evals/e.evals, sculptGPUMinJobs), e.mostJobs)
+	return min(max(s.evals.Size/e.evals, sculptGPUMinJobs), e.mostJobs)
 }
 
 // NewSculptGPU compiles the sampler on hw, which must support compute shaders. hw stays the caller's to close, after the SculptGPU.
@@ -417,7 +416,7 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 		return nil, errors.New("sculpt: the hardware GPU has no compute shaders")
 	}
 	s := &SculptGPU{
-		hw: hw, dev: dev, evals: sculptGPUEvals,
+		hw: hw, dev: dev, evals: gpupace.Pace{Size: sculptGPUEvals, Least: 1, Most: sculptGPUMaxEvals},
 		sample: sculptGPUEntry{evals: scenesculpt.SculptBrickCells, floats: scenesculpt.SculptBrickCells, perGroup: 1, mostJobs: 1 << 14},
 		place:  sculptGPUEntry{evals: 20, floats: 6, perGroup: 64, mostJobs: 1 << 20},
 		points: sculptGPUEntry{evals: 1, floats: 1, perGroup: 64, mostJobs: 1 << 20},
@@ -892,11 +891,7 @@ func (s *SculptGPU) run(f *SculptField, pf *sculptGPUField, kp *sculptGPUKeeps, 
 	if err != nil {
 		return nil, err
 	}
-	if took := time.Since(start); took > sculptGPULong {
-		s.evals = max(s.evals/2, 1)
-	} else if took < sculptGPUShort && 2*n*e.evals > s.evals {
-		s.evals = min(2*s.evals, sculptGPUMaxEvals)
-	}
+	s.evals.Took(n*e.evals, time.Since(start))
 	return data, nil
 }
 
