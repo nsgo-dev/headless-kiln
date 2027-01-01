@@ -20,6 +20,8 @@ type SculptShape struct {
 	Name       string                     `yaml:"name"`
 	Frames     map[string]SculptFramePose `yaml:"frames"`
 	Primitives map[string]SculptShapeEdit `yaml:"primitives"`
+	// Blink is whether the shape also closes the sculpt's eyes that blink (sceneeyes).
+	Blink bool `yaml:"-"`
 }
 
 // SculptShapeEdit is a shape's change to one primitive: Move is added to its position (pos, a capsule's a and b, a tube's points, its from and to or its strands' guides) in the coordinates it is written in, and every other key it sets replaces the primitive's own. Only the keys that shape the primitive's surface (sculptFitFields) can be set.
@@ -266,6 +268,8 @@ type SculptShapeInfo struct {
 	SelfIntersections int         `json:"selfIntersections,omitempty"`
 	Crossing          *[3]float64 `json:"crossing,omitempty"`
 	UnmatchedAt       [3]float64  `json:"-" yaml:"-" xml:"-"`
+	// Blink is whether the shape closes eyes.
+	Blink bool `json:"-" yaml:"-" xml:"-"`
 }
 
 // SculptShapeDiagnostics reports, on each shape's line, a shape whose target moves no vertex (sculpt-shape-no-effect), one some vertices found no surface of (sculpt-shape-unmatched) and one that makes the mesh cross itself (sculpt-shape-self-intersect).

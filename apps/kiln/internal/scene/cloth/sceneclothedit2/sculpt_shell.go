@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -162,13 +163,15 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 		mesh render3d.Mesh
 		ext  scenesculpt.SculptExtraction
 		err  error
+		// lens is the eye the surface is, whose mesh needs no grid.
+		lens *sceneeyes.Lens
 	}
 	var jobs []job
 	if !f.NoMain {
 		jobs = append(jobs, job{field: f, tag: 0, mirror: -1})
 	}
 	for k := range f.Shells {
-		jobs = append(jobs, job{field: f.Shells[k].Field, tag: int32(k + 1), mirror: f.Shells[k].Mirror})
+		jobs = append(jobs, job{field: f.Shells[k].Field, tag: int32(k + 1), mirror: f.Shells[k].Mirror, lens: f.Lens(int32(k + 1))})
 	}
 	// limit is the most a surface may sample with left triangles to go, half for a shell whose mirror image doubles it.
 	limit := func(j *job, left int) int {
@@ -179,6 +182,10 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 	}
 	if err := scenesculpt.ParallelCtx(ctx, len(jobs), func(i int) {
 		j := &jobs[i]
+		if j.lens != nil {
+			j.mesh, j.mirror = j.lens.Mesh(f.Draft), -1
+			return
+		}
 		g, gerr := NewSculptGridCtx(ctx, j.field)
 		if gerr != nil {
 			j.err = gerr
@@ -220,7 +227,7 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 			ext.Add(e)
 		}
 		ext.Add(e)
-		out = append(out, scenesculpt.SculptPiece{Tag: j.tag, Mesh: m})
+		out = append(out, scenesculpt.SculptPiece{Tag: j.tag, Mesh: m, Fixed: j.lens != nil})
 		used += len(m.Indices) / 3
 	}
 	if used == 0 {

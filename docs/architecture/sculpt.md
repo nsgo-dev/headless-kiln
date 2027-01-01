@@ -19,8 +19,11 @@
    - Stitches and strands are no geometry: `SurfaceShader` adds their colour and slope to the maps (`fineAt`), and `HasLooks` asks for those.
    - An ornament (`Inlay`) is a layer as well: its distance is the larger of its wearer's and a motif's (`scenemotif.Pattern`) at the point's place along the band (`Band.Course`), which counts by angle about the band's axis, or by the lobes of the body under it. A painted band becomes its own inlay; any other wearer gets a paint inserted after it.
    - Lobes (`scenemotif.Lobes`) deepen a body's distance by its angle and scale it by their worst slope, so pruning holds. `LayRibs` runs in the compile loop like a cover, tracing the grooves of the body already compiled.
-6. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
-7. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
+6. An eye (`scenelay.Eye`) is one primitive too. `sceneeyes.Complete` first gives a lens the group, material and `blink` shape it leaves out; `eyePrim` then fits it to the nearest solid before it, as a height field over the plane it faces.
+   - Its colour is a drawing evaluated at each texel (`EyeArt.At`), on a reflection with the light's side swapped.
+   - A lens skips the grid, smoothing and decimation: `Eye.Mesh` lays rings along its outline and lid line (`SculptPiece.Fixed`), and a shape moves those vertices by their place on the eye (`Lens.Morph`).
+7. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
+8. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
 
 ## Sparse extraction and shells
 

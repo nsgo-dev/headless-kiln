@@ -11,8 +11,6 @@ materials:
 - {name: cream, color: '#f6e6cf', roughness: .9}
 - {name: sock, color: '#3a2620', roughness: .85}
 - {name: eye, color: '#2a1810', roughness: .1}
-groups:
-- {name: hard, surface: separate, shells: member, resolution: 96}
 frames:
 - {name: head, pos: [0,.62,.44]}
 primitives:
@@ -27,8 +25,7 @@ primitives:
 - {name: earIn, frame: head, shape: ellipsoid, op: paint, material: sock, pos: [.073,.12,.022], radii: [.018,.05,.014], rot: [0,0,-.25]}
 - {name: mask, frame: head, shape: ellipsoid, op: paint, material: cream, pos: [.06,-.06,.1], radii: [.075,.05,.12]}
 - {name: bib, shape: ellipsoid, op: paint, material: cream, pos: [0,.42,.36], radii: [.07,.14,.09]}
-- {name: eye, frame: head, shape: ellipsoid, group: hard, material: eye, pos: [.05,.028,.09], radii: [.021,.025,.018], rot: [0,.5,0]}
-- {name: glint, frame: head, shape: sphere, op: paint, color: '#ffffff', colorBlend: 0, mirror: false, pos: [.057,.04,.109], radius: .0065, repeat: {count: 2, offset: [-.106,0,0]}}
+- {name: eyes, frame: head, shape: eye, style: button, pos: [.05,.028,.09], radius: .022}
 - {name: shoulder, shape: ellipsoid, pos: [.075,.4,.18], radii: [.05,.1,.075]}
 - {name: foreUpper, shape: capsule, a: [.085,.36,.18], b: [.085,.2,.15], radius: .046, radiusB: .032}
 - {name: foreLower, shape: capsule, material: sock, a: [.085,.19,.15], b: [.085,.05,.17], radius: .03, radiusB: .026}

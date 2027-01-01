@@ -12,7 +12,6 @@ materials:
 - {name: horn, surface: horn, color: '#f1e4c6'}
 - {name: plate, surface: horn, color: '#d9683a'}
 - {name: wing, surface: skin, color: '#e58a4a', doubleSided: true}
-- {name: eye, color: '#f4b72e', roughness: .15}
 groups:
 - {name: wings, surface: separate, shells: member, resolution: 480}
 - {name: hard, surface: separate, shells: member, resolution: 96}
@@ -29,8 +28,7 @@ primitives:
 - {name: jaw, bone: Head, frame: head, shape: capsule, material: belly, a: [0,-.07,.04], b: [0,-.075,.24], radius: .05, radiusB: .038, k: .012, colorBlend: .002}
 - {name: browRidge, bone: Head, frame: head, shape: capsule, a: [.045,.085,.13], b: [.105,.105,.03], radius: .022, radiusB: .026, k: .02}
 - {name: nostrilBump, bone: Head, frame: head, shape: sphere, pos: [.03,.015,.305], radius: .022, k: .02}
-- {name: eye, bone: Head, frame: head, shape: sphere, group: hard, material: eye, pos: [.08,.058,.102], radius: .034}
-- {name: pupil, frame: head, shape: ellipsoid, op: paint, color: '#1a1410', pos: [.105,.06,.128], radii: [.012,.03,.012]}
+- {name: eyes, bone: Head, frame: head, shape: eye, style: slit, color: '#f4b72e', pos: [.09,.06,.11], radius: .039}
 - {name: nostril, frame: head, shape: sphere, op: paint, color: '#22322f', pos: [.036,.022,.326], radius: .011}
 - {name: mouth, frame: head, shape: tube, op: paint, color: '#22322f', points: [{pos: [.105,-.035,.04], radius: .012},{pos: [.078,-.046,.11], radius: .014},{pos: [.062,-.05,.18], radius: .012},{pos: [.052,-.056,.28], radius: .012},{pos: [0,-.056,.33], radius: .012}]}
 - {name: horn, bone: Head, frame: head, shape: tube, group: hard, material: horn, points: [{pos: [.06,.1,-.03], radius: .034},{pos: [.09,.18,-.12], radius: .026},{pos: [.11,.21,-.23], radius: .015},{pos: [.11,.26,-.32], radius: .002}]}

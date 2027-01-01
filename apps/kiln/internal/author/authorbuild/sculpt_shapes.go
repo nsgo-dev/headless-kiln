@@ -62,6 +62,10 @@ func shapeCrossings(sc *sceneclothedit1.Scene, m *scenestable.SculptMorphs) {
 	}
 	for si := range m.Shapes {
 		info := &m.Shapes[si]
+		if info.Blink {
+			// Closing, a lens sinks into the face on purpose.
+			continue
+		}
 		all := make([]cadcore.BVHTri, len(tris))
 		var movedTris []cadcore.BVHTri
 		moved := make([]bool, len(tris))

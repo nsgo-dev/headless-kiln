@@ -7,13 +7,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
 var (
-	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard"}
+	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye"}
 	SculptPrimOps          = []string{"union", "subtract", "intersect", "paint"}
 	sculptGroupOps         = []string{"union", "subtract", "intersect"}
 	SculptAxes             = []string{"x", "y", "z"}
@@ -326,7 +327,21 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptMaterial.alpha":            {Default: "1"},
 	"SculptMaterial.emissiveStrength": {Default: "1"},
 	"SculptPrimitive.thickness":       {Unit: "m"},
-	"SculptPrimitive.on":              {Doc: "band, beard: earlier part or group"},
+	"SculptPrimitive.on":              {Doc: "band, beard, eye: earlier part or group"},
+	"SculptPrimitive.style":           {Enum: scenelay.EyeStyleNames, Default: "cartoon"},
+	"SculptPrimitive.eye":             {Doc: "changes to the style"},
+	"EyeSpec.white":                   {Unit: "hex"},
+	"EyeSpec.line":                    {Unit: "hex", Doc: "lid"},
+	"EyeSpec.pupil":                   {Unit: "hex"},
+	"EyeSpec.irisSize":                {Default: "1"},
+	"EyeSpec.pupilSize":               {Default: "1"},
+	"EyeSpec.lineWidth":               {Default: "1"},
+	"EyeSpec.highlights":              {Default: "2"},
+	"EyeSpec.aspect":                  {Doc: "width / height"},
+	"EyeSpec.bulge":                   {Doc: "of radius"},
+	"EyeSpec.look":                    {Doc: "-1..1, viewer's right, up"},
+	"EyeSpec.tilt":                    {Unit: "rad", Doc: "outer corner up"},
+	"EyeSpec.blink":                   {Doc: "morph target"},
 	"SculptPrimitive.around":          {Unit: "rad", Doc: "open band, from +Z"},
 	"SculptPrimitive.line":            {Doc: "ear to lip, one side"},
 	"SculptPrimitive.tips":            {Doc: "where it ends"},

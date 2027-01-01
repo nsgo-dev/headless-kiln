@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -133,7 +135,7 @@ func (f *SculptField) UniformColor() (math3d.Vec4, bool) {
 		if !f.Prims[i].Paints {
 			continue
 		}
-		if t := f.Prims[i].Tube; (t != nil && t.Colors != nil) || f.Prims[i].Trim != nil || f.Prims[i].Tint != nil {
+		if t := f.Prims[i].Tube; (t != nil && t.Colors != nil) || f.Prims[i].Trim != nil || f.Prims[i].Tint != nil || f.Prims[i].Shape == "eye" {
 			return math3d.Vec4{}, false
 		}
 		if first {
@@ -580,13 +582,15 @@ func midOf(v [3]float64) float64 {
 	return v[0] + v[1] + v[2] - min(v[0], v[1], v[2]) - max(v[0], v[1], v[2])
 }
 
-// paintWidth is how wide the paint cp is across the surface.
+// paintWidth is how wide the paint cp is across the surface, or the finest part of an eye.
 func paintWidth(cp *scenesculpt.CompiledPrim) float64 {
 	switch cp.Shape {
 	case "ellipsoid":
 		return 2 * midOf(cp.Radii)
 	case "box":
 		return 2 * (midOf(cp.HalfSize) + cp.Round)
+	case "eye":
+		return cp.Lay.(*scenelay.Eye).Detail()
 	}
 	return scenesculpt.PrimThickness(cp)
 }
@@ -600,6 +604,22 @@ func (f *SculptField) PaintedTriangles(m *render3d.Mesh, inv math3d.Mat4, width 
 		}
 	}
 	out := make([]bool, len(m.Indices)/3)
+	var lenses []*sceneeyes.Lens
+	for k := range f.Shells {
+		if l := f.Lens(int32(k + 1)); l != nil && l.Eye.Detail() < width {
+			lenses = append(lenses, l)
+		}
+	}
+	for t := range out {
+		if len(lenses) == 0 {
+			break
+		}
+		var p [3][3]float64
+		for k := range p {
+			p[k] = scenecore3.V64(inv.TransformPoint(m.Positions[m.Indices[3*t+k]]))
+		}
+		out[t] = slices.ContainsFunc(lenses, func(l *sceneeyes.Lens) bool { return l.OnTop(p[0]) && l.OnTop(p[1]) && l.OnTop(p[2]) })
+	}
 	if len(paints) == 0 {
 		return out
 	}
@@ -632,7 +652,7 @@ func (f *SculptField) PaintWidth() float64 {
 	}
 	width := math.Inf(1)
 	for i := range f.Prims {
-		if f.Prims[i].Op == "paint" {
+		if f.Prims[i].Op == "paint" || f.Prims[i].Shape == "eye" {
 			width = min(width, paintWidth(&f.Prims[i]))
 		}
 	}

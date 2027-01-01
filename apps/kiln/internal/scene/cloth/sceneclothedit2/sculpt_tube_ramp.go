@@ -24,6 +24,9 @@ func (f *SculptField) tubeParam(i int, x, y, z float64) float64 {
 
 // primColorAt is primitive i's own linear colour at (x, y, z): its colour, or its ramp's or trim's there.
 func (f *SculptField) primColorAt(i int, x, y, z float64) [3]float64 {
+	if c, ok := f.eyeColor(i, [3]float64{x, y, z}); ok {
+		return c
+	}
 	pc := f.Prims[i].Color
 	if tb := f.Prims[i].Tube; tb != nil && tb.Colors != nil {
 		pc = tb.Colors.At(f.tubeParam(i, x, y, z))

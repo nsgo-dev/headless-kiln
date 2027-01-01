@@ -16,8 +16,6 @@ materials:
   - {name: boot, color: '#f2f4f7', roughness: 0.35}
   - {name: pearl, color: '#fbf6ee', roughness: 0.2}
   - {name: shell, color: '#f4a08e', roughness: 0.4}
-  - {name: iris, color: '#3d86d8', roughness: 0.2}
-  - {name: shine, color: '#ffffff', unlit: true, emissive: '#ffffff', emissiveStrength: 0.6}
 groups:
   - {name: hair, surface: separate, shells: member, resolution: 180}
   - {name: cloth, surface: separate, shells: member, resolution: 320}
@@ -48,16 +46,8 @@ primitives:
   - {name: bootLeg, shape: capsule, material: boot, a: [0.051, -0.66, 0.002], b: [0.052, -0.94, -0.006], radius: 0.032, radiusB: 0.026, k: 0.008}
   - {name: foot, shape: ellipsoid, material: boot, pos: [0.052, -0.958, 0.018], radii: [0.03, 0.027, 0.058], k: 0.02}
   - {name: sole, shape: ellipsoid, material: teal, pos: [0.052, -0.978, 0.016], radii: [0.032, 0.008, 0.06], k: 0.004}
-  # Face, painted: almond eyes of layered irises with highlights under a heavy upper lash line.
-  - {name: eyeWhite, shape: ellipsoid, op: paint, color: '#fbfbff', pos: [0.029, 0.106, 0.07], radii: [0.019, 0.019, 0.03], rot: [0, 0, -0.1], colorBlend: 0.001}
-  - {name: eye, shape: ellipsoid, op: paint, material: iris, pos: [0.028, 0.107, 0.07], radii: [0.0125, 0.017, 0.03], colorBlend: 0.002}
-  - {name: irisTop, shape: ellipsoid, op: paint, color: '#1f4d9c', pos: [0.028, 0.119, 0.07], radii: [0.0125, 0.008, 0.03], colorBlend: 0.003}
-  - {name: irisLow, shape: ellipsoid, op: paint, color: '#8fd2f4', pos: [0.028, 0.096, 0.07], radii: [0.009, 0.006, 0.03], colorBlend: 0.003}
-  - {name: pupil, shape: ellipsoid, op: paint, color: '#14234a', pos: [0.028, 0.108, 0.07], radii: [0.005, 0.0085, 0.03], colorBlend: 0.001}
-  - {name: glint, shape: ellipsoid, op: paint, material: shine, pos: [0.022, 0.116, 0.07], radii: [0.0045, 0.0055, 0.03]}
-  - {name: glintLow, shape: ellipsoid, op: paint, material: shine, pos: [0.034, 0.099, 0.07], radii: [0.0024, 0.0024, 0.03]}
-  - {name: lash, shape: tube, op: paint, color: '#2a2030', points: [{pos: [0.011, 0.112, 0.068], radius: 0.0018}, {pos: [0.019, 0.122, 0.068], radius: 0.0026}, {pos: [0.03, 0.1265, 0.067], radius: 0.003}, {pos: [0.041, 0.122, 0.064], radius: 0.0034}, {pos: [0.048, 0.114, 0.06], radius: 0.003}, {pos: [0.053, 0.117, 0.057], radius: 0.0016}]}
-  - {name: lowLash, shape: tube, op: paint, color: '#7a5866', points: [{pos: [0.022, 0.0885, 0.067], radius: 0.001}, {pos: [0.038, 0.091, 0.064], radius: 0.0012}]}
+  # Face, painted.
+  - {name: eyes, shape: eye, style: anime, op: paint, color: '#3d86d8', pos: [0.029, 0.107, 0.07], radius: 0.0195}
   - {name: brow, shape: tube, op: paint, color: '#6f9fb8', points: [{pos: [0.014, 0.141, 0.067], radius: 0.0013}, {pos: [0.03, 0.146, 0.064], radius: 0.0015}, {pos: [0.045, 0.142, 0.058], radius: 0.0011}]}
   - {name: blush, shape: ellipsoid, op: paint, color: '#f6b8b0', pos: [0.04, 0.084, 0.06], radii: [0.014, 0.006, 0.03], colorBlend: 0.008}
   - {name: mouth, shape: tube, op: paint, color: '#b8606a', mirror: false, points: [{pos: [-0.008, 0.063, 0.062], radius: 0.0018}, {pos: [0, 0.06, 0.064], radius: 0.002}, {pos: [0.008, 0.063, 0.062], radius: 0.0018}]}

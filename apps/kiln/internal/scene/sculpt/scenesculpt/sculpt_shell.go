@@ -138,6 +138,8 @@ func ShellBounds(prims []CompiledPrim, groups []CompiledGroup, docDetail *Compil
 type SculptPiece struct {
 	Tag  int32 `json:"-" yaml:"-" xml:"-"`
 	Mesh render3d.Mesh
+	// Fixed is whether the mesh ships as it is, without smoothing or decimation: a lens of an eye is made of as many triangles as it needs.
+	Fixed bool
 }
 
 // withReflection is m followed by its mirror image across the plane through the origin normal to axis ax, wound outwards.

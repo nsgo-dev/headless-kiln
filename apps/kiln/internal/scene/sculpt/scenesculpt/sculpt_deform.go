@@ -365,6 +365,14 @@ func (c *CompiledDeform) Inv(x, y, z float64) (float64, float64, float64) {
 	return p[0], p[1], p[2]
 }
 
+// Fwd maps the undeformed point p to where the deforms take it.
+func (c *CompiledDeform) Fwd(p [3]float64) [3]float64 {
+	for i := range c.steps {
+		p = c.steps[i].fwd(p)
+	}
+	return p
+}
+
 // invBound conservatively maps the ball B((x,y,z), r) back through the inverse deform chain.
 func (c *CompiledDeform) InvBound(x, y, z, r float64) (qx, qy, qz, qr float64, ok bool) {
 	p := [3]float64{x, y, z}

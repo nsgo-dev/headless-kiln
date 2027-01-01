@@ -57,8 +57,8 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - **Fur**: the fox's `detail` on trunk and tail; scales, hide, horn: `surface: scaly-hide`, `hide`, `horn` on the material, as in the drake. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
 - **Leg of an insect**: one tube, hip, knee above the hip, foot at y = 0. Claw: palm ellipsoid and two curved tubes in one frame.
 - **Plates, scales, feathers**: one `panel` with `cover: {on: shell, size: .2, jitter: .2, colors: [...]}` lays them in overlapping rows; `form: scale` or `feather`, on a tube they run along it. Rock wants `surface: stone`, `surfaceRelief: .5`, `coats: [{name: moss, amount: .5}]`: `mossy-stone` and `cracked-stone` draw cracks as wide as a plate's edge, which hide where one ends.
-- **Glowing eye**: a sphere standing half out of a dark socket, with a slit pupil.
-- **Glow from inside**: on the material `gradient: {axis: y, stops: [{t: 0, color: '#8a120c', strength: .1}, {t: .45, color: '#ffb04a', strength: 1.3}, {t: 1, color: '#8a120c', strength: .1}]}`, or `glow: {from: [x,y,z], radius: r, color: '#ff7a20', strength: 3}` for a lamp at a point. Never paint rings of brighter materials: they show as bands. Light shines through painted eyes and keeps their edges smooth.
+- **Eyes**: one line after the head makes both, highlights and all: `{name: eyes, frame: head, shape: eye, style: cartoon, pos: [.05,.03,.1], radius: .025}`, where `pos` is near the surface and `radius` half the height. `button` is a dark bead, `slit` a dragon's, snake's or cat's, `natural` an almond with lids; `color` is the iris, `eye: {blink: true}` adds the morph target `blink`, which a clip keys as `creature/lantern.tween.yaml` does. Keep it on a side of the head both eyes show from in front. Glowing: a sphere with an `emissive` material half out of a dark socket.
+- **Glow from inside**: on the material `gradient: {axis: y, stops: [{t: 0, color: '#8a120c', strength: .1}, {t: .45, color: '#ffb04a', strength: 1.3}, {t: 1, color: '#8a120c', strength: .1}]}`, or `glow: {from: [x,y,z], radius: r, color: '#ff7a20', strength: 3}` for a lamp at a point. Never paint rings of brighter materials: they show as bands.
 - **Panels and ribs**: `lobes: 16` on an ellipsoid, sphere or tube makes a lantern, pumpkin or melon; a tube with `ribs: <body>, radius: .0036, joints: 6` lays a bamboo rib in every groove; `edge: '#b01a10'` in the gradient above lets the panels glow from their middles.
 - **Ornament**: `{op: paint, shape: band, on: <body>, material: gold, pos: <a point of its plane>, width: .034, thickness: .01, ornament: fret}` closes round any body in whole motifs: fret, wave, scroll, cloud, beads, petals, leaves, zigzag.
 - **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
@@ -78,6 +78,6 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - Shell moves with a leg: give the part a `bone:` and write the joints as in the drake.
 - A layered clip jumps at its end: both clips must last equally long; `-travel-speed` sets that of a gallop.
 - A crease where a limb meets the body: start the limb inside the body, make it as thick there as the shoulder or haunch it leaves (a bear from the fox needs legs twice as thick), or raise its `k`.
-- A pale nose or eye rim: a painted mask colours everything it touches, in the order of the file; end it before the nose, or paint the nose again after it.
+- A pale nose: a painted mask colours everything it touches, in the order of the file; end it before the nose, or paint the nose again after it.
 
 Stop when six views read as the creature asked for, the face is clean close up and the widest clip shows no stretching.
