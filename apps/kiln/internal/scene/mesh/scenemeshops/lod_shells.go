@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"runtime"
 	"slices"
@@ -38,6 +39,22 @@ const (
 	shellSheet = 0.02
 	// shellBox is how many times farther than its bound a plain box may lie from a shell to stand for it.
 	shellBox = 1.6
+	// shellFull is the share of a plain box a shell fills at least for the box to stand for it farther off than shellShape has it: a wheel, an arch or a boulder fills less.
+	shellFull = 0.8
+	// shellBend is the largest error, as a share of its middle extent, a bent bar such as the strap over a lid may take and still read as one, and shellBent how many more triangles than edge collapses leave it is worth, which crumple it.
+	shellBend = 0.11
+	shellBent = 1.2
+	// shellWreck is the share of its middle extent from which on an error leaves nothing of a shell but splinters.
+	shellWreck = 0.5
+	// shellSpots is how many spots of a level tell how far it lies from the model.
+	shellSpots = 4096
+	// shellClear is how far, as a share of the bounding diagonal, a shell stands clear of the rest from, and shellMissing the share of what shows of a model that the second way of drawing a level may leave out of such.
+	shellClear   = 0.05
+	shellMissing = 0.2
+	// shellAlike is the share of how far one shell stands out that another stands out at least to be its like.
+	shellAlike = 0.99
+	// shellCovered is how many triangles of each side of a shell are looked at to tell whether anything sees it.
+	shellCovered = 6
 	// shellOutline is the share of the triangles an extruded outline takes with whole columns below which edge collapses decimate it instead.
 	shellOutline = 0.8
 	// shellMissed weighs leaving a shell out against drawing it wrong by the same distance.
@@ -91,8 +108,18 @@ type shellPlan struct {
 	kinds [][][][]*shellUnit
 	units []*shellUnit
 	// seen are the triangles of the model at rest that are not hidden inside it.
-	seen  [][3][3]float64
+	seen [][3][3]float64
+	// world are all its triangles at rest, and face the surface they make, once surface has run.
+	world []shellTri
+	face  *shellFace
 	steps []shellStep
+	// bent is set while the levels are drawn the second way, which keeps bent bars bent, has a box stand only for a shell that fills it, and leaves out the sides nothing sees and then whole details before it lets shells fall apart.
+	bent bool
+	// covered finds the sides of a box or a band that the shells stays reports true for hide, once look has run, and shown reports whether anything sees a triangle of the model.
+	covered func(u *shellUnit, stays func(o *shellUnit) bool) scenelodshell.Sides
+	shown   func(ti int32) bool
+	// going are the sets that may be left out to keep the rest from falling apart, those that show least first.
+	going [][][]*shellUnit
 }
 
 type shellDrawable struct {
@@ -113,6 +140,7 @@ type shellUnit struct {
 	tris  []int32
 	rings *scenelodshell.Rings
 	box   *scenelodshell.Box
+	band  *scenelodshell.Band
 	// parts are the parts the shell has triangles in.
 	parts []int
 	// scale takes a distance in the drawable's space to the world.
@@ -122,6 +150,10 @@ type shellUnit struct {
 	// missed is the error of leaving the shell out: 0 for one nothing sees, infinite for one that has to stay.
 	missed float64
 	hidden bool
+	// lost is missed for a shell of any size, which only a level that would fall apart otherwise asks for, stays is set for one a part would be empty without, and turn is the place of the shell in the order of going, past the last for one that stays.
+	lost  float64
+	stays bool
+	turn  int
 	// varied is set where the joint influences, vertex colours or morph targets change along the shell. How far it moved says nothing about what those lose, so its rings stay, and what a budget has left over goes to it.
 	varied bool
 	// joined is set for one made of several that touch.
@@ -131,6 +163,10 @@ type shellUnit struct {
 	// front is the direction one of the shell's sides faces.
 	front  scenelodshell.Vec
 	levels map[int]*shellLevel
+	// spare holds the levels at the other setting of bent, the same ones for a shell both draw alike.
+	spare map[int]*shellLevel
+	// bare are the sides of its box or band the second way of drawing levels leaves out.
+	bare scenelodshell.Sides
 	// surface finds the shell's triangles by place, once shader has run; their numbers count from its first.
 	surface *scenecore7.SurfaceBVH
 }
@@ -142,8 +178,10 @@ type shellLevel struct {
 	dropped bool
 	whole   bool
 	fit     scenelodshell.Fit
-	box     bool
-	parts   []scenemodel.Part
+	// faces draws the shell as a box, where box is set, or a band.
+	faces func() []scenelodshell.Face
+	box   bool
+	parts []scenemodel.Part
 }
 
 // newShellPlan prepares to decimate b shell by shell the way opts has it, leaving the drawables of whole as they are, or returns nil when edge collapses over the parts serve it as well: when it is one shell, which has no other to share its triangles with and meets a count to the triangle that whole rings and sides would fall short of, or has attributes only the simplifier carries. diag is the bounding diagonal of b.
@@ -234,6 +272,7 @@ func newShellPlan(ctx context.Context, b *scenemodel.Built, opts scenemesh.MeshP
 	p.match()
 	p.gather()
 	p.keepParts()
+	p.queue()
 	return p, nil
 }
 
@@ -387,7 +426,7 @@ func (sd *shellDrawable) shells(ctx context.Context, opts scenemesh.MeshProcessO
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		u := &shellUnit{in: sd, tris: tris, varied: sd.varies(tris, still), levels: map[int]*shellLevel{}}
+		u := &shellUnit{in: sd, tris: tris, varied: sd.varies(tris, still), levels: map[int]*shellLevel{}, spare: map[int]*shellLevel{}}
 		// Losing rings and sides moves the open borders that LockBorder keeps.
 		if opts.Simplify == nil && !u.varied && (!opts.LockBorder || sd.src.Closed(tris)) {
 			u.rings = scenelodshell.FindRings(sd.src, tris)
@@ -438,6 +477,12 @@ func (sd *shellDrawable) shells(ctx context.Context, opts scenemesh.MeshProcessO
 		}
 		if u.rings == nil && !u.joined && !u.varied && !u.cut && opts.Simplify == nil {
 			u.box = scenelodshell.FindBox(sd.src, u.tris)
+		}
+		if (u.rings == nil || !u.rings.Round()) && !u.joined && !u.varied && !u.cut && opts.Simplify == nil && (u.box == nil || u.box.Full < shellFull) {
+			u.band = scenelodshell.FindBand(sd.src, u.tris)
+		}
+		if u.box == nil && u.band == nil {
+			u.spare = u.levels
 		}
 	}
 	out = slices.DeleteFunc(out, func(u *shellUnit) bool { return into[u] != nil })
@@ -496,6 +541,7 @@ func (p *shellPlan) look(ctx context.Context, world []shellTri) error {
 		tris[i] = t.p
 	}
 	bvh := scenecore8.NewSurfaceBVH(tris)
+	p.world = world
 	of := make([][]int32, len(p.units))
 	for i, t := range world {
 		if t.unit >= 0 {
@@ -504,6 +550,16 @@ func (p *shellPlan) look(ctx context.Context, world []shellTri) error {
 	}
 	inParallel(ctx, len(p.units), func(i int) { p.hide(i, of[i], world, bvh) })
 	inParallel(ctx, len(p.units), func(i int) { p.price(i, of[i], world, bvh) })
+	index := map[*shellUnit]int{}
+	for i, u := range p.units {
+		index[u] = i
+	}
+	p.covered = func(u *shellUnit, stays func(o *shellUnit) bool) scenelodshell.Sides {
+		return p.cover(u, of[index[u]], world, bvh, stays)
+	}
+	p.shown = func(ti int32) bool {
+		return world[ti].unit >= 0 && shellTriSeen(bvh, world, ti, p.diag, func(t *shellTri) bool { return t.solid && t.d == world[ti].d })
+	}
 	return ctx.Err()
 }
 
@@ -545,12 +601,10 @@ func (p *shellPlan) price(i int, own []int32, world []shellTri, bvh *scenecore7.
 	if u.hidden {
 		return
 	}
-	u.missed = math.Inf(1)
+	u.missed, u.lost = math.Inf(1), math.Inf(1)
 	stride := max(1, len(own)/shellHiddenSamples)
 	size := scenecore4.Vec3Len(u.extent)
-	if size > shellSmall*p.diag && u.extent[1] > shellThin*p.diag {
-		return
-	}
+	large := size > shellSmall*p.diag && u.extent[1] > shellThin*p.diag
 	// far is how far the shell stands out from the larger ones, which stay longer, and under the material most of it lies on.
 	far, same, other := 0.0, 0, 0
 	for k := 0; k < len(own); k += stride {
@@ -572,11 +626,54 @@ func (p *shellPlan) price(i int, own []int32, world []shellTri, bvh *scenecore7.
 			}
 		}
 	}
-	u.missed = shellMissed * far
+	u.lost = shellMissed * far
 	if other > same {
 		// A patch of another colour, such as an eye, is missed however flat it lies, the more the larger it is.
-		u.missed = max(u.missed, shellPatch*u.extent[1]*u.extent[1]/p.diag)
+		u.lost = max(u.lost, shellPatch*u.extent[1]*u.extent[1]/p.diag)
 	}
+	if !large {
+		u.missed = u.lost
+	}
+}
+
+// cover returns the sides of u, a box or a band whose triangles are own, that it and the shells of its drawable stays reports true for hide, such as the back of a strap on a chest.
+func (p *shellPlan) cover(u *shellUnit, own []int32, world []shellTri, bvh *scenecore7.SurfaceBVH, stays func(o *shellUnit) bool) scenelodshell.Sides {
+	if p.opts.KeepHidden || !world[own[0]].still {
+		return 0
+	}
+	var side func(p, n scenelodshell.Vec) int
+	switch {
+	case u.band != nil:
+		side = u.band.Side
+	case u.box != nil:
+		side = u.box.Side
+	default:
+		return 0
+	}
+	var of [6][]int32
+	for k, t := range u.tris {
+		v := u.in.src.Tris[t]
+		a, b, c := u.in.src.Pos[v[0]], u.in.src.Pos[v[1]], u.in.src.Pos[v[2]]
+		n := scenecore3.Cross3(scenecore3.Sub3(b, a), scenecore3.Sub3(c, a))
+		if l := scenecore4.Vec3Len(n); l > 0 {
+			if s := side(scale3(scenecore1.Add3(a, scenecore1.Add3(b, c)), 1.0/3), scale3(n, 1/l)); s >= 0 {
+				of[s] = append(of[s], own[k])
+			}
+		}
+	}
+	var bare scenelodshell.Sides
+	for s, tris := range of {
+		seen := len(tris) == 0
+		for k := 0; k < len(tris) && !seen; k += max(1, len(tris)/shellCovered) {
+			seen = shellTriSeen(bvh, world, tris[k], p.diag, func(t *shellTri) bool {
+				return t.solid && t.d == u.in.d && (p.units[t.unit] == u || stays(p.units[t.unit]))
+			})
+		}
+		if !seen {
+			bare |= 1 << s
+		}
+	}
+	return bare
 }
 
 // shellRays are the directions shellTriSeen looks in, spread evenly over the sphere.
@@ -825,6 +922,11 @@ func (p *shellPlan) goes(u *shellUnit, err float64) bool {
 	return u.missed <= err
 }
 
+// misfit reports whether the box of u looks like another thing than u: a wheel, an arch or a boulder fills too little of it.
+func (u *shellUnit) misfit() bool {
+	return u.box.Full < shellFull && u.box.Error*u.scale > shellShape*u.extent[1]
+}
+
 // ready brings the shells of each of groups within the error of step.
 func (p *shellPlan) ready(ctx context.Context, groups [][]*shellUnit, step int) error {
 	errs := make([]error, len(groups))
@@ -881,9 +983,20 @@ func (p *shellPlan) at(ctx context.Context, g []*shellUnit, step int) error {
 				l = best
 				l.err = min(e, shape) * u.scale
 			}
+			own := min(e, shape)
+			var bare scenelodshell.Sides
+			if p.bent && p.steps[step].shape > shellShape {
+				bare = u.bare
+			}
 			// A box looks made on purpose where as few collapses leave a skewed one, so it may lie a little farther off.
-			if u.box != nil && u.box.Error <= p.allowed(shellBox*min(e, shape)) && scenelodshell.BoxTriangles <= l.tris && (u.box.Error <= min(e, shape) || l.tris <= 2*scenelodshell.BoxTriangles) {
-				l = &shellLevel{tris: scenelodshell.BoxTriangles, err: u.box.Error * u.scale, box: true}
+			if u.box != nil && u.box.Error <= p.allowed(shellBox*own) && !(p.bent && u.misfit()) && scenelodshell.BoxTriangles <= l.tris && (u.box.Error <= own || l.tris <= 2*scenelodshell.BoxTriangles) {
+				l = &shellLevel{tris: scenelodshell.BoxTriangles - 2*bare.Len(), err: u.box.Error * u.scale, box: true, faces: func() []scenelodshell.Face { return u.box.Faces(bare) }}
+			}
+			if p.bent && u.band != nil {
+				bend := shellBend * u.extent[1] / u.scale
+				if b, ok := u.band.At(min(own, bend)); ok && b.Triangles < len(u.tris) && (own > bend || float64(b.Triangles) <= shellBent*float64(l.tris)) {
+					l = &shellLevel{tris: b.Triangles - 2*b.Lengths()*bare.Len(), err: b.Error * u.scale, faces: func() []scenelodshell.Face { return b.Faces(bare) }}
+				}
 			}
 		}
 		if err := ctx.Err(); err != nil {
@@ -1038,9 +1151,180 @@ func (u *shellUnit) redrawn(faces func() []scenelodshell.Face) []scenemodel.Part
 	return out
 }
 
-// level returns the parts of the model at budget triangles, for those that change, and what it left out. The error is the smallest that brings the model within budget; what the budget has left then goes to the shells it makes the largest difference to.
+// level returns the parts of the model at budget triangles, for those that change, and what it left out. A level with bent bars, misfit boxes or shells fallen apart is drawn a second way, which is kept where it lies closer to the model.
 func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part]scenemesh.PartMesh, *scenelod.ShellReport, error) {
+	pick, step, err := p.draw(ctx, budget)
+	if err != nil {
+		return nil, nil, err
+	}
+	parts := p.assemble(pick)
+	wrong := p.steps[step].shape >= shellWreck || slices.ContainsFunc(p.units, func(u *shellUnit) bool { return pick[u].box && u.misfit() })
+	if p.opts.Simplify == nil && (wrong || slices.ContainsFunc(p.units, func(u *shellUnit) bool { return u.band != nil && !pick[u].dropped && !pick[u].whole })) {
+		p.turn()
+		defer p.turn()
+		// A level over its triangles leaves the second as many.
+		budget = max(budget, triangles(pick))
+		second, _, err := p.draw(ctx, budget)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Smoother bands alone are not worth a detail.
+		fewer := slices.ContainsFunc(p.units, func(u *shellUnit) bool { return second[u].dropped && !pick[u].dropped })
+		if triangles(second) <= budget && (wrong || !fewer) && p.missing(pick, second) <= shellMissing {
+			redrawn := p.assemble(second)
+			lost, added := p.off(parts)
+			lost2, added2 := p.off(redrawn)
+			if lost2 <= lost && lost2+added2 < lost+added {
+				pick, parts = second, redrawn
+			}
+		}
+	}
+	return parts, p.count(pick), ctx.Err()
+}
+
+// triangles returns how many triangles pick has.
+func triangles(pick map[*shellUnit]*shellLevel) int {
+	sum := 0
+	for _, l := range pick {
+		sum += l.tris
+	}
+	return sum
+}
+
+// missing returns the share of what shows of the model that lies on shells second leaves out and first does not and that stand clear of the rest. A body without its walls lies close enough to the model, but it is another thing.
+func (p *shellPlan) missing(first, second map[*shellUnit]*shellLevel) float64 {
+	face := p.surface()
+	n := 0
+	for _, ti := range face.of {
+		if u := p.units[p.world[ti].unit]; second[u].dropped && !first[u].dropped && u.lost > shellClear*p.diag {
+			n++
+		}
+	}
+	return float64(n) / float64(max(len(face.of), 1))
+}
+
+// surface returns the model with spots on what shows of it.
+func (p *shellPlan) surface() *shellFace {
+	if p.face != nil {
+		return p.face
+	}
+	tris := make([][3][3]float64, len(p.world))
+	for i := range p.world {
+		tris[i] = p.world[i].p
+	}
+	f := newShellFace(tris)
+	f.spread(shellSpots)
+	seen := make([]bool, len(f.of))
+	inParallel(context.Background(), len(seen), func(i int) { seen[i] = p.shown(f.of[i]) })
+	k := 0
+	for i, ok := range seen {
+		if ok {
+			f.spots[k], f.of[k] = f.spots[i], f.of[i]
+			k++
+		}
+	}
+	f.spots, f.of = f.spots[:k], f.of[:k]
+	p.face = f
+	return f
+}
+
+// off returns how far what shows of the model lies on average from parts, the new geometry of its parts, which grows with what is left out, and how far parts lie from the model, at spots spread evenly over both. Each is measured to the surface that looks the same way: a body fallen flat lies near its own front with its back.
+func (p *shellPlan) off(parts map[*scenemodel.Part]scenemesh.PartMesh) (lost, added float64) {
+	var made [][3][3]float64
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
+	for _, sd := range p.draws {
+		for pi := range sd.d.Parts {
+			part := sd.d.Parts[pi]
+			if m, ok := parts[&sd.d.Parts[pi]]; ok {
+				part.Mesh, part.VertexColors, part.Skin = m.Mesh, m.VertexColors, m.Skin
+			}
+			at := scenecore5.RestVertexMatrices(sd.d, &part, jms)
+			spot := func(i uint32) [3]float64 { return vec64(at(int(i)).TransformPoint(part.Mesh.Positions[i])) }
+			for i := 0; i+2 < len(part.Mesh.Indices); i += 3 {
+				made = append(made, [3][3]float64{spot(part.Mesh.Indices[i]), spot(part.Mesh.Indices[i+1]), spot(part.Mesh.Indices[i+2])})
+			}
+		}
+	}
+	if len(made) == 0 {
+		return math.Inf(1), math.Inf(1)
+	}
+	level := newShellFace(made)
+	level.spread(shellSpots)
+	face := p.surface()
+	return face.far(level, p.diag), level.far(face, p.diag)
+}
+
+// shellFace is a surface with spots on it, to measure it against another.
+type shellFace struct {
+	tris    [][3][3]float64
+	normals [][3]float64
+	areas   []float64
+	bvh     *scenecore7.SurfaceBVH
+	spots   [][3]float64
+	// of is the triangle each spot lies on.
+	of []int32
+}
+
+func newShellFace(tris [][3][3]float64) *shellFace {
+	f := &shellFace{tris: tris, normals: make([][3]float64, len(tris)), areas: make([]float64, len(tris)), bvh: scenecore8.NewSurfaceBVH(tris)}
+	for i, t := range tris {
+		n := scenecore3.Cross3(scenecore3.Sub3(t[1], t[0]), scenecore3.Sub3(t[2], t[0]))
+		if f.areas[i] = scenecore4.Vec3Len(n); f.areas[i] > 0 {
+			f.normals[i] = scale3(n, 1/f.areas[i])
+		}
+	}
+	return f
+}
+
+// spread puts n spots on f, evenly.
+func (f *shellFace) spread(n int) {
+	whole := 0.0
+	for _, a := range f.areas {
+		whole += a
+	}
+	i, before := 0, 0.0
+	for k := range n {
+		at := (float64(k) + 0.5) / float64(n) * whole
+		for i < len(f.tris)-1 && before+f.areas[i] < at {
+			before += f.areas[i]
+			i++
+		}
+		// The additive recurrence of the plastic number covers the triangles without clumps.
+		u, v := math.Mod(0.5+0.7548776662466927*float64(k), 1), math.Mod(0.5+0.5698402909980532*float64(k), 1)
+		if u+v > 1 {
+			u, v = 1-u, 1-v
+		}
+		t := f.tris[i]
+		f.spots = append(f.spots, scenecore1.Add3(t[0], scenecore1.Add3(scale3(scenecore3.Sub3(t[1], t[0]), u), scale3(scenecore3.Sub3(t[2], t[0]), v))))
+		f.of = append(f.of, int32(i))
+	}
+}
+
+// far returns how far the spots of f lie on average from the triangles of o that look their way, up to most.
+func (f *shellFace) far(o *shellFace, most float64) float64 {
+	far := make([]float64, len(f.spots))
+	inParallel(context.Background(), len(far), func(i int) {
+		n := f.normals[f.of[i]]
+		ti, d := o.bvh.ClosestWithin(f.spots[i], func(ti int32) bool { return scenecore3.Dot3(n, o.normals[ti]) > 0.5 }, most)
+		if far[i] = d; ti < 0 {
+			far[i] = most
+		}
+	})
+	sum := 0.0
+	for _, d := range far {
+		sum += d
+	}
+	return sum / float64(max(len(far), 1))
+}
+
+// draw picks how each shell looks at budget triangles, and returns the step of p it does so at. The error is the smallest that brings the model within budget; what the budget has left then goes to the shells it makes the largest difference to.
+func (p *shellPlan) draw(ctx context.Context, budget int) (map[*shellUnit]*shellLevel, int, error) {
 	pick := map[*shellUnit]*shellLevel{}
+	if p.bent {
+		p.uncover(func(u *shellUnit) func(o *shellUnit) bool {
+			return func(o *shellUnit) bool { return o.turn > u.turn || o.turn == len(p.going) }
+		})
+	}
 	all := func(step int) (int, error) {
 		if err := p.ready(ctx, p.groups, step); err != nil {
 			return 0, err
@@ -1063,7 +1347,7 @@ func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part
 		mid := (lo + hi) / 2
 		n, err := all(mid)
 		if err != nil {
-			return nil, nil, err
+			return nil, 0, err
 		}
 		if n <= budget {
 			lo = mid
@@ -1077,14 +1361,29 @@ func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part
 		for step := range len(shellLoose) + 1 {
 			n, err := all(step)
 			if err != nil {
-				return nil, nil, err
+				return nil, 0, err
 			}
 			if n < least || n <= budget {
 				lo, least = step, n
 			}
 		}
 	}
+	// The second way never lets shells fall apart.
 	count := all
+	if p.bent && p.steps[lo].shape >= shellWreck {
+		lo = slices.IndexFunc(p.steps, func(s shellStep) bool { return s.shape < shellWreck })
+		n, err := all(lo)
+		if err != nil {
+			return nil, 0, err
+		}
+		gone := p.leave(pick, n, budget)
+		// What is left hides more sides than what stays whatever goes, which leaves room for some to come back.
+		p.uncover(func(u *shellUnit) func(o *shellUnit) bool { return func(o *shellUnit) bool { return !pick[o].dropped } })
+		count = func(step int) (int, error) {
+			n, err := all(step)
+			return p.comeBack(pick, gone, n, budget), err
+		}
+	}
 	if p.steps[lo].shape == shellShape {
 		// A few details that are about to go anyway may leave now, where that draws all the rest finer.
 		going := slices.DeleteFunc(slices.Clone(p.kinds), func(kind [][][]*shellUnit) bool {
@@ -1115,7 +1414,7 @@ func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part
 		for step := from + 1; len(going) > 0 && step <= min(from+shellOctave, len(p.steps)-1) && misses < shellMisses; step++ {
 			n, err := trim(step)
 			if err != nil {
-				return nil, nil, err
+				return nil, 0, err
 			}
 			if misses++; n <= budget {
 				lo, misses = step, 0
@@ -1127,17 +1426,120 @@ func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part
 	}
 	sum, err := count(lo)
 	if err != nil {
-		return nil, nil, err
+		return nil, 0, err
 	}
-	if sum > budget {
+	if sum > budget && !p.bent {
 		if sum, err = p.keepForms(ctx, pick, lo, sum); err != nil {
-			return nil, nil, err
+			return nil, 0, err
 		}
 	}
 	if err = p.spend(ctx, pick, lo, sum, budget); err != nil {
-		return nil, nil, err
+		return nil, 0, err
 	}
-	return p.assemble(pick), p.count(pick), nil
+	return pick, lo, nil
+}
+
+// turn changes p from one way of drawing levels to the other.
+func (p *shellPlan) turn() {
+	p.bent = !p.bent
+	for _, u := range p.units {
+		u.levels, u.spare = u.spare, u.levels
+	}
+}
+
+// uncover finds the sides of the boxes and bands that the shells of stays hide, and has the levels that show others drawn anew.
+func (p *shellPlan) uncover(stays func(u *shellUnit) func(o *shellUnit) bool) {
+	inParallel(context.Background(), len(p.units), func(i int) {
+		u := p.units[i]
+		if u.hidden || u.box == nil && u.band == nil {
+			return
+		}
+		if bare := p.covered(u, stays(u)); bare != u.bare {
+			u.bare = bare
+			maps.DeleteFunc(u.levels, func(step int, l *shellLevel) bool { return p.steps[step].shape > shellShape && l.faces != nil })
+		}
+	})
+}
+
+// queue puts the sets a level may leave out to keep the rest from falling apart in order, those that show least first: flat and small ones, such as the straps on a chest before the plates under them.
+func (p *shellPlan) queue() {
+	shows := func(set [][]*shellUnit) (most float64) {
+		for _, g := range set {
+			for _, u := range g {
+				if u.stays || u.lost > p.allowed(shellCoarsest*p.diag/u.scale)*u.scale {
+					return math.Inf(1)
+				}
+				most = max(most, u.lost*math.Sqrt(u.extent[1]*u.extent[2]))
+			}
+		}
+		return most
+	}
+	p.going = slices.DeleteFunc(slices.Clone(p.sets), func(set [][]*shellUnit) bool { return math.IsInf(shows(set), 1) })
+	slices.SortStableFunc(p.going, func(a, b [][]*shellUnit) int { return cmp.Compare(shows(a), shows(b)) })
+	for _, u := range p.units {
+		u.turn = len(p.going)
+	}
+	for i, set := range p.going {
+		for _, g := range set {
+			for _, u := range g {
+				u.turn = i
+			}
+		}
+	}
+}
+
+// leave has the first sets of p.going leave pick, which takes sum triangles, until it is within budget, and returns their groups.
+func (p *shellPlan) leave(pick map[*shellUnit]*shellLevel, sum, budget int) [][]*shellUnit {
+	var gone [][]*shellUnit
+	for _, set := range p.going {
+		if sum <= budget {
+			break
+		}
+		for _, g := range set {
+			for _, u := range g {
+				sum -= pick[u].tris
+				pick[u] = &shellLevel{dropped: true, err: u.lost}
+			}
+		}
+		gone = append(gone, set...)
+	}
+	return gone
+}
+
+// comeBack leaves the groups of gone out of pick, which takes sum triangles, but for those that fit into half of what budget has left, and returns the new sum.
+func (p *shellPlan) comeBack(pick map[*shellUnit]*shellLevel, gone [][]*shellUnit, sum, budget int) int {
+	takes := func(g []*shellUnit) (n int) {
+		for _, u := range g {
+			n += pick[u].tris
+		}
+		return n
+	}
+	for _, g := range gone {
+		sum -= takes(g)
+	}
+	// Half of what is left over goes to the shape of the rest.
+	budget = (sum + budget) / 2
+	// Those that stand out alike, such as the straps on the corners of a chest, come back together.
+	gone = slices.Clone(gone)
+	slices.SortStableFunc(gone, func(a, b []*shellUnit) int { return cmp.Compare(b[0].lost, a[0].lost) })
+	for len(gone) > 0 {
+		n, alike := 0, 0
+		for alike < len(gone) && gone[alike][0].lost >= shellAlike*gone[0][0].lost {
+			n += takes(gone[alike])
+			alike++
+		}
+		if sum+n <= budget {
+			sum += n
+		} else {
+			for _, g := range gone[:alike] {
+				for _, u := range g {
+					pick[u] = &shellLevel{dropped: true, err: u.lost}
+				}
+			}
+		}
+		gone = gone[alike:]
+	}
+	return sum
 }
 
 // keepForms gives the solid shells that make up the form of the model back the triangles of a box where the loosest steps took them, as pick has the shells at step, and returns the new sum. It is for a budget out of reach, which a body fallen flat, such as that of a crate, does not reach either.
@@ -1198,7 +1600,7 @@ func (p *shellPlan) keepParts() {
 				}
 			}
 			if keep != nil {
-				keep.missed, keep.hidden = math.Inf(1), false
+				keep.missed, keep.hidden, keep.stays = math.Inf(1), false, true
 			}
 		}
 	}
@@ -1439,8 +1841,8 @@ func (p *shellPlan) assemble(pick map[*shellUnit]*shellLevel) map[*scenemodel.Pa
 					b.append(&l.parts[k], u.shader())
 				default:
 					faces := l.fit.Faces
-					if l.box {
-						faces = u.box.Faces
+					if l.faces != nil {
+						faces = l.faces
 					}
 					for _, f := range faces() {
 						if int(f.Part) == pi {
