@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneinspect"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -45,10 +46,12 @@ type bakeStats struct {
 type BakeResult struct {
 	clicore.JSONResult
 	clicore.DeviceDoc
-	Scene   string     `json:"scene"`
-	Sidecar string     `json:"sidecar,omitempty"`
-	Files   []string   `json:"files,omitempty"`
-	Stats   *bakeStats `json:"stats,omitempty"`
+	Scene   string   `json:"scene"`
+	Sidecar string   `json:"sidecar,omitempty"`
+	Files   []string `json:"files,omitempty"`
+	// Passes lists the files of the light passes -passes asked for.
+	Passes []bakePassDoc `json:"passes,omitempty"`
+	Stats  *bakeStats    `json:"stats,omitempty"`
 }
 
 func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) error {
@@ -63,6 +66,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		denoise     string
 		seed        uint64
 		noProbes    bool
+		passes      string
 		out         string
 		device      string
 		asJSON      bool
@@ -77,6 +81,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 	fsFlags.StringVar(&denoise, "denoise", "atrous", "post-bake denoise `filter`: atrous, bilateral or none")
 	fsFlags.Uint64Var(&seed, "seed", 1, "deterministic path-tracer RNG `seed`")
 	fsFlags.BoolVar(&noProbes, "no-probes", false, "skip baking a LightProbeGrid for dynamic objects; for a probe grid alone or reflection probes use kiln probes")
+	fsFlags.StringVar(&passes, "passes", "", "comma-separated light `passes` to also bake onto the lightmap atlases: glossy (light the surfaces mirror, seen from straight above) and transmission (light that comes through them), as <atlas>_<pass> files beside the lightmaps with their -format, -samples and -bounces")
 	fsFlags.StringVar(&out, "o", "", "output *.lightmaps.yaml sidecar `file` relative to the scene directory (defaults to scene lightmaps: or <scene>.lightmaps.yaml)")
 	fsFlags.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal or Vulkan renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). A scene with a point or spot light with a radius, a light with bake: mixed, a narrowed area light, a point light cookie, a blended material or maps at different UVs bakes on the cpu, and deviceFallback gives the reason")
 	fsFlags.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -110,6 +115,13 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		}
 		if seed == 0 {
 			return clicore.Usagef("-seed must be positive")
+		}
+		glossy, transmission, err := parseBakePasses(passes)
+		if err != nil {
+			return clicore.Usagef("-passes: %v", err)
+		}
+		if (glossy || transmission) && padding > 64 {
+			return clicore.Usagef("-passes takes a -padding of at most 64, got %d", padding)
 		}
 		device, err := clicore.ParseDeviceFlag(device)
 		if err != nil {
@@ -236,6 +248,21 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 				Message: "the baked lightmaps are black: no light with bake: static, sky or emissive surface reaches a lightmapped object",
 				Fix:     "aim or move the scene's bake: static lights at its lightmapped objects, and check their color, intensity and range",
 			})
+		}
+
+		if glossy || transmission {
+			docs, ds, err := bakeLightPasses(resolved, assets, resBake, sceneassembly.BakePassOptions{
+				Glossy: glossy, Transmission: transmission, Samples: samples, Bounces: bounces, Margin: padding, Seed: seed, Device: device,
+			})
+			if err != nil {
+				doc.Diagnostics = append(doc.Diagnostics, bakeErrorDiag(scenePath, err))
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+			for i := range docs {
+				docs[i].File = filepath.ToSlash(filepath.Join(dir, filepath.FromSlash(docs[i].File)))
+			}
+			doc.Passes = docs
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
 
 		root, err := os.OpenRoot(dir)

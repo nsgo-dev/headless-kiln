@@ -414,18 +414,15 @@ func ProjectBVH(parts []ProjectPart) (*sceneassembly.BakeBVH, math3d.AABB) {
 				}
 			}
 			v0, v1, v2 := pp.Pos[idx[0]], pp.Pos[idx[1]], pp.Pos[idx[2]]
-			tri := sceneassembly.BakeTri{V0: v0, V1: v1, V2: v2, E1: scenecore3.Sub3(v1, v0), E2: scenecore3.Sub3(v2, v0), Extra: -1}
-			fn := scenecore3.Cross3(tri.E1, tri.E2)
+			tri := sceneassembly.BakeTri{V0: v0, V1: v1, V2: v2, Extra: -1}
+			fn := scenecore3.Cross3(scenecore3.Sub3(v1, v0), scenecore3.Sub3(v2, v0))
 			if scenesculpt.Norm3(fn) < 1e-20 {
 				continue
 			}
 			tri.Fn = scenesculpt.Unit3(fn)
 			for k := range 3 {
-				tri.MinB[k] = min(v0[k], v1[k], v2[k])
-				tri.MaxB[k] = max(v0[k], v1[k], v2[k])
-				tri.Centroid[k] = (v0[k] + v1[k] + v2[k]) / 3
-				bounds[k] = min(bounds[k], tri.MinB[k])
-				boundsMax[k] = max(boundsMax[k], tri.MaxB[k])
+				bounds[k] = min(bounds[k], v0[k], v1[k], v2[k])
+				boundsMax[k] = max(boundsMax[k], v0[k], v1[k], v2[k])
 			}
 			if occludes {
 				bvh.Tris = append(bvh.Tris, tri)
@@ -437,13 +434,9 @@ func ProjectBVH(parts []ProjectPart) (*sceneassembly.BakeBVH, math3d.AABB) {
 	}
 	bvh.MinB, bvh.MaxB = bounds, boundsMax
 	bvh.Diag = scenesculpt.Norm3(scenecore3.Sub3(bvh.MaxB, bvh.MinB))
-	if len(bvh.Tris) > 0 {
-		bvh.TriIndices = make([]int, len(bvh.Tris))
-		for i := range bvh.TriIndices {
-			bvh.TriIndices[i] = i
-		}
-		bvh.Nodes = make([]scenecore1.BakeBVHNode, 0, 2*len(bvh.Tris))
-		bvh.BuildNode(0, len(bvh.Tris))
+	bvh.TriIndices = make([]int, len(bvh.Tris))
+	for i := range bvh.TriIndices {
+		bvh.TriIndices[i] = i
 	}
 	f := func(v [3]float64) math3d.Vec3 {
 		return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}

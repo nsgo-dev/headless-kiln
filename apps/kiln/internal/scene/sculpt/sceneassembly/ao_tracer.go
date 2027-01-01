@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
@@ -85,14 +84,12 @@ func (t *AOTracer) Each(ctx context.Context, n int, item func(i int, tr AOTrace)
 			item(i, AOTrace{bvh: t.bvh, tr: &bakeTracer{}})
 		})
 	}
-	// One row of n covered texels: the GPU bake hands each worker the item at x.
-	owner := make([]int32, n)
-	_, _, _, err := t.g.bake(n, owner, func(x, _ int, tr *bakeTracer, _ []bool) bool {
+	_, _, _, err := t.g.each(n, bakeWork{item: func(i int, _ []bakeSample, tr *bakeTracer, _ []bool) bool {
 		if ctx.Err() == nil {
-			item(x, AOTrace{bvh: t.bvh, tr: tr})
+			item(i, AOTrace{bvh: t.bvh, tr: tr})
 		}
 		return false
-	}, 0, false)
+	}}, 0)
 	if err != nil {
 		return err
 	}
@@ -104,18 +101,15 @@ func NewTriangleBVH(tris [][3][3]float64) *BakeBVH {
 	inf := math.Inf(1)
 	bvh := &BakeBVH{MinB: [3]float64{inf, inf, inf}, MaxB: [3]float64{-inf, -inf, -inf}}
 	for _, v := range tris {
-		tri := BakeTri{V0: v[0], V1: v[1], V2: v[2], E1: scenecore3.Sub3(v[1], v[0]), E2: scenecore3.Sub3(v[2], v[0]), Extra: -1}
-		fn := scenecore3.Cross3(tri.E1, tri.E2)
+		tri := BakeTri{V0: v[0], V1: v[1], V2: v[2], Extra: -1, second: -1}
+		fn := scenecore3.Cross3(scenecore3.Sub3(v[1], v[0]), scenecore3.Sub3(v[2], v[0]))
 		if scenesculpt.Norm3(fn) < 1e-20 {
 			continue
 		}
 		tri.Fn = scenesculpt.Unit3(fn)
 		for k := range 3 {
-			tri.MinB[k] = min(v[0][k], v[1][k], v[2][k])
-			tri.MaxB[k] = max(v[0][k], v[1][k], v[2][k])
-			tri.Centroid[k] = (v[0][k] + v[1][k] + v[2][k]) / 3
-			bvh.MinB[k] = min(bvh.MinB[k], tri.MinB[k])
-			bvh.MaxB[k] = max(bvh.MaxB[k], tri.MaxB[k])
+			bvh.MinB[k] = min(bvh.MinB[k], v[0][k], v[1][k], v[2][k])
+			bvh.MaxB[k] = max(bvh.MaxB[k], v[0][k], v[1][k], v[2][k])
 		}
 		bvh.Tris = append(bvh.Tris, tri)
 	}
@@ -124,11 +118,6 @@ func NewTriangleBVH(tris [][3][3]float64) *BakeBVH {
 		return bvh
 	}
 	bvh.Diag = scenesculpt.Norm3(scenecore3.Sub3(bvh.MaxB, bvh.MinB))
-	bvh.TriIndices = make([]int, len(bvh.Tris))
-	for i := range bvh.TriIndices {
-		bvh.TriIndices[i] = i
-	}
-	bvh.Nodes = make([]scenecore1.BakeBVHNode, 0, 2*len(bvh.Tris))
-	bvh.BuildNode(0, len(bvh.Tris))
+	bvh.TriIndices = upTo(len(bvh.Tris))
 	return bvh
 }

@@ -56,8 +56,8 @@ func ParseBakeSetSizes(spec string) (map[string]int, error) {
 			return nil, fmt.Errorf("set size %q must be name=size", item)
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(val))
-		if err != nil || !scenecore5.IsValidBakeSize(n) {
-			return nil, fmt.Errorf("set %s size %q must be a power of two between 64 and %d", name, strings.TrimSpace(val), scenecore3.MaxTextureSize)
+		if err != nil || !scenecore5.IsValidBakeMapSize(n) {
+			return nil, fmt.Errorf("set %s size %q must be a power of two between 64 and %d", name, strings.TrimSpace(val), scenecore3.MaxBakeSize)
 		}
 		if _, dup := out[name]; dup {
 			return nil, fmt.Errorf("set %s is sized twice", name)

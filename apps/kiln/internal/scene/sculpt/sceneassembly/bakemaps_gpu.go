@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/raytree"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -28,8 +28,9 @@ const (
 	bakeGPUCap   = bakeGPUWidth * bakeGPURows
 	// bakeGPURayBytes is one ray record: three vec4s.
 	bakeGPURayBytes = 48
-	// bakeGPULanes is how many texels one worker keeps in flight, each waiting on its own batch of rays.
-	bakeGPULanes = 512
+	// bakeGPULanes is how many texels one worker keeps in flight, each waiting on its own batch of rays, and bakeGPUWorkers the most workers a bake runs. Each dispatch costs the driver the same whatever it holds, so few big ones take the least processor time.
+	bakeGPULanes   = 4096
+	bakeGPUWorkers = 8
 	// bakeGPUSlack widens, relative to a BVH's size, the boxes and ray intervals the shader tests in float32, and bakeGPUBarySlack its barycentric bounds, so it misses almost no hit the CPU finds in float64; every hit it picks is checked again on the CPU. Positions reach the shader relative to the BVH's centre, so their float32 error scales with the BVH's size wherever it sits.
 	bakeGPUSlack     = 1e-6
 	bakeGPUBarySlack = 1e-4
@@ -135,6 +136,7 @@ type bakeGPU struct {
 	hw      *gpu.HardwareRenderer
 	dev     *gpu.Device
 	roots   map[*BakeBVH]bakeGPURoot
+	lanes   int // items each worker keeps in flight
 	geom    *gpu.Buffer
 	rays    *gpu.Buffer
 	layout  *gpu.BindGroupLayout
@@ -153,7 +155,7 @@ type bakeGPURoot struct {
 
 // newBakeGPU uploads bvhs to hw and prepares the traversal, with ray queries when rayQuery is set and they work on hw and in the fragment shader otherwise, taking over hw: it is closed on failure and by close.
 func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH, rayQuery bool) (g *bakeGPU, err error) {
-	opened := &bakeGPU{hw: hw, dev: hw.Device()}
+	opened := &bakeGPU{hw: hw, dev: hw.Device(), lanes: bakeGPULanes}
 	g = opened
 	defer func() {
 		if err != nil {
@@ -266,27 +268,33 @@ func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]bakeGPURoot, error) {
 		slack := bakeGPUSlack * reach
 		root := len(buf) / 16
 		vec4(0, slack, bakeGPUBarySlack, bakeGPUTieSlack*reach)
-		var visit func(int)
-		visit = func(ni int) {
-			n := &b.Nodes[ni]
+		tree := b.rayTree()
+		var visit func(r raytree.Ref, lo, hi [3]float64)
+		visit = func(r raytree.Ref, lo, hi [3]float64) {
 			at := len(buf)
-			vec4(n.MinB[0]-c[0]-slack, n.MinB[1]-c[1]-slack, n.MinB[2]-c[2]-slack, 0)
-			vec4(n.MaxB[0]-c[0]+slack, n.MaxB[1]-c[1]+slack, n.MaxB[2]-c[2]+slack, float64(n.Count))
-			if n.Count > 0 {
-				for _, ti := range b.TriIndices[n.Left : n.Left+n.Count] {
-					t := &b.Tris[ti]
-					vec4(t.V0[0]-c[0], t.V0[1]-c[1], t.V0[2]-c[2], float64(ti))
-					vec4(t.E1[0], t.E1[1], t.E1[2], 0)
-					vec4(t.E2[0], t.E2[1], t.E2[2], 0)
-				}
-			} else {
-				visit(n.Left)
-				visit(n.Right)
+			var ids []int32
+			if r.Leaf() {
+				ids = tree.Triangles(r)
+			}
+			vec4(lo[0]-c[0]-slack, lo[1]-c[1]-slack, lo[2]-c[2]-slack, 0)
+			vec4(hi[0]-c[0]+slack, hi[1]-c[1]+slack, hi[2]-c[2]+slack, float64(len(ids)))
+			for _, ti := range ids {
+				t := &b.Tris[ti]
+				e1, e2 := scenecore3.Sub3(t.V1, t.V0), scenecore3.Sub3(t.V2, t.V0)
+				vec4(t.V0[0]-c[0], t.V0[1]-c[1], t.V0[2]-c[2], float64(ti))
+				vec4(e1[0], e1[1], e1[2], 0)
+				vec4(e2[0], e2[1], e2[2], 0)
+			}
+			if !r.Leaf() {
+				kids, klo, khi := tree.Children(r)
+				visit(kids[0], klo[0], khi[0])
+				visit(kids[1], klo[1], khi[1])
 			}
 			binary.LittleEndian.PutUint32(buf[at+12:], math.Float32bits(float32(len(buf)/16)))
 		}
-		if len(b.Nodes) > 0 {
-			visit(0)
+		if !tree.Empty() {
+			lo, hi := tree.Bounds()
+			visit(tree.Root(), lo, hi)
 		}
 		binary.LittleEndian.PutUint32(buf[root*16:], math.Float32bits(float32(len(buf)/16)))
 		if len(buf)/16 >= bakeGPUMaxIndex {
@@ -303,9 +311,32 @@ type bakeLane struct {
 	stop    func()
 	yield   func(struct{}) bool
 	stopped bool
-	waiting bool
+	waiting bool // for the GPU
+	busy    bool // with an item it has not finished
+	late    *[]bakeLate
+	g       *bakeGPU
 	b       *BakeBVH
-	rays    []bakeRay
+	// rays or hemi is what the lane waits for.
+	rays []bakeRay
+	hemi *bakeGather
+}
+
+// gathers reports whether the GPU makes the rays of a gather of samples directions against b.
+func (l *bakeLane) gathers(b *BakeBVH, samples int) bool {
+	_, ok := l.g.roots[b]
+	return ok && l.g.rq != nil && samples <= bakeGatherSamples
+}
+
+// gather hands q to the worker and waits until it is answered, as trace does for rays.
+func (l *bakeLane) gather(b *BakeBVH, q *bakeGather) {
+	if l.stopped {
+		return
+	}
+	l.b, l.hemi = b, q
+	if !l.yield(struct{}{}) {
+		l.stopped = true
+	}
+	l.hemi = nil
 }
 
 // trace hands rays to the worker and waits until they are answered. After the worker stops the lane, rays stay unanswered: misses whose texel is thrown away.
@@ -319,14 +350,31 @@ func (l *bakeLane) trace(b *BakeBVH, rays []bakeRay) {
 	}
 }
 
-// bakeDispatch is one batch of rays a worker sends the goroutine that owns the GPU.
+// bakeDispatch is one batch of rays, and of gather records that all make samples rays, a worker sends the goroutine that owns the GPU.
 type bakeDispatch struct {
-	input []byte
-	n     int
-	lanes []int
-	out   []byte
-	err   error
-	done  chan struct{}
+	input   []byte
+	n       int
+	lanes   []int
+	out     []byte
+	records []byte
+	samples int
+	found   []byte
+	err     error
+	done    chan struct{}
+}
+
+// bakeChunk is a run of items a worker takes at a time, and the samples they start with.
+type bakeChunk struct {
+	next, end int // the items not handed out yet
+	from      int
+	left      int // items not finished
+	rays      int // samples per item
+	samples   []bakeSample
+}
+
+// of returns the samples of item i.
+func (c *bakeChunk) of(i int) []bakeSample {
+	return c.samples[(i-c.from)*c.rays : (i-c.from+1)*c.rays]
 }
 
 // bakeWorkerResult is what one GPU worker's texels add up to.
@@ -336,18 +384,14 @@ type bakeWorkerResult struct {
 	err          error
 }
 
-// bake runs bakeTexel over every covered texel of the size x size atlas owner covers, on one worker per core that keeps bakeGPULanes texels in flight, while the calling goroutine runs their ray batches on the GPU one at a time. It returns how many texels missed and hit and, with wantMats, which of the nMats high-poly materials they sampled.
-func (g *bakeGPU) bake(size int, owner []int32, bakeTexel func(x, y int, tr *bakeTracer, mats []bool) bool, nMats int, wantMats bool) (misses, hits int, mats []bool, err error) {
-	var texels []int32
-	for o, own := range owner {
-		if own != scenesculpt.AtlasUncovered {
-			texels = append(texels, int32(o))
-		}
-	}
-	if wantMats {
+// each runs w for every item in [0, n), on up to bakeGPUWorkers workers that each take a chunk of items at a time and keep up to g.lanes of them in flight, while the calling goroutine runs their ray batches on the GPU one at a time. each returns how many items missed and hit and, with nMats above 0, which of the nMats materials they sampled.
+func (g *bakeGPU) each(n int, w bakeWork, nMats int) (misses, hits int, mats []bool, err error) {
+	if nMats > 0 {
 		mats = make([]bool, nMats)
 	}
-	workers := max(1, min(runtime.GOMAXPROCS(0), (len(texels)+bakeGPULanes-1)/bakeGPULanes))
+	// Half of a dispatch stays free for the lanes that wait.
+	chunk := max(1, min(2*g.lanes, bakeGatherCap, bakeGPUCap/2/max(w.rays, 1)))
+	workers := max(1, min(runtime.GOMAXPROCS(0), bakeGPUWorkers, (n+chunk-1)/chunk))
 	var (
 		next    atomic.Int64
 		failed  atomic.Bool
@@ -355,9 +399,9 @@ func (g *bakeGPU) bake(size int, owner []int32, bakeTexel func(x, y int, tr *bak
 		reqs    = make(chan *bakeDispatch)
 		results = make([]bakeWorkerResult, workers)
 	)
-	for w := range workers {
+	for i := range workers {
 		wg.Go(func() {
-			results[w] = g.work(texels, size, &next, &failed, reqs, bakeTexel, nMats, wantMats)
+			results[i] = g.work(n, chunk, &next, &failed, reqs, w, nMats)
 		})
 	}
 	go func() {
@@ -384,46 +428,88 @@ func (g *bakeGPU) bake(size int, owner []int32, bakeTexel func(x, y int, tr *bak
 	return misses, hits, mats, nil
 }
 
-// work is one GPU worker: it resumes every lane whose rays are answered, packs the batches the lanes then wait on into one dispatch, sends it to the GPU and answers the rays from the triangles the GPU picked.
-func (g *bakeGPU) work(texels []int32, size int, next *atomic.Int64, failed *atomic.Bool, reqs chan<- *bakeDispatch, bakeTexel func(x, y int, tr *bakeTracer, mats []bool) bool, nMats int, wantMats bool) (r bakeWorkerResult) {
-	if wantMats {
+// work is one GPU worker. Each turn it resumes the lanes whose rays are answered and hands out the items of its chunk, then packs the rays the lanes wait for, the occlusion no lane waits for and the first rays of the next chunk into one dispatch, sends that to the GPU and answers them from the triangles it picked. A lane keeps its stack while it waits, which is out of the cache when it goes on, so what most texels need is not left to lanes: a texel that only projects and gathers occlusion never waits.
+func (g *bakeGPU) work(n, chunk int, next *atomic.Int64, failed *atomic.Bool, reqs chan<- *bakeDispatch, w bakeWork, nMats int) (r bakeWorkerResult) {
+	if nMats > 0 {
 		r.mats = make([]bool, nMats)
 	}
-	lanes := make([]bakeLane, bakeGPULanes)
-	for i := range lanes {
-		l := &lanes[i]
+	late := make([]bakeLate, 0, chunk)
+	var (
+		ready *bakeChunk // whose items the lanes take
+		free  []*bakeChunk
+	)
+	lanes := make([]bakeLane, g.lanes)
+	start := func(l *bakeLane) {
+		l.g, l.late = g, &late
 		l.next, l.stop = iter.Pull(func(yield func(struct{}) bool) {
 			l.yield = yield
 			tr := &bakeTracer{lane: l}
 			for !l.stopped {
-				k := next.Add(1) - 1
-				if k >= int64(len(texels)) {
-					return
+				c := ready
+				if c == nil {
+					l.busy = false
+					l.stopped = !yield(struct{}{})
+					continue
 				}
-				o := int(texels[k])
-				if bakeTexel(o%size, o/size, tr, r.mats) {
+				l.busy = true
+				i := c.next
+				if c.next++; c.next == c.end {
+					ready = nil
+				}
+				if w.item(i, c.of(i), tr, r.mats) {
 					r.misses++
 				} else {
 					r.hits++
+				}
+				if c.left--; c.left == 0 {
+					free = append(free, c)
 				}
 			}
 		})
 	}
 	defer func() {
 		for i := range lanes {
-			lanes[i].stop()
+			if lanes[i].stop != nil {
+				lanes[i].stop()
+			}
 		}
 	}()
+	// take returns the next chunk, its rays prepared, or nil when none is left.
+	take := func() *bakeChunk {
+		from := int(next.Add(int64(chunk))) - chunk
+		if from >= n {
+			return nil
+		}
+		c := &bakeChunk{}
+		if k := len(free); k > 0 {
+			c, free = free[k-1], free[:k-1]
+		} else if w.aim != nil {
+			c.samples = make([]bakeSample, chunk*w.rays)
+		}
+		c.from, c.next, c.end, c.rays = from, from, min(from+chunk, n), w.rays
+		c.left = c.end - from
+		if w.aim == nil {
+			c.rays = 0
+			return c
+		}
+		for i := from; i < c.end; i++ {
+			w.aim(i, c.of(i))
+		}
+		return c
+	}
 	d := &bakeDispatch{done: make(chan struct{}, 1)}
 	for {
 		for i := range lanes {
 			l := &lanes[i]
-			for l.next != nil && !l.waiting {
-				if _, ok := l.next(); !ok {
-					l.next = nil
+			for !l.waiting && (l.busy || ready != nil) {
+				if l.next == nil {
+					start(l)
+				}
+				l.next()
+				if !l.busy {
 					break
 				}
-				if _, ok := g.roots[l.b]; ok && len(l.rays) <= bakeGPUCap {
+				if _, ok := g.roots[l.b]; l.hemi != nil || ok && len(l.rays) <= bakeGPUCap {
 					l.waiting = true
 					break
 				}
@@ -433,24 +519,75 @@ func (g *bakeGPU) work(texels []int32, size int, next *atomic.Int64, failed *ato
 				}
 			}
 		}
-		d.input, d.lanes, d.n = d.input[:0], d.lanes[:0], 0
+		d.input, d.records, d.lanes, d.n = d.input[:0], d.records[:0], d.lanes[:0], 0
+		for i := range late {
+			d.samples = len(late[i].table)
+			d.records = late[i].pack(d.records, g.roots[late[i].b])
+		}
+		var aimed *bakeChunk
+		if ready == nil {
+			aimed = take()
+		}
+		if aimed != nil {
+			var b *BakeBVH
+			var root bakeGPURoot
+			var ok bool
+			for i := range aimed.samples[:(aimed.end-aimed.from)*aimed.rays] {
+				s := &aimed.samples[i]
+				if s.b == nil {
+					continue
+				}
+				if s.b != b {
+					b = s.b
+					root, ok = g.roots[b]
+				}
+				if s.queued = ok; !ok {
+					traceBakeRayCPU(b, &s.bakeRay)
+					continue
+				}
+				d.input = root.pack(d.input, &s.bakeRay)
+				d.n++
+			}
+		}
 		for i := range lanes {
 			l := &lanes[i]
-			if !l.waiting || d.n+len(l.rays) > bakeGPUCap {
+			if !l.waiting {
 				continue
 			}
-			d.input = g.pack(d.input, l.b, l.rays)
+			if l.hemi != nil {
+				if len(d.records) == 0 {
+					d.samples = len(l.hemi.table)
+				}
+				if d.samples == len(l.hemi.table) && len(d.records) < bakeGatherCap*bakeGatherBytes {
+					d.records = l.hemi.pack(d.records, g.roots[l.b])
+					d.lanes = append(d.lanes, i)
+				}
+				continue
+			}
+			if d.n+len(l.rays) > bakeGPUCap {
+				continue
+			}
+			root := g.roots[l.b]
+			for j := range l.rays {
+				d.input = root.pack(d.input, &l.rays[j])
+			}
 			d.lanes = append(d.lanes, i)
 			d.n += len(l.rays)
 		}
-		if len(d.lanes) == 0 {
-			return r
+		if d.n == 0 && len(d.records) == 0 {
+			if aimed == nil {
+				return r
+			}
+			ready = aimed
+			continue
 		}
 		if failed.Load() {
 			r.err = errBakeGPUStopped
 			return r
 		}
-		d.input = padBakeDispatch(d.input)
+		if d.n > 0 {
+			d.input = padBakeDispatch(d.input)
+		}
 		reqs <- d
 		<-d.done
 		if d.err != nil {
@@ -458,9 +595,32 @@ func (g *bakeGPU) work(texels []int32, size int, next *atomic.Int64, failed *ato
 			r.err = d.err
 			return r
 		}
-		k := 0
+		k, rec := 0, 0
+		for i := range late {
+			q := &late[i]
+			q.resolve(q.b, d.found, rec)
+			rec++
+			q.out.putAO(q.at, q.openness()*q.occl)
+		}
+		late = late[:0]
+		if aimed != nil {
+			for i := range aimed.samples[:(aimed.end-aimed.from)*aimed.rays] {
+				if s := &aimed.samples[i]; s.b != nil && s.queued {
+					id, tied := bakeGPUPick(d.out, k)
+					resolveBakeRay(s.b, &s.bakeRay, id, tied)
+					k++
+				}
+			}
+			ready = aimed
+		}
 		for _, i := range d.lanes {
 			l := &lanes[i]
+			if l.hemi != nil {
+				l.hemi.resolve(l.b, d.found, rec)
+				rec++
+				l.waiting = false
+				continue
+			}
 			for j := range l.rays {
 				id, tied := bakeGPUPick(d.out, k)
 				resolveBakeRay(l.b, &l.rays[j], id, tied)
@@ -471,27 +631,23 @@ func (g *bakeGPU) work(texels []int32, size int, next *atomic.Int64, failed *ato
 	}
 }
 
-// pack appends the records of rays against b to dst.
-func (g *bakeGPU) pack(dst []byte, b *BakeBVH, rays []bakeRay) []byte {
-	root := g.roots[b]
+// pack appends the record of r against the BVH at root to dst.
+func (root bakeGPURoot) pack(dst []byte, r *bakeRay) []byte {
 	c := root.center
-	for i := range rays {
-		r := &rays[i]
-		var ref [3]float64
-		if r.front && !r.any {
-			ref = r.ref
-		}
-		tag := root.index
-		if r.any {
-			tag = -root.index - 1
-		}
-		for _, f := range [12]float32{
-			float32(r.orig[0] - c[0]), float32(r.orig[1] - c[1]), float32(r.orig[2] - c[2]), float32(r.tMin),
-			float32(r.dir[0]), float32(r.dir[1]), float32(r.dir[2]), float32(r.tMax),
-			float32(ref[0]), float32(ref[1]), float32(ref[2]), tag,
-		} {
-			dst = binary.LittleEndian.AppendUint32(dst, math.Float32bits(f))
-		}
+	var ref [3]float64
+	if r.front && !r.any {
+		ref = r.ref
+	}
+	tag := root.index
+	if r.any {
+		tag = -root.index - 1
+	}
+	for _, f := range [12]float32{
+		float32(r.orig[0] - c[0]), float32(r.orig[1] - c[1]), float32(r.orig[2] - c[2]), float32(r.tMin),
+		float32(r.dir[0]), float32(r.dir[1]), float32(r.dir[2]), float32(r.tMax),
+		float32(ref[0]), float32(ref[1]), float32(ref[2]), tag,
+	} {
+		dst = binary.LittleEndian.AppendUint32(dst, math.Float32bits(f))
 	}
 	return dst
 }
@@ -516,14 +672,14 @@ func bakeGPUPick(out []byte, k int) (id int, tied bool) {
 	return int(px[0]) | int(px[1])<<8 | int(px[2])<<16 - 1, px[3] == 0
 }
 
-// dispatch traces d's rays on the GPU into d.out, four bytes per slot: an RGBA8 texel of the fragment shader's hit texture, or a word of the ray queries' hit buffer in the same layout.
+// dispatch traces d's rays on the GPU into d.out, four bytes per slot: an RGBA8 texel of the fragment shader's hit texture, or a word of the ray queries' hit buffer in the same layout. Ray queries also answer d's gather records.
 func (g *bakeGPU) dispatch(d *bakeDispatch) error {
 	slots := len(d.input) / bakeGPURayBytes
-	g.dev.WriteBuffer(g.rays, 0, d.input)
+	if slots > 0 {
+		g.dev.WriteBuffer(g.rays, 0, d.input)
+	}
 	if g.rq != nil {
-		var err error
-		d.out, err = g.rq.dispatch(g, slots, d.out)
-		return err
+		return g.rq.dispatch(g, d)
 	}
 	ti := 0
 	for bakeGPUWidth<<ti < slots {
@@ -566,7 +722,7 @@ func resolveBakeRay(b *BakeBVH, r *bakeRay, id int, tied bool) {
 		tri := &b.Tris[id]
 		if !r.front || r.any || scenecore3.Dot3(tri.Fn, r.ref) >= -0.05 {
 			// A closest hit on an edge may belong as well to the triangle across it, which the CPU picks by its order, so it traverses again.
-			if t, u, v, ok := rayTriIntersect(r.orig, r.dir, tri, r.tMin, r.tMax); ok && (r.any || min(u, v, 1-u-v) > bakeGPUEdge) {
+			if t, u, v, ok := raytree.Intersect(&r.orig, &r.dir, &raytree.Tri{V0: tri.V0, E1: scenecore3.Sub3(tri.V1, tri.V0), E2: scenecore3.Sub3(tri.V2, tri.V0)}, r.tMin, r.tMax); ok && (r.any || min(u, v, 1-u-v) > bakeGPUEdge) {
 				r.ok = true
 				if !r.any {
 					r.hit = scenecore1.BakeHit{TriIdx: id, T: t, U: u, V: v, Pos: [3]float64{r.orig[0] + t*r.dir[0], r.orig[1] + t*r.dir[1], r.orig[2] + t*r.dir[2]}}

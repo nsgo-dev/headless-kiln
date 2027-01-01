@@ -177,9 +177,14 @@ func DilateAtlas(size int, lin []float32, owner []int32) []bool {
 	return DilateAtlasN(size, lin, owner, ColorTextureDilation)
 }
 
-// dilateAtlasN is dilateAtlas with passes passes.
+// DilateAtlasN is DilateAtlas with passes passes.
 func DilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
-	cov := make([]bool, size*size)
+	return DilateRows(size, size, lin, owner, passes)
+}
+
+// DilateRows is DilateAtlasN over height consecutive rows of an atlas width texels wide. A row at least passes rows from an edge of the strip that is not an edge of the atlas gets the values dilating the whole atlas gives it.
+func DilateRows(width, height int, lin []float32, owner []int32, passes int) []bool {
+	cov := make([]bool, width*height)
 	for o, own := range owner {
 		cov[o] = own != AtlasUncovered
 	}
@@ -187,12 +192,12 @@ func DilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
 		o       int
 		r, g, b float32
 	}
-	rows := make([][]fill, size)
+	rows := make([][]fill, height)
 	for range passes {
-		Parallel(size, func(y int) {
+		Parallel(height, func(y int) {
 			fills := rows[y][:0]
-			for x := range size {
-				o := y*size + x
+			for x := range width {
+				o := y*width + x
 				if cov[o] {
 					continue
 				}
@@ -200,15 +205,15 @@ func DilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
 				n := 0
 				for dy := -1; dy <= 1; dy++ {
 					ny := y + dy
-					if ny < 0 || ny >= size {
+					if ny < 0 || ny >= height {
 						continue
 					}
 					for dx := -1; dx <= 1; dx++ {
 						nx := x + dx
-						if (dx == 0 && dy == 0) || nx < 0 || nx >= size || !cov[ny*size+nx] {
+						if (dx == 0 && dy == 0) || nx < 0 || nx >= width || !cov[ny*width+nx] {
 							continue
 						}
-						no := ny*size + nx
+						no := ny*width + nx
 						r += float64(lin[3*no])
 						g += float64(lin[3*no+1])
 						b += float64(lin[3*no+2])

@@ -142,6 +142,9 @@ func tileBakeBVH(b *BakeBVH, tl *BakeTiling, ringsU, ringsV int) *BakeBVH {
 	out := &BakeBVH{
 		mats:   b.mats,
 		extras: b.extras,
+		colors: b.colors,
+		second: b.second,
+		curv:   b.curv,
 		MinB:   b.MinB,
 		MaxB:   b.MaxB,
 		Diag:   b.Diag,
@@ -149,7 +152,6 @@ func tileBakeBVH(b *BakeBVH, tl *BakeTiling, ringsU, ringsV int) *BakeBVH {
 	}
 	copies := (2*ringsU + 1) * (2*ringsV + 1)
 	out.Tris = make([]BakeTri, 0, n*copies)
-	out.triGroups = make([]string, 0, len(b.triGroups)*copies)
 	// The original tile comes first, so a triangle index below n still names the source triangle.
 	offsets := [][3]float64{{}}
 	for i := -ringsU; i <= ringsU; i++ {
@@ -160,20 +162,16 @@ func tileBakeBVH(b *BakeBVH, tl *BakeTiling, ringsU, ringsV int) *BakeBVH {
 			offsets = append(offsets, scenecore1.Add3(scenesculpt.Scale3(tl.PeriodU, float64(i)), scenesculpt.Scale3(tl.PeriodV, float64(j))))
 		}
 	}
-	for _, off := range offsets {
+	for k, off := range offsets {
 		for _, tri := range b.Tris {
 			tri.V0, tri.V1, tri.V2 = scenecore1.Add3(tri.V0, off), scenecore1.Add3(tri.V1, off), scenecore1.Add3(tri.V2, off)
-			tri.MinB, tri.MaxB, tri.Centroid = scenecore1.Add3(tri.MinB, off), scenecore1.Add3(tri.MaxB, off), scenecore1.Add3(tri.Centroid, off)
 			out.Tris = append(out.Tris, tri)
 		}
-		out.triGroups = append(out.triGroups, b.triGroups...)
+		for _, r := range b.runs {
+			out.runs = append(out.runs, bakeTriRun{name: r.name, from: k*n + r.from, to: k*n + r.to})
+		}
 	}
-	out.TriIndices = make([]int, len(out.Tris))
-	for i := range out.TriIndices {
-		out.TriIndices[i] = i
-	}
-	out.Nodes = make([]scenecore1.BakeBVHNode, 0, len(out.Tris)*2)
-	out.BuildNode(0, len(out.TriIndices))
+	out.TriIndices = upTo(len(out.Tris))
 	return out
 }
 
