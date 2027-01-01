@@ -178,7 +178,8 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 func (o *SculptOwnership) PartNames(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField) *autorig.PartNames {
 	var m autorig.Mesh
 	var owner []int32
-	for pi, p := range sc.Built.Drawables[0].Parts {
+	// A coat of fur grown since is the last part, and none of the solids.
+	for pi, p := range sc.Built.Drawables[0].Parts[:len(o.owner)] {
 		at := int32(len(m.Positions))
 		for _, q := range p.Mesh.Positions {
 			m.Positions = append(m.Positions, [3]float64{float64(q.X), float64(q.Y), float64(q.Z)})

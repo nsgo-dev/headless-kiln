@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -42,7 +43,10 @@ func splitGLBParts(b *scenemodel.Built, maxVerts int) (int, error) {
 				parts = append(parts, p)
 				continue
 			}
-			pieces := splitGLBTriangles(p.Mesh, maxVerts)
+			pieces := splitCoat(&p, maxVerts)
+			if pieces == nil {
+				pieces = splitGLBTriangles(p.Mesh, maxVerts)
+			}
 			if len(pieces) > 1 {
 				split++
 			}
@@ -80,6 +84,23 @@ func splitGLBParts(b *scenemodel.Built, maxVerts int) (int, error) {
 		}
 	}
 	return split, nil
+}
+
+// splitCoat divides a coat of fur into coats of as many whole shells as maxVerts holds, or returns nil for any other part and for a coat whose single shell is over it.
+func splitCoat(p *scenemodel.Part, maxVerts int) (pieces [][]uint32) {
+	shells := furcoat.Shells(p)
+	if shells == 0 {
+		return nil
+	}
+	per := maxVerts / (len(p.Mesh.Positions) / shells)
+	if per == 0 {
+		return nil
+	}
+	tris := len(p.Mesh.Indices) / shells
+	for k := 0; k < shells; k += per {
+		pieces = append(pieces, slices.Clone(p.Mesh.Indices[k*tris:min(k+per, shells)*tris]))
+	}
+	return pieces
 }
 
 // splitGLBTriangles divides m's triangles into spatially coherent groups that each reference at most maxVerts distinct vertices, and returns each group's indices into m. It halves a group that is over the limit at the median of its triangle centroids along their widest axis, so the pieces are balanced patches whose bounds barely overlap, and keeps each group's triangles in their order in m, which after the cache pass is Forsyth order.

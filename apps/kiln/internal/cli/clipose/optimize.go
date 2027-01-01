@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -111,6 +112,7 @@ func defineOptimize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			SkipCacheOrder:    !cache,
 			SkipFetchOrder:    !fetch,
 			TuneCache:         tune,
+			Keep:              func(p *scenemodel.Part) bool { return furcoat.Shells(p) > 0 },
 		})
 		doc.OptimizeReport = rep
 

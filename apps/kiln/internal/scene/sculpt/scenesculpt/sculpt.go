@@ -55,6 +55,7 @@ type SculptDoc struct {
 	SurfaceRelief      *float64         `yaml:"surfaceRelief"`
 	Variation          *float64         `yaml:"variation"`
 	Coats              []SculptCoat     `yaml:"coats"`
+	Fur                *SculptFur       `yaml:"fur"`                // optional fur over the fused solid, except where it wears a material that looks bare, such as an eye's (sculpt_surface.go)
 	AORadius           *float64         `yaml:"aoRadius"`           // optional > 0 (metres); nil uses auto radius from sculpt span and voxel
 	AOStrength         *float64         `yaml:"aoStrength"`         // optional 0..1 (glTF occlusionTexture strength); nil uses 1
 	AODarken           *float64         `yaml:"aoDarken"`           // optional 0..1; darkens BaseColor in occluded crevices when baking AO
@@ -136,6 +137,8 @@ type SculptMaterial struct {
 	SurfaceRelief *float64     `yaml:"surfaceRelief"`
 	Variation     *float64     `yaml:"variation"`
 	Coats         []SculptCoat `yaml:"coats"`
+	// Fur is the fur that grows where the material is worn, or false for none; without it the document's fur does, unless the material looks bare.
+	Fur *SculptFur `yaml:"fur"`
 	// Alpha is the material's opacity from 0 to 1; below 1 the material blends over what is behind it. DoubleSided draws back faces too, for open-looking thin parts seen from inside such as a skirt's lining. Unlit draws the base colour plus emissive without lighting, for eye highlights and flat anime fills. Emissive is the sRGB colour the surface gives off, times EmissiveStrength (1 when nil). Clearcoat, Sheen and Subsurface are a material file's keys of the same names. The pinned NSGo Game writes each of these to the .glb. Toon, outline, rim and anisotropy settings remain on the scene.
 	Alpha              *float64          `yaml:"alpha"`
 	DoubleSided        bool              `yaml:"doubleSided"`
@@ -495,6 +498,8 @@ type SculptSurface struct {
 	Tint, Light *SculptRamp   `json:"-" yaml:"-" xml:"-"`
 	Glow        *CompiledGlow `json:"-" yaml:"-" xml:"-"`
 	Lit         bool          `json:"-" yaml:"-" xml:"-"`
+	// Fur is the fur the material's key asks for, nil without one.
+	Fur *FurCoat `json:"-" yaml:"-" xml:"-"`
 }
 
 // sculptDefaultColor is the linear base colour of a sculpt that sets no colour anywhere.
@@ -567,6 +572,9 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 	if err := surfaces[0].wear(func(key string) string { return key }, own, doc.Seed, strings.TrimSpace(doc.Color) != "", doc.Roughness != nil, doc.Metallic != nil, doc.AODarken != nil); err != nil {
 		return nil, nil, err
 	}
+	if surfaces[0].Fur, err = compileFur(func(key string) string { return key }, doc.Fur, nil); err != nil {
+		return nil, nil, err
+	}
 	// The document's material is reachable by its reported name too, so `material: default` on a primitive means the same as leaving the key out, and no declared material can share that name in -json or the .glb.
 	byName := map[string]int{SculptDefaultMaterialName: 0}
 	for i, m := range doc.Materials {
@@ -624,6 +632,9 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 		surface.Lit = surface.Light != nil || surface.Glow != nil || strings.TrimSpace(m.Emissive) != ""
 		keys := surfaceKeys{m.Surface, m.SurfaceScale, m.SurfaceRelief, m.Variation, m.Coats}
 		if err := surface.wear(field, keys, doc.Seed, strings.TrimSpace(m.Color) != "", m.Roughness != nil, m.Metallic != nil, m.AODarken != nil); err != nil {
+			return nil, nil, err
+		}
+		if surface.Fur, err = compileFur(field, m.Fur, surfaces[0].Fur); err != nil {
 			return nil, nil, err
 		}
 		surfaces = append(surfaces, surface)

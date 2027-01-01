@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -49,8 +50,14 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		refHeight = scenelod.DefaultLODReferenceHeight
 	}
 
+	// Fur comes off for the levels and is put back on each with fewer shells.
+	fur := furcoat.LevelsOf(b)
+	fur.Off()
 	restore := scenemesh.SnapshotDrawableMeshes(b)
-	defer restore()
+	defer func() {
+		restore()
+		fur.Reset()
+	}()
 
 	baseSurface := scenemesh.CaptureSurface(b)
 	if baseSurface.Triangles() == 0 {
@@ -58,7 +65,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 	}
 
 	// A level counts the parts of every drawable, and the hidden ones among them keep all their triangles.
-	baseTriangles := 0
+	baseTriangles := fur.Triangles
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -72,7 +79,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		}
 	}
 
-	hiddenTriangles := baseTriangles - baseSurface.Triangles()
+	hiddenTriangles := baseTriangles - fur.Triangles - baseSurface.Triangles()
 
 	levels := make([]scenelod.LODGenLevel, len(ratios))
 	reports := make([]scenelod.LODGenLevelReport, len(ratios))
@@ -129,7 +136,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			}
 		}
 
-		optRep := scenemesh.OptimizeBuilt(b, scenemesh.OptimizeOptions{CacheSize: cacheSize})
+		optRep := scenemesh.OptimizeBuilt(b, scenemesh.OptimizeOptions{CacheSize: cacheSize, Keep: func(p *scenemodel.Part) bool { return furcoat.Shells(p) > 0 }})
 
 		var maxErr, meanErr float64
 		if i == 0 {
@@ -150,10 +157,15 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			maxErr, meanErr = dev.Max, dev.Mean
 		}
 
+		furTris, furVerts, err := fur.On(min(keep, 1))
+		if err != nil {
+			return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+		}
+		optRep.After.Triangles, optRep.After.Vertices = optRep.After.Triangles+furTris, optRep.After.Vertices+furVerts
 		rep := scenelod.LODGenLevelReport{
 			Level:           i,
 			Ratio:           ratio,
-			TargetTriangles: hiddenTriangles + int(math.Round(min(keep, 1)*float64(baseSurface.Triangles()))),
+			TargetTriangles: hiddenTriangles + int(math.Round(min(keep, 1)*float64(baseSurface.Triangles()+fur.Triangles))),
 			RatioReached:    scenelod.RoundTo(float64(optRep.After.Triangles)/float64(baseTriangles), 4),
 			Triangles:       optRep.After.Triangles,
 			Vertices:        optRep.After.Vertices,
@@ -168,6 +180,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 			Report: rep,
 			Parts:  scenelod.CaptureLODParts(b),
 		}
+		fur.Off()
 	}
 
 	scenelod.AssignLODScreenSizes(reports, sphereRadius, pixelTol, refHeight)

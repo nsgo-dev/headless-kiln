@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -24,6 +25,7 @@ func ExportLODLevelGLB(b *scenemodel.Built, level scenelod.LODGenLevel, anims []
 	defer restore()
 
 	scenelod.RestoreLODParts(level.Parts)
+	defer furcoat.Shed(b)()
 	defer scenelod.SwapLODSkins(level.Skins)()
 	// KeepSkeleton writes the joints a reduced skin drops as nodes of the skeleton, which the clips still key.
 	data, _, err := sceneexportglb.ExportGLBWith(b, scenemodel.ExportOptions{Animations: anims, Cameras: true, KeepSkeleton: true})

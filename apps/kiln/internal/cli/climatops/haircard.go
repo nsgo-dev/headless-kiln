@@ -71,7 +71,7 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		kinkFreq     float64
 		lengthRandom float64
 	)
-	fs.StringVar(&mode, "mode", scenescatter.HairCardModeCards, "generation `mode`: cards (the fur shells -mode fur-shells made are kiln fur -hair-mask)")
+	fs.StringVar(&mode, "mode", scenescatter.HairCardModeCards, "generation `mode`: cards (the fur shells -mode fur-shells made are kiln fur -format layers -hair-mask)")
 	fs.StringVar(&style, "style", scenescatter.HairStyleBob, "hairstyle `preset` for -mode cards: bob, long, spiky, ponytail or mohawk")
 	fs.StringVar(&headPath, "head", "", "custom head mesh `file` (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards)")
 	fs.IntVar(&strands, "strands", scenescatter.DefaultHairCardStrands, fmt.Sprintf("number of hair-card strands `N` (1-%d, -mode cards)", scenescatter.MaxHairCardStrands))
@@ -99,7 +99,7 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 
 	return func(args []string) error {
 		if strings.EqualFold(strings.TrimSpace(mode), furShellsMode) {
-			return clicore.Usagef("haircard -mode fur-shells was merged into kiln fur: run kiln fur <model> -o <out.glb> -hair-mask -length 0.04, its default length, with -shells N-1 for -layers N (8 by default, so -shells 7), -gravity D/L for -gravity-droop D at -length L, and -root-color and -tip-color for -color; fur draws alpha-tested strand masks coloured root to tip instead of keeping the model's material")
+			return clicore.Usagef("haircard -mode fur-shells was merged into kiln fur: run kiln fur <model> -o <out.glb> -format layers -hair-mask -length 0.04, its default length, with -shells N-1 for -layers N (8 by default, so -shells 7), -gravity D/L for -gravity-droop D at -length L, and -root-color and -tip-color for -color; fur draws alpha-tested strand masks coloured root to tip instead of keeping the model's material")
 		}
 		if out == "" {
 			return clicore.Usagef("haircard needs -o <out.glb>")

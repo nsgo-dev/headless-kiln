@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
@@ -182,7 +183,8 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 		space.Edges = edges
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			if len(p.Mesh.Positions) == 0 {
+			if len(p.Mesh.Positions) == 0 || furcoat.Shells(p) > 0 {
+				// A coat of fur is known by its shells, which lie in it one after another with their vertices in one order.
 				continue
 			}
 			morphs := d.MorphTargets(pi)
@@ -323,7 +325,8 @@ func stripGLBAttributes(b *scenemodel.Built, stripUV2, stripColors, stripTangent
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			stripMeshAttributes(&p.Mesh, &p.VertexColors, stripUV2, stripColors, stripTangents)
+			// The alpha of its colours is what shapes the strands of a coat.
+			stripMeshAttributes(&p.Mesh, &p.VertexColors, stripUV2, stripColors && furcoat.Shells(p) == 0, stripTangents)
 			for li := range p.LODs {
 				lod := &p.LODs[li]
 				stripMeshAttributes(&lod.Mesh, &lod.VertexColors, stripUV2, stripColors, stripTangents)

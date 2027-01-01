@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/importsidecar"
@@ -47,7 +48,12 @@ func ParseLODRatios(s string) ([]float64, error) {
 
 // decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. The parts of a level share its triangles by the error each suffers. Face decals keep their parts at every level (scene.CaptureFaceDecalParts), and the seams check below measures the rest. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts; each part takes the seamless result only when it missed its own share, so a part that reached it keeps its texture coordinates. keepHidden keeps the shells nothing outside the model sees. joinParts decimates the parts a drawable splits as one surface, which does not reach -free-seams, so it turns autoFreeSeams off.
 func DecimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, maxError float64, freeSeams, autoFreeSeams bool, protect []scenemesh.ProtectRegion, joinParts, keepHidden bool, baseTris, baseVerts int, measure *LodMeasure) ([]scenelod.LODParts, []clicore.LodLevelResult, func(), error) {
-	restore := scenemesh.SnapshotDrawableMeshes(b)
+	fur := furcoat.LevelsOf(b)
+	restoreMeshes := scenemesh.SnapshotDrawableMeshes(b)
+	restore := func() {
+		fur.Reset()
+		restoreMeshes()
+	}
 	coarse := make([]scenelod.LODParts, len(ratios)-1)
 	stats := make([]clicore.LodLevelResult, len(ratios))
 	autoFreeSeams = autoFreeSeams && !freeSeams && !joinParts
@@ -65,6 +71,7 @@ func DecimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 		if ratios[i] >= 1 {
 			return baseTris, baseVerts, nil
 		}
+		fur.Off()
 		rep, err := scenemeshops.ApplyMeshModifiersProtected(context.Background(), b, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: free, JoinParts: joinParts, KeepHidden: keepHidden, Share: shares[free]}, protect)
 		if err != nil {
 			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
@@ -73,7 +80,11 @@ func DecimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 			shells[i] = rep.Decimation.Shells
 		}
 		dt, dv := RestoreFaceDecals(b, decals)
-		return rep.AfterTriangles + dt, rep.AfterVertices + dv, nil
+		ft, fv, err := fur.On(ratios[i])
+		if err != nil {
+			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
+		}
+		return rep.AfterTriangles + dt + ft, rep.AfterVertices + dv + fv, nil
 	}
 	// level decimates level i, counting it without the drawables that draw nothing there.
 	level := func(i int, free bool) (int, int, error) {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -202,6 +203,8 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		// The counts, bounds and preview are of the surface itself, which its fur would hide.
+		furcoat.Undress(sc.Built)
 		doc.File = out
 		doc.Format = format
 		doc.Bytes = len(outBytes)
@@ -271,6 +274,9 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d triangles, %d bytes)\n", out, doc.Triangles, doc.Bytes)
+			for _, f := range doc.Fur {
+				fmt.Fprintf(a.Stdout, "  fur on %s: %d shells, %d triangles in one primitive\n", strings.Join(f.Materials, ", "), f.Shells, f.Triangles)
+			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.Stdout, doc.Preview)
 			}

@@ -3,6 +3,7 @@ package clicore
 import (
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -70,6 +71,8 @@ type SculptResult struct {
 	// Shapes lists the file's shapes, in file order, each written as the morph target of its name: the vertices it moves and how far, and what kiln found wrong with it. PreviewShape is the shape the -preview shows at full weight.
 	Shapes       []scenesculpt.SculptShapeInfo `json:"shapes,omitempty"`
 	PreviewShape string                        `json:"previewShape,omitempty"`
+	// Fur lists the coats of fur the file's fur keys grew, each one primitive of a .glb over the triangles above, which do not count it.
+	Fur []authorbuild.SculptFurInfo `json:"fur,omitempty"`
 }
 
 func IsSculptPath(p string) bool {

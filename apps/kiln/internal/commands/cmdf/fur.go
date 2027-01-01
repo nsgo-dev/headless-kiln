@@ -11,9 +11,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furshell"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -37,7 +39,7 @@ var FurCommand = &clikit.Command{
 	Name:    "fur",
 	OutExts: []string{".glb", ".scene.yaml"},
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Groom game fur over a model or scene object: shell layers with alpha-tested strand masks as a .glb, or an NSGo Game strand fur object with the shells as its distant LOD",
+	Summary: "Grow game fur on a model: soft tufted shells in one more primitive of it, coloured by its surface and moving with its rig, shapes and clips; or separate shell layers, or an NSGo Game strand fur object",
 	Define:  furDefine,
 }
 
@@ -47,7 +49,7 @@ type FurResult struct {
 	Input  string `json:"input"`
 	Object string `json:"object,omitempty"`
 	Format string `json:"format"`
-	// Output is the shell .glb, or the written scene for -format nsgo.
+	// Output is the .glb, or the written scene for -format nsgo.
 	Output string `json:"output"`
 	// ShellModel is the shell .glb the scene's distant LOD draws, and BaseModel the copy of a model input its near object draws, for -format nsgo.
 	ShellModel string `json:"shellModel,omitempty"`
@@ -55,6 +57,10 @@ type FurResult struct {
 	Bytes      int    `json:"bytes"`
 	Budget     int    `json:"budget"`
 	furshell.Stats
+	// Coats are the coats of -format glb, one per mesh that has fur, and Furry and Bare the materials that grew it and those left without.
+	Coats []FurCoat `json:"coats,omitempty"`
+	Furry []string  `json:"furry,omitempty"`
+	Bare  []string  `json:"bare,omitempty"`
 	// FurCount is the scene's strand count, and FurWanted the count -density asks for before NSGo Game's limit.
 	FurCount    int     `json:"furCount,omitempty"`
 	FurWanted   int     `json:"furWanted,omitempty"`
@@ -62,38 +68,51 @@ type FurResult struct {
 }
 
 const (
-	furFormatGLB  = "glb"
-	furFormatNSGo = "nsgo"
+	furFormatGLB    = "glb"
+	furFormatLayers = "layers"
+	furFormatNSGo   = "nsgo"
 )
+
+// furLayerFlags are the flags only the separate layers of -format layers and nsgo take.
+var furLayerFlags = []string{"width", "tip-width", "density-map", "tex-size", "hair-mask", "lod-distance"}
+
+// furCoatFlags are the flags only -format glb takes.
+var furCoatFlags = []string{"clump", "material", "bare", "bone"}
 
 func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	o := furshell.DefaultOptions()
 	var (
 		out, format, object, rootColor, tipColor, comb, densityMap, lengthMap string
-		budget                                                                int
+		materials, bones, bare                                                string
+		shells, budget                                                        int
+		length, density, clump                                                float64
 		lod                                                                   float64
 		asJSON, hairMask                                                      bool
 	)
-	fs.StringVar(&out, "o", "", "output `file`: the shell .glb (default out/<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/<name>-fur.scene.yaml for a model, <name>-fur.scene.yaml beside a scene)")
-	fs.StringVar(&format, "format", furFormatGLB, "`format`: glb for the shells alone, or nsgo for an NSGo Game scene whose object carries strand fur near the camera and the shells beyond -lod-distance")
+	fs.StringVar(&out, "o", "", "output `file`: a .glb (default out/<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/<name>-fur.scene.yaml for a model, <name>-fur.scene.yaml beside a scene)")
+	fs.StringVar(&format, "format", furFormatGLB, "`format`: glb for the model itself with the fur as one more primitive, which keeps its rig, shapes and clips; layers for the shells alone, unrigged, a material each; or nsgo for an NSGo Game scene whose object carries strand fur near the camera and such layers beyond -lod-distance")
 	fs.StringVar(&object, "object", "", "scene object `id` to groom, for a scene input")
-	fs.IntVar(&o.Shells, "shells", o.Shells, fmt.Sprintf("shell layer `count` over the base, %d-%d", furshell.MinShells, furshell.MaxShells))
-	fs.Float64Var(&o.Length, "length", o.Length, "fur length in `metres`")
-	fs.Float64Var(&o.Density, "density", o.Density, "`strands` per square centimetre")
-	fs.Float64Var(&o.Width, "width", 0, "strand root width in `metres` (default 0.8 of the distance between strands)")
-	fs.Float64Var(&o.TipWidth, "tip-width", 0, "strand tip width in `metres`, 0 for pointed tips")
-	fs.Float64Var(&o.LengthVariation, "length-variation", o.LengthVariation, "largest random `share` a strand is shortened by, 0-1")
-	fs.StringVar(&rootColor, "root-color", "#3b2a1a", "sRGB `#rrggbb` colour at the roots")
-	fs.StringVar(&tipColor, "tip-color", "#c8a070", "sRGB `#rrggbb` colour at the tips")
-	fs.StringVar(&comb, "comb", "0,0,0", fmt.Sprintf("the `x,y,z` direction the fur is combed in: the tips lean along the surface that way, by its length (up to %d) as a share of -length", furshell.MaxComb))
+	fs.Float64Var(&length, "length", 0, fmt.Sprintf("fur length in `metres` (default 3%% of the model's longest side; %v for layers and nsgo)", furshell.DefaultLength))
+	fs.StringVar(&materials, "material", "", "grow fur on the materials of these comma-separated `names` alone, with * for any letters (default every one but eyes, noses, claws, teeth, clothes and what else is named or looks bare, such as glass and metal)")
+	fs.StringVar(&bare, "bare", "", "leave the materials of these `names` bare too")
+	fs.StringVar(&bones, "bone", "", "grow fur only where the joints of these `names` move the model, such as tail*,head, fading out with their weights")
+	fs.Float64Var(&clump, "clump", furcoat.DefaultClump, "how far the strands gather into tufts, a `share` from 0 for an even plush to 1 for shaggy")
+	fs.Float64Var(&density, "density", 0, fmt.Sprintf("`strands` per square centimetre (default suits -length; %v for layers and nsgo)", furshell.DefaultDensity))
+	fs.StringVar(&rootColor, "root-color", "", "sRGB `#rrggbb` colour at the roots (default the model's own; #3b2a1a for layers and nsgo)")
+	fs.StringVar(&tipColor, "tip-color", "", "sRGB `#rrggbb` colour at the tips (default the model's own; #c8a070 for layers and nsgo)")
+	fs.StringVar(&comb, "comb", "", fmt.Sprintf("the `x,y,z` direction the fur is combed in: the tips lean along the surface that way, by its length (up to %d) as a share of -length (default 0,-0.4,-0.7, back and down a model that faces +Z; 0,0,0 for layers and nsgo)", furshell.MaxComb))
 	fs.Float64Var(&o.Gravity, "gravity", 0, "how far the tips bend down -Y, as a `share` of -length, 0-1")
-	fs.StringVar(&densityMap, "density-map", "", "density mask: a PNG or JPEG `file` sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark thins the strands out")
-	fs.StringVar(&lengthMap, "length-map", "", "length mask `file` or vertex channel, as -density-map: dark shortens the fur")
+	fs.Float64Var(&o.LengthVariation, "length-variation", o.LengthVariation, "largest random `share` a strand is shortened by, 0-1")
+	fs.StringVar(&lengthMap, "length-map", "", "length mask: a PNG or JPEG `file` sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark shortens the fur")
+	fs.IntVar(&budget, "budget", 0, fmt.Sprintf("`triangles` the fur may take, which picks its shells (default %d; for layers and nsgo 100000, past which they warn fur-over-budget)", furcoat.DefaultTriangles))
+	fs.IntVar(&shells, "shells", 0, fmt.Sprintf("shell `count`, %d-%d, whatever the budget (default fits it; %d for layers and nsgo, which take %d-%d)", furcoat.MinShells, furcoat.MaxShells, furshell.DefaultShells, furshell.MinShells, furshell.MaxShells))
 	fs.Int64Var(&o.Seed, "seed", o.Seed, "strand `seed`")
-	fs.IntVar(&o.TexSize, "tex-size", o.TexSize, fmt.Sprintf("strand mask `pixels` across, a power of two %d-%d, a strand every 8", furshell.MinTexSize, furshell.MaxTexSize))
-	fs.IntVar(&budget, "budget", 100000, "`triangles` the shells may take before warning fur-over-budget")
-	fs.BoolVar(&hairMask, "hair-mask", false, "also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the "+scenescatter.HairMaskAttribute+" VEC3 attribute, for a custom shell shader")
-	fs.Float64Var(&lod, "lod-distance", 10, "camera distance in `metres` where -format nsgo switches from strands to shells; 0 writes the strand object alone")
+	fs.Float64Var(&o.Width, "width", 0, "layers and nsgo: strand root width in `metres` (default 0.8 of the distance between strands)")
+	fs.Float64Var(&o.TipWidth, "tip-width", 0, "layers and nsgo: strand tip width in `metres`, 0 for pointed tips")
+	fs.StringVar(&densityMap, "density-map", "", "layers and nsgo: density mask `file` or vertex channel, as -length-map: dark thins the strands out")
+	fs.IntVar(&o.TexSize, "tex-size", o.TexSize, fmt.Sprintf("layers and nsgo: strand mask `pixels` across, a power of two %d-%d, a strand every 8", furshell.MinTexSize, furshell.MaxTexSize))
+	fs.BoolVar(&hairMask, "hair-mask", false, "layers: also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the "+scenescatter.HairMaskAttribute+" VEC3 attribute, for a custom shell shader")
+	fs.Float64Var(&lod, "lod-distance", 10, "nsgo: camera distance in `metres` where it switches from strands to shells; 0 writes the strand object alone")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -101,6 +120,51 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("fur takes one model or scene file, got %d arguments", len(args))
 		}
 		in := args[0]
+		coat := format == furFormatGLB
+		if !coat && format != furFormatLayers && format != furFormatNSGo {
+			return clikit.Usagef("-format must be glb, layers or nsgo, got %q", format)
+		}
+		var misplaced string
+		fs.Visit(func(f *flag.Flag) {
+			if coat && slices.Contains(furLayerFlags, f.Name) || !coat && slices.Contains(furCoatFlags, f.Name) {
+				misplaced = f.Name
+			}
+		})
+		if misplaced != "" {
+			if coat {
+				return clikit.Usagef("-%s is for -format layers and nsgo, whose shells are layers of their own", misplaced)
+			}
+			return clikit.Usagef("-%s is for -format glb, the coat on the model itself", misplaced)
+		}
+		if comb == "" {
+			comb = "0,0,0"
+			if coat {
+				comb = "0,-0.4,-0.7"
+			}
+		}
+		if !coat {
+			or := func(v *string, def string) {
+				if *v == "" {
+					*v = def
+				}
+			}
+			or(&rootColor, "#3b2a1a")
+			or(&tipColor, "#c8a070")
+			given := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+			if given["shells"] {
+				o.Shells = shells
+			}
+			if given["length"] {
+				o.Length = length
+			}
+			if given["density"] {
+				o.Density = density
+			}
+			if !given["budget"] {
+				budget = 100000
+			}
+		}
 		c, err := parseVec3(comb)
 		if err != nil {
 			return clikit.Usagef("-comb: %v", err)
@@ -109,16 +173,16 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := o.Validate(); err != nil {
 			return clikit.Usagef("%v", err)
 		}
-		root, err := furLinear(rootColor)
-		if err != nil {
-			return clikit.Usagef("-root-color: %v", err)
+		var root, tip [3]float64
+		if rootColor != "" {
+			if root, err = furLinear(rootColor); err != nil {
+				return clikit.Usagef("-root-color: %v", err)
+			}
 		}
-		tip, err := furLinear(tipColor)
-		if err != nil {
-			return clikit.Usagef("-tip-color: %v", err)
-		}
-		if format != furFormatGLB && format != furFormatNSGo {
-			return clikit.Usagef("-format must be glb or nsgo, got %q", format)
+		if tipColor != "" {
+			if tip, err = furLinear(tipColor); err != nil {
+				return clikit.Usagef("-tip-color: %v", err)
+			}
 		}
 		if math.IsNaN(lod) || math.IsInf(lod, 0) || lod < 0 {
 			return clikit.Usagef("-lod-distance must be 0 or more metres, got %v", lod)
@@ -131,7 +195,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(in), filepath.Ext(in)), ".scene")
 		if out == "" {
 			switch {
-			case format == furFormatGLB:
+			case format != furFormatNSGo:
 				out = filepath.Join("out", stem+"-fur.glb")
 			case isScene:
 				out = filepath.Join(filepath.Dir(in), stem+"-fur.scene.yaml")
@@ -139,7 +203,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				out = filepath.Join("out", stem+"-fur.scene.yaml")
 			}
 		}
-		if format == furFormatGLB && !strings.EqualFold(filepath.Ext(out), ".glb") {
+		if format != furFormatNSGo && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 		if format == furFormatNSGo && !strings.HasSuffix(out, ".scene.yaml") {
@@ -147,9 +211,42 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := FurResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "fur", Diagnostics: []diag.Diagnostic{}}, Input: in, Object: object, Format: format, Output: out, Budget: budget}
+		co := furCoatOptions{Options: furcoat.Options{Length: length, Density: density, Clump: clump, Variation: o.LengthVariation, Comb: o.Comb, Shells: shells, Triangles: budget, Seed: o.Seed}, materials: names(materials), bones: names(bones), bare: names(bare), lengthMap: lengthMap}
+		if coat {
+			co.Comb[1] -= o.Gravity
+			check := co.Options
+			if given := length != 0; !given {
+				check.Length = 1
+			}
+			if err := check.Validate(); err != nil {
+				return clikit.Usagef("%v", err)
+			}
+			if rootColor != "" {
+				co.root = &root
+			}
+			if tipColor != "" {
+				co.tip = &tip
+			}
+		}
 		src, err := furLoad(in, object, isScene, format == furFormatNSGo, &doc)
 		if err != nil {
 			return err
+		}
+		if coat {
+			glb, err := furCoats(src, co, &doc)
+			if err != nil {
+				return err
+			}
+			if err := furWrite(out, glb); err != nil {
+				return err
+			}
+			doc.Bytes = len(glb)
+			return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
+				fmt.Fprintf(w, "%s (fur %.3g m long on %s: %d shells, %d triangles)\n", out, doc.Coats[0].Length, strings.Join(doc.Furry, ", "), doc.Shells, doc.Triangles)
+				if len(doc.Bare) > 0 {
+					fmt.Fprintf(w, "  left bare: %s\n", strings.Join(doc.Bare, ", "))
+				}
+			})
 		}
 		surf, worldArea, err := furSurface(src, densityMap, lengthMap)
 		if err != nil {
@@ -171,7 +268,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if format == furFormatGLB {
+		if format == furFormatLayers {
 			if err := furWrite(out, glb); err != nil {
 				return err
 			}
@@ -461,7 +558,7 @@ func furScene(src *furSource, out string, glb []byte, lod float64, o furshell.Op
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 			Severity: diag.Warning, Code: diag.CodeFurUnmapped, Stage: diag.StageMesh, Object: src.object,
 			Message: "NSGo Game's strand fur reads its masks from an image's channel at a path from the project root or from a linear vertex channel, not as kiln's -density-map and -length-map do, so only the shells show them",
-			Fix:     "use -format glb for the shells alone, or leave the masks out for strands and shells that match",
+			Fix:     "use -format layers for the shells alone, or leave the masks out for strands and shells that match",
 		})
 	}
 	dir := filepath.Dir(out)

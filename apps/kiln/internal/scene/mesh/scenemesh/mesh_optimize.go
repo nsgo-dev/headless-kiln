@@ -83,6 +83,8 @@ type OptimizeOptions struct {
 	SkipFetchOrder bool
 	// TuneCache orders triangles for a cache of CacheSize entries (OptimizeVertexCacheTuned) rather than Forsyth's standard 32.
 	TuneCache bool
+	// Keep, when set, picks the parts OptimizeBuilt leaves as they are.
+	Keep func(p *scenemodel.Part) bool
 }
 
 // OptimizeMetrics holds post-transform vertex cache metrics for a mesh or scene.
@@ -798,6 +800,10 @@ func OptimizeBuilt(b *scenemodel.Built, opts OptimizeOptions) OptimizeReport {
 				MorphTargets: morphs,
 			}
 
+			if opts.Keep != nil && opts.Keep(p) {
+				afterMisses, afterTris, afterVerts, afterUnique = afterMisses+bm.Misses, afterTris+bm.Triangles, afterVerts+bm.Vertices, afterUnique+bUniq
+				continue
+			}
 			partRep := OptimizeMesh(&p.Mesh, att, opts)
 			p.VertexColors = att.VertexColors
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {

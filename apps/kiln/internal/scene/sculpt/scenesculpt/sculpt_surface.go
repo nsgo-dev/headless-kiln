@@ -321,3 +321,121 @@ func (c *CompiledDetail) Relief(x, y, z float64) float64 {
 	}
 	return ClampF64(0.5+0.5*c.Displace(0, x, y, z, true)/a, 0, 1)
 }
+
+// SculptFur is the fur key of a material or of the document: fur of shells, grown on the finished mesh over everything that wears the material, or for the document over the fused solid except what looks bare. It is written as a length alone, as true for a length that suits the model, as a mapping, or as false for bare skin.
+type SculptFur struct {
+	Length    *float64    `yaml:"length"`    // metres; 3 % of the model's longest side when nil
+	Density   *float64    `yaml:"density"`   // strands per square centimetre; suits the length when nil
+	Clump     *float64    `yaml:"clump"`     // 0 for an even plush to 1 for shaggy tufts
+	Colors    []string    `yaml:"colors"`    // one sRGB #rrggbb, or the root's and the tip's; the surface's own when empty
+	Comb      *[3]float64 `yaml:"comb"`      // the direction the fur lies in, as long as its tips lean as a share of the length
+	Triangles *int        `yaml:"triangles"` // the budget of the coat, which picks the number of shells
+	// Bare is whether the key says there is no fur.
+	Bare bool `yaml:"-"`
+}
+
+// SculptFurKeys are the keys a fur mapping takes.
+var SculptFurKeys = []string{"length", "density", "clump", "colors", "comb", "triangles"}
+
+func (*SculptFur) yamlKeys() []string { return SculptFurKeys }
+
+// UnmarshalYAML reads the length, true, false or the mapping.
+func (f *SculptFur) UnmarshalYAML(n *yaml.Node) error {
+	n = yamlDeref(n)
+	*f = SculptFur{}
+	if n.Kind == yaml.MappingNode {
+		type plain SculptFur
+		return n.Decode((*plain)(f))
+	}
+	if n.Kind == yaml.ScalarNode {
+		var on bool
+		var length float64
+		switch {
+		case n.Value == "none" || n.ShortTag() == "!!bool" && n.Decode(&on) == nil && !on:
+			f.Bare = true
+			return nil
+		case on:
+			return nil
+		case n.Decode(&length) == nil && n.ShortTag() != "!!null":
+			f.Length = &length
+			return nil
+		}
+	}
+	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: fur is its length in metres, such as 0.02, true, false, or a mapping of %s", n.Line, strings.Join(SculptFurKeys, ", "))}}
+}
+
+// FurCoat is a compiled fur key. A Length of 0 suits the model, a Density of 0 the length and Triangles of 0 is the usual budget. Root and Tip, linear RGB, are nil for the surface's own colour.
+type FurCoat struct {
+	Bare                   bool
+	Length, Density, Clump float64
+	Comb                   [3]float64
+	Root, Tip              *[3]float64
+	Triangles              int
+}
+
+// SculptFurComb is how fur lies unless its comb says otherwise: back from the face, which looks along +Z, and down.
+var SculptFurComb = [3]float64{0, -0.4, -0.7}
+
+// compileFur checks the fur key at field, taking what it leaves out from the document's fur, base; nil without the key.
+func compileFur(field func(key string) string, f *SculptFur, base *FurCoat) (*FurCoat, error) {
+	if f == nil {
+		return nil, nil
+	}
+	out := FurCoat{Clump: 0.5, Comb: SculptFurComb}
+	if base != nil && !base.Bare {
+		out = *base
+	}
+	if out.Bare = f.Bare; out.Bare {
+		return &out, nil
+	}
+	at := func(key string) string { return SubPath(field("fur"), key) }
+	for _, kv := range []struct {
+		key    string
+		v      *float64
+		lo, hi float64
+		dst    *float64
+	}{{"length", f.Length, 0.0002, 5, &out.Length}, {"density", f.Density, 0.01, 10000, &out.Density}, {"clump", f.Clump, 0, 1, &out.Clump}} {
+		if kv.v == nil {
+			continue
+		}
+		if err := CheckFinite(at(kv.key), *kv.v); err != nil {
+			return nil, err
+		}
+		if *kv.v < kv.lo || *kv.v > kv.hi {
+			return nil, SculptFieldErr(at(kv.key), "must be between %v and %v, got %v", kv.lo, kv.hi, *kv.v)
+		}
+		*kv.dst = *kv.v
+	}
+	if f.Comb != nil {
+		for _, v := range f.Comb {
+			if err := CheckFinite(at("comb"), v); err != nil {
+				return nil, err
+			}
+		}
+		if Norm3(*f.Comb) > 2 {
+			return nil, SculptFieldErr(at("comb"), "must be a direction no longer than 2, got %v", *f.Comb)
+		}
+		out.Comb = *f.Comb
+	}
+	if f.Triangles != nil {
+		if *f.Triangles < 1000 || *f.Triangles > 2_000_000 {
+			return nil, SculptFieldErr(at("triangles"), "must be between 1000 and 2000000, got %d", *f.Triangles)
+		}
+		out.Triangles = *f.Triangles
+	}
+	if len(f.Colors) > 2 {
+		return nil, SculptFieldErrFix(at("colors"), "write colors: ['#rrggbb', '#rrggbb']", "takes the colour of the roots and that of the tips, got %d colours", len(f.Colors))
+	}
+	for i, s := range f.Colors {
+		v, err := ParseSculptColor(loaderr.Join(at("colors"), i), s)
+		if err != nil {
+			return nil, err
+		}
+		c := [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
+		if i == 0 {
+			out.Root = &c
+		}
+		out.Tip = &c
+	}
+	return &out, nil
+}

@@ -297,6 +297,7 @@ const (
 	CodeSculptShapeUnmatched      = "sculpt-shape-unmatched"
 	CodeSculptShapeSelfIntersect  = "sculpt-shape-self-intersect"
 	CodeSculptShapeDropped        = "sculpt-shape-dropped"
+	CodeSculptFurDropped          = "sculpt-fur-dropped"
 
 	// lip sync
 	CodeLipUnreadText = "lip-unread-text"

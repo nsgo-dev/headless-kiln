@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -310,7 +311,11 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 			if indexed {
 				triCount = len(m.Indices) / 3
 			}
-			for ti := range triCount {
+			first, last, coat := furcoat.Middle(&d.Parts[pi], triCount)
+			if coat {
+				pass = nil
+			}
+			for ti := first; ti < last; ti++ {
 				var idx [3]int
 				if indexed {
 					idx = [3]int{int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])}

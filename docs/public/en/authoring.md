@@ -3261,6 +3261,37 @@ primitives:
 - A surface lives in the maps, so with one the `auto` settings of `-color-texture`, `-normal-map`, `-orm-map` and `-ao-map` all bake, at 1024 texels, or 2048 when the pattern needs them. What a map's texels cannot hold fades out rather than turning into noise. A scene that loads the sculpt file bakes them too. An `.obj` or `.stl` output shows the flat colour.
 - The relief is in the normal map and moves no vertex. For a silhouette that shows it, add `detail` layers.
 
+### Fur
+
+`fur` grows strands over the sculpt that the rig, the clips and the morph targets move with the skin. This plush bear is soft and white down to its roots:
+
+<!-- kiln: plush.sculpt.yaml -->
+```yaml
+version: 1
+name: plush
+resolution: 128
+mirror: x
+color: '#ffffff'
+fur: {length: 0.02, clump: 0, comb: [0, 0, 0]}
+materials:
+  - {name: sole, color: '#e8b8a8', fur: none}
+  - {name: eye, color: '#1a1512', roughness: 0.1}
+primitives:
+  - {shape: ellipsoid, pos: [0, 0.2, 0], radii: [0.15, 0.17, 0.13]}
+  - {shape: sphere, pos: [0, 0.45, 0.02], radius: 0.13, k: 0.03}
+  - {shape: sphere, pos: [0.1, 0.56, 0], radius: 0.045, k: 0.02}
+  - {shape: capsule, a: [0.11, 0.28, 0.03], b: [0.2, 0.17, 0.1], radius: 0.05, k: 0.02}
+  - {shape: capsule, a: [0.08, 0.08, 0.05], b: [0.1, 0.06, 0.2], radius: 0.06, k: 0.02}
+  - {shape: ellipsoid, op: paint, material: sole, pos: [0.1, 0.06, 0.26], radii: [0.04, 0.04, 0.02]}
+  - {shape: sphere, material: eye, pos: [0.045, 0.47, 0.145], radius: 0.014, k: 0.002, colorBlend: 0}
+```
+
+- `fur` is the length in metres, `true` for 3 % of the model's longest side, `none` or `false` for bare, or a mapping of `length`, `density` (strands per square centimetre, suited to the length when absent), `clump` (0 an even plush, 0.5 by default, 1 shaggy tufts that break the silhouette), `colors` (one, or the root's and the tip's; the surface's own when absent), `comb` (the direction it lies in, whose length is how far the tips lean as a share of `length`; `[0, -0.4, -0.7]`, back and down, by default) and `triangles` (the budget of the coat, 60000 by default, which picks its shells).
+- On the document it covers the solid the primitives fuse into, except materials that are glossy, metallic, glowing or see-through or named for what has no fur, such as `eye`, `nose`, `claw` or `collar`; a group with `surface: separate` stays bare too. A material's own `fur` overrides that for what wears it and takes the keys it leaves out from the document's.
+- The fur gets shorter toward bare skin, beside anything that lies on it, on parts too thin for it, such as an ear, and above the floor. Model the body thinner by about half of `length`.
+- It is one more primitive of the mesh with one material, `fur_shells`, whose `MASK` texture holds the height of each strand, so any glTF viewer draws it in one call without sorting. Only a `.glb` keeps it; other outputs warn `sculpt-fur-dropped`. `kiln rig` binds it like the skin below it, and the levels of `kiln lodgen` and `kiln mesh -lods` have fewer shells and, below about a quarter of the triangles, none.
+- `kiln fur` grows the same coat on a finished model: [Game fur](#game-fur).
+
 ### Surface detail
 
 Smooth blends give a soft clay surface. `detail` adds the small forms on top of it: pores, scales, bark, hammered metal, rock cracks, wrinkles, creases, ribs and grooves. Each entry is one layer, a pattern n between -1 and 1 that moves the surface along its normal by `amplitude` × n, out where n is positive. The document, each group and each primitive carries at most 4 layers. Here a stone gets a lumpy fbm surface and, around one spot, sharp ridged cracks:
@@ -4419,17 +4450,28 @@ glTF viewers and engines multiply `COLOR_0` into the base colour, so generators 
 
 ### Game fur
 
-`kiln fur` grooms fur over a model, or with `-object` over one object of a scene, as games draw it: shell fur, the stack of alpha-tested layers Viva Piñata, Ghost of Tsushima and the Unity and Unreal shell fur assets use, and NSGo Game's strand fur from the same grooming.
+`kiln fur` grows fur on a model, or with `-object` on one object of a scene, as games draw it: shells of alpha-tested strands over the skin.
 
 ```sh
-kiln fur critter.glb -o out/critter-fur.glb -shells 24 -length 0.04 -density 4 -gravity 0.3 -comb 0,0,0.5
+kiln fur fox-rig.glb -o out/fox-fur.glb                                 # the model with its rig, shapes and clips, and fur
+kiln fur bear.glb -length 0.02 -clump 0 -comb 0,0,0 -o out/plush.glb    # an even, upright plush
+kiln fur cat.glb -material 'body,tail*' -bone 'tail*,spine*' -o out/cat-fur.glb
+```
+
+- The `.glb` is the input with one more primitive a mesh, skinned, morphed and animated like the rest, in the colours of the surface below it unless `-root-color` and `-tip-color` say otherwise. It is the coat a sculpt's [`fur`](#fur) grows, and `-length`, `-density`, `-clump`, `-comb` and `-budget` are its keys. `-json` lists its `coats`, and the `furry` and the `bare` materials.
+- `-material`, `-bare` and `-bone` choose where it grows, by names with `*` for any letters; without them materials that are glossy, metallic, glowing, see-through or named for what has no fur, such as `eye`, `claw` or `shirt`, stay bare. `-length-map` shortens it where the map is dark.
+
+`-format layers` writes the shells alone, unrigged and a material each, for a shader of your own, and `-format nsgo` NSGo Game's strand fur with such layers for the distance:
+
+```sh
+kiln fur critter.glb -format layers -o out/critter-fur.glb -shells 24 -length 0.04 -density 4 -gravity 0.3 -comb 0,0,0.5
 kiln fur critter.glb -format nsgo -o game/critter.scene.yaml -length 0.04 -density 4 -lod-distance 8
 kiln fur zoo.scene.yaml -object cat -format nsgo -length-map cat-length.png -density-map vertex.r
 ```
 
-- The `.glb` holds the base, opaque in `-root-color`, and `-shells` (1-64, default 16) copies of the mesh pushed out along its welded smooth normals up to `-length` metres, each bending further along `-comb` (its part along the surface, its length the lean as a share of `-length`) and down by `-gravity` with the square of its height. Each shell has its own `MASK` material, double-sided, coloured from `-root-color` to `-tip-color` and darkened toward the roots, over its own strand mask: one strand a cell, `-tex-size` (256) pixels with a strand every 8, seeded by `-seed` and tiling seamlessly. Every strand tapers from `-width` (0.8 of the distance between strands) to `-tip-width` and stops at its own height, shortened by up to `-length-variation`, so outer shells show fewer, thinner strands. The masks repeat over the UVs `-density` strands per square centimetre apart; a model without UVs is projected onto a sphere, which seams where U wraps. They carry no mips, which would average the thin strands under the cutoff and leave distant fur bald. `-hair-mask` also writes each vertex's shell height h (0 at the base, 1 at the outer shell), taper 1-h and root occlusion 0.25+0.75h in a `_HAIR_MASK` attribute for a custom shell shader.
+- The layers' `.glb` holds the base, opaque in `-root-color`, and `-shells` (1-64, default 16) copies of the mesh pushed out along its welded smooth normals up to `-length` metres, each bending further along `-comb` (its part along the surface, its length the lean as a share of `-length`) and down by `-gravity` with the square of its height. Each shell has its own `MASK` material, double-sided, coloured from `-root-color` to `-tip-color` and darkened toward the roots, over its own strand mask: one strand a cell, `-tex-size` (256) pixels with a strand every 8, seeded by `-seed` and tiling seamlessly. Every strand tapers from `-width` (0.8 of the distance between strands) to `-tip-width` and stops at its own height, shortened by up to `-length-variation`, so outer shells show fewer, thinner strands. The masks repeat over the UVs `-density` strands per square centimetre apart; a model without UVs is projected onto a sphere, which seams where U wraps. They carry no mips, which would average the thin strands under the cutoff and leave distant fur bald. `-hair-mask` also writes each vertex's shell height h (0 at the base, 1 at the outer shell), taper 1-h and root occlusion 0.25+0.75h in a `_HAIR_MASK` attribute for a custom shell shader.
 - `-density-map` and `-length-map` take a PNG or JPEG sampled at the UVs, or a vertex colour channel such as `vertex.r`; dark is sparse or short. Length scales each vertex's shells; density goes into the shells' `COLOR_0` alpha, with each strand's alpha its rank against it and the cutoff 0.1.
-- `-json` reports the triangles, the base's plus each shell's, against `-budget` (100000), warning `fur-over-budget` over it, and each mask's `coverage`.
+- `-json` reports the triangles, the base's plus each shell's, against `-budget` (100000), warning `fur-over-budget` over it, and each layer mask's `coverage`.
 - `-format nsgo` writes a scene whose object carries the model with a `fur` of `-density` times its area strands (at most NSGo Game's 200000, warning `fur-count-clamped`), the same length, widths, colours, seed and `-comb` (in the object's space), and `-gravity` as `droop`. The object ends at `-lod-distance` (10 m) and a `_fur_shells` object, the shells `.glb` whose base stands in for the mesh, begins there, each fading over a tenth of it; `-lod-distance 0` writes the strands alone. A scene object's shells are its child, groomed in its space, in a new scene beside the input (default `<name>-fur.scene.yaml`). Strand fur reads its masks from one image channel at a path from the project root or from a linear vertex channel, not as Kiln reads them, so `-density-map` and `-length-map` warn `fur-unmapped` there.
 
 ### Pivot Painter textures
@@ -6496,6 +6538,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-shape-unmatched` | build | warning | Some vertices found no surface of a shape near where its moving primitives carry them, so its target leaves them off that surface: the shape adds, removes, splits or joins pieces, which the same vertices cannot follow. |
 | `sculpt-shape-self-intersect` | build | warning | A shape at full weight makes triangle pairs of the mesh cross that do not cross at rest, folding the surface where a part is pushed through another; the message counts them and gives a point where two cross. |
 | `sculpt-shape-dropped` | export | warning | A sculpt's shapes are left out: the output, of `kiln sculpt` or of an assembly it is a part of, is not a `.glb`, `.fbx`, `.dae` or USD file, the formats that keep morph targets. |
+| `sculpt-fur-dropped` | export | warning | A sculpt's `fur` is left out: the output is not a `.glb`, the one format whose materials draw its shells, or nothing that shows wears it. The fix is a `.glb`, or `fur` on the document or on a material the primitives use. |
 | `shape-blend-skipped` | mesh | warning | `kiln shape blend` left the target unchanged on some meshes because they have no shape of the source name; the message names them. |
 | `shape-deltas` | inspect | error or warning | `kiln shape check` found a morph target with a delta that is not finite (an error), or one that moves no vertex or reaches farther than the model's bounds are long, or a model without morph targets; or `kiln morph`, `kiln mesh -add-shapes` or `kiln rig -face-shapes` made a target that moves no vertex, as on a head with too few. |
 | `shape-set-missing` | inspect | error or warning | `kiln shape check` found shapes of the named set (ARKit or visemes) missing from the file, or `kiln shape from-poses` had no pose that moves the mesh for them, a warning unless `-strict`; the message lists them. |
@@ -6663,9 +6706,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `plan-generator-unknown` | lint | error | A `kiln plan` item's `generator` starts with `kiln` but names a command kiln lacks, one that cannot run on its own or a flag the command lacks. The fix is a line `kiln help` accepts. |
 | `plan-generator-output` | lint | error or warning | A `kiln plan` item's kiln `generator` sets `-o` to a file other than its `target`, or to a folder other than the target's; a warning when the command has no `-o` and the line does not name the target. The fix is `-o` naming the target, or dropping `-o` so `kiln plan -fulfil` adds it. |
 | `plan-fulfil-failed` | build | error | `kiln plan -fulfil` ran an item's generator until its `attempts` reached `1 + maxRetries` and it failed or did not write the target; its `fallbackReason` now says why and later runs skip it. The fix is the generator line or its inputs, then lowering `attempts`. |
-| `fur-over-budget` | mesh | warning | `kiln fur`: the base and shells take more triangles than `-budget`, each shell a full copy of the mesh. The fix is fewer `-shells`, a decimated model, or a larger `-budget`. |
+| `fur-over-budget` | mesh | warning | `kiln fur -format layers` or `nsgo`: the base and shells take more triangles than `-budget`, each shell a full copy of the mesh. The fix is fewer `-shells`, a decimated model, or a larger `-budget`. |
 | `fur-count-clamped` | mesh | warning | `kiln fur -format nsgo`: `-density` over the model's area asks for more strands than NSGo Game's 200000, so the strand fur is sparser than the shells. The fix is a lower `-density`, or a smaller `-lod-distance` so the shells take over sooner. |
-| `fur-unmapped` | mesh | warning | `kiln fur -format nsgo`: NSGo Game's strand fur reads density and length masks other than Kiln does, so `-density-map` and `-length-map` show only on the shells. The fix is `-format glb` for the shells alone, or leaving the masks out so the strands and shells match. |
+| `fur-unmapped` | mesh | warning | `kiln fur -format nsgo`: NSGo Game's strand fur reads density and length masks other than Kiln does, so `-density-map` and `-length-map` show only on the shells. The fix is `-format layers` for the shells alone, or leaving the masks out so the strands and shells match. |
 | `parallax-layer-empty` | render | warning | `kiln parallax`: a layer shows nothing, as when `-split object` puts every object whole into the bands of their centres. The fix is `-split depth`, fewer `-layers` or `-bands` between the objects. |
 | `parallax-layer-faster` | render | warning | `kiln parallax`: a layer scrolls faster than a nearer one, since an object drawn whole reaches nearer than its band. The fix is `-split depth` or `-bands` that keep the object apart. |
 | `swatch-texture-flattened` | mesh | warning | `kiln swatch`: a material has maps of more than one colour, which its swatch reduces to their averages or leaves out. The fix is `kiln atlas`, which keeps textures. |

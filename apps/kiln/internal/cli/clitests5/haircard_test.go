@@ -122,7 +122,7 @@ func TestHairCardCLIUsageErrors(t *testing.T) {
 // TestHairCardFurShellsMovedToFur checks that the removed -mode fur-shells fails with the kiln fur command that took it over.
 func TestHairCardFurShellsMovedToFur(t *testing.T) {
 	code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "haircard", "-mode", "fur-shells", "in.glb", "-o", filepath.Join(t.TempDir(), "fur.glb"))
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "was merged into kiln fur: run kiln fur <model> -o <out.glb> -hair-mask") {
+	if code != clicore.ExitUsage || !strings.Contains(stderr, "was merged into kiln fur: run kiln fur <model> -o <out.glb> -format layers -hair-mask") {
 		t.Fatalf("haircard -mode fur-shells: exit %d, stderr %q", code, stderr)
 	}
 }

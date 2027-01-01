@@ -50,6 +50,16 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Doc: "Layer over the surface.
 	formspec.Key("reach", formspec.Num()).Def("aoRadius").Note("m; gap seen by cavity, edge"),
 }}
 
+// SculptFurObj is a fur key's mapping.
+var SculptFurObj = &formspec.Object{Name: "Fur", Doc: "Soft shells over the finished mesh; they follow its rig.", Fields: []formspec.Field{
+	formspec.Key("length", formspec.Num()).In("m").Def("3% of the model"),
+	formspec.Key("density", formspec.Num()).In("strands/cm²"),
+	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0 plush..1 shaggy"),
+	formspec.Key("colors", formspec.List(formspec.Str())).Note("[root,tip]; def the surface's"),
+	formspec.Key("comb", formspec.Vec(formspec.Num(), 3)).Def("[0,-0.4,-0.7]"),
+	formspec.Key("triangles", formspec.Int()).Def("60000"),
+}}
+
 // SculptGradientObj and SculptStopObj are a gradient's mapping and one of its stops.
 var (
 	SculptStopObj = &formspec.Object{Name: "Stop", Fields: []formspec.Field{
@@ -119,6 +129,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.curvatureRoughness": {Default: "0", Doc: "-1..1"},
 	"SculptDoc.colorBlend":         {Doc: "default k"},
 	"SculptDoc.surface":            {Doc: "to coats: as Material's"},
+	"SculptDoc.fur":                {Doc: "fur, plush: all but eyes, other glossy or named bare parts and separate groups"},
 	"SculptDoc.frames":             {Doc: "parents first"},
 	"SculptDoc.primitives":         {Required: true},
 	"SculptDoc.detail":             {Doc: "<=4/owner"},

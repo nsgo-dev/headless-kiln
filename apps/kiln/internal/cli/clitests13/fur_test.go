@@ -50,7 +50,7 @@ func TestFurShellsGolden(t *testing.T) {
 	if code, _, stderr := clitest1.RunCapture(t, "export", filepath.Join(dir, "ball.scene.yaml"), "-o", ball); code != clicore.ExitOK {
 		t.Fatalf("export: exit %d\n%s", code, stderr)
 	}
-	code, stdout, stderr := clitest1.RunCapture(t, "fur", ball, "-o", filepath.Join(dir, "ball-fur.glb"), "-shells", "16", "-length", "0.08", "-density", "0.6", "-gravity", "0.35", "-comb", "0,0,0.4", "-root-color", "#2a1a10", "-tip-color", "#e0b27a", "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "fur", ball, "-o", filepath.Join(dir, "ball-fur.glb"), "-format", "layers", "-shells", "16", "-length", "0.08", "-density", "0.6", "-gravity", "0.35", "-comb", "0,0,0.4", "-root-color", "#2a1a10", "-tip-color", "#e0b27a", "-json")
 	var doc cmdf.FurResult
 	clitest1.DecodeOne(t, stdout, &doc)
 	if code != clicore.ExitOK || !doc.OK || doc.Triangles != 17*doc.SourceTriangles {

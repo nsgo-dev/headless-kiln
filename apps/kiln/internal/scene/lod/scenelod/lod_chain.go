@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -210,8 +211,9 @@ func lodSkip(d *scenemodel.Drawable, levels []LODParts, taken map[string]int) *L
 		if len(parts) != len(d.Parts) {
 			return skip("a coarser level lost one of its parts", "raise the coarsest -lods ratio")
 		}
-		for _, p := range parts {
-			if len(p.Mesh.Positions) == 0 {
+		for pi, p := range parts {
+			// Fur leaves the levels seen from farther away than it shows (furcoat.Thin).
+			if len(p.Mesh.Positions) == 0 && furcoat.Shells(&d.Parts[pi]) == 0 {
 				return skip("a coarser level decimated one of its parts away", "raise the coarsest -lods ratio")
 			}
 		}
@@ -255,6 +257,10 @@ func attachLevels(d *scenemodel.Drawable, levels []LODParts, next uint32, opts L
 		}
 		for pi := range d.Parts {
 			p, q := &d.Parts[pi], &level.Parts[pi]
+			if len(q.Mesh.Positions) == 0 {
+				p.LODs = append(p.LODs, scenemodel.PartLOD{})
+				continue
+			}
 			if q.MeshID != p.MeshID {
 				q.MeshID = next
 				next++
