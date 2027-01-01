@@ -101,11 +101,15 @@ class Facts:
         return f
 
 
+class RenderFault(Exception):
+    """Our own rendering broke on a file that does import: no fault of the arm that made it, so nothing may be judged."""
+
+
 def blender_script(blender, mode, path, out, *more, timeout=900):
-    """Run judge_render.py and return what it printed."""
+    """Run judge_render.py and return what it printed, its errors last."""
     cmd = [blender, "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "-P", os.path.join(HERE, "judge_render.py"), "--", mode, path, out, *more]
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, errors="replace").stdout
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, errors="replace").stdout
     except subprocess.TimeoutExpired:
         return ""
 
@@ -380,6 +384,8 @@ def shots(ctx, tool, task):
             rel = os.path.relpath(path, work)
             log = blender_script(ctx.args.blender, "render", path, os.path.join(vdir, "m%d" % len(out)), task["prompt"])
             line = next((ln for ln in log.splitlines() if ln.startswith("SHEETS ")), None)
+            if not line and "LOADED" in log.splitlines():
+                raise RenderFault("%s imports, but judge_render.py failed on it: %s" % (path, " | ".join(ln.strip() for ln in log.splitlines() if re.match(r"\s*(File .*judge_render|\w*(Error|Exit)\b)", ln))[-600:]))
             if not line:
                 out.append([None, "%s could not be rendered: it did not import" % rel])
                 continue
@@ -590,7 +596,10 @@ def run_pair(ctx, task, budget):
         with open(result_path) as f:
             verdict = json.load(f)["judge"]
     if not (verdict and verdict.get("passes")) and not ctx.args.no_judge:
-        verdict = judge_pair(ctx, task, results, facts)
+        try:
+            verdict = judge_pair(ctx, task, results, facts)
+        except RenderFault as e:
+            single.log("%s NOT JUDGED: %s; fix it and run again with --rescore" % (tid, e))
     verdict = verdict or {"passes": [], "scores": {t: None for t in ARMS}, "preferred": None, "agree": None, "cost_usd": 0}
     for t, r in results.items():
         r["score"] = verdict["scores"][t]
