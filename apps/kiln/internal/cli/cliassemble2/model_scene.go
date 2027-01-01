@@ -68,6 +68,9 @@ func BuildModelFile(path, out string, vars clicore.ModelVars, extra ...string) (
 	if glb, ds, ok := cache.Lookup(); ok {
 		return ds, climesh.BuildCacheHit, os.WriteFile(out, glb, 0o644)
 	}
+	if vars.NoCache && kind == "sculpt" {
+		flags = append(flags, "-no-cache")
+	}
 	var stdout bytes.Buffer
 	fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)

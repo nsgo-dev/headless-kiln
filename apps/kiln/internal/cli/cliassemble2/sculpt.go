@@ -86,6 +86,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&ormMap, "orm-map", def.ORMMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb or USD sculpt that sets curvatureRoughness or has a material with a surface or coats), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
 	fs.Float64Var(&aoStrength, "ao-strength", def.AOStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
+	fs.BoolVar(&vars.NoCache, "no-cache", false, "build the file afresh instead of taking up the surfaces, and what the maps measured on them, of an earlier run that differs in colours, materials and paints only; the output is the same either way")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that samples the field, places the mesh's vertices and bakes its maps: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; many times faster on large sculpts, and its vertices match the cpu's within float32 rounding; what it cannot evaluate, conform panels, sharpWith seams and deforms, stays on the cpu; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
 	return func(args []string) error {
@@ -165,6 +166,9 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		if !vars.NoCache {
+			opts.Kept = clicore.SculptKept(inPath)
 		}
 		b, err := clicore.BuildSculpt(inPath, raw, opts, &doc)
 		if err != nil {

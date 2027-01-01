@@ -1999,6 +1999,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-no-cache` |  | build the file afresh instead of taking up the surfaces, and what the maps measured on them, of an earlier run that differs in colours, materials and paints only; the output is the same either way |
 | `-normal-map size` | `auto` | bake the surface detail the mesh does not hold, the 'layer: normal' detail layers and any finer than the grid, into a tangent-space normal map of size texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb, .fbx, .dae or USD sculpt with a normal detail layer or a material with a surface or coats), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>.glb) |

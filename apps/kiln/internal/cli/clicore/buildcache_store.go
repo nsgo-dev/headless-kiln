@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // defaultBuildFlags are the flags of kiln cad, sculpt and assemble that say where and what to report, or draw a preview from the finished model, and so leave its .glb as it is; -param and -seed are part of the cache's key.
@@ -90,3 +91,46 @@ func (c *BuildCache) StoreReport(stdout, stderr []byte) {
 		pruneBuildCache(c.dir, buildCacheMaxBytes)
 	}
 }
+
+// SculptKept is the SculptOptions.Kept of a build of the sculpt file at path, or nil without a cache: the surfaces of every sculpt under what shapes them, and of what the bake measured on them, which is large, only the last of each file and size.
+func SculptKept(path string) func(kind string) scenesculpt.SculptKept {
+	abs, err := filepath.Abs(path)
+	if err != nil || BuildCacheDir() == "" {
+		return nil
+	}
+	return func(kind string) scenesculpt.SculptKept {
+		if kind == "surfaces" {
+			return keptByName{}
+		}
+		return keptLast{OpenContentCache("sculpt "+kind, abs)}
+	}
+}
+
+// keptByName keeps the surfaces of a sculpt in a slot for each name.
+type keptByName struct{}
+
+func (keptByName) slot(name string) *BuildCache { return OpenContentCache("sculpt surfaces", name) }
+
+func (k keptByName) Kept(name string) ([]byte, bool) { return k.slot(name).Kept(new(string)) }
+
+func (k keptByName) Keep(name string, data []byte) { k.slot(name).Keep(data, name) }
+
+// keptLast keeps one thing in its slot, whatever its name.
+type keptLast struct{ slot *BuildCache }
+
+func (k keptLast) Kept(name string) ([]byte, bool) {
+	if k.slot == nil {
+		return nil, false
+	}
+	// The name is read first, since what it names may be large.
+	_, metaPath := k.slot.paths()
+	raw, err := os.ReadFile(metaPath)
+	var m keptMeta
+	var was string
+	if err != nil || json.Unmarshal(raw, &m) != nil || json.Unmarshal(m.Meta, &was) != nil || was != name {
+		return nil, false
+	}
+	return k.slot.Kept(&was)
+}
+
+func (k keptLast) Keep(name string, data []byte) { k.slot.Keep(data, name) }

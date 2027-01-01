@@ -385,9 +385,14 @@ func (at *AtlasBake) Texel(s *Sampler, x, y int) (BakeTexel, bool) {
 	if !ok {
 		return t, false
 	}
+	at.Settle(s, &t)
+	return t, true
+}
+
+// Settle finds the detailed surface from t, which Place placed, and leaves s on t's surface.
+func (at *AtlasBake) Settle(s *Sampler, t *BakeTexel) {
 	s.On(at.normalBaker, t.Tag)
 	t.Hit, t.Found = at.Search(s, t.Point, BakeUnit(at.NormalToSculpt(t.Normal)), at.Cage)
-	return t, true
 }
 
 // On points s at the surface of tag, for a caller that measures there itself.

@@ -184,7 +184,7 @@ func (f *SculptField) bakeAtlas(ctx context.Context, size int, meshes []render3d
 
 // EdgeBands is, for each triangle of the meshes, the narrowest band a size x size map over their UVs blends a paint's edge over there, a texel and a half, and the widest of them: a texel that took the colour of its middle alone would show a hard edge as steps, however large the map. Every chart need not have texels of the same size.
 func (f *SculptField) EdgeBands(meshes []render3d.Mesh, inv math3d.Mat4, size int) (bands [][]float64, widest float64) {
-	mean := mapTexel(meshes, inv, size)
+	mean := MapTexel(meshes, inv, size)
 	bands = make([][]float64, len(meshes))
 	for mi := range meshes {
 		bands[mi] = make([]float64, len(meshes[mi].Indices)/3)

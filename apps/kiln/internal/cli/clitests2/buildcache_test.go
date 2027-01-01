@@ -1,6 +1,7 @@
 package clitests2
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -26,13 +27,19 @@ func useBuildCache(t *testing.T) string {
 	return dir
 }
 
-// markCacheEntries adds a warning with message mark to every cached entry in dir, so a load that returns it came from the cache.
+// markCacheEntries adds a warning with message mark to every finished model cached in dir, so a load that returns it came from the cache, and returns how many there are. The surfaces a sculpt's build leaves for the next one are none.
 func markCacheEntries(t *testing.T, dir, mark string) int {
 	t.Helper()
 	metas, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	n := 0
 	for _, p := range metas {
+		raw := clitest3.ReadFile(t, p)
+		if bytes.Contains(raw, []byte(`"meta":`)) {
+			continue
+		}
+		n++
 		var e clicore.BuildCacheEntry
-		if err := json.Unmarshal(clitest3.ReadFile(t, p), &e); err != nil {
+		if err := json.Unmarshal(raw, &e); err != nil {
 			t.Fatal(err)
 		}
 		e.Diagnostics = append(e.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: "cache-mark", Message: mark})
@@ -41,7 +48,7 @@ func markCacheEntries(t *testing.T, dir, mark string) int {
 			t.Fatal(err)
 		}
 	}
-	return len(metas)
+	return n
 }
 
 func hasMessage(ds []diag.Diagnostic, msg string) bool {

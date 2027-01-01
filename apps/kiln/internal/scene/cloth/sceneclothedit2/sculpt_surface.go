@@ -64,7 +64,7 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 	if !f.HasLooks() {
 		return nil
 	}
-	sh := &SurfaceShader{f: f, texel: mapTexel(meshes, inv, size), relit: make([]bool, len(f.Materials)), pieces: scenepiece.New(f.Prims)}
+	sh := &SurfaceShader{f: f, texel: MapTexel(meshes, inv, size), relit: make([]bool, len(f.Materials)), pieces: scenepiece.New(f.Prims)}
 	sh.foot, sh.top = math.Inf(1), math.Inf(-1)
 	for i := range meshes {
 		for _, p := range meshes[i].Positions {

@@ -71,7 +71,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 
 ## Data and state
 
-- `<user cache dir>/kiln/probes` and `kiln/builds`: content-addressed caches of baked probes and of built models with the reports `kiln check`, `inspect` and `review` wrote of them and the steps of `review` (LRU-bounded, keyed by the binary, `GOARCH`, flags and every input file); `kiln sculpt`, `cad` and `assemble` fill it when their flags leave the model as those commands build it, `views -draft` never touches it, and `-no-cache` bypasses it.
+- `<user cache dir>/kiln/probes` and `kiln/builds`: content-addressed caches of baked probes and of built models with the reports `kiln check`, `inspect` and `review` wrote of them, the steps of `review` and the surfaces of sculpts (LRU-bounded, keyed by the binary, `GOARCH`, flags and every input file); `kiln sculpt`, `cad` and `assemble` fill it when their flags leave the model as those commands build it, `views -draft` never touches it, and `-no-cache` bypasses it.
 - `BuildOptions.CacheDir`: an optional caller-supplied build cache for `pkg/kiln`.
 - `<user cache dir>/kiln/assets` and `kiln/gen`: library responses and downloads, and every paid generation result and pending job, so reruns never pay twice. API keys never enter either.
 - `<user config dir>/kiln`: declined key setups, provider base URLs and sign-in state, and a mode 0600 key store used only where the OS keychain is unavailable.
