@@ -1,9 +1,11 @@
 package sceneclothedit2
 
 import (
+	"fmt"
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -171,4 +173,51 @@ func (f *SculptField) boneUnder(s *scenesculpt.SculptWeightScratch, i int, p [3]
 		}
 	}
 	return unbound
+}
+
+// stiffBands are notes on the bands and beards with a bone of their own where more than a quarter of the weight of what they lie on follows others, as on a trouser leg that bends at the knee: the band stays straight there and sinks into it.
+func (f *SculptField) stiffBands() []scenesculpt.SculptNote {
+	if len(f.Bones) < 2 {
+		return nil
+	}
+	var notes []scenesculpt.SculptNote
+	var s *scenesculpt.SculptWeightScratch
+	for i := range f.Prims {
+		cp := &f.Prims[i]
+		if cp.Lay == nil || cp.Bone < 0 || cp.Shape == "eye" || cp.Op == "paint" {
+			continue
+		}
+		if s == nil {
+			s = &scenesculpt.SculptWeightScratch{Mirrored: make([]bool, len(f.Prims)), Bone: make([]float64, len(f.Bones))}
+		}
+		lo, hi := cp.Lay.Bounds()
+		most, at := 0.25, -1
+		for k := range 15 {
+			// The middle, the six faces' middles and the eight corners of its bounds, each taken to the ground under it.
+			var p [3]float64
+			for c := range 3 {
+				t := 0.5
+				switch {
+				case k >= 7:
+					t = float64((k - 7) >> c & 1)
+				case k > 0 && (k-1)/2 == c:
+					t = float64((k - 1) % 2)
+				}
+				p[c] = lo[c] + t*(hi[c]-lo[c])
+			}
+			clear(s.Bone)
+			f.boneUnder(s, i, p, 1)
+			for b, w := range s.Bone {
+				if b != cp.Bone && b != cp.MirrorBone && w > most {
+					most, at = w, b
+				}
+			}
+		}
+		if at >= 0 {
+			notes = append(notes, scenesculpt.SculptNote{Src: f.Srcs[i], Code: diag.CodeSculptBandBone, Field: f.Paths[i] + ".bone", Key: "bone",
+				Why: fmt.Sprintf("bone %s holds it straight where what it lies on bends with %s, and it sinks in there", f.Bones[cp.Bone].Name, f.Bones[at].Name),
+				Fix: "drop bone: without one it bends with what it lies on"})
+		}
+	}
+	return notes
 }

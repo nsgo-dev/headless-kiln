@@ -172,6 +172,10 @@ func (w *gestureArm) solve(g *gaitPose, local []math3d.Transform, swing, flick f
 	upper, lower, hand := w.turns(rp, up, fore, flick)
 	gl := rp.Globals(local)
 	trunk := trunkTurn(rp, gl, arm)
+	var carried math3d.Vec3
+	if w.weapon != nil {
+		carried = trunk.Inverse().RotateVec3(gl[max(arm.Hand, 0)].Rot.RotateVec3(w.weapon.blade)).Norm()
+	}
 	was := trunk.Inverse().Mul(gl[arm.Upper].Rot)
 	if arm.Shoulder >= 0 {
 		lift := trunk.Mul(animcore.RotZ(arm.Side * raiseCollar * math.Pi / 180 * float64(rise))).Mul(trunk.Inverse())
@@ -188,10 +192,14 @@ func (w *gestureArm) solve(g *gaitPose, local []math3d.Transform, swing, flick f
 	held := local[arm.Hand].Rot
 	local[arm.Hand].Rot = held.Slerp(w.under(rp, arm.Hand, arm.Lower, elbow, wrist), bend).Norm()
 	if w.weapon != nil {
-		// A weapon is held up, off the head.
+		// A weapon is held up, off the head, and its blade goes there from where it was carried in an arc out in front: turned with the hand it would cut across the chest.
 		gl = rp.Globals(local)
-		q := w.weapon.hold(rp, gl, arm, trunk.RotateVec3(tvec(arm.Side*0.3, 0.95, 0.1)).Norm())
-		local[arm.Hand].Rot = held.Slerp(rp.ParentG(gl, arm.Hand).Rot.Inverse().Mul(q), bend).Norm()
+		out, up := tvec(arm.Side*0.5, 0, 0.87), tvec(arm.Side*0.3, 0.95, 0.1)
+		blade := trunk.RotateVec3(carried.Lerp(out, bend).Lerp(out.Lerp(up, bend), bend)).Norm()
+		fore := rp.ParentG(gl, arm.Hand).Rot
+		turned := fore.Mul(held)
+		turned = animcore.QuatFromTo(turned.RotateVec3(w.weapon.blade).Norm(), blade).Mul(turned)
+		local[arm.Hand].Rot = fore.Inverse().Mul(turned.Slerp(w.weapon.hold(rp, gl, arm, blade), bend)).Norm()
 	}
 }
 

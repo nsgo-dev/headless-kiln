@@ -1,7 +1,7 @@
 version: 1
 name: coat
 resolution: 256
-triangles: 66000
+triangles: 30000
 smoothness: .02
 colorBlend: .002
 mirror: x

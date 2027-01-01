@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"text/tabwriter"
@@ -11,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
@@ -253,27 +255,57 @@ var helpIndex = sync.OnceValue(func() *clicore.HelpIndex {
 	return clicore.NewHelpIndex(topics)
 })
 
+// motionSummary is the line of a motion of kiln clip in kiln help -search.
+const motionSummary = "Make this motion for a rigged character; kiln clip <motion> -h shows its flags"
+
+// motionOf returns the operation of kiln clip, such as clip wave, that a query of one word names, or "": the word may be a command's or a texture's too, and the summary of clip has no room for every motion it makes.
+func motionOf(query string) string {
+	words := clicore.ReadSearchQuery(query).Words
+	if len(words) != 1 {
+		return ""
+	}
+	for _, op := range slices.Concat(clispatial.ClipGenerated, clispatial.ClipLocomotion) {
+		if op == words[0] || op+"s" == words[0] {
+			return "clip " + op
+		}
+	}
+	return ""
+}
+
 // helpSearch writes the commands that best fit query, best first.
 func helpSearch(a *cliassemble2.App, query string, asJSON bool) error {
 	index := helpIndex()
 	topics := index.Topics
 	matches := index.Search(query, helpSearchLimit)
 	reading := clicore.ReadingOf(query, "kiln gen -search", index.Unmatched(query), len(matches) > 0)
+	motion := motionOf(query)
 	if asJSON {
 		doc := helpSearchDoc{Result: clikit.Result{Version: clikit.JSONVersion, Command: "help"}, Query: query, Matches: []helpEntry{}, SearchReading: reading}
 		for _, m := range matches {
 			name := topics[m.Topic].Name
 			doc.Matches = append(doc.Matches, helpEntry{Name: name, Summary: topics[m.Topic].Summary, Preferred: preferredOf(name), Score: m.Score})
 		}
+		if motion != "" {
+			top := helpEntry{Name: motion, Summary: motionSummary, Score: 1}
+			if len(doc.Matches) > 0 {
+				top.Score = doc.Matches[0].Score
+			}
+			doc.Matches = slices.Insert(doc.Matches, 0, top)
+			doc.Matches = doc.Matches[:min(len(doc.Matches), helpSearchLimit)]
+		}
 		return a.KitIO().Finish(true, &doc, &doc.Result)
 	}
-	if len(matches) == 0 {
+	if len(matches) == 0 && motion == "" {
 		fmt.Fprintf(a.Stdout, "No command matches %s. Try other words, or list every command with kiln help -all.\n", reading.Title(query))
 		reading.WriteNote(a.Stdout)
 		return nil
 	}
 	fmt.Fprintf(a.Stdout, "Commands for %s, best first:\n", reading.Title(query))
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+	if motion != "" {
+		fmt.Fprintf(tw, "  %s\t%s\n", motion, motionSummary)
+		matches = matches[:min(len(matches), helpSearchLimit-1)]
+	}
 	for _, m := range matches {
 		name := topics[m.Topic].Name
 		fmt.Fprintf(tw, "  %s\t%s%s\n", name, clicore.CutSummary(topics[m.Topic].Summary, helpSearchWidth), clicore.PreferenceHint(name))

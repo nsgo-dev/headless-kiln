@@ -2840,7 +2840,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|guard|attack|attack1
 | `-auto-footsteps` |  | events: detect left/right foot plant onsets and insert footstep\_l and footstep\_r events |
 | `-blend frames` |  | depenetrate: whole frames to ease each correction in and out over (default 3); physics: whole frames each correction eases in and out over (default 6) |
 | `-bounce metres` |  | walk, run, start, stop, pivot: metres the hips rise and fall either side of their mean (default what the stride asks for, the leg nearly straight over a walking foot and pushing off straight into the flight of a run); quadruped: the body's (default 0.012 leg lengths walking to 0.055 galloping); creature: the body's, a hop's crouch |
-| `-cadence steps` |  | walk, run, carry, push, pull, start, stop, pivot: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
+| `-cadence steps` |  | walk, run, carry, push, pull, start, stop, pivot: steps per minute (default 110 walking, at most 120, and 165 running for 0.9 m legs, scaling with the square root of leg length) |
 | `-chain names` |  | aimoffset: comma-separated bone names that turn, from the torso to the aim bone, then any followers such as an upper arm holding a weapon, which take the whole turn (default the humanoid's spine, chest, upper chest, neck and head) |
 | `-clear` |  | events: remove all existing events before applying -add or -auto-footsteps |
 | `-clip name` |  | layer, constrain, speedcurve, springs: the rig's clip name to edit, or its 0-based index; face: the clip to bake -expressions over instead of a clip of its own |

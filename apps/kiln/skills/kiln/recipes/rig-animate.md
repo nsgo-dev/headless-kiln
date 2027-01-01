@@ -20,7 +20,7 @@ kiln inspect in.glb && kiln render in.glb -view front -look-at 0,1,0 -ortho-scal
 kiln pivot in.obj -axis-convert z-up-to-y-up -units cm-to-m -o in.glb   # leave out the flag you do not need; -rotate-y 180 when it shows its back; -fit-height 1.8 when the size is plain wrong
 ```
 
-The picture is also your ruler: with these flags it is 500 px per metre, x = (px - 500) / 500, y = 2 - py / 500. The character's left is +X, right in the picture. Much over 60,000 triangles? Decimate now, before the rig (`kiln skill fix-optimise`).
+The picture is also your ruler: with these flags it is 500 px per metre, x = (px - 500) / 500, y = 2 - py / 500. The character's left is +X, right in the picture. Much over 30,000 triangles (60,000 for a hero seen close)? Decimate now, before the rig (`kiln skill fix-optimise`).
 
 ## 2. Rig, look at the weights
 
@@ -84,7 +84,7 @@ Send the .glb to Godot, the web and NSGo. For Unity and Unreal send the .fbx wit
 
 ## Good numbers
 
-Plant error 0 m, walk 110 to 140 steps a minute, at most 4 influences, `kiln rigcheck armed.glb` OK (its warning about upper_chest and toes is normal), under 128 bones.
+Plant error 0 m, walk 110 to 120 steps a minute, at most 4 influences, `kiln rigcheck armed.glb` OK (its warning about upper_chest and toes is normal; `painted_edge_stretched` is a stripe that smears at a fold: end it clear of there), under 128 bones.
 
 ## What goes wrong
 

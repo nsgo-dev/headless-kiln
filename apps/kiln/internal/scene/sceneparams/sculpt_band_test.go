@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -267,5 +268,45 @@ primitives:
 	hem := primNamed(t, f, "hem")
 	if d, _ := hem.EdgeDepth(.1*.6, .0685, .1*.6); hem.Trim.Share(d) < .99 {
 		t.Errorf("no stripe %.4f in from the hem's edge", d)
+	}
+}
+
+// TestSculptStiffBand warns of a cuff that a bone of its own holds straight over an elbow, and of none without a bone or on a belly of that one bone.
+func TestSculptStiffBand(t *testing.T) {
+	for _, c := range []struct {
+		band, as string
+		want     bool
+	}{
+		{"pos: [.35, .2, 0], rot: [0, 0, -2.2], width: .04", "pos: [.35, .2, 0], rot: [0, 0, -2.2], width: .12, bone: Upper.L", true},
+		{"pos: [.35, .2, 0], rot: [0, 0, -2.2], width: .04", "pos: [.35, .2, 0], rot: [0, 0, -2.2], width: .12", false},
+		{"pos: [0, .05, 0], width: .04", "pos: [0, .05, 0], width: .04, bone: Spine", false},
+	} {
+		src := strings.Replace(bandLimb, c.band, c.as, 1)
+		found := false
+		for _, d := range sceneclothedit2.SculptNoteDiagnostics("arm.sculpt.yaml", []byte(src), compileSculptYAML(t, src)) {
+			if d.Code == diag.CodeSculptBandBone {
+				found = true
+				if line := strings.Count(src[:strings.Index(src, c.as)], "\n") + 1; d.Severity != diag.Warning || d.Line != line {
+					t.Errorf("the band {%s} gets a %s on line %d, want a warning on %d", c.as, d.Severity, d.Line, line)
+				}
+			}
+		}
+		if found != c.want {
+			t.Errorf("the band {%s} is warned of %v, want %v", c.as, found, c.want)
+		}
+	}
+}
+
+// TestSculptBoxRound tells the size outside of a box its round makes more than a tenth larger, and keeps quiet about a slight bevel.
+func TestSculptBoxRound(t *testing.T) {
+	for round, want := range map[string]string{".02": "0.34 x 0.14 x 0.24 m", ".004": ""} {
+		src := "version: 1\nprimitives:\n- {shape: box, size: [.3, .1, .2], round: " + round + "}\n"
+		ds := sceneclothedit2.SculptRoundDiagnostics("b.sculpt.yaml", []byte(src), compileSculptYAML(t, src))
+		switch {
+		case want == "" && len(ds) > 0, want != "" && len(ds) != 1:
+			t.Errorf("round %s: %+v", round, ds)
+		case want != "" && (ds[0].Severity != diag.Info || ds[0].Line != 3 || !strings.Contains(ds[0].Message, want)):
+			t.Errorf("round %s: %+v, want %s", round, ds[0], want)
+		}
 	}
 }

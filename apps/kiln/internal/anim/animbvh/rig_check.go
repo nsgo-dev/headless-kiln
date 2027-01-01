@@ -568,7 +568,19 @@ func rigchkAnalyze(parsed *rigchkParsed, rawData []byte, opts RigCheckOptions) R
 		}
 	}
 
-	// Deterministic issue ordering: error -> warn -> info, then by code.
+	rep.rate()
+	return rep
+}
+
+// Add adds an issue another check found in the same model, and rates the rig again.
+func (rep *RigCheckReport) Add(iss RigCheckIssue) {
+	rep.Issues = append(rep.Issues, iss)
+	rep.rate()
+}
+
+// rate puts the issues in a fixed order and sets the status they come to.
+func (rep *RigCheckReport) rate() {
+	// Errors, warnings, notes, then by code.
 	sort.Slice(rep.Issues, func(i, j int) bool {
 		si := rigchkSeverityRank(rep.Issues[i].Severity)
 		sj := rigchkSeverityRank(rep.Issues[j].Severity)
@@ -588,8 +600,6 @@ func rigchkAnalyze(parsed *rigchkParsed, rawData []byte, opts RigCheckOptions) R
 			rep.Status = RigCheckStatusWarn
 		}
 	}
-
-	return rep
 }
 
 func rigchkSeverityRank(s RigCheckSeverity) int {

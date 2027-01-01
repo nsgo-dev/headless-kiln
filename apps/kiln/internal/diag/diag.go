@@ -279,6 +279,8 @@ const (
 	CodeSculptEmptyGroup          = "sculpt-empty-group"
 	CodeSculptKeyIgnored          = "sculpt-key-ignored"
 	CodeSculptMirrorBone          = "sculpt-mirror-bone"
+	CodeSculptBandBone            = "sculpt-band-bone"
+	CodeSculptBoxRound            = "sculpt-box-round"
 	CodeSculptMemberCut           = "sculpt-member-cut"
 	CodeSculptOrder               = "sculpt-order"
 	CodeSculptResolutionLowered   = "sculpt-resolution-lowered"
