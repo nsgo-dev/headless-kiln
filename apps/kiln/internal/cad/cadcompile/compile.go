@@ -12,8 +12,10 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
@@ -272,6 +274,8 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		asm.Vertices += bp.Topology.Vertices
 	}
 
+	c.sealGlass(asm)
+	asm.fitGlass()
 	return asm, c.sortedDiags()
 }
 
@@ -325,6 +329,8 @@ type compiler struct {
 	toolEdges map[cadcore.Span]bool
 	// tight says of the sweeps that cross themselves in a bend which one it is.
 	tight map[cadcore.Span]string
+	// sealed holds the materials that are no glass for all their name says (sealGlass).
+	sealed map[string]bool
 }
 
 func (c *compiler) cancelled() bool {
@@ -1299,6 +1305,9 @@ func bboxAnchor(b cadcore.BBox, axis int, anchor string) float64 {
 }
 
 func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, bool) {
+	if !c.sealed[md.Name] {
+		md = glassOf(md)
+	}
 	mat := scenemodel.Material{
 		BaseColor: math3d.Vec4{X: 0.65, Y: 0.68, Z: 0.72, W: 1},
 		Roughness: 0.45,
@@ -1336,8 +1345,23 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 		}
 		mat.Emissive = math3d.Vec3{X: em.X * intensity, Y: em.Y * intensity, Z: em.Z * intensity}
 	}
-	if md.Transmission != nil && *md.Transmission > 0 {
-		mat.Transmission = float32(*md.Transmission)
+	color := strings.TrimSpace(md.Color)
+	glass := md.Transmission != nil && *md.Transmission > 0
+	if glass {
+		ior, depth := 0.0, 0.0
+		if md.IOR != nil {
+			ior = *md.IOR
+		}
+		if md.ColorDepth != nil {
+			us, _ := cadcore.UnitScale(c.doc.Units)
+			depth = *md.ColorDepth * us
+		}
+		glassvolume.Fill(&mat, *md.Transmission, ior, depth)
+		if md.Roughness == nil {
+			mat.Roughness = glassvolume.Roughness
+		}
+		// What is drawn on glass lies on what Fill left of its color.
+		color = hexColor(mat.BaseColor)
 	}
 	if md.Clearcoat != nil {
 		mat.Clearcoat = float32(*md.Clearcoat)
@@ -1404,7 +1428,7 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 	if td != nil {
 		spec := TextureSpec{
 			Preset:       td.Preset,
-			Color:        strings.TrimSpace(md.Color),
+			Color:        color,
 			WearColor:    strings.TrimSpace(td.WearColor),
 			GrimeColor:   strings.TrimSpace(td.GrimeColor),
 			Roughness:    md.Roughness,
@@ -1445,6 +1469,101 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 		}
 	}
 	return CompiledMaterial{Name: md.Name, Material: mat}, true
+}
+
+// glassOf is md as glass when its name says so and it sets no key that says it looks otherwise.
+func glassOf(md cadcore.MaterialDecl) cadcore.MaterialDecl {
+	kind, ok := glassvolume.Named(md.Name)
+	if !ok || md.Metallic != nil || md.Emissive != "" || md.EmissiveIntensity != nil || md.Alpha != nil || md.Transmission != nil || md.Clearcoat != nil || md.Sheen != nil || md.Subsurface != nil || md.Texture != nil || len(md.Coats) > 0 {
+		return md
+	}
+	md.Transmission, md.IOR = new(1.0), cmp.Or(md.IOR, &kind.IOR)
+	md.Roughness = cmp.Or(md.Roughness, &kind.Roughness)
+	if strings.TrimSpace(md.Color) == "" {
+		md.Color = glassvolume.Clear
+	}
+	return md
+}
+
+// sealGlass makes what is glass by its name alone opaque when it lies on something, as a pane on a solid wall does, since it would show the wall and not itself.
+func (c *compiler) sealGlass(asm *CompiledAssembly) {
+	var named []cadcore.MaterialDecl
+	at := map[string]int{}
+	for _, md := range c.doc.Materials {
+		if md.Transmission == nil && md.IOR == nil && md.ColorDepth == nil && glassOf(md).Transmission != nil {
+			at[md.Name] = len(named)
+			named = append(named, md)
+		}
+	}
+	if len(named) == 0 {
+		return
+	}
+	c.sealed = map[string]bool{}
+	var solids []glassdepth.Solid
+	for _, bp := range asm.Parts {
+		s := glassdepth.Solid{Glass: -1}
+		if g, ok := at[bp.Material]; ok {
+			s.Glass = g
+		} else if m := asm.MaterialMap[bp.Material].Material; m.Transmission > 0 || m.AlphaMode == render3d.AlphaBlend {
+			continue
+		}
+		for _, t := range bp.Mesh.Triangulate(bp.Material) {
+			if _, ok := at[t.Material]; ok && t.Material != bp.Material {
+				// A face of a solid of another material.
+				c.sealed[t.Material] = true
+			}
+			for _, i := range t.Mesh.Indices {
+				p := t.Mesh.Positions[i]
+				s.Corners = append(s.Corners, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
+			}
+		}
+		solids = append(solids, s)
+	}
+	for g, sealed := range glassdepth.Sealed(solids, len(named)) {
+		if !sealed && !c.sealed[named[g].Name] {
+			continue
+		}
+		c.sealed[named[g].Name] = true
+		said := len(c.diags)
+		if cm, ok := c.compileMaterial(named[g]); ok {
+			asm.MaterialMap[cm.Name] = cm
+			for i := range asm.Materials {
+				if asm.Materials[i].Name == cm.Name {
+					asm.Materials[i] = cm
+				}
+			}
+		}
+		c.diags = c.diags[:said]
+	}
+}
+
+// fitGlass gives every glass the way light goes through the parts made of it.
+func (asm *CompiledAssembly) fitGlass() {
+	type solid struct{ volume, area float64 }
+	of := map[string]solid{}
+	for _, bp := range asm.Parts {
+		s := of[bp.Material]
+		of[bp.Material] = solid{s.volume + math.Abs(bp.Topology.Volume), s.area + bp.Topology.SurfaceArea}
+	}
+	for i := range asm.Materials {
+		m := &asm.Materials[i]
+		if s, ok := of[m.Name]; ok && glassvolume.Filled(&m.Material) {
+			glassvolume.Fit(&m.Material, glassvolume.Through(s.volume, s.area))
+			asm.MaterialMap[m.Name] = *m
+		}
+	}
+}
+
+// hexColor is the linear color c as #rrggbb.
+func hexColor(c math3d.Vec4) string {
+	to := func(v float32) int {
+		s := float64(v) * 12.92
+		if v > 0.0031308 {
+			s = 1.055*math.Pow(float64(v), 1/2.4) - 0.055
+		}
+		return int(math.Round(255 * min(max(s, 0), 1)))
+	}
+	return fmt.Sprintf("#%02x%02x%02x", to(c.X), to(c.Y), to(c.Z))
 }
 
 func parseHexColorLinear(s string) (math3d.Vec4, error) {

@@ -14,10 +14,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -40,7 +38,7 @@ type SculptShapeField struct {
 
 // CompileSculptShapes checks doc's shapes and compiles each into the field the sculpt has with it applied, at the resolution CompileSculpt compiled base for. A value problem is a *SculptFieldError naming the shape's key; a problem the shape causes elsewhere names the primitive's key and says which shape caused it.
 func CompileSculptShapes(doc *scenesculpt.SculptDoc, resOverride int, base *sceneclothedit2.SculptField) ([]*SculptShapeField, error) {
-	doc = scenetailor.Complete(scenefeather.Complete(doc))
+	doc = sceneclothedit2.CompleteSculpt(doc, resOverride)
 	if len(doc.Shapes) == 0 {
 		return nil, nil
 	}

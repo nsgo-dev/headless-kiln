@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -152,6 +153,7 @@ func BuildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*sceneclothedit1.Scen
 	}
 	b.Meshes = int(nextMeshID - 1)
 	b.Materials = len(matNames)
+	glassdepth.Apply(b)
 	names := make(map[uint32]string, len(matNames))
 	for i, n := range matNames {
 		names[uint32(i+1)] = n

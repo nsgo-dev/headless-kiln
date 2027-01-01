@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -343,6 +344,16 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 			if err := scenemesh.ApplySimilarity(b, mm, scale, offset, label); err != nil {
 				return rep, err
 			}
+			for _, d := range b.Drawables {
+				if scale == 1 || d == nil {
+					continue
+				}
+				for pi := range d.Parts {
+					if p := &d.Parts[pi]; glassvolume.Filled(&p.Material) {
+						glassvolume.Scale(&p.Material, scale)
+					}
+				}
+			}
 			if err := carry.Similarity(frames, scale); err != nil {
 				return rep, err
 			}
@@ -437,6 +448,15 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				if tiled {
 					// Repeating UVs leave the unit square, so they are no lightmap channel.
 					m.UV2s = nil
+				}
+				if glassvolume.Measured(&p.Material) && len(p.Mesh.UV2s) == len(p.Mesh.Positions) {
+					m.UV2s = p.Mesh.UV2s
+					if srcIdx != nil {
+						m.UV2s = make([]math3d.Vec2, len(srcIdx))
+						for i, s := range srcIdx {
+							m.UV2s[i] = p.Mesh.UV2s[s]
+						}
+					}
 				}
 				vc, skin := p.VertexColors, p.Skin
 				if srcIdx != nil {

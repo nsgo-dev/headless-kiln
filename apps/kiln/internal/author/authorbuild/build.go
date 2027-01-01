@@ -34,6 +34,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
@@ -288,6 +289,7 @@ func LoadSculptWithEnv(env *SourceEnv, srcPath string, raw []byte, part sceneass
 	}
 	// Named after the bakes, which may leave one material for all the parts.
 	sceneclinic.NameSculptMaterials(sc, paint)
+	glassdepth.Apply(sc.Built)
 	if field.HasBones() {
 		if quality == QualityDraft {
 			if serr := scenesubway.SkinSculptJoints(sc, field, transform); serr != nil {
@@ -531,6 +533,7 @@ func buildCADScene(asm *cadcompile.CompiledAssembly, srcPath string) *scenecloth
 	}
 	b.Meshes = int(nextMeshID)
 	b.Materials = len(matOrder)
+	glassdepth.Apply(b)
 	p := srcPath
 	if p == "" {
 		p = asm.Name + ".cad.yaml"

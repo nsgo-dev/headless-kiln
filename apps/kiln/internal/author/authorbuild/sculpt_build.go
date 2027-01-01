@@ -29,6 +29,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetoyshop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -620,6 +621,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if format == "glb" {
 		scenepreflight.MergeSculptMaterials(sc, &b.Paint)
 	}
+	glassdepth.Apply(sc.Built)
 	// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
 	if field.HasBones() {
 		skin, err := scenesubway.SkinSculptCtx(ctx, sc, field, rep.Transform)

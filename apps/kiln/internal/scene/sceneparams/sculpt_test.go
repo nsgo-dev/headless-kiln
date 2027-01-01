@@ -1,6 +1,7 @@
 package sceneparams
 
 import (
+	"context"
 	"errors"
 	"math"
 	"math/rand/v2"
@@ -8,12 +9,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -142,11 +147,17 @@ func paintSculpt(t *testing.T, doc *scenesculpt.SculptDoc, res int) (*scenecloth
 	if err != nil {
 		t.Fatal(err)
 	}
-	mesh, _, err := f.Polygonize()
+	var sc *sceneclothedit1.Scene
+	if len(f.Shells) > 0 {
+		sc, _, err = scenefloristry.BuildSculptShellSceneCtx(context.Background(), doc.Name, f, scenesculpt.SculptSurfaceOptions{})
+	} else {
+		var mesh render3d.Mesh
+		mesh, _, err = f.Polygonize()
+		sc = sceneclothedit2.WrapSculptAsScene(doc.Name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial()}})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc := sceneclothedit2.WrapSculptAsScene(doc.Name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial()}})
 	paint, err := sceneclinic.PaintSculpt(sc, f, math3d.Mat4Identity(), true)
 	if err != nil {
 		t.Fatal(err)
@@ -280,6 +291,15 @@ func TestSculptMaterialErrors(t *testing.T) {
 		{"material roughness", func(d *scenesculpt.SculptDoc) { d.Materials[1].Roughness = &two }, "materials[1].roughness"},
 		{"clearcoat", func(d *scenesculpt.SculptDoc) { d.Materials[1].Clearcoat = &two }, "materials[1].clearcoat"},
 		{"clearcoat roughness", func(d *scenesculpt.SculptDoc) { d.Materials[1].ClearcoatRoughness = &two }, "materials[1].clearcoatRoughness"},
+		{"transmission", func(d *scenesculpt.SculptDoc) { d.Materials[1].Transmission = &two }, "materials[1].transmission"},
+		{"ior of a solid colour", func(d *scenesculpt.SculptDoc) { d.Materials[1].IOR = &two }, "materials[1].ior"},
+		{"ior", func(d *scenesculpt.SculptDoc) { d.Materials[1].Transmission, d.Materials[1].IOR = new(1.0), new(0.5) }, "materials[1].ior"},
+		{"colour depth", func(d *scenesculpt.SculptDoc) {
+			d.Materials[1].Transmission, d.Materials[1].ColorDepth = new(1.0), new(0.0)
+		}, "materials[1].colorDepth"},
+		{"double-sided glass", func(d *scenesculpt.SculptDoc) {
+			d.Materials[1].Transmission, d.Materials[1].DoubleSided = new(1.0), true
+		}, "materials[1].doubleSided"},
 		{"sheen colour", func(d *scenesculpt.SculptDoc) { d.Materials[0].Sheen = &scenesculpt.SculptSheen{Color: "white"} }, "materials[0].sheen.color"},
 		{"sheen strength", func(d *scenesculpt.SculptDoc) { d.Materials[0].Sheen = &scenesculpt.SculptSheen{Strength: &two} }, "materials[0].sheen.strength"},
 		{"sheen roughness", func(d *scenesculpt.SculptDoc) { d.Materials[0].Sheen = &scenesculpt.SculptSheen{Roughness: &two} }, "materials[0].sheen.roughness"},
@@ -301,6 +321,124 @@ func TestSculptMaterialErrors(t *testing.T) {
 				t.Errorf("error = %v, want a field error on %s", err, c.field)
 			}
 		})
+	}
+}
+
+// TestSculptGlass checks that glass beside a body keeps its colour in its volume, over the way light goes through the ball or over colorDepth, and leaves the body's colour alone.
+func TestSculptGlass(t *testing.T) {
+	for _, depth := range []float64{0, 0.05} {
+		glass := scenesculpt.SculptMaterial{Name: "glass", Color: "#2f8040", Transmission: new(1.0), IOR: new(1.33)}
+		want := 4 * 0.25 / 3 * 1.33 * 1.33 / 1.5
+		if depth > 0 {
+			glass.ColorDepth = &depth
+		}
+		sc, _ := paintSculpt(t, &scenesculpt.SculptDoc{
+			Version: scenesculpt.SculptVersion, Name: "eye", Resolution: 64, Color: "#e0b090",
+			Materials: []scenesculpt.SculptMaterial{glass},
+			Groups:    []scenesculpt.SculptGroup{{Name: "ball", Surface: "separate"}},
+			Primitives: []scenesculpt.SculptPrimitive{
+				{Shape: "sphere", Radius: 0.3},
+				{Shape: "sphere", Pos: [3]float64{1, 0, 0}, Radius: 0.25, Material: "glass", Group: "ball"},
+			},
+		}, 64)
+		parts := sc.Built.Drawables[0].Parts
+		if len(parts) != 2 {
+			t.Fatalf("%d parts, want the body and the glass", len(parts))
+		}
+		if body := parts[0].Material; body.Transmission != 0 || body.Volume != (scenemodel.MaterialVolume{}) {
+			t.Errorf("the body is glass: %+v", body)
+		}
+		m := parts[1].Material
+		if m.Transmission != 1 || m.IOR != 1.33 || m.Roughness > 0.05 || math.Abs(float64(m.Volume.ThicknessFactor)/want-1) > 0.03 {
+			t.Errorf("glass: %+v, want light to go through %g", m, want)
+		}
+		if depth > 0 {
+			want = depth
+		}
+		if left := glassvolume.After(&m, want); math.Abs(float64(left.Y)-0.2159) > 0.01 {
+			t.Errorf("%v of the light is left after %g, want the colour", left, want)
+		}
+		for i, p := range parts[1].Mesh.Positions {
+			if c := parts[1].VertexColors; p.X > 0.8 && c != nil && c[i].X < 0.99 {
+				t.Fatalf("the glass is painted %v as well", c[i])
+			}
+		}
+	}
+}
+
+// TestSculptGlassByName checks that glass a file only names is glass: in a closed shell of its own with the cut that follows it, in its primitive's colour, beside a body that stays whole.
+func TestSculptGlassByName(t *testing.T) {
+	doc := &scenesculpt.SculptDoc{
+		Version: scenesculpt.SculptVersion, Name: "jar", Resolution: 64, Color: "#e0b090",
+		Primitives: []scenesculpt.SculptPrimitive{
+			{Shape: "sphere", Radius: 0.3},
+			{Shape: "sphere", Pos: [3]float64{0.3, 0, 0}, Radius: 0.25, Material: "glass", Color: "#2F8040"},
+			{Shape: "sphere", Op: "subtract", Pos: [3]float64{0.3, 0.1, 0}, Radius: 0.2},
+			{Shape: "sphere", Pos: [3]float64{-0.3, 0, 0}, Radius: 0.2},
+		},
+	}
+	done, named := sceneglass.Complete(doc)
+	if g := done.Primitives[1].Group; g == "" || done.Primitives[2].Group != g || done.Primitives[0].Group != "" || done.Primitives[3].Group != "" || doc.Primitives[1].Group != "" {
+		t.Errorf("groups %q", []string{done.Primitives[0].Group, g, done.Primitives[2].Group, done.Primitives[3].Group})
+	}
+	if !slices.Equal(named, []string{"glass"}) {
+		t.Errorf("glass by name: %q", named)
+	}
+	if again, named := sceneglass.Complete(done); len(named) != 0 || len(again.Groups) != 1 || len(again.Materials) != len(done.Materials) {
+		t.Errorf("completing it again gives %d groups and %d materials", len(again.Groups), len(again.Materials))
+	}
+	sc, _ := paintSculpt(t, doc, 64)
+	parts := sc.Built.Drawables[0].Parts
+	if len(parts) != 2 {
+		t.Fatalf("%d parts, want the body and the glass", len(parts))
+	}
+	m := parts[1].Material
+	if tint := glassvolume.Tint(&m); m.Transmission != 1 || m.BaseColor.X < 0.999 || math.Abs(float64(tint.Y)-0.2159) > 0.01 {
+		t.Errorf("glass: %+v", m)
+	}
+	// The wall is thinner than the ball it is cut from.
+	if m.Volume.ThicknessFactor > 0.3 {
+		t.Errorf("light goes through %g of a hollow glass", m.Volume.ThicknessFactor)
+	}
+	plain := &scenesculpt.SculptDoc{Materials: []scenesculpt.SculptMaterial{{Name: "glass", Clearcoat: new(1.0)}}, Primitives: []scenesculpt.SculptPrimitive{{Shape: "sphere", Radius: 1, Material: "glass"}}}
+	if done, _ := sceneglass.Complete(plain); done != plain {
+		t.Error("a lacquered material named glass was made to transmit light")
+	}
+}
+
+// TestSculptGlassOnSolid checks that glass by name is glass only where there is something to see through it: the eyes of a head and the visor of a helmet stay what they were, a dome over a figure does not, and a file that says transmission always gets it.
+func TestSculptGlassOnSolid(t *testing.T) {
+	head := scenesculpt.SculptPrimitive{Shape: "sphere", Radius: 0.3}
+	eye := scenesculpt.SculptPrimitive{Shape: "sphere", Pos: [3]float64{0.12, 0.05, 0.26}, Radius: 0.06, Material: "glass", Mirror: new(true)}
+	visor := scenesculpt.SculptPrimitive{Shape: "ellipsoid", Pos: [3]float64{0, 0.05, 0.1}, Radii: [3]float64{0.24, 0.14, 0.24}, Material: "glass"}
+	dome := scenesculpt.SculptPrimitive{Shape: "sphere", Radius: 0.5, Material: "glass"}
+	hollow := scenesculpt.SculptPrimitive{Shape: "sphere", Op: "subtract", Radius: 0.47}
+	beside := scenesculpt.SculptPrimitive{Shape: "sphere", Pos: [3]float64{0.6, 0, 0}, Radius: 0.2, Material: "glass"}
+	for _, c := range []struct {
+		name  string
+		glass scenesculpt.SculptMaterial
+		prims []scenesculpt.SculptPrimitive
+		want  float32
+	}{
+		{"eyes", scenesculpt.SculptMaterial{Name: "glass", Color: "#e08a1e"}, []scenesculpt.SculptPrimitive{head, eye}, 0},
+		{"visor", scenesculpt.SculptMaterial{Name: "glass", Color: "#e08a1e"}, []scenesculpt.SculptPrimitive{head, visor}, 0},
+		{"undeclared", scenesculpt.SculptMaterial{Name: "other"}, []scenesculpt.SculptPrimitive{head, eye}, 0},
+		{"dome", scenesculpt.SculptMaterial{Name: "glass"}, []scenesculpt.SculptPrimitive{head, dome, hollow}, 1},
+		{"beside", scenesculpt.SculptMaterial{Name: "glass"}, []scenesculpt.SculptPrimitive{head, beside}, 1},
+		{"said", scenesculpt.SculptMaterial{Name: "glass", Transmission: new(0.9)}, []scenesculpt.SculptPrimitive{head, eye}, 1},
+		{"bent", scenesculpt.SculptMaterial{Name: "glass", IOR: new(1.33)}, []scenesculpt.SculptPrimitive{head, eye}, 1},
+	} {
+		f, err := sceneclothedit2.CompileSculpt(&scenesculpt.SculptDoc{Version: scenesculpt.SculptVersion, Name: c.name, Resolution: 64, Mirror: "x", Materials: []scenesculpt.SculptMaterial{c.glass}, Primitives: c.prims}, 0)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if got := f.Materials[f.Prims[1].Mat].Mat.Transmission; got != c.want {
+			t.Errorf("%s: transmission %g, want %g", c.name, got, c.want)
+		}
+		if separate := len(f.Shells) > 0; separate != (c.want > 0) {
+			t.Errorf("%s: %d shells", c.name, len(f.Shells))
+		}
 	}
 }
 

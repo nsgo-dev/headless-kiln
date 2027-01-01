@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
@@ -49,14 +50,16 @@ type ParamDecl struct {
 
 // MaterialDecl is a named PBR material in a CAD document.
 type MaterialDecl struct {
-	Name               string
-	Color              string
-	Roughness          *float64
-	Metallic           *float64
-	Emissive           string
-	EmissiveIntensity  *float64
-	Alpha              *float64
-	Transmission       *float64
+	Name              string
+	Color             string
+	Roughness         *float64
+	Metallic          *float64
+	Emissive          string
+	EmissiveIntensity *float64
+	Alpha             *float64
+	Transmission      *float64
+	// IOR is the index of refraction of glass and ColorDepth how far light goes through it, in the file's units, before it has the color.
+	IOR, ColorDepth    *float64
 	Clearcoat          *float64
 	ClearcoatRoughness *float64
 	Sheen              *SheenDecl
@@ -1120,7 +1123,7 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadMaterialObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface, texture, coats")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, ior, colorDepth, clearcoat, clearcoatRoughness, sheen, subsurface, texture, coats")
 			continue
 		}
 		if cadMaterialObj.Off(key, vn) {
@@ -1177,6 +1180,22 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 					m.Transmission = &v
 				}
 			}
+		case "ior":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 1 || v > 4 {
+					p.schemaErr(vn, kf, fmt.Sprintf("ior must be in [1, 4], got %g", v), "window glass is 1.5, water 1.33, sapphire 1.77, diamond 2.42")
+				} else {
+					m.IOR = &v
+				}
+			}
+		case "colorDepth":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if !(v > 0) {
+					p.schemaErr(vn, kf, fmt.Sprintf("colorDepth must be above 0, got %g", v), "")
+				} else {
+					m.ColorDepth = &v
+				}
+			}
 		case "clearcoat":
 			m.Clearcoat = p.parseUnit(vn, kf, "clearcoat")
 		case "clearcoatRoughness":
@@ -1190,6 +1209,9 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 		case "coats":
 			m.Coats = p.parseCoats(vn, kf)
 		}
+	}
+	if _, glass := glassvolume.Named(m.Name); (m.IOR != nil || m.ColorDepth != nil) && (m.Transmission == nil && !glass || m.Transmission != nil && *m.Transmission == 0) {
+		p.schemaErr(n, field, "ior and colorDepth say how light goes through the material, which lets none through", "add transmission: 1, or drop them")
 	}
 	return m, true
 }

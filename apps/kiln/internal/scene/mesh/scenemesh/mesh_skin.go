@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -30,8 +31,11 @@ func (e *MeshModifierError) Error() string {
 	return fmt.Sprintf("%s part %d: %s: %s", e.Object, e.Part, e.Modifier, e.Msg)
 }
 
-// materialHasTextureMap reports whether m samples any texture through mesh UVs, which a UV unwrap would break. A triplanar material projects its textures along the object axes and reads no UVs.
+// materialHasTextureMap reports whether m samples any texture through mesh UVs, which a UV unwrap would break. A triplanar material projects its textures along the object axes and reads no UVs, and the measured thickness of glass has UVs of its own, which an unwrap keeps.
 func materialHasTextureMap(m scenemodel.Material) bool {
+	if glassvolume.Measured(&m) {
+		m.ThicknessTexture = nil
+	}
 	return !m.Triplanar && len(sceneuvsets.Textures(&m)) > 0
 }
 
