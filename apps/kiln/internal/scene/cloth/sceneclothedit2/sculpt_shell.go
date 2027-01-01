@@ -383,6 +383,9 @@ func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int
 	return nil, ext, err
 }
 
+// Lowered reports whether extracting f's shells sampled one at less than its resolution.
+func (f *SculptField) Lowered() bool { return len(f.lowered) > 0 }
+
 // fitShells lowers the resolution of the shells that sample the most, all to one count, until the surfaces sample at most maxTris triangles together, and reports whether that leaves each at least fitShare of was, its resolution as written. Shells smaller than that count keep theirs.
 func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bool, error) {
 	est, lenses := make([]float64, len(f.Shells)), make([]float64, len(f.Shells))

@@ -42,7 +42,7 @@ var authorGuides = map[string]*clikit.Guide{
 			{Title: "Mesh", Flags: "decimate smooth unwrap-uv center ground normalize-size fbx-smoothing"},
 			{Title: "Baked maps", Flags: "orm-map ao-map ao-radius ao-strength"},
 			{Title: "Preview", Flags: "preview-by preview-shape fast"},
-			{Title: "Build", Flags: "draft device seed"},
+			{Title: "Build", Flags: "draft device seed no-cache"},
 		},
 	},
 	"cad": {

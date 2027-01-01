@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sculptkeep"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -146,11 +147,30 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			return res, err
 		}
 	}
+	// Without a GPU, finding the surface and measuring it is most of the bake, and the next build of these surfaces finds most texels where they are now.
+	var kept, fresh *sculptkeep.Texels
+	var measured atomic.Int64
+	keepAs := ""
+	if opts.Kept != nil && onGPU == nil {
+		keepAs = measuredAs(at, &opts, aoRadius, needAO, normals != nil, shader != nil || opts.BakeORM, toWorld, inv)
+		if data, ok := opts.Kept.Kept(keepAs); ok {
+			kept = sculptkeep.ReadTexels(data, size)
+		}
+		counts := make([]int, size)
+		for o, own := range owner {
+			if own != scenesculpt.AtlasUncovered {
+				counts[o/size]++
+			}
+		}
+		fresh = sculptkeep.NewTexels(counts)
+	}
 	var gpuTexels atomic.Int64
 	samplers := scenepagoda.Samplers()
 	if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
-		row := 0
-		defer func() { gpuTexels.Add(int64(row)) }()
+		row, missed := 0, 0
+		defer func() { gpuTexels.Add(int64(row)); measured.Add(int64(missed)) }()
+		was, now := kept.Row(y), fresh.Row(y)
+		defer now.End()
 		s := samplers.Get().(*scenepagoda.Sampler)
 		defer samplers.Put(s)
 		var w []float64
@@ -175,13 +195,24 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			// What the field's GPU baked, all or part of the texel; the rest is baked here.
 			gs, gb := onGPU.At(o)
 			var t scenepagoda.BakeTexel
-			var ok bool
+			var ok, same bool
+			var place uint64
+			var before sculptkeep.Texel
 			if gs != nil {
 				t, ok = at.Place(x, y)
 				t.Found, t.Hit = gs.Found, [3]float64{float64(gs.Hit[0]), float64(gs.Hit[1]), float64(gs.Hit[2])}
 				row++
 			} else {
-				t, ok = at.Texel(s, x, y)
+				if t, ok = at.Place(x, y); ok && fresh != nil {
+					place = sculptkeep.Place(t.Tag, t.Point, t.Normal)
+					before, same = was.Find(x, place)
+				}
+				if same {
+					t.Hit, t.Found = before.Hit, before.Found
+				} else if ok {
+					at.Settle(s, &t)
+					missed++
+				}
 			}
 			if !ok {
 				continue
@@ -200,6 +231,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				if normals != nil && shader == nil {
 					normals.Put(x, y, &t, normal)
 				}
+			} else if same {
+				normal, ao, curv = before.Normal, before.Open, before.Curve
+				if normals != nil && shader == nil {
+					normals.Put(x, y, &t, normal)
+				}
 			} else if needAO || normals != nil {
 				sn := scenepagoda.BakeUnit(s.Shading(hit))
 				if needAO {
@@ -210,8 +246,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				}
 				normal = sn
 			}
-			if gs == nil && (shader != nil || opts.BakeORM) {
+			if gs == nil && !same && (shader != nil || opts.BakeORM) {
 				curv = evalSculptCurvature(s, hit, finest)
+			}
+			if fresh != nil {
+				now.Put(x, place, &sculptkeep.Texel{Hit: hit, Normal: normal, Open: ao, Curve: curv, Found: t.Found})
 			}
 
 			var rough, metal, aoDark, curvRough float64
@@ -300,6 +339,10 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		}
 	}); err != nil {
 		return res, err
+	}
+
+	if fresh != nil && measured.Load() > 0 {
+		opts.Kept.Keep(keepAs, fresh.Bytes())
 	}
 
 	// Compute deterministic statistics over covered texels before dilation alters buffer contents.
@@ -439,6 +482,16 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		res.Normal = &nm
 	}
 	return res, nil
+}
+
+// measuredAs names all but its place on the mesh that a texel's measurements depend on: the surfaces, how the mesh lies on them, how far a texel searches for them, and what is measured how.
+func measuredAs(at *scenepagoda.AtlasBake, opts *scenesculpt.SculptPBRBakeOptions, aoRadius float64, ao, normal, curve bool, toWorld, inv math3d.Mat4) string {
+	finest, texel := at.Field().FinestDetail(), 0.0
+	if !math.IsInf(finest, 1) {
+		// Stripes fade by the size of a texel.
+		texel = sceneclothedit2.MapTexel(at.Meshes, inv, at.Size)
+	}
+	return fmt.Sprintf("%s %d %x %x %x %x %t %t %t %x", opts.Surfaces, at.Size, at.Cage, finest, texel, aoRadius, ao, normal, curve, toWorld)
 }
 
 // evalSculptAO evaluates deterministic multi-ray, multi-step SDF ambient occlusion at surface point hit with unit outward normal n over radius metres.

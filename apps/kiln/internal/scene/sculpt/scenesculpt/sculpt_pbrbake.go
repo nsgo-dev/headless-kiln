@@ -56,6 +56,16 @@ type SculptPBRBakeOptions struct {
 	// AOStrength overrides the field's glTF OcclusionStrength when SetAOStrength is true.
 	AOStrength    float64
 	SetAOStrength bool
+	// Kept, when not nil, holds what an earlier bake measured on the same surfaces, which Surfaces names, so that an edit of their colours measures nothing again. A bake on a GPU leaves it alone.
+	Kept     SculptKept
+	Surfaces string
+}
+
+// SculptKept holds what one build of a sculpt leaves to the next, under a name of all it depends on.
+type SculptKept interface {
+	// Kept returns what Keep stored as name, or false.
+	Kept(name string) ([]byte, bool)
+	Keep(name string, data []byte)
 }
 
 // SculptPBRBakeResult holds the reports for whichever maps BakeSculptPBR baked.

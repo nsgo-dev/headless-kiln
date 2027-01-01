@@ -42,7 +42,7 @@ func (f *SculptField) WithNormalLayers() *SculptField {
 // ForMap is WithNormalLayers for a size x size map over the meshes' UVs, positioned in sculpt space by inv: stripes the map's texels are too coarse for are faded out, on every surface, instead of turning into moiré.
 func (f *SculptField) ForMap(meshes []render3d.Mesh, inv math3d.Mat4, size int) *SculptField {
 	full := f.WithNormalLayers()
-	texel := mapTexel(meshes, inv, size)
+	texel := MapTexel(meshes, inv, size)
 	if texel <= 0 {
 		return full
 	}
@@ -114,8 +114,8 @@ func (f *SculptField) fadeStripes(texel float64) {
 	}
 }
 
-// mapTexel is the side in sculpt units of a texel of a size x size map over the meshes' UVs, the same on every chart: the square root of the surface's area over its area in texels, or 0 when no triangle covers any.
-func mapTexel(meshes []render3d.Mesh, inv math3d.Mat4, size int) float64 {
+// MapTexel is the side in sculpt units of a texel of a size x size map over the meshes' UVs, the same on every chart: the square root of the surface's area over its area in texels, or 0 when no triangle covers any.
+func MapTexel(meshes []render3d.Mesh, inv math3d.Mat4, size int) float64 {
 	var area, texArea float64
 	for mi := range meshes {
 		for t := 0; t+2 < len(meshes[mi].Indices); t += 3 {

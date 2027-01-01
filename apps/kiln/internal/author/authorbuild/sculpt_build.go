@@ -31,7 +31,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -70,6 +69,8 @@ type SculptOptions struct {
 	Draft bool
 	// Device is where the field is meshed, as kiln sculpt's -device takes it: cpu (or empty), bit-exact per GOARCH; gpu, sampling the field and placing the vertices with compute shaders on the hardware GPU (sceneclothedit2.SculptGPU); or auto, the GPU when there is one.
 	Device string
+	// Kept, when not nil, is where a build leaves its surfaces and what its bake measured on them ("surfaces", and "texels" with the size of its maps) to the next one, which takes them up when only colours, materials or paints differ and comes out the same as without.
+	Kept func(kind string) scenesculpt.SculptKept
 }
 
 // DefaultSculptOptions are kiln sculpt's flag defaults.
@@ -122,8 +123,6 @@ type SculptBuild struct {
 	Paint   scenesculpt.SculptPaint
 	Morphs  *scenestable.SculptMorphs
 	Own     *scenewrinkle.SculptOwnership
-	// Sampled is the triangles every surface extracted, or -1 when Process.BeforeTriangles counts them.
-	Sampled int
 	// ShapeIdx is the index of PreviewShape among the file's shapes, or -1.
 	ShapeIdx int
 }
@@ -257,7 +256,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if sdoc.Name == "" {
 		sdoc.Name = o.Name
 	}
-	b := &SculptBuild{Name: sdoc.Name, Sampled: -1, ShapeIdx: -1}
+	b := &SculptBuild{Name: sdoc.Name, ShapeIdx: -1}
 
 	sdoc.Pose = o.Pose
 	doc.Pose = o.Pose
@@ -333,38 +332,22 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if targetTris == 0 && decimate == 0 {
 		targetTris = sdoc.Triangles
 	}
-	var extraction scenesculpt.SculptExtraction
-	// The modifiers below smooth and decimate only a sculpt without separate shells, whose shells BuildSculptShellScene has smoothed and decimated one by one.
-	smoothAll, decimateAll, targetAll := o.Smooth, decimate, targetTris
-	if field.HasShells() {
-		var surf scenesculpt.SculptSurfaces
-		b.Scene, surf, err = scenefloristry.BuildSculptShellSceneCtx(ctx, sdoc.Name, field, scenesculpt.SculptSurfaceOptions{Smooth: o.Smooth, DecimateRatio: float32(decimate), TargetTriangles: targetTris})
-		if err != nil {
-			if isCanceled(err) {
-				return nil, err
-			}
-			doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, raw, err))
-			return nil, nil
+	surf, err := extractSculpt(ctx, &sdoc, field, o, info, decimate, targetTris)
+	if err != nil {
+		if isCanceled(err) {
+			return nil, err
 		}
+		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, raw, err))
+		return nil, nil
+	}
+	if field.HasShells() {
 		doc.Shells = surf.Shells
 		doc.MainSurface = surf.Main
-		extraction = surf.Extraction
 		doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.LoweredDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
-		b.Sampled = surf.SampledTriangles
-		smoothAll, decimateAll, targetAll = 0, 0, 0
-	} else {
-		mesh, _, ext, err := field.PolygonizeStatsCtx(ctx)
-		if err != nil {
-			if isCanceled(err) {
-				return nil, err
-			}
-			doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptDiagnostic(inPath, raw, err))
-			return nil, nil
-		}
-		extraction = ext
-		b.Scene = sceneclothedit2.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 	}
+	extraction := surf.Extraction
+	b.Scene = surf.scene(sdoc.Name, field)
 	sc := b.Scene
 	doc.FeatureVertices = extraction.FeatureVertices
 	doc.Diagnostics = append(doc.Diagnostics, scenefactory.SculptSharpDiagnostics(inPath, raw, field, extraction)...)
@@ -410,7 +393,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	fineWidth, paintDensity, bakePaint := 0.0, 0.0, false
 	if sculptKeepsNormalMaps(format) && o.ColorTexture != "off" {
 		if width := field.PaintWidth(); width > 0 {
-			fineWidth, paintDensity = paintEdges*shippedEdge(sc.Built, decimateAll, targetAll), paintTexels/width
+			fineWidth, paintDensity = paintEdges*surf.Edge, paintTexels/width
 			if ramps {
 				paintDensity = sharpPaintTexels / width
 				fineWidth *= 2
@@ -463,14 +446,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 
 	rep, err := scenemeshops.ApplyMeshModifiersCtx(ctx, sc.Built, scenemesh.MeshProcessOptions{
-		DecimateRatio:   float32(decimateAll),
-		TargetTriangles: targetAll,
-		Organic: scenemesh.OrganicDeformOptions{
-			SmoothIterations: smoothAll,
-			// A sharp primitive's creases come out as split normals, which smoothing keeps; a sculpt with shells has smoothed each surface already, keeping its creases the same way.
-			KeepCreases: field.HasSharp(),
-		},
-		// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. It runs after the triangles budget has decimated the mesh, so the charts are cut on the triangles that ship.
+		// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. The triangles budget has decimated the mesh by now, so the charts are cut on the triangles that ship.
 		UnwrapUV:                o.UnwrapUV || explicitSize > 0 || bakeSize > 0,
 		UnwrapAtlasSize:         bakeSize,
 		UnwrapAtlasMax:          bakeMax,
@@ -544,6 +520,10 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	var nm scenesculpt.SculptNormalMap
 	if bakeAO || bakeORM || bakeNormals || modulateBase {
+		var keptTexels scenesculpt.SculptKept
+		if surf.name != "" {
+			keptTexels = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize))
+		}
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
 			BakeAO:            bakeAO,
@@ -553,6 +533,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			AORadius:          o.AORadius,
 			AOStrength:        o.AOStrength,
 			SetAOStrength:     o.AOStrength >= 0,
+			Kept:              keptTexels,
+			Surfaces:          surf.name,
 		})
 		if err != nil {
 			return nil, err
@@ -680,10 +662,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	doc.Owners = b.Own.Owners
 	doc.Diagnostics = b.Own.Diagnostics(inPath, raw, field, doc.Diagnostics)
-	doc.SampledTriangles = rep.BeforeTriangles
-	if b.Sampled >= 0 {
-		doc.SampledTriangles = b.Sampled
-	}
+	doc.SampledTriangles = surf.SampledTriangles
 	doc.Triangles = rep.AfterTriangles
 	doc.Vertices = rep.AfterVertices
 	doc.UVCharts = rep.UVCharts
