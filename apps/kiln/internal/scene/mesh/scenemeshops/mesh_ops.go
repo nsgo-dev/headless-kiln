@@ -150,7 +150,16 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 		}
 	}
 
-	// 1c. QEM-decimate each visible part to the requested budget.
+	// 1c. QEM-decimate each visible part to the requested budget. detailed holds the parts as they were, for the normals of what is left.
+	detailed := map[*scenemodel.Part]scenemodel.Part{}
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			detailed[&d.Parts[pi]] = d.Parts[pi]
+		}
+	}
 	if opts.PartMeshes != nil {
 		dec := &scenemesh.DecimationReport{TargetTriangles: opts.PartMeshTarget}
 		dec.SourceTriangles, _ = countGeo()
@@ -268,6 +277,18 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 			dec.RatioReached = scenecore3.Round4Topo(float64(dec.Triangles) / float64(dec.SourceTriangles))
 		}
 		rep.Decimation = dec
+	}
+	if rep.Decimation != nil {
+		for _, d := range b.Drawables {
+			if d == nil {
+				continue
+			}
+			for pi := range d.Parts {
+				if p := &d.Parts[pi]; p.MeshID != detailed[p].MeshID {
+					p.Mesh = scenemesh.ReshadeDecimated(detailed[p].Mesh, p.Mesh)
+				}
+			}
+		}
 	}
 
 	if err := carry.Transfer(); err != nil {
