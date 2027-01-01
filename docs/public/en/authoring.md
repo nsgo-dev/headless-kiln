@@ -838,7 +838,7 @@ A non-uniform scale on an object with children shears the children's rotations, 
 
 Parts should touch. kiln groups the drawn parts that touch into islands, measuring the gap between their convex hulls (bounds for a flat part or one whose hull needs more than 256 corners), and an island that touches neither the ground nor anything resting on it is reported with the move that would make it touch (`floating-part`): the spindles in the scene above exist so the pedals are connected to the crank arm.
 
-Models are held to the surfaces they meet, inside a room too, whose walls hide nothing. `kiln check` warns of a model or a group of shapes that nothing holds (`floating-part`: books 22 cm over a desk, a picture off its wall), that stands in a floor (`sunk-part`) or in a wall (`in-wall`), says by how much, and gives the position that repairs it. What an id or a model's file name says flies, is planted or is built in is judged as that: a bird may hang in the air, a tree or a post stand in the soil, a window sit in a wall. Objects a cutscene moves and `body3d` bodies that are not static are left alone, and so is an object, with everything under it, in the group `placed-on-purpose` (`groups: [placed-on-purpose]`).
+Models are held to the surfaces they meet, inside a room too, whose walls hide nothing. `kiln check` warns of a model or a group of shapes that nothing holds (`floating-part`: books 22 cm over a desk, a picture off its wall), that stands in a floor (`sunk-part`) or in a wall (`in-wall`), and of two that stand side by side and cut into one another (`overlap`: a table in the arm of a sofa; a chair under a desk is fine), says by how much, and gives the position that repairs it. What an id or a model's file name says flies, is planted or is built in is judged as that: a bird may hang in the air, a tree or a post stand in the soil, a window sit in a wall, a rug or a pillow give way. Objects a cutscene moves and `body3d` bodies that are not static are left alone, and so is an object, with everything under it, in the group `placed-on-purpose` (`groups: [placed-on-purpose]`).
 
 ### CSG
 
@@ -5797,7 +5797,7 @@ mistakes.scene.yaml:25:9: warning radians-expected: rotY: 45 is more than a full
 mistakes.scene.yaml:33:9: warning scaled-parent: non-uniform scale (2, 0.4, 1) on an object with children shears their rotations, so their world transforms are inexact; fix: keep parents and joints unscaled: move the scale to a leaf child that holds the geometry
 mistakes.scene.yaml:46:63: warning csg-first-op-ignored: op: subtract on the first part of combiner "nut" is ignored: the first part is the solid the others combine with; fix: put the solid to cut from first and give this part's op to a later part, or remove the op
 mistakes.scene.yaml:53:9: warning csg-disjoint-union: union "pair" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh; fix: make each part its own object under an empty parent, and keep csg unions for parts that overlap
-ok, 5 warnings; checked: loading, view, light, whether anything floats, is sunk or stands in a wall
+ok, 5 warnings; checked: loading, view, light, whether anything floats, is sunk, stands in a wall or cuts into another thing
 ```
 
 Warnings do not fail `check`; errors do. In this cutscene the crank turns a little short of two turns, and the pole sits at the crank axle, inside the circle the foot draws:
@@ -5841,7 +5841,7 @@ slips.cutscene.yaml:11:5: warning loop-seam: "hip" does not end the loop where f
     11:5 "knee", turned 12.1°
 slips.cutscene.yaml:17:57: warning ik-flip: ik "leg": the knee flips to the other side of the leg 4 times [frames 5,11,17,23]; fix: move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the goal
 1 note not shown: coarse-shadow (-full shows them)
-ok, 4 warnings; checked: loading, view, light, whether anything floats, is sunk or stands in a wall, the animation
+ok, 4 warnings; checked: loading, view, light, whether anything floats, is sunk, stands in a wall or cuts into another thing, the animation
 ```
 
 A misspelt id is an error, and an animation with errors is not swept:
@@ -5962,6 +5962,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `sunk-part` | scene | warning | A model or a group of shapes that stands in a floor; comes with `suggest`. |
 | `in-wall` | scene | warning | A model or a group of shapes that stands in or through a wall; comes with `suggest`. |
+| `overlap` | scene | warning | Two rigid models or groups of shapes that stand side by side and share at least 2 cm of room, with the shortest move over the floor that parts them as `suggest` when there is a free one. |
 | `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster, named `"object"/node` when it is one part of a model. |
 | `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them, and summed over every `JOINTS_n`/`WEIGHTS_n` set. A vertex with no weight at all is `skin-vertex-unweighted` instead. |
 | `skin-vertex-unweighted` | scene | error | Vertices of a skin have no weight on any joint, so NSGo Game binds each wholly to the first joint it lists and they do not follow the bones around them. |

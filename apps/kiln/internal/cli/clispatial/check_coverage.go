@@ -57,7 +57,7 @@ func ModelCoverage(path string, budget sceneprop.BudgetOptions) CheckCoverage {
 
 // SceneChecks lists what kiln check looks at on a 3D scene held to budget, over a cutscene when animated is set.
 func SceneChecks(animated, coplanar bool, budget sceneprop.BudgetOptions) []string {
-	c := []string{"loading", "view", "light", "whether anything floats, is sunk or stands in a wall"}
+	c := []string{"loading", "view", "light", "whether anything floats, is sunk, stands in a wall or cuts into another thing"}
 	if animated {
 		c = append(c, "the animation")
 	}

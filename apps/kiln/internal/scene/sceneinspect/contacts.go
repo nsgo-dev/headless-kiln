@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// PlacedOnPurpose is the group that says an object floats, sinks or stands in a wall on purpose, so that kiln check leaves its contacts alone.
+// PlacedOnPurpose is the group that says an object floats, sinks, stands in a wall or cuts into another on purpose, so that kiln check leaves its contacts alone.
 const PlacedOnPurpose = "placed-on-purpose"
 
 const (
@@ -188,7 +188,7 @@ func (p *placed) room() bool {
 	})
 }
 
-// contacts finds the things that float, that are sunk into the floor and that stand in a wall, by the distance between their surfaces, so that the walls of a room around them hide nothing. Islands of whole things, and of parts of models, it judges itself; floating looks at the rest: the parts of a group of shapes.
+// contacts finds the things that float, that are sunk into the floor, that stand in a wall and that cut into one another, by the distance between their surfaces, so that the walls of a room around them hide nothing. Islands of whole things, and of parts of models, it judges itself; floating looks at the rest: the parts of a group of shapes.
 func (in *Inspector) contacts() {
 	things := in.placedThings()
 	of := make([]*placed, len(in.draws))
@@ -238,6 +238,7 @@ func (in *Inspector) contacts() {
 				fmt.Sprintf("%q stands %s m in a wall of %q", p.oi.Id, metres(move.Len()), wall.oi.Id), "move")
 		}
 	}
+	in.overlaps(things)
 }
 
 // assembled reports whether things[i] is a part of a body put together of several models, such as a shin on a knee: whether it passes into another thing of its group, other than what it is found in, without either standing on the other.
