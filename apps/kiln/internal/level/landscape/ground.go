@@ -34,7 +34,7 @@ func groundTexels(size float64) int {
 
 // GroundImage paints the ground of the level, seen from above with -Z at the top.
 func (l *Land) GroundImage() *image.NRGBA {
-	n := groundTexels(l.Size)
+	n := groundTexels(l.Size) / Coarse
 	texel := l.Size / float64(n)
 	// Heights are needed once more around each texel for its slope.
 	g := &grid{w: n/2 + 3, h: n/2 + 3, y: make([]float64, (n/2+3)*(n/2+3))}

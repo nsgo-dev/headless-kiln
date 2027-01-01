@@ -195,27 +195,24 @@ func coplanarOverlaps(parts []coplanarPart, tris []coplanarTri, tol float64) []c
 func eachCoplanarPair(parts []coplanarPart, all []coplanarTri, tol float64, fn func(a, b *coplanarTri, area float64, at cadcore.Vec3)) {
 	tris := trisNearOtherParts(parts, all, tol)
 	sight := &coplanarSight{tris: all, tol: tol}
-	bt := make([]cadcore.BVHTri, len(tris))
+	bt, part := make([]cadcore.BVHTri, len(tris)), make([]int32, len(tris))
 	for i, t := range tris {
+		part[i] = int32(t.part)
 		bb := cadcore.EmptyBBox()
 		for _, v := range t.v {
 			bb.Expand(v)
 		}
 		bt[i] = cadcore.BVHTri{V: t.v, Normal: t.n, Bounds: bb, Index: i}
 	}
-	bvh := cadcore.NewTriBVH(bt)
+	near := cadcore.NewFacingIndex(cadcore.NewTriBVH(bt), part)
+	// Unit normals whose cosine is at least c are at most √(2 - 2c) apart.
+	turn := math.Sqrt(2-2*coplanarParallel) + 1e-9
 	var cands []int
 	for i := range tris {
 		ti := &tris[i]
-		cands = bvh.QueryBox(bt[i].Bounds, tol, cands[:0])
+		cands = near.After(i, tol, turn, cands[:0])
 		for _, j := range cands {
-			if j <= i {
-				continue
-			}
 			tj := &tris[j]
-			if ti.part == tj.part {
-				continue
-			}
 			pa, pb := &parts[ti.part], &parts[tj.part]
 			if pa.layer != pb.layer {
 				continue

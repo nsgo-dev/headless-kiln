@@ -2,10 +2,13 @@ package scenebiome
 
 import (
 	"bytes"
+	"maps"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape/landtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -227,14 +230,33 @@ func TestBuildBiomeValidationErrors(t *testing.T) {
 	}
 }
 
-// TestBuildLandscapesInTime keeps the landscapes quick enough to wait for. The bound is loose, since a busy runner is many times slower than an idle one.
+// TestBuildLandscapesInTime keeps the landscapes, painted as finely as users get them, quick enough to wait for. The bound is loose, since a busy runner is many times slower than an idle one.
 func TestBuildLandscapesInTime(t *testing.T) {
+	defer func(coarse int) { landscape.Coarse = coarse }(landscape.Coarse)
+	landscape.Coarse = 1
 	start := time.Now()
-	if _, err := BuildBiome(BiomeOptions{Preset: BiomePresetAlpine, Seed: 1}); err != nil {
+	biome, err := BuildBiome(BiomeOptions{Preset: BiomePresetAlpine, Seed: 1})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := BuildIsland(IslandOptions{Seed: 1, WantScene: true}); err != nil {
 		t.Fatal(err)
+	}
+	sides := map[int]bool{}
+	for _, a := range biome.Assets {
+		for _, d := range a.Scene.Built.Drawables {
+			for i := range d.Parts {
+				if tex := d.Parts[i].Material.BaseColorTexture; tex != nil && tex.Image != nil {
+					sides[tex.Image.Bounds().Dx()] = true
+				}
+			}
+		}
+	}
+	// The ground, the backdrop and the rocks.
+	for _, side := range []int{2048, 3072, 864} {
+		if !sides[side] {
+			t.Errorf("no image of the biome is %d texels wide: %v", side, slices.Sorted(maps.Keys(sides)))
+		}
 	}
 	if took := time.Since(start); took > 2*time.Minute {
 		t.Errorf("a biome and an island took %s", took)

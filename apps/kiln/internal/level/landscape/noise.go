@@ -8,8 +8,20 @@ import (
 	. "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 )
 
+// The factors hash2 spreads a lattice point's coordinates and a seed by.
+const (
+	hashX    = 0x9e3779b97f4a7c15
+	hashY    = 0xc2b2ae3d27d4eb4f
+	hashSeed = 0x165667b19e3779f9
+)
+
+// hash2 is the hash of a lattice point.
 func hash2(x, y int64, seed uint64) uint64 {
-	h := uint64(x)*0x9e3779b97f4a7c15 ^ uint64(y)*0xc2b2ae3d27d4eb4f ^ seed*0x165667b19e3779f9
+	return mixed(uint64(x)*hashX ^ uint64(y)*hashY ^ seed*hashSeed)
+}
+
+// mixed spreads the bits of h.
+func mixed(h uint64) uint64 {
 	h ^= h >> 32
 	h *= 0xd6e8feb86659fd93
 	h ^= h >> 32
@@ -20,17 +32,19 @@ func hash2(x, y int64, seed uint64) uint64 {
 // slopes are the eight directions of gradient noise.
 var slopes = [8][2]float64{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7071, 0.7071}, {-0.7071, 0.7071}, {0.7071, -0.7071}, {-0.7071, -0.7071}}
 
-// noise2 is gradient noise from about -1 to 1 with cells of size 1.
+// noise2 is gradient noise from about -1 to 1 with cells of size 1. Every texel of a ground, a distance and a sky takes dozens of them, so its four corners are written out and share the products of their hashes.
 func noise2(x, y float64, seed uint64) float64 {
 	fx, fy := math.Floor(x), math.Floor(y)
-	ix, iy := int64(fx), int64(fy)
 	x, y = x-fx, y-fy
-	at := func(dx, dy int64) float64 {
-		g := slopes[hash2(ix+dx, iy+dy, seed)>>61]
-		return g[0]*(x-float64(dx)) + g[1]*(y-float64(dy))
-	}
+	x1, y1 := x-1, y-1
+	hx, hy := uint64(int64(fx))*hashX, uint64(int64(fy))*hashY
+	hx1, hy1 := hx+hashX, hy+hashY
+	hy, hy1 = hy^seed*hashSeed, hy1^seed*hashSeed
+	a, b := &slopes[mixed(hx^hy)>>61], &slopes[mixed(hx1^hy)>>61]
+	c, d := &slopes[mixed(hx^hy1)>>61], &slopes[mixed(hx1^hy1)>>61]
 	u, v := x*x*x*(x*(x*6-15)+10), y*y*y*(y*(y*6-15)+10)
-	return 1.45 * Mix(Mix(at(0, 0), at(1, 0), u), Mix(at(0, 1), at(1, 1), u), v)
+	// Rounding one product of each sum tells arm64, which fuses a product with a sum, which one to fuse. Flat ground turns a difference in the last bit into another texel.
+	return 1.45 * Mix(Mix(float64(a[0]*x)+a[1]*y, float64(b[0]*x1)+b[1]*y, u), Mix(c[0]*x+float64(c[1]*y1), d[0]*x1+float64(d[1]*y1), u), v)
 }
 
 // fbm sums octaves of noise2, each twice as fine and half as strong, to about -1 to 1.
@@ -62,27 +76,45 @@ func ridges(x, y float64, octaves int, seed uint64) float64 {
 // cracks is the distance to the nearest border between the cells of a jittered lattice, in cells, and the hash of the cell.
 func cracks(x, y float64, seed uint64) (float64, uint64) {
 	fx, fy := math.Floor(x), math.Floor(y)
-	best, id := math.Inf(1), uint64(0)
-	var near [2]float64
+	x, y = x-fx, y-fy
 	point := func(i, j int64) ([2]float64, uint64) {
 		h := hash2(int64(fx)+i, int64(fy)+j, seed)
-		return [2]float64{float64(i) + 0.1 + 0.8*float64(h>>40&0xffff)/65535 - (x - fx), float64(j) + 0.1 + 0.8*float64(h>>16&0xffff)/65535 - (y - fy)}, h
+		return [2]float64{float64(i) + 0.1 + 0.8*float64(h>>40&0xffff)/65535 - x, float64(j) + 0.1 + 0.8*float64(h>>16&0xffff)/65535 - y}, h
 	}
-	for j := int64(-1); j <= 1; j++ {
-		for i := int64(-1); i <= 1; i++ {
-			p, h := point(i, j)
-			if d := p[0]*p[0] + p[1]*p[1]; d < best {
-				best, near, id = d, p, h
-			}
+	var pts [9][2]float64
+	best, near := math.Inf(1), 0
+	var ids [9]uint64
+	for n := range pts {
+		p, h := point(int64(n%3)-1, int64(n/3)-1)
+		pts[n], ids[n] = p, h
+		if d := p[0]*p[0] + float64(p[1]*p[1]); d < best {
+			best, near = d, n
 		}
 	}
+	at, id := pts[near], ids[near]
 	edge := math.Inf(1)
-	for j := int64(-2); j <= 2; j++ {
-		for i := int64(-2); i <= 2; i++ {
-			p, h := point(i, j)
-			dx, dy := p[0]-near[0], p[1]-near[1]
-			if l := math.Hypot(dx, dy); h != id && l > 1e-9 {
-				edge = min(edge, ((p[0]+near[0])*dx+(p[1]+near[1])*dy)/(2*l))
+	see := func(p [2]float64, h uint64) {
+		dx, dy := p[0]-at[0], p[1]-at[1]
+		// A border that lies farther than the nearest so far, by more than rounding, needs no root.
+		if far := p[0]*p[0] + p[1]*p[1] - best; far > 0 && far*far > 4*edge*edge*(dx*dx+dy*dy)*(1+1e-9) {
+			return
+		}
+		if l := math.Hypot(dx, dy); h != id && l > 1e-9 {
+			edge = min(edge, (float64((p[0]+at[0])*dx)+(p[1]+at[1])*dy)/(2*l))
+		}
+	}
+	for n := range pts {
+		see(pts[n], ids[n])
+	}
+	// The border towards a point lies at least half as far away as the point is farther than the nearest, so the outer ring of the 25 points around is read only on the sides where it can matter.
+	reach := math.Sqrt(best) + 2*edge + 1e-9
+	left, right, top, bottom := x+1.1 < reach, 2.1-x < reach, y+1.1 < reach, 2.1-y < reach
+	if left || right || top || bottom {
+		for j := int64(-2); j <= 2; j++ {
+			for i := int64(-2); i <= 2; i++ {
+				if i == -2 && left || i == 2 && right || j == -2 && top || j == 2 && bottom {
+					see(point(i, j))
+				}
 			}
 		}
 	}
@@ -119,18 +151,16 @@ func noise3(p Vec, seed uint64) float64 {
 		i[k], t[k] = int64(f), p[k]-f
 		t[k] = t[k] * t[k] * t[k] * (t[k]*(t[k]*6-15) + 10)
 	}
+	hx := uint64(i[0]) * hashX
+	hx1 := hx + hashX
+	sx, sy, sz := 1-t[0], 1-t[1], 1-t[2]
 	sum := 0.0
-	for c := range int64(8) {
-		x, y, z := c&1, c>>1&1, c>>2
-		w := 1.0
-		for k, o := range [3]int64{x, y, z} {
-			if o == 1 {
-				w *= t[k]
-			} else {
-				w *= 1 - t[k]
-			}
+	for z, wz := range [2]float64{sz, t[2]} {
+		for y, wy := range [2]float64{sy, t[1]} {
+			hy := uint64(i[1]+int64(y)+(i[2]+int64(z))*7349)*hashY ^ seed*hashSeed
+			sum += sx * wy * wz * tone(mixed(hx^hy)>>20)
+			sum += t[0] * wy * wz * tone(mixed(hx1^hy)>>20)
 		}
-		sum += w * tone(hash2(i[0]+x, i[1]+y+(i[2]+z)*7349, seed)>>20)
 	}
 	return sum
 }

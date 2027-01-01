@@ -137,13 +137,18 @@ func (l *Land) Backdrop(name string, n int) (Object, error) {
 			pts[at(i, j)] = Vec{x, y, z}
 		}
 	})
-	for j := range backdropRings + 1 {
+	nrms := make([]Vec, len(pts))
+	rows(backdropRings+1, func(j int) {
 		for i := range around + 1 {
 			p := pts[at(i, j)]
 			e := max(0.4, 0.02*math.Hypot(p[0], p[2]))
-			nrm := Unit(Vec{l.Height(p[0]-e, p[2]) - l.Height(p[0]+e, p[2]), 2 * e, l.Height(p[0], p[2]-e) - l.Height(p[0], p[2]+e)})
+			nrms[at(i, j)] = Unit(Vec{l.Height(p[0]-e, p[2]) - l.Height(p[0]+e, p[2]), 2 * e, l.Height(p[0], p[2]-e) - l.Height(p[0], p[2]+e)})
+		}
+	})
+	for j := range backdropRings + 1 {
+		for i := range around + 1 {
 			// The columns of the image run the other way round, so that it is not mirrored on the ground.
-			s.add(p, nrm, 1-float64(i)/float64(around), row(j))
+			s.add(pts[at(i, j)], nrms[at(i, j)], 1-float64(i)/float64(around), row(j))
 		}
 	}
 	for j := range backdropRings {
@@ -158,23 +163,23 @@ func (l *Land) Backdrop(name string, n int) (Object, error) {
 	}
 
 	// The image runs round the level across and outwards down, so that its texels grow with the distance.
-	const w, h = 3072, 1024
-	y := make([]float64, (w+1)*(h+1))
+	w, h := 3072/Coarse, 1024/Coarse
+	fw, fh := float64(w), float64(h)
+	// Each corner of a texel belongs to four texels, and finding it takes a power and the height of the land, so the corners are found once.
+	grid := make([]Vec, (w+1)*(h+1))
 	rows(h+1, func(j int) {
 		for i := range w + 1 {
-			f := l.ringScale(st.at(float64(i%w)/w, float64(j)/h))
-			x, z := l.ring(float64(i%w)/w, f)
-			y[j*(w+1)+i] = l.Height(x, z)
+			f := l.ringScale(st.at(float64(i%w)/fw, float64(j)/fh))
+			x, z := l.ring(float64(i%w)/fw, f)
+			grid[j*(w+1)+i] = Vec{x, l.Height(x, z), z}
 		}
 	})
+	frames := framesOf(&m)
 	color, bumps := image.NewNRGBA(image.Rect(0, 0, w, h)), image.NewNRGBA(image.Rect(0, 0, w, h))
 	rows(h, func(j int) {
 		for i := range w {
-			corner := func(di, dj int) Vec {
-				a := float64((i+di)%w) / w
-				x, z := l.ring(a, l.ringScale(st.at(a, float64(j+dj)/h)))
-				return Vec{x, y[(j+dj)*(w+1)+i+di], z}
-			}
+			corner := func(di, dj int) Vec { return grid[(j+dj)*(w+1)+i+di] }
+			y := func(i, j int) float64 { return grid[j*(w+1)+i][1] }
 			a, b, c, d := corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)
 			nrm := Unit(Cross(Sub(d, a), Sub(b, c)))
 			if nrm[1] < 0 {
@@ -184,21 +189,21 @@ func (l *Land) Backdrop(name string, n int) (Object, error) {
 			texel := max(Len(Sub(b, a)), Len(Sub(c, a)))
 			hollow := 0.0
 			if k := 5; j > k && j < h-k-1 {
-				hollow = (y[(j-k)*(w+1)+i] + y[(j+k)*(w+1)+i] + y[j*(w+1)+(i+k)%w] + y[j*(w+1)+(i-k+w)%w] - 4*y[j*(w+1)+i]) / (float64(k) * texel) * nrm[1]
+				hollow = (y(i, j-k) + y(i, j+k) + y((i+k)%w, j) + y((i-k+w)%w, j) - 4*y(i, j)) / (float64(k) * texel) * nrm[1]
 			}
 			p := l.spot(mid[0], mid[1], mid[2], nrm, Clamp(hollow, -1, 1), texel)
 			if l.Tuck > 0 {
 				// A spur beside a given terrain is only its edge drawn on, so it stays covered instead of showing bare rock.
-				f := l.ringScale(st.at(float64(i)/w, (float64(j)+0.5)/h))
+				f := l.ringScale(st.at(float64(i)/fw, (float64(j)+0.5)/fh))
 				p.Slope = Mix(min(p.Slope, 31), p.Slope, Smooth(1.2, 1.6, f))
 			}
 			setColor(color, w-1-i, j, l.Paint(&p))
-			cu, cv := (float64(i)+0.5)/w*float64(around), (float64(j)+0.5)/h*backdropRings
+			cu, cv := (float64(i)+0.5)/fw*float64(around), (float64(j)+0.5)/fh*backdropRings
 			if l.Tuck > 0 {
-				cv = 1 + (float64(j)+0.5)/h*(backdropRings-1)
+				cv = 1 + (float64(j)+0.5)/fh*(backdropRings-1)
 			}
 			ci, cj := int(cu), int(cv)
-			setNormal(bumps, w-1-i, j, into([4]frame{frameOf(&m, at(ci, cj)), frameOf(&m, at(ci+1, cj)), frameOf(&m, at(ci, cj+1)), frameOf(&m, at(ci+1, cj+1))}, cu-float64(ci), cv-float64(cj), nrm))
+			setNormal(bumps, w-1-i, j, into(&frames[at(ci, cj)], &frames[at(ci+1, cj)], &frames[at(ci, cj+1)], &frames[at(ci+1, cj+1)], cu-float64(ci), cv-float64(cj), nrm))
 		}
 	})
 	sampler := render3d.SamplerLinearRepeat()

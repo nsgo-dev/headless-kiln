@@ -48,6 +48,7 @@ type solid struct {
 	level, upright []*flatFace
 	sorted         bool
 	found          []int // what column found last
+	boxes          []run // what runs returns
 }
 
 // newSolid gathers the triangles of ds at the current pose.
@@ -297,6 +298,40 @@ func (s *solid) faces() (level, upright []*flatFace) {
 	return s.level, s.upright
 }
 
+// runLen is how many triangles in a row share one box.
+const runLen = 32
+
+// run is the box of some triangles.
+type run math3d.AABB
+
+// along bounds how far the box reaches along n past d, with room for rounding.
+func (r *run) along(n math3d.Vec3, d float32) (least, most float32) {
+	axis := func(n, lo, hi float32) (float32, float32, float32) {
+		a, b := n*lo, n*hi
+		return min(a, b), max(a, b), max(a, -a, b, -b)
+	}
+	x0, x1, x := axis(n.X, r.Min.X, r.Max.X)
+	y0, y1, y := axis(n.Y, r.Min.Y, r.Max.Y)
+	z0, z1, z := axis(n.Z, r.Min.Z, r.Max.Z)
+	slack := 2e-6 * (x + y + z + max(d, -d))
+	return x0 + y0 + z0 - d - slack, x1 + y1 + z1 - d + slack
+}
+
+// runs are the boxes of every runLen triangles of s, whose neighbours in a file are mostly neighbours in space.
+func (s *solid) runs() []run {
+	if s.boxes == nil {
+		s.boxes = make([]run, (len(s.tris)+runLen-1)/runLen)
+		for i := range s.boxes {
+			b := math3d.AABBEmpty()
+			for k := i * runLen; k < min((i+1)*runLen, len(s.tris)); k++ {
+				b = b.ExpandPoint(s.tris[k].min).ExpandPoint(s.tris[k].max)
+			}
+			s.boxes[i] = run(b)
+		}
+	}
+	return s.boxes
+}
+
 // crossing measures how s, moved by shift, passes through the face f of o: the share of the outline it has in the plane that lies on the face, and how far it reaches behind it and in front of it.
 func (s *solid) crossing(o *solid, f *flatFace, shift math3d.Vec3) (share, behind, front float32) {
 	d := f.d - f.n.Dot(shift)
@@ -307,22 +342,29 @@ func (s *solid) crossing(o *solid, f *flatFace, shift math3d.Vec3) (share, behin
 	}
 	var cuts []cut
 	var total float32
-	for i := range s.tris {
-		t := &s.tris[i]
-		h := [3]float32{f.n.Dot(t.p[0]) - d, f.n.Dot(t.p[1]) - d, f.n.Dot(t.p[2]) - d}
-		lo, hi = min(lo, h[0], h[1], h[2]), max(hi, h[0], h[1], h[2])
-		var ends [2]math3d.Vec3
-		n := 0
-		for k := range 3 {
-			a, b := h[k], h[(k+1)%3]
-			if (a < 0) != (b < 0) && n < 2 {
-				ends[n] = t.p[k].Lerp(t.p[(k+1)%3], a/(a-b))
-				n++
-			}
+	runs := s.runs()
+	for r := range runs {
+		// Triangles all clear of the plane, and no farther from it than others, have nothing to add.
+		if least, most := runs[r].along(f.n, d); (least > 0 || most < 0) && least >= lo && most <= hi {
+			continue
 		}
-		if n == 2 {
-			l := ends[0].Dist(ends[1])
-			cuts, total = append(cuts, cut{ends[0].Add(ends[1]).Scale(.5).Add(shift), l}), total+l
+		for i := r * runLen; i < min((r+1)*runLen, len(s.tris)); i++ {
+			t := &s.tris[i]
+			h := [3]float32{f.n.Dot(t.p[0]) - d, f.n.Dot(t.p[1]) - d, f.n.Dot(t.p[2]) - d}
+			lo, hi = min(lo, h[0], h[1], h[2]), max(hi, h[0], h[1], h[2])
+			var ends [2]math3d.Vec3
+			n := 0
+			for k := range 3 {
+				a, b := h[k], h[(k+1)%3]
+				if (a < 0) != (b < 0) && n < 2 {
+					ends[n] = t.p[k].Lerp(t.p[(k+1)%3], a/(a-b))
+					n++
+				}
+			}
+			if n == 2 {
+				l := ends[0].Dist(ends[1])
+				cuts, total = append(cuts, cut{ends[0].Add(ends[1]).Scale(.5).Add(shift), l}), total+l
+			}
 		}
 	}
 	behind, front = -lo, hi
@@ -355,6 +397,16 @@ func (s *solid) crossing(o *solid, f *flatFace, shift math3d.Vec3) (share, behin
 		pending = 0
 	}
 	return min(on/total, 1), behind, front
+}
+
+// reaches reports whether a triangle of the face f of s comes near box. Nothing in box passes through f where none does: a face of a terrain is a few triangles far apart that happen to lie in one plane.
+func (s *solid) reaches(f *flatFace, box math3d.AABB) bool {
+	const near = .02
+	box.Min, box.Max = box.Min.Sub(math3d.Vec3{X: near, Y: near, Z: near}), box.Max.Add(math3d.Vec3{X: near, Y: near, Z: near})
+	return slices.ContainsFunc(f.tris, func(i int32) bool {
+		t := &s.tris[i]
+		return (math3d.AABB{Min: t.min, Max: t.max}).Intersects(box)
+	})
 }
 
 // covers reports whether p, a point in the plane of t, lies in t.

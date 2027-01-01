@@ -5,8 +5,12 @@ import (
 	"math"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
+
+// The tests that use this package look at where things stand and at the files they make, not at how finely their pictures are painted.
+func init() { landscape.Coarse = 4 }
 
 // Standing checks one tree or rock of a scene against the ground under it: its foot, the lowest of its first part, which a tree has its bark in, is covered all round, a good part of it shows, and it does not lean further than most degrees. Rotation is Rz*Ry*Rx in radians, as an object of a scene has it.
 func Standing(t *testing.T, id string, model *scenemodel.Built, position, rotation [3]float64, scale, most float64, ground func(x, z float64) float64) {
