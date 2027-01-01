@@ -679,12 +679,19 @@ func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 	if fig == nil {
 		settle(m, out.Bones, pinned, out.Influences, below, drs)
 	}
+	if drs == nil && fig == nil && f.stubs != nil {
+		f.stubs.bind(m, out.Bones, pinned, out.Influences)
+	}
 	if drs != nil {
 		drs.restrict(out.Bones, out.Influences)
 		drs.flexBoots(out.Influences)
 		drs.tuck(out.Influences)
 		drs.ride(out.Bones, out.Influences)
+		drs.clad(out.Influences)
 		drs.underPlates(out.Influences)
+		if f.stubs != nil {
+			f.stubs.bind(m, out.Bones, pinned, out.Influences)
+		}
 		drs.report(out.Influences)
 		for _, v := range spare {
 			pm.of[v] = -1

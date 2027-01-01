@@ -2750,6 +2750,52 @@ primitives:
 
 `trim: {stitch: {}}` sews a dashed line of thread along the edges of a band, a panel or a ribbon tube, raised and in its own colour, drawn into the colour, normal and roughness maps, which are then baked without being asked for. Everything follows from the width of the part; each key changes one thing, in metres: `length` and `gap` of a stitch, `width` of the thread, `inset` from the edge, `relief`, and `color`, a light waxed thread when absent. An edge always holds a whole number of stitches.
 
+### Clothes cut to the body
+
+`shape: garment` is clothing in one line. Kiln finds trunk, arms, legs and head by what the sculpt calls them, lays cloth of even thickness over them, and cuts it open at the neck, the arms, the front and the hem. The same line fits any body, stout or slender, and keeps fitting when you change its proportions. Here a bear wears a waistcoat:
+
+<!-- kiln: dressed.sculpt.yaml -->
+```yaml
+version: 1
+name: dressed
+resolution: 160
+triangles: 24000
+smoothness: 0.02
+mirror: x
+color: '#8a5f3c'
+primitives:
+  - {name: torso, shape: ellipsoid, pos: [0, 0.25, 0], radii: [0.16, 0.19, 0.145]}
+  - {name: hip, shape: ellipsoid, pos: [0.075, 0.12, 0.01], radii: [0.08, 0.085, 0.09]}
+  - {name: foot, shape: ellipsoid, pos: [0.085, 0.04, 0.055], radii: [0.055, 0.044, 0.095]}
+  - {name: arm, shape: tube, points: [{pos: [0.1, 0.37, 0], radius: 0.046}, {pos: [0.2, 0.29, 0.02], radius: 0.042}, {pos: [0.27, 0.19, 0.06], radius: 0.04}]}
+  - {name: head, shape: ellipsoid, mirror: false, pos: [0, 0.53, 0.01], radii: [0.16, 0.145, 0.145]}
+  - {shape: garment, style: waistcoat, color: '#2f6f6a', trim: {width: 0.012, color: '#e3b04a'}, cut: {buttons: 3, back: petals}}
+```
+
+`style` is `waistcoat` (the default), `jacket`, `shirt`, `robe`, `apron`, `skirt`, `trousers` or `cape`. `cut` changes what a style leaves as you don't want it; every length is in metres and every height the sculpt's own y:
+
+| Key | Meaning |
+| --- | --- |
+| `neckline`, `depth` | `round` or `v`, and how far below the throat the v or a crossed front reaches. |
+| `collar` | `none`, `stand`, `shawl` or `fold`. |
+| `front`, `open` | `open`, `closed`, `buttoned` or `crossed`, and how far apart the edges of an open one stand. |
+| `hem`, `top`, `waist` | The heights of the lower edge, of a skirt's or trousers' waistband, and of where the cloth is drawn in, as under a belt. |
+| `flare` | How far out it goes for each metre it falls; below 0 it follows the body in. |
+| `slits`, `corner` | How far the sides are open up from the hem, and the radius of the front's lower corners. |
+| `sleeves`, `sleeveFlare` | How much of the arm they cover, 0 to 1, and how far they widen for each metre of it. |
+| `ease`, `folds` | The room between body and cloth, and how strongly the cloth gathers, 0 to 1. |
+| `pockets` | `none`, `welt` or `patch`. |
+| `buttons`, `buttonStyle`, `buttonSize`, `buttonColor` | How many run down the front, `round` or `knot`, how wide, and a colour or material: gilt, or horn on a jacket and shell on a shirt. |
+| `back`, `chest`, `hemBand` | The [motif](#ornaments) of a round ornament on the back or the left breast, and of a band along the hem. |
+| `emblemSize`, `motifColor` | How wide the round one is, and a colour or material for all of them, gilt when absent. |
+| `arms`, `legs`, `head` | Names of parts or groups, when their own names do not say what they are. |
+
+- It is worn on the parts called torso, chest, belly, waist, hips and the like; `on` names others, separated by spaces. Write it once, after the body; arm, leg and head are found wherever they stand.
+- `trim` runs along every edge, `trim: {width: 0.02, ornament: fret}` as a border and `trim: {stitch: {}}` as a seam. `thickness` sets the cloth's and `roll` a bead along its edges; both are chosen for the body when absent.
+- Without a `group` each garment becomes a surface of its own, so its edges stay crisp, and without a `material` it is cloth in its `color`.
+- A garment written after another lies over it: a shirt, then trousers, then a waistcoat.
+- It moves with the body under it in every clip, and `kiln rig` tells it from the body by its name, which is its style unless you give one.
+
 ### Lobes, ribs and joints
 
 `lobes` divides an ellipsoid, a sphere or a tube into panels that meet in grooves: a paper lantern, a pumpkin, a melon, a fluted column. `ribs` lays a tube up every groove, and `joints` swells a tube at knots, as bamboo has:

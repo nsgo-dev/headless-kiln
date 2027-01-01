@@ -1,6 +1,7 @@
 package scenemarina
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,7 +15,7 @@ import (
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
 var (
-	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye"}
+	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye", "garment"}
 	SculptPrimOps          = []string{"union", "subtract", "intersect", "paint"}
 	sculptGroupOps         = []string{"union", "subtract", "intersect"}
 	SculptAxes             = []string{"x", "y", "z"}
@@ -49,11 +50,11 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Fields: []formspec.Field{
 	formspec.Key("amount", formspec.Num()).Def("0.5").Note("0..1"),
 	formspec.Key("reach", formspec.Num()).Def("aoRadius").Note("m; gap seen"),
 	formspec.Key("film", formspec.Str()).Note("patina, rust"),
-	formspec.Key("from", formspec.AnyOf(formspec.Str(), formspec.List(formspec.Str()))).Note("materials it runs off"),
+	formspec.Key("from", formspec.AnyOf(formspec.Str(), formspec.List(formspec.Str()))).Note("materials"),
 }}
 
 // SculptFurObj is a fur key's mapping.
-var SculptFurObj = &formspec.Object{Name: "Fur", Doc: "Soft shells over the finished mesh; they follow its rig.", Fields: []formspec.Field{
+var SculptFurObj = &formspec.Object{Name: "Fur", Doc: "Soft shells over the mesh.", Fields: []formspec.Field{
 	formspec.Key("length", formspec.Num()).In("m").Def("3% of the model"),
 	formspec.Key("density", formspec.Num()).In("strands/cm²"),
 	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0 plush..1 shaggy"),
@@ -87,7 +88,7 @@ var (
 		formspec.Key("emissive", formspec.Str()),
 		formspec.Key("strength", formspec.Num()).Def("0.25"),
 	}}
-	SculptLobesObj = &formspec.Object{Name: "Lobes", Doc: "Panels round +Y or a tube, grooves between.", Fields: []formspec.Field{
+	SculptLobesObj = &formspec.Object{Name: "Lobes", Doc: "Panels round +Y or a tube.", Fields: []formspec.Field{
 		formspec.Key("count", formspec.Int()).Note("2..128"),
 		formspec.Key("depth", formspec.Num()).Note("m; <0 flutes, 0 flat"),
 		formspec.Key("sharp", formspec.Num()).Def("0.85"),
@@ -100,12 +101,12 @@ var (
 		formspec.Key("from", formspec.Num()).Def("0.04"),
 		formspec.Key("to", formspec.Num()).Def("0.96"),
 	}}
-	SculptJointsObj = &formspec.Object{Name: "Joints", Doc: "Knots, as bamboo's.", Fields: []formspec.Field{
+	SculptJointsObj = &formspec.Object{Name: "Joints", Doc: "Knots.", Fields: []formspec.Field{
 		formspec.Key("count", formspec.Int()),
 		formspec.Key("size", formspec.Num()).Note("0.2; ribs 0.45"),
 		formspec.Key("width", formspec.Num()).In("m"),
 	}}
-	SculptOrnamentObj = &formspec.Object{Name: "Ornament", Doc: "Whole motifs round; gold unless color or material.", Fields: []formspec.Field{
+	SculptOrnamentObj = &formspec.Object{Name: "Ornament", Doc: "Gold unless color or material.", Fields: []formspec.Field{
 		formspec.Key("motif", formspec.Enum(scenesculpt.SculptMotifs...)),
 		formspec.Key("count", formspec.Int()),
 		formspec.Key("color", formspec.Str()),
@@ -123,7 +124,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.resolution":         {Default: "48", Doc: "longest side, 12..1024"},
 	"SculptDoc.smoothness":         {Default: "0", Doc: "default k"},
 	"SculptDoc.mirror":             {Enum: SculptAxes},
-	"SculptDoc.color":              {Default: "'#dddad7'", Doc: "#rrggbb"},
+	"SculptDoc.color":              {Default: "'#dddad7'"},
 	"SculptDoc.roughness":          {Default: "0.55"},
 	"SculptDoc.metallic":           {Default: "0"},
 	"SculptDoc.aoStrength":         {Default: "1"},
@@ -142,8 +143,8 @@ var SculptNotes = map[string]formspec.Note{
 
 	"SculptMaterial":                {Doc: "Unset keys: the file's."},
 	"SculptMaterial.name":           {Required: true},
-	"SculptMaterial.surface":        {Enum: scenelook.Names(), Doc: "baked colour, roughness, relief"},
-	"SculptMaterial.surfaceScale":   {Default: "1", Doc: "times automatic"},
+	"SculptMaterial.surface":        {Enum: scenelook.Names(), Doc: "baked"},
+	"SculptMaterial.surfaceScale":   {Default: "1"},
 	"SculptMaterial.surfaceRelief":  {Default: "1"},
 	"SculptMaterial.variation":      {Doc: "0..1, tint per primitive"},
 	"SculptGlow":                    {Doc: "A lamp inside."},
@@ -193,7 +194,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptPrimitive.mirror":        {Doc: "over the file's"},
 	"SculptPrimitive.mirrorBones":   {Doc: "def bones' other side"},
 	"SculptPrimitive.sharp":         {Doc: "crisp; with k: 0"},
-	"SculptPrimitive.sharpWith":     {Doc: "earlier primitives"},
+	"SculptPrimitive.sharpWith":     {Doc: "earlier"},
 	"SculptPrimitive.rot":           {Doc: "Rz·Ry·Rx"},
 	"SculptPrimitive.up":            {Doc: "section up hint"},
 	"SculptPrimitive.closed":        {Doc: "loop back to the first point"},
@@ -214,7 +215,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptTubePoint.width":         {Default: "0"},
 	"SculptTubePoint.twist":         {Default: "0"},
 	"SculptTubePoint.snap":          {Doc: "false keeps point"},
-	"SculptTubeProfile":             {Doc: "Curves over t 0..1; radius/width as fraction of length."},
+	"SculptTubeProfile":             {Doc: "Curves over t 0..1; radius, width: of length."},
 	"SculptTubeProfile.name":        {Required: true},
 	"SculptTubeProfile.section":     {Enum: SculptSections},
 	"SculptRepeat":                  {Doc: "Copy j gets t=ease(j/(count-1)) of offset, rot, scale, color."},
@@ -228,8 +229,8 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptRepeat.t":                {Default: "[0,1]", Doc: "along: arc-length range"},
 	"SculptRepeat.align":            {Enum: SculptAligns, Default: "tangent", Doc: "along only"},
 	"SculptRepeat.closed":           {Doc: "along: loop"},
-	"SculptRepeatAlternate":         {Doc: "Changes every n-th copy."},
-	"SculptRepeatAlternate.every":   {Default: "2", Doc: "2..count"},
+	"SculptRepeatAlternate":         {Doc: "Every n-th copy."},
+	"SculptRepeatAlternate.every":   {Default: "2"},
 	"SculptRepeatAlternate.first":   {Default: "every-1"},
 	"SculptRepeatAlternate.offset":  {Unit: "m"},
 	"SculptRepeatAlternate.rot":     {Unit: "rad"},
@@ -249,7 +250,6 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDetail.region":           {Doc: "mask, 1 inside"},
 	"SculptDetail.falloff":          {Doc: "region edge; def scale"},
 	"SculptDetail.stretch":          {Default: "4", Doc: "with flow, 1..16"},
-	"SculptDeform":                  {Doc: "Domain warp."},
 	"SculptDeform.type":             {Enum: SculptDeformTypes, Required: true},
 	"SculptDeform.axis":             {Enum: SculptAxes, Default: "y"},
 	"SculptDeform.dir":              {Enum: SculptAxes},
@@ -260,7 +260,6 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDeform.phase":            {Unit: "rad", Default: "0"},
 	"SculptFlow":                    {Doc: "One key."},
 	"SculptFlow.tube":               {Doc: "follow tube centre; on a group, each of its tubes'"},
-	"SculptRegion":                  {Doc: "Same keys as primitive."},
 	"SculptRegion.shape":            {Enum: SculptRegions, Required: true},
 	"SculptRegion.rot":              {Unit: "rad"},
 	"AssemblyDoc.version":           {Required: true, Doc: "1"},
@@ -340,8 +339,18 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptMaterial.alpha":            {Default: "1"},
 	"SculptMaterial.emissiveStrength": {Default: "1"},
 	"SculptPrimitive.thickness":       {Unit: "m"},
-	"SculptPrimitive.on":              {Doc: "band, beard, eye: earlier part or group"},
-	"SculptPrimitive.style":           {Enum: scenelay.EyeStyleNames, Default: "cartoon"},
+	"SculptPrimitive.on":              {Doc: "band, beard, eye: earlier part or group; garment: what wears it"},
+	"SculptPrimitive.style":           {Enum: slices.Concat(scenelay.EyeStyleNames, scenelay.GarmentStyles)},
+	"SculptPrimitive.cut":             {Doc: "garment: changes to the style"},
+	"CutSpec":                         {Doc: "hem, top, waist: heights."},
+	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},
+	"CutSpec.collar":                  {Enum: scenelay.CutWords["collar"]},
+	"CutSpec.front":                   {Enum: scenelay.CutWords["front"]},
+	"CutSpec.pockets":                 {Enum: scenelay.CutWords["pockets"]},
+	"CutSpec.buttonStyle":             {Enum: scenelay.CutWords["buttonStyle"]},
+	"CutSpec.back":                    {Doc: "motif"},
+	"CutSpec.chest":                   {Doc: "motif"},
+	"CutSpec.hemBand":                 {Doc: "motif"},
 	"SculptPrimitive.eye":             {Doc: "changes to the style"},
 	"EyeSpec.white":                   {Unit: "hex"},
 	"EyeSpec.line":                    {Unit: "hex", Doc: "lid"},
@@ -350,7 +359,7 @@ var SculptNotes = map[string]formspec.Note{
 	"EyeSpec.pupilSize":               {Default: "1"},
 	"EyeSpec.lineWidth":               {Default: "1"},
 	"EyeSpec.highlights":              {Default: "2"},
-	"EyeSpec.aspect":                  {Doc: "width / height"},
+	"EyeSpec.aspect":                  {Doc: "w/h"},
 	"EyeSpec.bulge":                   {Doc: "of radius"},
 	"EyeSpec.look":                    {Doc: "-1..1, viewer's right, up"},
 	"EyeSpec.tilt":                    {Unit: "rad", Doc: "outer corner up"},
@@ -360,7 +369,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptPrimitive.tips":            {Doc: "where it ends"},
 	"SculptPrimitive.tufts":           {Default: "12"},
 	"SculptPrimitive.fullness":        {Default: "3.2", Doc: "1 cone..8"},
-	"SculptTrim":                      {Doc: "Colours or stitches an edge."},
+	"SculptTrim":                      {Doc: "Along edges."},
 	"SculptStitch":                    {Doc: "{} suits the part."},
 	"SculptStitch.length":             {Unit: "m"},
 	"SculptStrands.guides":            {Required: true},
@@ -373,10 +382,10 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptLocks.flare":               {Unit: "rad"},
 	"SculptLocks.flick":               {Unit: "m"},
 	"SculptPrimitive.cover":           {Doc: "plates or scales in rows"},
-	"SculptCover.on":                  {Required: true, Doc: "part or group"},
-	"SculptCover.along":               {Enum: scenesculpt.SculptCoverAxes, Default: "y", Doc: "rows"},
-	"SculptCover.form":                {Enum: scenesculpt.SculptCoverForms, Default: "plate", Doc: "outline"},
-	"SculptCover.size":                {Unit: "m", Doc: "plate's width"},
+	"SculptCover.on":                  {Required: true},
+	"SculptCover.along":               {Enum: scenesculpt.SculptCoverAxes, Default: "y"},
+	"SculptCover.form":                {Enum: scenesculpt.SculptCoverForms, Default: "plate"},
+	"SculptCover.size":                {Unit: "m"},
 	"SculptCover.rows":                {Doc: "or size"},
 	"SculptCover.overlap":             {Doc: "<0 gaps"},
 	"SculptCover.lift":                {Unit: "rad"},

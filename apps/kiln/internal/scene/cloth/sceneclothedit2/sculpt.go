@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -114,7 +115,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc = scenesculpt.WithTubeFlows(sceneeyes.Complete(doc))
+	doc = scenesculpt.WithTubeFlows(scenetailor.Complete(sceneeyes.Complete(doc)))
 	res := doc.Resolution
 	if resOverride > 0 {
 		res = resOverride
@@ -219,7 +220,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		return nil, err
 	}
 
-	expanded, notes := scenesculpt.OrderLaid(doc, expanded)
+	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, expanded))
 
 	prims := make([]scenesculpt.CompiledPrim, 0, len(expanded))
 	paths := make([]string, 0, len(expanded))
@@ -362,6 +363,17 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if eye && mAxis != "" && onPlane(&p, xf, scenesculpt.AxisIdx(mAxis)) {
 			// An eye in the middle of the face is the only one.
 			mAxis = ""
+		}
+		garment := sh == scenetailor.Shape
+		if garment && op != "union" {
+			return nil, scenesculpt.SculptFieldErrFix(field("op"), "drop op", "a garment is cloth of its own, so it is not a %s", op)
+		}
+		if garment {
+			// It is cut to the whole body, and its edge is clean unless the file melts it into something.
+			mAxis = ""
+			if p.K == nil {
+				kVal = 0
+			}
 		}
 		var lay *layBody
 		if sh == "band" || sh == "beard" {
@@ -630,6 +642,12 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err := layPrim(&cp, doc, &p, xf, lay, e.Sub, op); err != nil {
 				return nil, err
 			}
+		case "garment":
+			said, err := garmentPrim(&cp, doc, &p, xf, prims, groups, srcs, e.Src, groupByName, e.Sub)
+			if err != nil {
+				return nil, err
+			}
+			notes = append(notes, said...)
 		case "eye":
 			if err := eyePrim(&cp, doc, &p, xf, snapper, srcs, e.Src, groupByName, e.Sub, docMirror); err != nil {
 				return nil, err
@@ -639,11 +657,14 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
 		}
 		if lay == nil {
-			if err := refuseLayKeys(&p, e.Sub, eye); err != nil {
+			if err := refuseLayKeys(&p, e.Sub, eye || garment); err != nil {
 				return nil, err
 			}
 		}
-		if !eye && (p.Style != "" || p.Eye != nil) {
+		if !garment && p.Cut != nil {
+			return nil, scenesculpt.SculptFieldErrFix(field("cut"), "write shape: garment, or drop cut", "only a garment has cut, not a %s", p.Shape)
+		}
+		if !eye && (p.Style != "" && !garment || p.Eye != nil) {
 			key := "style"
 			if p.Style == "" {
 				key = "eye"
@@ -655,7 +676,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				key string
 				set bool
 			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}, {"conform", p.Conform != nil}, {"roll", p.Roll != 0}} {
-				if p.Sets(fv.key, fv.set) && !(lay != nil && (fv.key == "thickness" || fv.key == "roll" && sh == "band")) {
+				if p.Sets(fv.key, fv.set) && !((lay != nil || garment) && (fv.key == "thickness" || fv.key == "roll" && (sh == "band" || garment))) {
 					return nil, scenesculpt.SculptFieldErr(field(fv.key), "only a panel has %s, not a %s", fv.key, p.Shape)
 				}
 			}
@@ -672,7 +693,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus" || sh == "panel") {
 			cp.Rotated, cp.Rot = true, scenesculpt.SculptRotation(p.Rot)
 		}
-		if xf != nil && sh != "tube" && lay == nil && !eye {
+		if xf != nil && sh != "tube" && lay == nil && !eye && !garment {
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}
@@ -732,6 +753,12 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if err != nil {
 			return nil, err
 		}
+		var carried []scenesculpt.ExpandedPrim
+		if garment {
+			if carried, err = garmentCarries(e, doc, &p, &cp, i, groups, surfaces, matByName); err != nil {
+				return nil, err
+			}
+		}
 		lo, hi := scenesculpt.PrimBounds(&cp)
 		if cp.Group >= 0 {
 			if gdet := groups[cp.Group].Detail; gdet != nil {
@@ -774,7 +801,10 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		paths = append(paths, e.Path)
 		srcs = append(srcs, e.Src)
 		if worn != nil {
-			expanded = slices.Insert(expanded, i+1, e.WornBy(worn)...)
+			carried = slices.Concat(e.WornBy(worn), carried)
+		}
+		if len(carried) > 0 {
+			expanded = slices.Insert(expanded, i+1, carried...)
 		}
 	}
 	notes = append(notes, materialEdgeNotes(surfaces, prims, srcs)...)

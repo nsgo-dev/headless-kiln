@@ -289,6 +289,10 @@ func partSize(cp *CompiledPrim) float64 {
 		if b, ok := cp.Lay.(*scenelay.Band); ok {
 			return b.Width
 		}
+	case Garment:
+		if g, ok := cp.Lay.(*scenelay.Garment); ok {
+			return g.Breadth()
+		}
 	case "tube":
 		w := 0.0
 		for i := range cp.Tube.Segs {

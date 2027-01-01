@@ -46,6 +46,8 @@ type fitter struct {
 	armTop [2]int
 	// split gives the layers between where the thighs first touch and the crotch the column that parts the legs.
 	split map[int]float64
+	// stubs is the lower part of a body that plump found no legs on, nil for any other.
+	stubs *stubs
 	// byTrunk marks a side whose armpit was found from the trunk alone (see fitTorso), as it is unless the trunk's reach jumps nowhere.
 	byTrunk [2]bool
 	// cx is the torso's centre in voxel units along i; hw the torso's half-width at each armpit, in voxels, for the left [0] and right [1] sides.
@@ -232,7 +234,7 @@ func sideName(s int) string { return [2]string{".L", ".R"}[s] }
 // sign is +1 for the left side and -1 for the right.
 func sign(s int) float64 { return [2]float64{1, -1}[s] }
 
-// fitLegs follows the two legs up from the feet, through the components of each layer that overlap the leg's components in the layer below, until they join at the crotch, and marks their voxels. When the legs do not stand apart, the crotch is estimated at 47% of the height and the legs split at the body's centre.
+// fitLegs follows the two legs up from the feet, through the components of each layer that overlap the leg's components in the layer below, until they join at the crotch, and marks their voxels. When the legs do not stand apart, the crotch is estimated, low where the body has none (see plump) and else at 47% of the height, and the legs split at the body's centre.
 func (f *fitter) fitLegs() {
 	jb := min(f.j0+f.frac(0.02), f.j1)
 	var left, right []int
@@ -295,8 +297,20 @@ func (f *fitter) fitLegs() {
 			legs[j] = [2][]int{f.overlapping(j, j+1, up[0]), f.overlapping(j, j+1, up[1])}
 		}
 	}
+	low, plump := 0, false
+	if !tracked || crotch-f.j0 < f.frac(feetJoin) {
+		low, plump = f.plump()
+	}
 	if o, ok := f.over["crotch"]; ok {
-		crotch = f.layerOf(o[1])
+		if crotch = f.layerOf(o[1]); crotch > 2*low-f.j0 {
+			f.stubs = nil
+		} else if plump {
+			tracked = false
+		}
+	} else if plump {
+		tracked = false
+		crotch = low
+		f.warn(Estimated, "the body stands on its feet without legs, so the crotch was placed low, a third of the way up to the middle of the belly, and the legs split at the body's centre; set the crotch landmark to place it", "crotch")
 	} else if !tracked {
 		crotch = f.layerOf(f.y(float64(f.j0)) + 0.47*f.height())
 		f.warn(Estimated, "the legs do not stand apart, so the crotch was placed at 47% of the height and the legs split at the body's centre; set the crotch landmark to place it", "crotch")

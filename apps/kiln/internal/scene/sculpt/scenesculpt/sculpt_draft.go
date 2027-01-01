@@ -116,7 +116,7 @@ func ThickenDraftPrim(cp *CompiledPrim, minR float64) {
 			pn.ConformBounds()
 		}
 		cp.Panel = &pn
-	case "band", "beard", "eye":
+	case "band", "beard", "eye", "garment":
 		cp.Lay = cp.Lay.Thickened(minR)
 	}
 }

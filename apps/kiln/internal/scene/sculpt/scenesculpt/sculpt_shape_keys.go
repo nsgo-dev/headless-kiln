@@ -8,6 +8,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// Garment is the shape of clothing (scenetailor).
+const Garment = "garment"
+
 // shapeKeys are the keys that give each shape its form, as an error on a key the shape does not take lists them.
 var shapeKeys = map[string]string{
 	"sphere":    "pos and radius",
@@ -20,6 +23,7 @@ var shapeKeys = map[string]string{
 	"band":      "on, pos, rot, width, thickness, around and ornament",
 	"beard":     "on, line, tips, thickness, tufts and fullness",
 	"eye":       "pos, radius, style, color and eye",
+	"garment":   "style, on, cut, thickness and trim",
 }
 
 // shapeAliases say how to write the shapes other tools have in the ones a sculpt knows.
@@ -47,7 +51,17 @@ var shapeAliases = map[string]string{
 	"polyline":   "write shape: tube with points",
 	"ribbon":     "write shape: tube with points that have a width",
 	"sheet":      "write shape: panel with outline and thickness",
-	"cloth":      "write shape: panel with outline and thickness",
+	"cloth":      "write shape: panel with outline and thickness, or for clothes shape: garment with style: waistcoat, jacket, shirt, robe, apron, skirt, trousers or cape",
+	"clothes":    "write shape: garment with style: waistcoat, jacket, shirt, robe, apron, skirt, trousers or cape",
+	"waistcoat":  "write shape: garment with style: waistcoat",
+	"vest":       "write shape: garment with style: waistcoat",
+	"jacket":     "write shape: garment with style: jacket",
+	"shirt":      "write shape: garment with style: shirt",
+	"robe":       "write shape: garment with style: robe",
+	"apron":      "write shape: garment with style: apron",
+	"skirt":      "write shape: garment with style: skirt",
+	"trousers":   "write shape: garment with style: trousers",
+	"cape":       "write shape: garment with style: cape",
 	"belt":       "write shape: band with on, the part it goes round, pos, width and thickness",
 	"strap":      "write shape: band with on, the part it goes round, pos, rot, width and thickness",
 	"cuff":       "write shape: band with on, the sleeve it goes round, pos, rot, width and thickness",
@@ -60,9 +74,9 @@ var shapeAliases = map[string]string{
 func UnknownShapeError(shape string) (msg, fix string) {
 	key := strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(shape))
 	if fix = shapeAliases[key]; fix == "" {
-		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye"}, "")
+		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye", "garment"}, "")
 	}
-	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard or eye)", shape), fix
+	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard, eye or garment)", shape), fix
 }
 
 // unknownPrimitiveKeys rewrites the errors ds about the primitive at field, the mapping n, whose keys it does not know: when its shape is unknown too they all come from that, so one error on the shape takes their place, and otherwise a key with no likely spelling is answered with the keys the shape takes.
