@@ -298,16 +298,20 @@ func (pn *compiledPanel) reachCurve() [][2]float64 {
 	return w
 }
 
-// floor is a lower bound of a wrapped panel's true distance at q in its unscaled frame that changes by at most 1 per metre: the larger of the signed distance to its local box and the distance to the solid the reach curve, thickened by half the thickness, sweeps about the axis. Every point of the sheet lies in both, so neither is ever above dist's own value inside it.
-func (pn *compiledPanel) floor(q [3]float64) float64 {
-	var box, out float64
-	inside := math.Inf(-1)
+// box is the distance at q, in the panel's own frame, from the box that holds it.
+func (pn *compiledPanel) box(q [3]float64) float64 {
+	out, inside := 0.0, math.Inf(-1)
 	for c := range 3 {
 		e := max(pn.Lo[c]-q[c], q[c]-pn.Hi[c])
 		out += Sq(max(e, 0))
 		inside = max(inside, e)
 	}
-	box = math.Sqrt(out) + min(inside, 0)
+	return math.Sqrt(out) + min(inside, 0)
+}
+
+// floor is a lower bound of a wrapped panel's true distance at q in its unscaled frame that changes by at most 1 per metre: the larger of the signed distance to its local box and the distance to the solid the reach curve, thickened by half the thickness, sweeps about the axis. Every point of the sheet lies in both, so neither is ever above dist's own value inside it.
+func (pn *compiledPanel) floor(q [3]float64) float64 {
+	box := pn.box(q)
 	if pn.Body != nil {
 		// A conforming sheet lies on the body rather than on the wrap, so only its box bounds it.
 		return box

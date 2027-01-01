@@ -745,12 +745,38 @@ func ColorBlendIgnored(file string, data []byte, field, label, why, fix string) 
 // evalPrimSegs is evalPrim with a tube evaluated over only the sub-segments segs lists, all of them when nil. A distance of lose or more may come out as any value of lose or more.
 func EvalPrimSegs(p *CompiledPrim, segs []int32, lose, x, y, z float64) float64 {
 	if p.Tube != nil {
-		return p.Tube.evalUnder(segs, lose, x, y, z)
+		return p.Tube.EvalUnder(segs, lose, x, y, z)
 	}
 	if p.Lay != nil {
 		return p.Lay.Under([3]float64{x, y, z}, lose)
 	}
+	if p.clears(x, y, z, lose) {
+		return lose
+	}
 	return EvalPrim(p, x, y, z)
+}
+
+// clears reports whether an ellipsoid, or a panel that is wrapped or lies on a solid, is certain to be farther than lose from (x, y, z), at a fraction of what its distance costs. Outside, an ellipsoid's is k0·(k0-1)/k1, with k0 at least the distance from its middle over its largest radius and k1 at most k0 over its smallest; such a panel's is never below that to its box.
+func (p *CompiledPrim) clears(x, y, z, lose float64) bool {
+	switch {
+	case p.Sdf != nil || p.Lobes != nil:
+		return false
+	case p.Panel != nil:
+		if p.Panel.Wrap == nil && p.Panel.Body == nil {
+			return false
+		}
+		lx, ly, lz := p.Local(x, y, z)
+		q := [3]float64{lx, ly, lz}
+		if p.Panel.Scale != 1 {
+			q = Scale3(q, 1/p.Panel.Scale)
+		}
+		return p.Panel.box(q)*p.Panel.Scale > lose+SculptMargin(lose)
+	case p.Shape == "ellipsoid":
+		least, most := min(p.Radii[0], p.Radii[1], p.Radii[2]), max(p.Radii[0], p.Radii[1], p.Radii[2])
+		reach := (lose + SculptMargin(lose) + least) * most / least
+		return lose > 0 && Sq(x-p.Pos[0])+Sq(y-p.Pos[1])+Sq(z-p.Pos[2]) > reach*reach*(1+1e-9)
+	}
+	return false
 }
 
 // sculptCombine folds the operand dp into the solid d by op over the blend radius k.

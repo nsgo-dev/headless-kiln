@@ -419,11 +419,11 @@ func (c *coverSolid) interval(m int32, q [3]float64, r float64, segs *[]int32) (
 
 func (c *coverSolid) prim(m int32, segs []int32, p [3]float64) float64 {
 	if cp := &c.f.Prims[m]; cp.Tube != nil && segs != nil && c.f.noDetail {
-		d := cp.Tube.EvalNear(segs, math.Inf(1), p[0], p[1], p[2])
+		d := cp.Tube.EvalUnder(segs, math.Inf(1), p[0], p[1], p[2])
 		if !c.half && cp.MirrorAxis != "" {
 			ax := scenesculpt.AxisIdx(cp.MirrorAxis)
 			p[ax] = -p[ax]
-			d = min(d, cp.Tube.EvalNear(segs, d, p[0], p[1], p[2]))
+			d = min(d, cp.Tube.EvalUnder(segs, d, p[0], p[1], p[2]))
 		}
 		return d
 	}

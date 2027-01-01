@@ -83,8 +83,13 @@ type tubeBall struct {
 
 // loses reports whether the sub-segment is farther than d from (x, y, z), so it cannot be the nearest where another one is at d. It may miss that, and never says so wrongly.
 func (b *tubeBall) loses(x, y, z, d float64) bool {
-	reach := (d+SculptMargin(d)+b.pad)*b.icosh + b.rad
-	return reach > 0 && Sq(x-b.c[0])+Sq(y-b.c[1])+Sq(z-b.c[2]) > reach*reach
+	return b.clear(Sq(x-b.c[0])+Sq(y-b.c[1])+Sq(z-b.c[2]), d+SculptMargin(d))
+}
+
+// clear is loses for a point whose squared distance from the middle of the sphere is away, with near the distance to lose to and its margin.
+func (b *tubeBall) clear(away, near float64) bool {
+	reach := (near+b.pad)*b.icosh + b.rad
+	return reach > 0 && away > reach*reach
 }
 
 // compiledTube is a tube primitive divided into straight sub-segments, the field's only use of it: its distance is the hard minimum over them.
@@ -246,11 +251,11 @@ func (c *tubeChunk) Lower(x, y, z, r float64) float64 {
 
 // eval is the tube's distance at (x, y, z), the minimum over the sub-segments segs lists, or over all of them when segs is nil. Over all of them it skips a chunk whose lower bound cannot beat the nearest sub-segment found so far, which leaves the minimum exactly as a sweep of every sub-segment gives it.
 func (t *compiledTube) Eval(segs []int32, x, y, z float64) float64 {
-	return t.evalUnder(segs, math.Inf(1), x, y, z)
+	return t.EvalUnder(segs, math.Inf(1), x, y, z)
 }
 
-// evalUnder is eval, except that a distance of lose or more may come out as any value of lose or more.
-func (t *compiledTube) evalUnder(segs []int32, lose, x, y, z float64) float64 {
+// EvalUnder is eval, except that a distance of lose or more may come out as any value of lose or more.
+func (t *compiledTube) EvalUnder(segs []int32, lose, x, y, z float64) float64 {
 	if t.Gather != nil {
 		return t.Gather.Scale(t.evalWarped(segs, math.Inf(1), x, y, z))
 	}
@@ -263,16 +268,11 @@ func (t *compiledTube) evalUnder(segs []int32, lose, x, y, z float64) float64 {
 // evalWarped is eval before a gather's distance scaling: the minimum over the sub-segments of the distance at the point each one's gather moves (x, y, z) to, or d when none is under it.
 func (t *compiledTube) evalWarped(segs []int32, d, x, y, z float64) float64 {
 	if segs != nil {
-		// A plain comparison rather than math.Min: no distance is NaN, and it is the hot loop of sampling.
-		for _, j := range segs {
-			if t.balls[j].loses(x, y, z, d) {
-				continue
-			}
-			if v := t.Segs[j].distUnder(x, y, z, d); v < d {
-				d = v
-			}
+		for len(segs) > tubeBatch {
+			d = t.evalBatch(segs[:tubeBatch], d, x, y, z)
+			segs = segs[tubeBatch:]
 		}
-		return d
+		return t.evalBatch(segs, d, x, y, z)
 	}
 	for ci := range t.chunks {
 		c := &t.chunks[ci]
@@ -291,24 +291,54 @@ func (t *compiledTube) evalWarped(segs []int32, d, x, y, z float64) float64 {
 	return d
 }
 
-// EvalNear is the distance over the few sub-segments segs lists, as Near finds them, where a distance of lose or more may come out as any value of lose or more. Of an ellipse it reads the one whose middle is nearest first and leaves out by their tangent lines those that lose to it, since an ellipse's distance costs far more than learning that it is beaten.
-func (t *compiledTube) EvalNear(segs []int32, lose, x, y, z float64) float64 {
-	if t.Section != tubeEllipse || t.Gather != nil || t.lobes != nil || len(segs) < 3 {
-		return t.evalUnder(segs, lose, x, y, z)
+// TubeSide is the coordinate along axis ax of the middle of the sphere holding a tube primitive, whose sign says on which side of a mirror plane the tube lies; 0 for any other shape.
+func (p *CompiledPrim) TubeSide(ax int) float64 {
+	if p.Tube == nil {
+		return 0
 	}
-	first, least := segs[0], math.Inf(1)
-	for _, j := range segs {
+	return p.Tube.all.c[ax]
+}
+
+// tubeBatch is how many sub-segments evalBatch takes at most.
+const tubeBatch = 16
+
+// evalBatch is the minimum of d and the distances of the sub-segments segs lists. It reads the one whose middle is nearest first, since most others then lose to it by their spheres, or an ellipse's by their tangent lines, at a fraction of what a distance costs; the minimum is the same in any order.
+func (t *compiledTube) evalBatch(segs []int32, d, x, y, z float64) float64 {
+	if len(segs) < 3 {
+		// A plain comparison rather than math.Min: no distance is NaN, and it is the hot loop of sampling.
+		for _, j := range segs {
+			if t.balls[j].loses(x, y, z, d) {
+				continue
+			}
+			if v := t.Segs[j].distUnder(x, y, z, d); v < d {
+				d = v
+			}
+		}
+		return d
+	}
+	var away [tubeBatch]float64
+	first := 0
+	for k, j := range segs {
 		c := &t.balls[j].c
-		if o := Sq(x-c[0]) + Sq(y-c[1]) + Sq(z-c[2]); o < least {
-			first, least = j, o
+		away[k&(tubeBatch-1)] = Sq(x-c[0]) + Sq(y-c[1]) + Sq(z-c[2])
+		if away[k&(tubeBatch-1)] < away[first&(tubeBatch-1)] {
+			first = k
 		}
 	}
-	d := min(lose, t.Segs[first].distUnder(x, y, z, lose))
-	for _, j := range segs {
-		if j == first || t.balls[j].loses(x, y, z, d) || t.Segs[j].misses(x, y, z, d) {
+	lines := t.Section == tubeEllipse && t.Gather == nil
+	near := d + SculptMargin(d)
+	if j := segs[first]; !t.balls[j].clear(away[first&(tubeBatch-1)], near) {
+		if v := t.Segs[j].distUnder(x, y, z, d); v < d {
+			d, near = v, v+SculptMargin(v)
+		}
+	}
+	for k, j := range segs {
+		if k == first || t.balls[j].clear(away[k&(tubeBatch-1)], near) || lines && t.Segs[j].misses(x, y, z, d) {
 			continue
 		}
-		d = min(d, t.Segs[j].distUnder(x, y, z, d))
+		if v := t.Segs[j].distUnder(x, y, z, d); v < d {
+			d, near = v, v+SculptMargin(v)
+		}
 	}
 	return d
 }
@@ -317,28 +347,34 @@ func (t *compiledTube) EvalNear(segs []int32, lose, x, y, z float64) float64 {
 func (t *compiledTube) Near(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
 	start := len(*segs)
 	lo, hi = t.Bound(centres, r, segs)
-	if t.Gather != nil || t.lobes != nil || t.curl > 0 || len(*segs)-start < 3 {
-		return lo, hi
+	found, least, most := t.Nearer(centres, r, (*segs)[start:])
+	*segs = (*segs)[:start+len(found)]
+	return max(lo, least), min(hi, most)
+}
+
+// Nearer leaves in segs, as Bound finds them for the balls of radius r about centres, those a closer look still finds may be the nearest somewhere in the balls, and bounds their minimum there.
+func (t *compiledTube) Nearer(centres [][3]float64, r float64, segs []int32) (kept []int32, lo, hi float64) {
+	lo, hi = math.Inf(-1), math.Inf(1)
+	if t.Gather != nil || t.lobes != nil || t.curl > 0 || len(segs) < 3 {
+		return segs, lo, hi
 	}
-	found := (*segs)[start:]
-	los := make([]float64, len(found))
-	least, most := math.Inf(1), math.Inf(1)
-	for k, j := range found {
+	los := make([]float64, len(segs))
+	lo = math.Inf(1)
+	for k, j := range segs {
 		los[k] = math.Inf(1)
 		for _, c := range centres {
 			l, h := t.Segs[j].around(c, r)
-			los[k], most = min(los[k], l), min(most, h)
+			los[k], hi = min(los[k], l), min(hi, h)
 		}
-		least = min(least, los[k])
+		lo = min(lo, los[k])
 	}
-	kept := (*segs)[:start]
-	for k, j := range found {
-		if los[k]-SculptMargin(los[k]) <= most+SculptMargin(most) {
+	kept = segs[:0]
+	for k, j := range segs {
+		if los[k]-SculptMargin(los[k]) <= hi+SculptMargin(hi) {
 			kept = append(kept, j)
 		}
 	}
-	*segs = kept
-	return max(lo, least), min(hi, most)
+	return kept, lo, hi
 }
 
 // around bounds the sub-segment's distance over the ball of radius r about p from its distance at p, as interval does without it: infinite where the sub-segment twists too much or is too thin to tell.

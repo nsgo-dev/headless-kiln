@@ -40,6 +40,44 @@ func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64, segs *[]in
 	return lo - a, hi + a
 }
 
+// Nearer leaves in keep, which Bound gave for the ball of radius r about (x, y, z), only the sub-segments a closer look at each (CompiledTube.Nearer) still finds may be the nearest in the ball. The field is the same there, and a region many points are read in is read faster.
+func (f *SculptField) Nearer(x, y, z, r float64, keep *scenesculpt.SculptKeep) {
+	if f.deform != nil {
+		var ok bool
+		if x, y, z, r, ok = f.deform.InvBound(x, y, z, r); !ok {
+			return
+		}
+	}
+	segs := keep.Segs[:0]
+	for n, i := range keep.Prims {
+		cp := &f.Prims[i]
+		found := keep.TubeSegs(n)
+		if len(found) > 0 {
+			c, cr, ok := [3]float64{x, y, z}, r, true
+			if cp.Group >= 0 {
+				if gdef := f.Groups[cp.Group].Deform; gdef != nil {
+					c[0], c[1], c[2], cr, ok = gdef.InvBound(x, y, z, r)
+				}
+			}
+			if ok {
+				cs := [2][3]float64{c, c}
+				centres := cs[:1]
+				if cp.MirrorAxis != "" {
+					ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+					cs[1][ax] = -cs[1][ax]
+					centres = cs[:2]
+				}
+				found, _, _ = cp.Tube.Nearer(centres, cr, found)
+			}
+		}
+		// A range only ever moves towards the front, over sub-segments already read.
+		start := int32(len(segs))
+		segs = append(segs, found...)
+		keep.Span[n] = [2]int32{start, int32(len(segs))}
+	}
+	keep.Segs = segs
+}
+
 // tubeDrops reports whether tube primitive i, a union, loses by at least band to hi everywhere in the ball of radius r about (x, y, z), judged from the sphere holding the whole tube. Its lower bound never exceeds the one primDistanceInterval gives, so when it drops the tube, foldInterval would have dropped it too, and the fold comes out exactly the same without bounding the tube's chunks and sub-segments.
 func (f *SculptField) tubeDrops(i int, x, y, z, r, hi, band float64) bool {
 	cp := &f.Prims[i]
@@ -250,7 +288,7 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 		} else if cp.Group >= 0 && int32(i) != f.Groups[cp.Group].Members[0] {
 			lose = losesAbove(gd, cp.Op, cp.K)
 		}
-		dp, _ := f.primDistanceSegs(i, segs, lose, px, py, pz)
+		dp, _ := f.primDistanceSegs(i, segs, lose, px, py, pz, false)
 		if cp.Group >= 0 {
 			g := &f.Groups[cp.Group]
 			if int32(i) == g.Members[0] {

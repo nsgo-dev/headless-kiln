@@ -358,6 +358,7 @@ func TestSculptTubeSectionBounds(t *testing.T) {
 			r := []float64{0.002, 0.02, 0.1, 0.5}[rng.IntN(4)]
 			keep := &scenesculpt.SculptKeep{}
 			lo, hi := f.Bound(c[0], c[1], c[2], r, keep)
+			near := nearer(f, c, r, keep)
 			for range 20 {
 				d := [3]float64{rng.NormFloat64(), rng.NormFloat64(), rng.NormFloat64()}
 				s := r * math.Cbrt(rng.Float64()) / scenesculpt.Norm3(d)
@@ -374,6 +375,9 @@ func TestSculptTubeSectionBounds(t *testing.T) {
 				}
 				if got := f.SdfOf(keep, x, y, z); got != whole {
 					t.Fatalf("sculpt %d: the kept primitives give %v, the whole fold %v", n, got, whole)
+				}
+				if got := f.SdfOf(near, x, y, z); got != whole {
+					t.Fatalf("sculpt %d: the sub-segments a closer look keeps give %v, the whole fold %v", n, got, whole)
 				}
 			}
 		}

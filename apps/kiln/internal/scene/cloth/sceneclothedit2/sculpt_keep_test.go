@@ -1,6 +1,7 @@
 package sceneclothedit2
 
 import (
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -212,5 +213,78 @@ func TestFarBandIsNotRead(t *testing.T) {
 	}
 	if by == 0 || far < 500 {
 		t.Errorf("%d samples by the band and %d away from it: this compared nothing", by, far)
+	}
+}
+
+// TestPrimsLoseEarly holds that what evaluates a primitive only as far as it matters, past a distance to lose to, over the sub-segments a region keeps or from the nearer side of a mirror, gives the exact distance wherever it matters, on random sculpts with every shape and on a panel lying on a solid.
+func TestPrimsLoseEarly(t *testing.T) {
+	conform := `version: 1
+resolution: 48
+mirror: x
+primitives:
+  - {name: body, shape: ellipsoid, pos: [0, 0, 0], radii: [0.3, 0.4, 0.25]}
+  - {shape: panel, pos: [0, 0, 0], thickness: 0.02, conform: 0.005, wrap: [[0.32, 0.1], [0.32, -0.1]], outline: [[-0.1, 0], [0.1, 0], [0.1, 0.1], [-0.1, 0.1]]}
+  - {shape: tube, k: 0.02, points: [{pos: [0.2, 0.1, 0], radius: 0.03}, {pos: [0.3, 0.3, 0.1], radius: 0.02, width: 0.03}, {pos: [0.5, 0.2, 0], radius: 0.01}]}
+`
+	lost, exact := map[string]int{}, map[string]int{}
+	for seed := range uint64(60) {
+		g := sculptFuzzer{Rand: rand.New(rand.NewPCG(seed, 9))}
+		src := conform
+		if seed > 0 {
+			src = g.sculpt()
+		}
+		doc, ds := sceneparams.ParseSculpt("t.sculpt.yaml", []byte(src))
+		if len(ds) > 0 {
+			t.Fatalf("sculpt %d: %v\n%s", seed, ds, src)
+		}
+		f, err := CompileSculpt(doc, 0)
+		if err != nil {
+			continue
+		}
+		size := 0.0
+		for a, n := range [3]int{f.Nx, f.Ny, f.Nz} {
+			size = max(size, f.GridCoord(a, n)-f.MinB[a])
+		}
+		for range 60 {
+			var c [3]float64
+			for a := range 3 {
+				c[a] = f.MinB[a] + g.in(-0.2, 1.2)*size
+			}
+			r := size * g.log(0.002, 0.1)
+			keep := &scenesculpt.SculptKeep{}
+			f.Bound(c[0], c[1], c[2], r, keep)
+			f.Nearer(c[0], c[1], c[2], r, keep)
+			for range 8 {
+				d := [3]float64{g.NormFloat64(), g.NormFloat64(), g.NormFloat64()}
+				s := r * math.Cbrt(g.Float64()) / scenesculpt.Norm3(d)
+				x, y, z := c[0]+d[0]*s, c[1]+d[1]*s, c[2]+d[2]*s
+				if got, want := f.SdfOf(keep, x, y, z), f.SDF(x, y, z); got != want {
+					t.Fatalf("sculpt %d: the field is %v over what the region keeps, %v over everything\n%s", seed, got, want, src)
+				}
+				for i := range f.Prims {
+					cp := &f.Prims[i]
+					want := scenesculpt.EvalPrim(cp, x, y, z)
+					lose := want + g.in(-0.3, 0.1)*size*g.log(0.01, 1)
+					got := scenesculpt.EvalPrimSegs(cp, nil, lose, x, y, z)
+					if want < lose && got != want || want >= lose && got < lose {
+						t.Fatalf("sculpt %d primitive %d (%s): %v, or anything from %v, comes out as %v\n%s", seed, i, cp.Shape, want, lose, got, src)
+					}
+					if got == want {
+						exact[cp.Shape]++
+					} else {
+						lost[cp.Shape]++
+					}
+					one, _ := f.PrimDistance(i, x, y, z)
+					if got := f.PrimDistanceOf(i, nil, x, y, z); got != one {
+						t.Fatalf("sculpt %d primitive %d (%s): %v from the nearer side, %v from its own\n%s", seed, i, cp.Shape, got, one, src)
+					}
+				}
+			}
+		}
+	}
+	for _, shape := range []string{"ellipsoid", "panel", "tube"} {
+		if lost[shape] == 0 || exact[shape] == 0 {
+			t.Errorf("%s: %d distances lost early and %d came out exact, so one of them was not exercised", shape, lost[shape], exact[shape])
+		}
 	}
 }
