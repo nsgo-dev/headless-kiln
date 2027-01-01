@@ -10,7 +10,7 @@
 #
 # Test (ubuntu-latest) runs every test on every pull request, so a change can only fail elsewhere if it reaches code that behaves differently there:
 #
-# - macOS, whose minutes are the scarcest: files built for it, cgo, the GPU (Metal), raw system calls and runtime.GOOS branches, and the packages that exist to differ per system. It tests only those packages. Processes and signals behave there as on Linux, so os/exec alone does not count.
+# - macOS, whose minutes cost the most: files built for it, cgo, the GPU (Metal), raw system calls and runtime.GOOS branches, and the packages that exist to differ per system. It tests only those packages. Processes and signals behave there as on Linux, so os/exec alone does not count.
 # - Windows: the same, plus processes and signals, checkout itself (eol rules, file names it cannot hold). It tests every changed package.
 # - arm64: golden output and code that names the architecture, as arm64 fuses multiply-adds. Go's output depends on GOARCH and not on the system, so a hosted Linux arm64 runner checks it instead of a Mac. It tests every changed package.
 #

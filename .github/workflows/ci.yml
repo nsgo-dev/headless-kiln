@@ -1,6 +1,6 @@
 name: CI
 
-# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments, the third-party notices of a release and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds a macOS, Windows or Linux arm64 leg only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, with only the packages it can break; the macOS one starts last, after the others pass, because its minutes are the scarcest (see the macos job).
+# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments, the third-party notices of a release and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds a macOS, Windows or Linux arm64 leg only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, with only the packages it can break; the macOS one starts last, after the others pass, because its minutes cost the most (see the macos job).
 
 on:
   push:
@@ -22,7 +22,8 @@ jobs:
   # Fast checks that need no build: a malformed changelog.d fragment would otherwise only fail the weekly Release run, after the pull request that added it merged.
   lint:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    # Blacksmith's machines are outside the organization's 20 shared runners; fork pull requests run on them too.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,8 +64,8 @@ jobs:
 
   scope:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    # The Linux leg's Cirun VM rather than a hosted runner, so deciding costs no shared slot; fork pull requests get no repository variables and fall back to ubuntu-latest.
-    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    # Every test leg waits for this job, so it takes a Blacksmith machine, which starts in seconds, rather than one of the organization's 20 shared runners.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     outputs:
       legs: ${{ steps.scope.outputs.legs }}
@@ -80,7 +81,7 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
-          # Set the repository variable NSGO_PR_FULL_DESKTOP_TESTS to true to run every leg with the whole suite on pull requests again; on GetMac that costs about 15 minutes a run.
+          # Set the repository variable NSGO_PR_FULL_DESKTOP_TESTS to true to run every leg with the whole suite on pull requests again; that costs the whole macOS suite's minutes, the most expensive ones, on every run.
           FULL_DESKTOP: ${{ vars.NSGO_PR_FULL_DESKTOP_TESTS }}
         run: |
           leg() { jq -cn --arg os "$1" --arg packages "$2" '{os: $os, packages: $packages}'; }
@@ -124,9 +125,9 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.legs) }}
-    # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
-    # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. Even with the build cache of a recent main run its test step took 24 to 44 minutes in the last week of 2026, depending on the machine, and once ran into a cap of 45. The cap sits on the vet and test steps rather than the job: a step that times out still lets the cache save run, so a cold macOS cache (vet alone takes over 70 minutes from scratch) fills over a few runs instead of never being saved. The job cap only backs them up.
+    # matrix.os names the leg, in the check's name and the steps' conditions; the Linux and macOS legs run on Blacksmith's machines, outside the organization's 20 shared runners, and arm64 Linux stays hosted. NSGO_WINDOWS_RUNNER=cirun-windows moves the Windows leg to a GCP Spot VM defined in nsgo-dev/.cirun; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runner.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'blacksmith-8vcpu-ubuntu-2404' || matrix.os == 'macos-latest' && 'blacksmith-6vcpu-macos-15' || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
+    # A hung macOS leg would hold on main the run everything else queues behind for the default 6 hours. On GitHub's 3 vCPU runners, even with the build cache of a recent main run, its test step took 24 to 44 minutes in the last week of 2026, depending on the machine, and once ran into a cap of 45. The cap sits on the vet and test steps rather than the job: a step that times out still lets the cache save run, so a cold macOS cache (vet alone takes over 70 minutes from scratch) fills over a few runs instead of never being saved. The job cap only backs them up.
     # Linux and Windows had the 6-hour default, which a hung run would hold a shared runner for. Over 159 runs on 2026-12-19 their legs took at most 35 (Linux) and 55 (Windows) minutes, vet at most 10 and the test step at most 32 on either; their caps of 30 for vet and 60 for the tests left about twice that for a partly cold cache and the Windows cache save, until the Windows tests grew to 45 to over 60 minutes by the end of the year; there the tests have 90 now and the job 150.
     timeout-minutes: ${{ (matrix.os == 'macos-latest' || matrix.os == 'windows-latest') && 150 || 120 }}
     defaults:
@@ -238,7 +239,7 @@ jobs:
             kept=$(find "$dir" -mindepth 2 -type f ! -mmin +"$age" -print0 | xargs -0 du -k | awk '{ s += $1 } END { print int(s / 1024) }')
             echo "Build cache: $before MB; a main run would delete $stale files unused by this run and save about $kept MB." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-      # Only main saves, after vet and tests whatever their outcome, timeouts included, so pull requests restore main's cache without filling the repository's 10 GB with their own.
+      # Only main saves, after vet and tests whatever their outcome, timeouts included, so pull requests restore main's cache without filling the cache's quota with their own. Blacksmith's machines save to and restore from its own cache, 25 GB a repository, and only the Windows leg uses GitHub's.
       - if: always() && github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -247,12 +248,12 @@ jobs:
             ${{ steps.go-env.outputs.mod }}
           key: go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-${{ github.sha }}
 
-  # A pull request's macOS leg. NSGO_MACOS_RUNNER=getmac-tahoe moves it to GetMac, whose minutes are limited each month and whose new jobs only queue once they run out; unset it to go back to macos-latest. It therefore starts only after every other leg passes, so a pull request that fails on Linux or is pushed again meanwhile spends none, and tests only the per-system packages and the ones whose change reached macOS-specific code. The whole suite runs on macOS for every push to main, on GitHub's runners, where it takes no longer than the Windows leg beside it.
+  # A pull request's macOS leg. Blacksmith bills a minute of its macOS machine as 20 of its 2 vCPU Linux one. It therefore starts only after every other leg passes, so a pull request that fails on Linux or is pushed again meanwhile spends none, and tests only the per-system packages and the ones whose change reached macOS-specific code. The whole suite runs on macOS for every push to main, on the same kind of machine.
   macos:
     name: test (macos-latest)
     needs: [scope, test]
     if: ${{ github.event_name == 'pull_request' && needs.scope.outputs.macos != '' }}
-    runs-on: ${{ vars.NSGO_MACOS_RUNNER || 'macos-latest' }}
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 40
     defaults:
       run:
@@ -271,9 +272,8 @@ jobs:
             echo "build=$(go env GOCACHE)"
             echo "mod=$(go env GOMODCACHE)"
           } >> "$GITHUB_OUTPUT"
-      # main's cache comes from a hosted runner, and GetMac's home directory differs, so it cannot restore there.
-      - if: runner.environment == 'github-hosted'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Saved by main's macOS leg, which runs on the same Blacksmith image, so the paths match.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ steps.go-env.outputs.build }}
