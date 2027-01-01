@@ -114,10 +114,15 @@ func (d *dressed) assign(held []int) {
 		if !named && !waist && !d.legRound[i] && !d.roundTrunk(i) && !d.downTheBack(i) {
 			continue
 		}
+		near := touchReach * d.height
+		if d.kind[i] == partTorso && p.Min[1] > d.bones[d.bone["LeftUpperLeg"]].Head[1]-0.04*d.height {
+			// A waistcoat or a short jacket is thick and has room under it, and moves with the trunk all the same.
+			near *= 3
+		}
 		far, n := 0, 0
 		for k := 0; k < len(p.verts); k += max(1, len(p.verts)/200) {
 			n++
-			if f, ok := d.surf.nearest(d.pos[p.verts[k]], touchReach*d.height, func(q int) bool { return was[q] }); !ok || f.dist > touchReach*d.height {
+			if f, ok := d.surf.nearest(d.pos[p.verts[k]], near, func(q int) bool { return was[q] }); !ok || f.dist > near {
 				far++
 			}
 		}

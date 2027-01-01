@@ -1,0 +1,37 @@
+# A stout toy badger in a waistcoat, 0.72 m tall, facing +Z. Written on the +X side, mirrored in x. The line `waistcoat` is cut to whatever body stands before it.
+version: 1
+name: badger
+resolution: 320
+triangles: 46000
+smoothness: .022
+colorBlend: .004
+mirror: x
+color: '#8d8f96'
+roughness: .9
+materials:
+- {name: white, color: '#f4f0e8', roughness: .9}
+- {name: black, color: '#26262b', roughness: .88}
+- {name: nose, color: '#1b191c', roughness: .3}
+- {name: vest, surface: cloth, color: '#a5342f', surfaceScale: .6}
+frames:
+- {name: head, pos: [0,.53,.015]}
+primitives:
+- {name: torso, shape: ellipsoid, pos: [0,.245,0], radii: [.165,.2,.15], detail: &fur [{type: fbm, amplitude: .0016, scale: .016, stretch: 6, flow: {axis: [0,-1,.1]}, layer: normal}]}
+- {name: hip, shape: ellipsoid, pos: [.078,.12,.008], radii: [.085,.085,.095], detail: *fur}
+- {name: foot, shape: ellipsoid, material: black, pos: [.088,.04,.055], radii: [.056,.044,.098], k: .018, detail: *fur}
+- {name: tail, shape: tube, mirror: false, points: [{pos: [0,.13,-.13], radius: .03},{pos: [0,.1,-.2], radius: .042},{pos: [0,.1,-.27], radius: .006}], detail: *fur}
+- {name: belly, op: paint, mirror: false, shape: ellipsoid, material: white, pos: [0,.24,.15], radii: [.095,.16,.08]}
+- {name: arm, shape: tube, points: [{pos: [.1,.375,0], radius: .048},{pos: [.205,.29,.02], radius: .043},{pos: [.27,.2,.06], radius: .036}], detail: *fur}
+- {name: paw, shape: ellipsoid, material: black, pos: [.283,.178,.07], radii: [.042,.046,.04], k: .012, detail: *fur}
+- {name: skull, frame: head, mirror: false, shape: ellipsoid, material: white, radii: [.165,.145,.15], detail: *fur}
+- {name: cheek, frame: head, shape: ellipsoid, material: white, pos: [.085,-.05,.03], radii: [.09,.075,.1], detail: *fur}
+- {name: muzzle, frame: head, shape: capsule, mirror: false, material: white, a: [0,-.045,.1], b: [0,-.055,.19], radius: .06, radiusB: .034, k: .03, detail: *fur}
+- {name: nose, frame: head, mirror: false, shape: ellipsoid, material: nose, pos: [0,-.038,.222], radii: [.024,.017,.016], k: .004, colorBlend: 0}
+- {name: mouth, frame: head, op: paint, shape: tube, material: nose, points: [{pos: [0,-.058,.22], radius: .003},{pos: [0,-.078,.21], radius: .003},{pos: [.022,-.088,.2], radius: .003},{pos: [.045,-.08,.15], radius: .002}], colorBlend: 0}
+- {name: stripe, frame: head, op: paint, shape: tube, material: black, points: [{pos: [.032,-.03,.19], radius: .012},{pos: [.06,.03,.14], radius: .03},{pos: [.085,.1,.07], radius: .036},{pos: [.095,.12,-.06], radius: .04},{pos: [.09,.03,-.15], radius: .045}]}
+- {name: nape, frame: head, op: paint, shape: ellipsoid, pos: [0,-.02,-.16], radii: [.2,.2,.1], mirror: false, colorBlend: .03, color: '#8d8f96'}
+- {name: ear, frame: head, shape: ellipsoid, material: black, pos: [.115,.115,-.02], radii: [.04,.042,.02], rot: [0,0,-.5], k: .012, detail: *fur}
+- {name: earTip, frame: head, op: paint, shape: torus, material: white, pos: [.115,.115,-.014], radius: .042, tubeRadius: .01, rot: [1.57,0,-.5]}
+- {name: eyes, frame: head, shape: eye, style: button, pos: [.066,.02,.13], radius: .019, eye: {blink: true}}
+# clothes
+- {name: waistcoat, shape: garment, style: waistcoat, material: vest, trim: {width: .012, color: '#e3b04a'}, cut: {buttons: 3, back: petals}}

@@ -52,6 +52,9 @@ type Inlay struct {
 	// from and to are the distances from the wearer's edge a trim's pattern runs between, both 0 for one over the whole band.
 	from, to     float64
 	lift, relief float64
+	// total is the length of the edge the pattern was fitted to, with count motifs, for a garment, which has several; 0 for every other.
+	total float64
+	count int
 	// shift moves the pattern along its course so that a motif stands at the front.
 	shift float64
 }
@@ -66,6 +69,11 @@ func (cp *CompiledPrim) Inlay() *Inlay {
 func (in *Inlay) place(p [3]float64) (u, v float64) {
 	if in.course == nil {
 		s, _ := in.wearer.Seam(p[0], p[1], p[2])
+		if in.total > 0 && s.Total != in.total && s.Total > 0 {
+			// One edge of several: as many whole motifs as fit its own length.
+			pitch := in.total / float64(in.count)
+			s.Along *= max(math.Round(s.Total/pitch), 1) * pitch / s.Total
+		}
 		return s.Along + in.shift, s.Depth - (in.from+in.to)/2
 	}
 	u, v = in.course.Place(p)
@@ -212,6 +220,9 @@ func CompileOrnament(field func(parts ...any) string, o *SculptOrnament, tr *Scu
 	lines := o.Lines == nil || *o.Lines
 	count := scenemotif.Fit(motif, total, height, o.Count, lobes, lines)
 	in.pattern = scenemotif.New(motif, total, height, count, lines)
+	if cp.Shape == Garment {
+		in.total, in.count = total, count
+	}
 	if round && lobes == 0 {
 		in.shift = total / float64(count) / 2
 	}

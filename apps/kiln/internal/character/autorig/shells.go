@@ -330,12 +330,15 @@ func (d *dressed) askew(f *fitter) float64 {
 	return sum
 }
 
-// guessed counts the landmarks f guessed but for those over places.
+// guessed counts the landmarks f guessed but for those over places and the crotch of a body seen to have no legs.
 func guessed(f *fitter, over map[string][3]float64) int {
 	n := 0
 	for _, w := range unguessed(f.warnings, over) {
 		if w.Kind == Estimated {
 			n += len(w.Landmarks)
+			if f.stubs != nil && slices.Contains(w.Landmarks, "crotch") {
+				n--
+			}
 		}
 	}
 	return n

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
@@ -103,12 +104,12 @@ func layBodyOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, gro
 	return b, nil
 }
 
-// refuseLayKeys refuses the keys of a band and a beard on any other shape; an eye may name the body it is on.
-func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string, eye bool) error {
+// refuseLayKeys refuses the keys of a band and a beard on any other shape; an eye and a garment may name the body they are on.
+func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string, lies bool) error {
 	for _, k := range []struct {
 		key, shapes string
 		set         bool
-	}{{"on", "a band, a beard or an eye", p.On != "" && !eye}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
+	}{{"on", "a band, a beard, an eye or a garment", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
 		if k.set {
 			return scenesculpt.SculptFieldErr(field(k.key), "only %s has %s, not a %s", k.shapes, k.key, p.Shape)
 		}
@@ -326,22 +327,9 @@ func wearOrnament(sub func(parts ...any) string, doc *scenesculpt.SculptDoc, p *
 	if p.Trim != nil && p.Trim.Ornament != nil && p.Ornament != nil {
 		return nil, scenesculpt.SculptFieldErrFix(field(), "keep the band's ornament, or its trim's", "the band already has an ornament over its whole face")
 	}
-	extra := cp.K / 4
-	for _, d := range doc.Detail {
-		extra += math.Abs(d.Amplitude)
-	}
-	if cp.Detail != nil {
-		extra += cp.Detail.Amp
-	}
-	if cp.Group >= 0 {
-		g := &groups[cp.Group]
-		if len(doc.Groups[cp.Group].Deform) > 0 {
-			return nil, scenesculpt.SculptFieldErrFix(field(), "take the "+cp.Shape+" out of the group, or the deform off it", "group %q has a deform, which moves its members' surface but not an ornament", g.Name)
-		}
-		if g.Detail != nil {
-			extra += g.Detail.Amp
-		}
-		extra += g.K / 4
+	extra, err := ornamentLift(field, doc, cp, groups)
+	if err != nil {
+		return nil, err
 	}
 	on := make([]*scenesculpt.CompiledPrim, len(cp.Under))
 	for k, m := range cp.Under {
@@ -358,6 +346,191 @@ func wearOrnament(sub func(parts ...any) string, doc *scenesculpt.SculptDoc, p *
 	if cp.Op == "paint" {
 		*cp = *out
 		return nil, nil
+	}
+	return out, nil
+}
+
+// ornamentLift is how far detail and blends may lift the surface of cp over its own, for the ornament at field to lie on it.
+func ornamentLift(field func(parts ...any) string, doc *scenesculpt.SculptDoc, cp *scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup) (float64, error) {
+	extra := cp.K / 4
+	for _, d := range doc.Detail {
+		extra += math.Abs(d.Amplitude)
+	}
+	if cp.Detail != nil {
+		extra += cp.Detail.Amp
+	}
+	if cp.Group >= 0 {
+		g := &groups[cp.Group]
+		if len(doc.Groups[cp.Group].Deform) > 0 {
+			return 0, scenesculpt.SculptFieldErrFix(field(), "take the "+cp.Shape+" out of the group, or the deform off it", "group %q has a deform, which moves its members' surface but not an ornament", g.Name)
+		}
+		if g.Detail != nil {
+			extra += g.Detail.Amp
+		}
+		extra += g.K / 4
+	}
+	return extra, nil
+}
+
+// garmentPrim cuts the garment p to the body the primitives before it make.
+func garmentPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, xf *scenesculpt.RepeatXform, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, srcs []int, src int, groupByName map[string]int, field func(parts ...any) string) ([]scenesculpt.SculptNote, error) {
+	for _, k := range []struct {
+		key string
+		set bool
+	}{
+		{"snap", p.Snap != nil}, {"radius", p.Radius != 0}, {"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}}, {"tubeRadius", p.TubeRadius != 0}, {"pos", p.Pos != [3]float64{}}, {"rot", p.Rot != [3]float64{}}, {"ornament", p.Ornament != nil}, {"repeat", p.Repeat != nil}, {"frame", xf != nil},
+	} {
+		if k.set {
+			fix := "drop " + k.key + ": the body gives a garment its shape, and cut changes that"
+			if k.key == "ornament" {
+				fix = "write cut: {back: cloud}, chest or hemBand for an ornament on the cloth, or trim: {width: .02, ornament: fret} for one along its edges"
+			}
+			return nil, scenesculpt.SculptFieldErrFix(field(k.key), fix, "a garment takes no %s", k.key)
+		}
+	}
+	if err := scenesculpt.CheckFinite(field("thickness"), p.Thickness, p.Roll); err != nil {
+		return nil, err
+	}
+	f := &SculptField{Prims: prims[:len(prims):len(prims)], Groups: slices.Clone(groups), noDetail: true}
+	body := &scenetailor.Body{Doc: doc, Prims: prims, Groups: groups, Srcs: srcs, Src: src, Field: field}
+	if g := cp.Group; g >= 0 && groups[g].Separate && doc.Groups[g].Resolution != nil {
+		body.Resolution = *doc.Groups[g].Resolution
+	}
+	body.Solid = func(members []int32) scenelay.Solid {
+		// Parts of one group melt into each other; those of different ones only meet.
+		var solids []*coverSolid
+		for at := 0; at < len(members); {
+			g := prims[members[at]].Group
+			var own, rest []int32
+			for _, m := range members[at:] {
+				if prims[m].Group == g {
+					own = append(own, m)
+				} else {
+					rest = append(rest, m)
+				}
+			}
+			s := coverSolidOf(f, own, g, false)
+			size := 0.0
+			for k := range 3 {
+				size = max(size, s.hi[k]-s.lo[k])
+			}
+			s.divide(size / 64)
+			solids = append(solids, s)
+			members, at = rest, 0
+		}
+		if len(solids) == 1 {
+			return solids[0].dist
+		}
+		return func(p [3]float64) float64 {
+			d := math.Inf(1)
+			for _, s := range solids {
+				d = min(d, s.dist(p))
+			}
+			return d
+		}
+	}
+	body.Find = func(key, name string) ([]int32, error) {
+		on, g, err := scenesculpt.BodyTarget(doc, key, name, scenetailor.Shape, src, srcs, groupByName)
+		if err == nil && g >= 0 {
+			on = groups[g].Members
+		}
+		return on, err
+	}
+	g, under, notes, err := scenetailor.Fit(body, p, p.Thickness, p.Roll)
+	if err != nil {
+		if le, ok := errors.AsType[*scenelay.Error](err); ok {
+			key := field("cut", le.Key)
+			if slices.Contains([]string{"style", "on", "thickness", "roll"}, le.Key) {
+				key = field(le.Key)
+			}
+			return nil, scenesculpt.SculptFieldErrFix(key, le.Fix, "%s", le.Msg)
+		}
+		return nil, err
+	}
+	cp.Lay, cp.Under = g, under
+	return notes, nil
+}
+
+// garmentCarries are the paints that follow garment cp, number at, in the list: its buttons, and the ornaments on its back, its chest and along its hem.
+func garmentCarries(e *scenesculpt.ExpandedPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, cp *scenesculpt.CompiledPrim, at int, groups []scenesculpt.CompiledGroup, surfaces []scenesculpt.SculptSurface, matByName map[string]int) ([]scenesculpt.ExpandedPrim, error) {
+	g := cp.Lay.(*scenelay.Garment)
+	field := func(parts ...any) string { return e.Sub(append([]any{"cut"}, parts...)...) }
+	cut := p.Cut
+	if cut == nil {
+		cut = &scenelay.CutSpec{}
+	}
+	var out []scenesculpt.ExpandedPrim
+	relay := func(c *scenelay.Patch) func([]scenesculpt.CompiledPrim) scenelay.Layer {
+		return func(prims []scenesculpt.CompiledPrim) scenelay.Layer { return c.On(prims[at].Lay.(*scenelay.Garment)) }
+	}
+	ornament := func(key, motif string, c *scenelay.Patch) error {
+		extra, err := ornamentLift(func(...any) string { return field(key) }, doc, cp, groups)
+		if err != nil {
+			return err
+		}
+		wearer := *cp
+		wearer.Lay, wearer.Relay, wearer.Pos, wearer.Trim = c, relay(c), c.At(), nil
+		o := &scenesculpt.SculptOrnament{Motif: motif, Color: cut.MotifColor}
+		if _, ok := matByName[strings.TrimSpace(cut.MotifColor)]; ok {
+			o.Color, o.Material = "", cut.MotifColor
+		}
+		worn, err := scenesculpt.CompileOrnament(func(parts ...any) string {
+			if len(parts) > 0 && parts[0] != "motif" {
+				return field("motifColor")
+			}
+			return field(key)
+		}, o, &scenesculpt.SculptTrim{Width: c.Width()}, 1, &wearer, -1, nil, extra, surfaces, matByName)
+		if err != nil {
+			return err
+		}
+		out = append(out, e.WornBy(worn)...)
+		return nil
+	}
+	if m := strings.TrimSpace(cut.HemBand); m != "" {
+		from := .2 * g.HemWidth()
+		if p.Trim != nil {
+			from = max(from, p.Trim.Inset+p.Trim.Width+.1*g.HemWidth())
+		}
+		if err := ornament("hemBand", m, g.Hem(from, g.HemWidth())); err != nil {
+			return nil, err
+		}
+	}
+	for _, r := range []struct {
+		key, motif string
+		back       bool
+	}{{"back", cut.Back, true}, {"chest", cut.Chest, false}} {
+		motif := strings.TrimSpace(r.motif)
+		if motif == "" {
+			continue
+		}
+		for _, ring := range []struct {
+			motif     string
+			part, run float64
+		}{{motif, 1, .42}, {"petals", .46, .96}} {
+			c, err := g.Round(r.back, ring.part, ring.run)
+			if le, ok := errors.AsType[*scenelay.Error](err); ok {
+				return nil, scenesculpt.SculptFieldErrFix(field(le.Key), le.Fix, "%s", le.Msg)
+			} else if err != nil {
+				return nil, err
+			}
+			if err := ornament(r.key, ring.motif, c); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if c := g.Studs(); c != nil {
+		paint := &scenesculpt.CompiledPrim{Shape: scenetailor.Shape, Op: "paint", Pos: c.At(), Bone: -1, MirrorBone: -1, Group: -1, Paints: true, Kept: true, Lay: c, Under: cp.Under, Relay: relay(c)}
+		if m, ok := matByName[strings.TrimSpace(cut.ButtonColor)]; ok {
+			paint.Mat = m
+			paint.Color, paint.Tint = surfaces[m].Mat.BaseColor, surfaces[m].Tint
+		} else {
+			c, err := scenesculpt.ParseSculptColor(field("buttonColor"), cut.ButtonColor)
+			if err != nil {
+				return nil, err
+			}
+			paint.Color = c
+		}
+		out = append(out, e.WornBy(paint)...)
 	}
 	return out, nil
 }

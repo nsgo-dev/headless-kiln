@@ -9,6 +9,7 @@ One `*.sculpt.yaml` holds body, painted face, clothes and hair. About 7 calls. N
 - `character/coat.sculpt.yaml`: the hero in a closed knee-length coat with sleeves, cuffs, hem and buttons.
 - `character/knight.sculpt.yaml`: plate armour, 1.7 m: visored helmet with plume, layered arm and leg plates, tassets, tabard with a cross front and back, hands closed round a grip. Its sword, `character/shield.sculpt.yaml` and walk are below.
 - `character/gnome.sculpt.yaml`: toy gnome, 1 m, in 69 lines: spotted mushroom cap, pointed beard, stitched belt, strap and satchel, worn boots. `character/gnome.sh` rigs it, with no landmark.
+- `character/badger.sculpt.yaml`: stout toy animal on feet without legs, .72 m, in 21 lines, with a waistcoat of one line.
 
 Take the one that is closer, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
@@ -41,11 +42,10 @@ In `weights.png` upper arm, forearm and hand have a colour each, and none of a l
 - **Hair**: its colour is the material plus the locks' `gradient` (root, tip). `around` is where locks start (0 front, 3.14 back), `length` how far they fall (.5 long; short is .28 with flare 0 and flick 0, .22 leaves the nape shaved), `count` and `width` how fine, `flick` turns tips out. Bald: drop the hair lines.
 - **Hat or helmet**: drop the locks, which would grow over it, and shape the cap as in the dwarf, with its rim.
 - **Armour**: start from the knight, also for a robot. Plates are parts of their own in a `surface: separate, shells: member` group, so their edges stay crisp, each a bit wider than the one it covers; blended into one body they look like soft clay. Polished steel is `metallic: 1, roughness: .3` without a `surface`, which would add blotches. Sight and breaths are cut with `op: subtract, k: 0, sharp: true` boxes in the visor's group, over a dark head. A plume is `strands`, not one fat tube.
-- **Clothes**: a panel wraps the body at `wrap: [[radius, y], ...]`; its `outline` is in metres round and down. Closed all round: half the outline's width above 3.2 x the largest radius. Trousers: drop the skirt.
+- **Clothes**: one line each after the body, which cuts them to it, stout or slender: `{name: vest, shape: garment, style: waistcoat, color: '#a5342f', trim: {width: .012, color: '#e3b04a'}, cut: {buttons: 3, back: cloud}}`. `style`: waistcoat, jacket, shirt, robe, apron, skirt, trousers, cape. More in `cut`: `hem: .48` and `waist: .93` (heights), `flare`, `collar: stand`, `front: crossed`, `buttonStyle: knot`, `sleeves: .5`, `hemBand: wave`, `pockets: patch`. Inner ones first. A tabard or flag is a panel, `wrap: [[radius, y], ...]` and `outline` in metres round and down; all round it takes half a width above 3.2 x the largest radius.
 - **Belt, strap, cuff, hem, sole**: one line each, `shape: band, on: <body>, pos: <a point of its plane>, rot, width, thickness, trim: {stitch: {}}`. `ornament: wave` (fret, scroll, cloud, petals...) gilds it. After its body, in its group with `k: 0`, it bends with it in every clip. Spots, buttons, studs: one line with `snap: {to: <body>, align: true}` and `repeat: {at: [[x, y, z, scale], ...]}`.
 - **Gear in groups of its own** (`surface: separate`) moves by what its name and shape say, so call it `boots`, `gloves`, `belt`, `bag`, `cape`, `backpack`, `staff`, `plate`, sleeves in their shirt's group; the rig then needs no landmark.
-- **Coat, closed, to the knee**: start from `character/coat.sculpt.yaml`. The coat is one hollow solid in its own group, buttons snapped onto it; arms and legs need .03 of room inside.
-- **Robe**: skirt `wrap: [[.115,.92],[.17,.8],[.2,.5],[.25,.12]]`, half width .85, v to .8. It swings with the legs in every clip; for a run drop `thigh` and `bootTop`, which it hides, and thin `shin` to .03 and `bootLeg` to .04.
+- **Coat, robe**: in the hero one line instead of `skirt`, `style: jacket, cut: {hem: .48, waist: .93, flare: .12}` or `style: robe, cut: {waist: .93}`; the belt goes over it. Rig with `-chains hair,skirt`, which swings it clear of the legs; for a run drop `thigh` and `bootTop`, which a robe hides. `character/coat.sculpt.yaml` is one modelled by hand.
 - **Beard**: the dwarf's `beard` line; with it drop `blush`, which would tint it. A solid one of locks that ends in a point is `shape: beard, on: head, line: <from the ear to under the nose>, tips: [[0, y, z]]`, as in the gnome; ellipsoids leave it blunt. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
 
 ## Knight, armed and walking
@@ -72,7 +72,7 @@ A picture of the finished character, posed: `kiln skill present`.
 ## What goes wrong
 
 - Fingers stretch across the picture in a clip: they are fused with hips or skirt. Keep the A-pose, hands clear of clothes, and check the arm's landmarks.
-- Skirt or belt open at the back: outline too narrow, see Clothes.
+- Panel open at the back: outline too narrow, see Clothes.
 - Panel torn between the legs: `conform` follows each leg, leave it out below the waist.
 - Dark patches in a skirt or coat: hips or thighs come through, widen it there.
 - Mouth or brows missing: paint must be long in z (.05) to reach the surface of a deeper or flatter face.

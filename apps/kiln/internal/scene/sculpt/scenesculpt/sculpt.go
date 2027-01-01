@@ -250,9 +250,11 @@ type SculptPrimitive struct {
 	Joints *SculptJoints `yaml:"joints"`
 	// Ornament runs a motif round a band (sculpt_ornament.go).
 	Ornament *SculptOrnament `yaml:"ornament"`
-	// Style names the drawing an eye starts from, and Eye what the eye changes of it (scenelay.EyeStyles).
+	// Style names the drawing an eye starts from or the cut of a garment, and Eye what the eye changes of it (scenelay.EyeStyles).
 	Style string            `yaml:"style"`
 	Eye   *scenelay.EyeSpec `yaml:"eye"`
+	// Cut is what a garment changes of its Style (scenelay.CutSpec); On then lists the parts it is worn on.
+	Cut *scenelay.CutSpec `yaml:"cut"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`
@@ -329,7 +331,7 @@ type CompiledPrim struct {
 	SeamOnly bool    `json:"-" yaml:"-" xml:"-"`
 	// trim colours a band along the edge of a tube's ribbon or a panel (sculpt_trim.go), nil for none.
 	Trim *compiledTrim `json:"-" yaml:"-" xml:"-"`
-	// Lay is a band, a beard or an eye, nil for every other shape, and Under the primitives of the solid it lies on, whose bones move it when it names none.
+	// Lay is a band, a beard, an eye or a garment, nil for every other shape, and Under the primitives of the solid it lies on, whose bones move it when it names none.
 	Lay   scenelay.Layer `json:"-" yaml:"-" xml:"-"`
 	Under []int32        `json:"-" yaml:"-" xml:"-"`
 	// Relay is Lay over the same solid as prims, a copy of the sculpt's primitives, build it.
@@ -731,7 +733,7 @@ func PrimThickness(cp *CompiledPrim) float64 {
 		return 2 * cp.Tube.Rmax
 	case "panel":
 		return 2 * cp.Panel.half * cp.Panel.Scale
-	case "band", "beard", "eye":
+	case "band", "beard", "eye", "garment":
 		return cp.Lay.Thickness()
 	}
 	return math.Inf(1)
@@ -995,7 +997,7 @@ func primShapeBounds(cp *CompiledPrim) (lo, hi [3]float64) {
 		return tubeBounds(cp.Tube)
 	case "panel":
 		return panelBounds(cp)
-	case "band", "beard", "eye":
+	case "band", "beard", "eye", "garment":
 		return cp.Lay.Bounds()
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
@@ -1099,7 +1101,7 @@ func evalPlain(p *CompiledPrim, x, y, z float64) float64 {
 	case "panel":
 		lx, ly, lz := p.Local(x, y, z)
 		return p.Panel.Dist([3]float64{lx, ly, lz})
-	case "band", "beard", "eye":
+	case "band", "beard", "eye", "garment":
 		return p.Lay.Dist([3]float64{x, y, z})
 	default:
 		return 1e9

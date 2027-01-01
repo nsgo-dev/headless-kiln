@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// SculptTrim colours a band along an edge of cloth or leather: on a tube's ribbon, the band Width wide starting Inset in from the edge its side vector points to (a gather's free edge, a hem); on a panel, the band starting Inset inside its outline, as the stripes along a sailor collar's edge; on a band, along both its edges. Stitch sews a dashed line of thread there, with or without the colour.
+// SculptTrim colours a band along an edge of cloth or leather: on a tube's ribbon, the band Width wide starting Inset in from the edge its side vector points to (a gather's free edge, a hem); on a panel, the band starting Inset inside its outline, as the stripes along a sailor collar's edge; on a band, along both its edges; on a garment, along all of them. Stitch sews a dashed line of thread there, with or without the colour.
 type SculptTrim struct {
 	Width  float64       `yaml:"width"`
 	Inset  float64       `yaml:"inset"`
@@ -46,8 +46,8 @@ func CompileTrim(field func(parts ...any) string, tr *SculptTrim, cp *CompiledPr
 	if tr == nil {
 		return nil, nil
 	}
-	if cp.Tube == nil && cp.Panel == nil && cp.Shape != "band" {
-		return nil, SculptFieldErr(field("trim"), "only a tube's ribbon, a panel or a band has an edge to trim, not a %s", cp.Shape)
+	if cp.Tube == nil && cp.Panel == nil && cp.Shape != "band" && cp.Shape != Garment {
+		return nil, SculptFieldErr(field("trim"), "only a tube's ribbon, a panel, a band or a garment has an edge to trim, not a %s", cp.Shape)
 	}
 	out := &compiledTrim{in: tr.Inset, out: tr.Inset}
 	if tr.Ornament != nil && strings.TrimSpace(tr.Color) == "" {
@@ -81,6 +81,10 @@ func CompileTrim(field func(parts ...any) string, tr *SculptTrim, cp *CompiledPr
 			}
 			// A sheet is sewn near its edge with the thread of a strap half its breadth.
 			size = .5 * cp.Panel.Scale * min(hi[0]-lo[0], hi[1]-lo[1])
+		}
+		if cp.Shape == Garment {
+			// Cloth is sewn finer than the body it is round is wide.
+			size *= .25
 		}
 		seam := scenelay.Across(size)
 		for _, v := range []struct {
