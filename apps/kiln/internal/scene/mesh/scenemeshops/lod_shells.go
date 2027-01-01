@@ -44,13 +44,19 @@ const (
 	// shellBend is the largest error, as a share of its middle extent, a bent bar such as the strap over a lid may take and still read as one, and shellBent how many more triangles than edge collapses leave it is worth, which crumple it.
 	shellBend = 0.11
 	shellBent = 1.2
+	// shellUnder is the share of its triangles a band has over the same shell at least to lie on it.
+	shellUnder = 0.5
 	// shellWreck is the share of its middle extent from which on an error leaves nothing of a shell but splinters.
 	shellWreck = 0.5
+	// shellTight is how many bounds, each half the one before, collapses that leave out the UVs of a shell are tried with.
+	shellTight = 4
 	// shellSpots is how many spots of a level tell how far it lies from the model.
 	shellSpots = 4096
 	// shellClear is how far, as a share of the bounding diagonal, a shell stands clear of the rest from, and shellMissing the share of what shows of a model that the second way of drawing a level may leave out of such.
 	shellClear   = 0.05
 	shellMissing = 0.2
+	// shellShows is the error, as a share of the bounding diagonal, up to which no second drawing of a level makes a difference to see.
+	shellShows = 0.001
 	// shellAlike is the share of how far one shell stands out that another stands out at least to be its like.
 	shellAlike = 0.99
 	// shellCovered is how many triangles of each side of a shell are looked at to tell whether anything sees it.
@@ -90,6 +96,9 @@ var shellKin = [3]float64{1.6, 1.6, 1.8}
 // shellColumns are the shares of its error an outline may spend on losing columns before edge collapses take the rest.
 var shellColumns = []float64{0.5, 0.85, 0}
 
+// shellRoom are the shares of its budget a level may take to keep its bands from crumpling, the least that leaves nothing else out.
+var shellRoom = []float64{1, 1.1, 1.2}
+
 var shellLoose = []float64{0.23, 0.35, 0.5, 0.7, 1, math.Inf(1)}
 
 // shellStep is an error and the share of a shell's middle extent it may not go past.
@@ -115,6 +124,8 @@ type shellPlan struct {
 	steps []shellStep
 	// bent is set while the levels are drawn the second way, which keeps bent bars bent, has a box stand only for a shell that fills it, and leaves out the sides nothing sees and then whole details before it lets shells fall apart.
 	bent bool
+	// charts is set while the collapses keep the borders of UV charts no texture uses, and nothing is done for the bands on a shell.
+	charts bool
 	// covered finds the sides of a box or a band that the shells stays reports true for hide, once look has run, and shown reports whether anything sees a triangle of the model.
 	covered func(u *shellUnit, stays func(o *shellUnit) bool) scenelodshell.Sides
 	shown   func(ti int32) bool
@@ -141,6 +152,9 @@ type shellUnit struct {
 	rings *scenelodshell.Rings
 	box   *scenelodshell.Box
 	band  *scenelodshell.Band
+	// on is the shell a band lies on, one more than its place among the plan's, and under the error in the world the bands on a shell hold it to, 0 without any: one drawn coarser than they are shows through them.
+	on    int32
+	under float64
 	// parts are the parts the shell has triangles in.
 	parts []int
 	// scale takes a distance in the drawable's space to the world.
@@ -167,8 +181,16 @@ type shellUnit struct {
 	spare map[int]*shellLevel
 	// bare are the sides of its box or band the second way of drawing levels leaves out.
 	bare scenelodshell.Sides
+	// other holds levels, spare and bare at the other setting of charts, nil for a shell that draws alike at both.
+	other *shellDrawn
 	// surface finds the shell's triangles by place, once shader has run; their numbers count from its first.
 	surface *scenecore7.SurfaceBVH
+}
+
+// shellDrawn is what a shell looks like at the errors.
+type shellDrawn struct {
+	levels, spare map[int]*shellLevel
+	bare          scenelodshell.Sides
 }
 
 // shellLevel is a shell at one of the errors: left out, whole, redrawn or decimated.
@@ -182,6 +204,8 @@ type shellLevel struct {
 	faces func() []scenelodshell.Face
 	box   bool
 	parts []scenemodel.Part
+	// free is set for parts collapse has taken the UVs from.
+	free bool
 }
 
 // newShellPlan prepares to decimate b shell by shell the way opts has it, leaving the drawables of whole as they are, or returns nil when edge collapses over the parts serve it as well: when it is one shell, which has no other to share its triangles with and meets a count to the triangle that whole rings and sides would fall short of, or has attributes only the simplifier carries. diag is the bounding diagonal of b.
@@ -283,8 +307,7 @@ func newShellDrawable(d *scenemodel.Drawable) *shellDrawable {
 		m := &d.Parts[pi].Mesh
 		normals = normals && len(m.Normals) == len(m.Positions)
 		mapped = mapped || len(m.UVs) == len(m.Positions) && len(m.UVs) > 0
-		mat := &d.Parts[pi].Material
-		textured = textured || len(m.UVs) == len(m.Positions) && len(m.UVs) > 0 && (mat.BaseColorTexture != nil || mat.NormalTexture != nil || mat.MetallicRoughnessTexture != nil || mat.OcclusionTexture != nil || mat.EmissiveTexture != nil)
+		textured = textured || len(m.UVs) == len(m.Positions) && len(m.UVs) > 0 && (hasTexture(&d.Parts[pi].Material) || slices.ContainsFunc(d.Parts[pi].Variants, func(v scenemodel.PartVariant) bool { return hasTexture(&v.Material) }))
 	}
 	for pi := range d.Parts {
 		m := &d.Parts[pi].Mesh
@@ -321,6 +344,18 @@ func newShellDrawable(d *scenemodel.Drawable) *shellDrawable {
 		sd.src.UVs = sd.uvs
 	}
 	return sd
+}
+
+// hasTexture reports whether m samples a texture, which the UVs of its parts then place.
+func hasTexture(m *scenemodel.Material) bool {
+	return slices.ContainsFunc([]*scenemodel.Texture{
+		m.BaseColorTexture, m.NormalTexture, m.MetallicRoughnessTexture, m.RoughnessTexture, m.OcclusionTexture, m.EmissiveTexture,
+		m.ClearcoatTexture, m.ClearcoatRoughnessTexture, m.ClearcoatNormalTexture, m.TransmissionTexture, m.ThicknessTexture, m.AnisotropyTexture,
+		m.SheenColorTexture, m.SheenRoughnessTexture, m.SubsurfaceTexture, m.SubsurfaceColorTexture, m.SpecularTexture, m.SpecularColorTexture,
+		m.IridescenceTexture, m.IridescenceThicknessTexture, m.HeightTexture, m.DisplacementTexture, m.TintMaskTexture,
+		m.DetailAlbedoTexture, m.DetailNormalTexture, m.DetailMaskTexture, m.OutlineWidthSource.Texture,
+		m.Toon.ShadeMultiplyTexture, m.Toon.ShadingShiftTexture, m.Toon.RimMultiplyTexture, m.Toon.UVAnimationMaskTexture,
+	}, func(t *scenemodel.Texture) bool { return t != nil })
 }
 
 func vec64(v math3d.Vec3) [3]float64 {
@@ -481,9 +516,6 @@ func (sd *shellDrawable) shells(ctx context.Context, opts scenemesh.MeshProcessO
 		if (u.rings == nil || !u.rings.Round()) && !u.joined && !u.varied && !u.cut && opts.Simplify == nil && (u.box == nil || u.box.Full < shellFull) {
 			u.band = scenelodshell.FindBand(sd.src, u.tris)
 		}
-		if u.box == nil && u.band == nil {
-			u.spare = u.levels
-		}
 	}
 	out = slices.DeleteFunc(out, func(u *shellUnit) bool { return into[u] != nil })
 	for _, u := range out {
@@ -550,6 +582,19 @@ func (p *shellPlan) look(ctx context.Context, world []shellTri) error {
 	}
 	inParallel(ctx, len(p.units), func(i int) { p.hide(i, of[i], world, bvh) })
 	inParallel(ctx, len(p.units), func(i int) { p.price(i, of[i], world, bvh) })
+	for _, u := range p.units {
+		if u.on > 0 {
+			o, bend := p.units[u.on-1], shellBend*u.extent[1]
+			if o.under == 0 || bend < o.under {
+				o.under = bend
+			}
+		}
+	}
+	for _, u := range p.units {
+		if u.alike() {
+			u.spare = u.levels
+		}
+	}
 	index := map[*shellUnit]int{}
 	for i, u := range p.units {
 		index[u] = i
@@ -607,6 +652,7 @@ func (p *shellPlan) price(i int, own []int32, world []shellTri, bvh *scenecore7.
 	large := size > shellSmall*p.diag && u.extent[1] > shellThin*p.diag
 	// far is how far the shell stands out from the larger ones, which stay longer, and under the material most of it lies on.
 	far, same, other := 0.0, 0, 0
+	on := map[int32]int{}
 	for k := 0; k < len(own); k += stride {
 		t := &world[own[k]]
 		center := scale3(scenecore1.Add3(t.p[0], scenecore1.Add3(t.p[1], t.p[2])), 1.0/3)
@@ -619,10 +665,18 @@ func (p *shellPlan) price(i int, own []int32, world []shellTri, bvh *scenecore7.
 				return
 			}
 			far = max(far, dist)
+			on[world[ti].unit]++
 			if world[ti].material == t.material {
 				same++
 			} else {
 				other++
+			}
+		}
+	}
+	if u.band != nil {
+		for o, n := range on {
+			if o >= 0 && float64(n) > shellUnder*float64(same+other) {
+				u.on = o + 1
 			}
 		}
 	}
@@ -896,6 +950,9 @@ func (p *shellPlan) bound(u *shellUnit, step int) (e, shape float64) {
 	// The same distance shows more on the body of the model than on a detail of it.
 	weigh := min(max(math.Cbrt(shellSmall*p.diag/max(u.extent[1], 1e-9*p.diag)), 0.6), 1.2)
 	e = p.allowed(weigh * p.steps[step].err / u.scale)
+	if p.bent && !p.charts && u.under > 0 {
+		e = min(e, u.under/u.scale)
+	}
 	// A shell without a width, such as one of triangles that have come down to a point, has no shape to keep, however loose the step.
 	if u.extent[1] > 0 {
 		shape = p.steps[step].shape * u.extent[1] / u.scale
@@ -910,6 +967,9 @@ func (p *shellPlan) allowed(e float64) float64 {
 	}
 	return e
 }
+
+// alike reports whether both settings of bent draw u the same.
+func (u *shellUnit) alike() bool { return u.box == nil && u.band == nil && u.under == 0 }
 
 // solid reports whether u is a solid rather than a sheet.
 func (u *shellUnit) solid() bool { return u.extent[0] > shellSheet*u.extent[1] }
@@ -951,9 +1011,10 @@ func (p *shellPlan) at(ctx context.Context, g []*shellUnit, step int) error {
 			l = ringLevel(u, fit, ok)
 		}
 		if u.rings == nil || !u.rings.Round() {
-			// A solid keeps the triangles of a box, below which it falls flat.
+			// A solid keeps the triangles of a box, below which it falls flat, unless nothing else meets the budget. One whose UVs are left out keeps them up to the last step, as the borders of its charts would have it, and so does a board.
 			least := 1
-			if p.steps[step].shape < 0.5 && u.solid() {
+			free := !p.charts && p.unmapped(u) && !math.IsInf(p.steps[step].shape, 1)
+			if u.solid() && (free || p.steps[step].shape < shellWreck) || free && u.box != nil {
 				least = min(scenelodshell.BoxTriangles, len(u.tris))
 			}
 			// Whole columns take as many triangles around the bore of a gear as around its teeth, so an outline spends a part of its error on losing columns and the rest on edge collapses.
@@ -968,11 +1029,27 @@ func (p *shellPlan) at(ctx context.Context, g []*shellUnit, step int) error {
 						parts = u.redrawn(fit.Faces)
 					}
 				}
-				c, err := p.collapse(u, parts, render3d.SimplifyOptions{TargetTriangles: least, MaxError: float32((1 - share) * min(e, shape)), LockBorder: p.opts.LockBorder})
-				if err != nil {
-					return err
+				sopts := render3d.SimplifyOptions{TargetTriangles: least, MaxError: float32((1 - share) * min(e, shape)), LockBorder: p.opts.LockBorder}
+				reach := p.allowed(1.5 * min(e, shape))
+				var c *shellLevel
+				var err error
+				// Collapses past their bound have filled the hollow of a body or folded it, which a tighter one keeps them from.
+				for tight := 0; free && c == nil && tight < shellTight; tight++ {
+					o := sopts
+					o.MaxError /= float32(int(1) << tight)
+					if c, err = p.collapse(u, slices.Clone(parts), o, true); err != nil {
+						return err
+					}
+					if !u.near(c.parts, reach) {
+						c = nil
+					}
 				}
-				if best == nil && u.rings == nil || (best == nil || c.tris < best.tris) && u.near(c.parts, p.allowed(1.5*min(e, shape))) {
+				if c == nil {
+					if c, err = p.collapse(u, parts, sopts, false); err != nil {
+						return err
+					}
+				}
+				if best == nil && u.rings == nil || (best == nil || c.tris < best.tris) && u.near(c.parts, reach) {
 					best = c
 				}
 				if u.rings == nil {
@@ -1044,8 +1121,29 @@ func ringLevel(u *shellUnit, fit scenelodshell.Fit, ok bool) *shellLevel {
 	return &shellLevel{tris: fit.Triangles, err: fit.Error * u.scale, fit: fit}
 }
 
-// collapse decimates u, whose parts are parts, by itself.
-func (p *shellPlan) collapse(u *shellUnit, parts []scenemodel.Part, sopts render3d.SimplifyOptions) (*shellLevel, error) {
+// unmapped reports whether u has UVs that no texture uses.
+func (p *shellPlan) unmapped(u *shellUnit) bool {
+	if p.opts.Simplify != nil || len(u.in.src.UVs) > 0 {
+		return false
+	}
+	any := false
+	for _, pi := range u.parts {
+		m := &u.in.d.Parts[pi].Mesh
+		if len(m.UV2s) > 0 {
+			return false
+		}
+		any = any || len(m.UVs) > 0
+	}
+	return any
+}
+
+// collapse decimates u, whose parts are parts, by itself. With free set it leaves out their UVs, for mapped to put back: the simplifier keeps the borders of their charts at any cost, and a body cut into a chart for each of its sides has nothing but borders to give.
+func (p *shellPlan) collapse(u *shellUnit, parts []scenemodel.Part, sopts render3d.SimplifyOptions, free bool) (*shellLevel, error) {
+	if free {
+		for k := range parts {
+			parts[k].Mesh.UVs = nil
+		}
+	}
 	d := &scenemodel.Drawable{Object: u.in.d.Object, Node: u.in.d.Node, Skin: u.in.d.Skin, Parts: parts}
 	if len(d.Parts) > 1 && p.opts.Simplify == nil && !p.opts.FreeSeams && scenemesh.Joinable(d) {
 		if err := scenemesh.DecimateJoined(d, sopts, &scenemesh.MeshMutator{}, "-decimate"); err != nil {
@@ -1072,7 +1170,7 @@ func (p *shellPlan) collapse(u *shellUnit, parts []scenemodel.Part, sopts render
 			d.Parts[pi].Mesh, d.Parts[pi].VertexColors, d.Parts[pi].Skin = m, vc, skin
 		}
 	}
-	l := &shellLevel{parts: d.Parts, err: float64(sopts.MaxError) * u.scale}
+	l := &shellLevel{parts: d.Parts, free: free, err: float64(sopts.MaxError) * u.scale}
 	for pi := range d.Parts {
 		l.tris += partTriangles(&d.Parts[pi])
 	}
@@ -1105,6 +1203,21 @@ func (u *shellUnit) source() []scenemodel.Part {
 		out[k].Mesh, out[k].VertexColors, out[k].Skin = b.mesh, b.vc, b.skin
 	}
 	return out
+}
+
+// mapped returns part k of u as l has it, with the UVs collapse left out, from the chart of the source under each triangle.
+func (u *shellUnit) mapped(l *shellLevel, k int) *scenemodel.Part {
+	part := &l.parts[k]
+	n := len(part.Mesh.Positions)
+	if !l.free || n == 0 || len(u.in.d.Parts[u.parts[k]].Mesh.UVs) == 0 {
+		return part
+	}
+	m, from := scenemesh.ReprojectUVs(u.source()[k].Mesh, part.Mesh)
+	part.Mesh, part.VertexColors = m, scenemesh.ExpandVec4(part.VertexColors, from, n)
+	if part.Skin != nil && len(part.Skin.Joints) == n {
+		part.Skin = scenemesh.ExpandSkin(part.Skin, from)
+	}
+	return part
 }
 
 // near reports whether every corner of u lies within reach of parts, a decimated piece of it whose parts are not nil. Edge collapses guess their error, and guess it too low where a thin outline folds in.
@@ -1151,8 +1264,33 @@ func (u *shellUnit) redrawn(faces func() []scenelodshell.Face) []scenemodel.Part
 	return out
 }
 
-// level returns the parts of the model at budget triangles, for those that change, and what it left out. A level with bent bars, misfit boxes or shells fallen apart is drawn a second way, which is kept where it lies closer to the model.
+// level returns the parts of the model at budget triangles, for those that change, and what it left out. One of a model with UVs no texture uses is drawn with the borders of their charts as well where its error shows, which is kept where it lies closer to the model: a border holds a round body where it happens to run along it. The root of the mean square tells the two apart, since a fold lies far off but is small.
 func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part]scenemesh.PartMesh, *scenelod.ShellReport, error) {
+	pick, parts, err := p.nearest(ctx, budget)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !slices.ContainsFunc(p.units, p.unmapped) {
+		return parts, p.count(pick), ctx.Err()
+	}
+	if lost, added := p.off(parts); lost.rms+added.rms > shellShows*p.diag {
+		p.chart()
+		defer p.chart()
+		second, redrawn, err := p.nearest(ctx, budget)
+		if err != nil {
+			return nil, nil, err
+		}
+		if triangles(second) <= budget || triangles(pick) > budget {
+			if lost2, added2 := p.off(redrawn); lost2.rms+added2.rms < lost.rms+added.rms {
+				pick, parts = second, redrawn
+			}
+		}
+	}
+	return parts, p.count(pick), ctx.Err()
+}
+
+// nearest draws the model at budget triangles. A level with bent bars, misfit boxes or shells fallen apart is drawn a second way, which is kept where it lies closer to the model.
+func (p *shellPlan) nearest(ctx context.Context, budget int) (map[*shellUnit]*shellLevel, map[*scenemodel.Part]scenemesh.PartMesh, error) {
 	pick, step, err := p.draw(ctx, budget)
 	if err != nil {
 		return nil, nil, err
@@ -1164,22 +1302,32 @@ func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part
 		defer p.turn()
 		// A level over its triangles leaves the second as many.
 		budget = max(budget, triangles(pick))
-		second, _, err := p.draw(ctx, budget)
-		if err != nil {
-			return nil, nil, err
+		// Smoother bands alone are not worth a detail, but ones that would crumple are worth a few triangles more.
+		room := shellRoom[:1]
+		if !p.charts && slices.ContainsFunc(p.units, func(u *shellUnit) bool {
+			return u.band != nil && pick[u].parts != nil && pick[u].err > shellBend*u.extent[1]
+		}) {
+			room = shellRoom
 		}
-		// Smoother bands alone are not worth a detail.
-		fewer := slices.ContainsFunc(p.units, func(u *shellUnit) bool { return second[u].dropped && !pick[u].dropped })
-		if triangles(second) <= budget && (wrong || !fewer) && p.missing(pick, second) <= shellMissing {
+		var second map[*shellUnit]*shellLevel
+		fewer, most := true, budget
+		for i := 0; i < len(room) && fewer; i++ {
+			budget = int(room[i] * float64(most))
+			if second, _, err = p.draw(ctx, budget); err != nil {
+				return nil, nil, err
+			}
+			fewer = !wrong && slices.ContainsFunc(p.units, func(u *shellUnit) bool { return second[u].dropped && !pick[u].dropped })
+		}
+		if triangles(second) <= budget && !fewer && p.missing(pick, second) <= shellMissing {
 			redrawn := p.assemble(second)
 			lost, added := p.off(parts)
 			lost2, added2 := p.off(redrawn)
-			if lost2 <= lost && lost2+added2 < lost+added {
+			if lost2.mean <= lost.mean && lost2.mean+added2.mean < lost.mean+added.mean {
 				pick, parts = second, redrawn
 			}
 		}
 	}
-	return parts, p.count(pick), ctx.Err()
+	return pick, parts, ctx.Err()
 }
 
 // triangles returns how many triangles pick has.
@@ -1228,8 +1376,11 @@ func (p *shellPlan) surface() *shellFace {
 	return f
 }
 
-// off returns how far what shows of the model lies on average from parts, the new geometry of its parts, which grows with what is left out, and how far parts lie from the model, at spots spread evenly over both. Each is measured to the surface that looks the same way: a body fallen flat lies near its own front with its back.
-func (p *shellPlan) off(parts map[*scenemodel.Part]scenemesh.PartMesh) (lost, added float64) {
+// shellOff is how far the spots of a surface lie from another: on average, and as the root of the mean square.
+type shellOff struct{ mean, rms float64 }
+
+// off returns how far what shows of the model lies from parts, the new geometry of its parts, which grows with what is left out, and how far parts lie from the model, at spots spread evenly over both. Each is measured to the surface that looks the same way: a body fallen flat lies near its own front with its back.
+func (p *shellPlan) off(parts map[*scenemodel.Part]scenemesh.PartMesh) (lost, added shellOff) {
 	var made [][3][3]float64
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, sd := range p.draws {
@@ -1246,7 +1397,7 @@ func (p *shellPlan) off(parts map[*scenemodel.Part]scenemesh.PartMesh) (lost, ad
 		}
 	}
 	if len(made) == 0 {
-		return math.Inf(1), math.Inf(1)
+		return shellOff{math.Inf(1), math.Inf(1)}, shellOff{math.Inf(1), math.Inf(1)}
 	}
 	level := newShellFace(made)
 	level.spread(shellSpots)
@@ -1300,8 +1451,8 @@ func (f *shellFace) spread(n int) {
 	}
 }
 
-// far returns how far the spots of f lie on average from the triangles of o that look their way, up to most.
-func (f *shellFace) far(o *shellFace, most float64) float64 {
+// far returns how far the spots of f lie from the triangles of o that look their way, up to most.
+func (f *shellFace) far(o *shellFace, most float64) shellOff {
 	far := make([]float64, len(f.spots))
 	inParallel(context.Background(), len(far), func(i int) {
 		n := f.normals[f.of[i]]
@@ -1310,11 +1461,13 @@ func (f *shellFace) far(o *shellFace, most float64) float64 {
 			far[i] = most
 		}
 	})
-	sum := 0.0
+	sum, squares := 0.0, 0.0
 	for _, d := range far {
 		sum += d
+		squares += d * d
 	}
-	return sum / float64(max(len(far), 1))
+	n := float64(max(len(far), 1))
+	return shellOff{sum / n, math.Sqrt(squares / n)}
 }
 
 // draw picks how each shell looks at budget triangles, and returns the step of p it does so at. The error is the smallest that brings the model within budget; what the budget has left then goes to the shells it makes the largest difference to.
@@ -1444,6 +1597,25 @@ func (p *shellPlan) turn() {
 	p.bent = !p.bent
 	for _, u := range p.units {
 		u.levels, u.spare = u.spare, u.levels
+	}
+}
+
+// chart changes p from keeping the borders of UV charts no texture uses to leaving them out, or back.
+func (p *shellPlan) chart() {
+	p.charts = !p.charts
+	for _, u := range p.units {
+		if u.other == nil {
+			if !p.unmapped(u) && u.under == 0 {
+				continue
+			}
+			u.other = &shellDrawn{levels: map[int]*shellLevel{}, spare: map[int]*shellLevel{}}
+			if u.alike() {
+				u.other.spare = u.other.levels
+			}
+		}
+		now := shellDrawn{u.levels, u.spare, u.bare}
+		u.levels, u.spare, u.bare = u.other.levels, u.other.spare, u.other.bare
+		*u.other = now
 	}
 }
 
@@ -1709,7 +1881,7 @@ func (p *shellPlan) spend(ctx context.Context, pick map[*shellUnit]*shellLevel, 
 		if len(set) > 1 || len(set[0]) > 1 || l.parts == nil || u.rings != nil || budget-sum < 2 {
 			continue
 		}
-		finer, err := p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: l.tris + budget - sum, MaxError: p.opts.MaxError, LockBorder: p.opts.LockBorder})
+		finer, err := p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: l.tris + budget - sum, MaxError: p.opts.MaxError, LockBorder: p.opts.LockBorder}, l.free)
 		if err != nil {
 			return err
 		}
@@ -1771,7 +1943,7 @@ func (p *shellPlan) fill(ctx context.Context, pick map[*shellUnit]*shellLevel, s
 		u := units[i]
 		has := pick[u].tris
 		if more := int(share * float64(len(u.tris)-has)); more > 0 {
-			made[i], errs[i] = p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: has + more, MaxError: p.opts.MaxError, LockBorder: p.opts.LockBorder})
+			made[i], errs[i] = p.collapse(u, u.source(), render3d.SimplifyOptions{TargetTriangles: has + more, MaxError: p.opts.MaxError, LockBorder: p.opts.LockBorder}, pick[u].free)
 		}
 	})
 	if err := cmp.Or(ctx.Err(), errors.Join(errs...)); err != nil {
@@ -1838,7 +2010,7 @@ func (p *shellPlan) assemble(pick map[*shellUnit]*shellLevel) map[*scenemodel.Pa
 						}
 					}
 				case l.parts != nil:
-					b.append(&l.parts[k], u.shader())
+					b.append(u.mapped(l, k), u.shader())
 				default:
 					faces := l.fit.Faces
 					if l.faces != nil {
