@@ -171,6 +171,17 @@ type CoverSpec struct {
 	Span                             Span
 }
 
+// HeapSpec piles loose pieces on an earlier part (package cadlay).
+type HeapSpec struct {
+	Set                  bool
+	On, Form, Order      string
+	Size, Height, Jitter Expr
+	Width, At            Vec2Expr // Width.Y unset for a round one, At along the ground
+	Materials            []string
+	Seed                 int
+	Span                 Span
+}
+
 // JitterSpec is how far each copy of a pattern may stray from its place, turn and size, either way.
 type JitterSpec struct {
 	Set                        bool
@@ -217,6 +228,8 @@ type PartDecl struct {
 	Parts []PartDecl
 	// Cover makes the part the pieces that cover another.
 	Cover CoverSpec
+	// Heap makes the part a heap of loose pieces on another.
+	Heap HeapSpec
 
 	// Primitive / builder parameters.
 	Size             Vec3Expr
@@ -298,14 +311,16 @@ type PartDecl struct {
 	Edges EdgesDecl
 }
 
-// ProfileDecl is a 2D profile: a list of points, arcs, fillets and smooth stretches, or one shape (rect, circle, slot or smooth).
+// ProfileDecl is a 2D profile: a list of points, arcs, fillets and smooth stretches, or one shape.
 type ProfileDecl struct {
 	Set     bool
 	Entries []ProfileEntry
-	// Shape is rect, circle, slot or smooth when the profile is one shape mapping.
+	// Shape is one of profileShapes when the profile is one shape mapping.
 	Shape     string
 	Points    []Vec2Expr // the points a smooth profile runs through
-	Size      Vec2Expr   // rect [w, h] or slot [length, radius]
+	Size      Vec2Expr   // rect, oval and arch [w, h], slot [length, radius], polygon [corners, radius] or spiral [inner, outer radius]
+	Turns     Expr       // of a spiral
+	Width     Expr       // of a spiral's strip
 	Radius    Expr       // circle radius, or the rect's corner radius
 	Center    Vec2Expr
 	HasCenter bool
@@ -724,7 +739,7 @@ func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) ProfileDecl {
 		return prof
 	}
 	if n.Kind != yaml.SequenceNode {
-		p.schemaErr(n, field, "expected a sequence of [x, y] points, arcs, fillets and smooth stretches, or a rect, circle, slot or smooth mapping", "")
+		p.schemaErr(n, field, "expected a sequence of [x, y] points, arcs, fillets and smooth stretches, or one shape: "+strings.Join(profileShapes, ", "), "")
 		return prof
 	}
 	prof.Entries = make([]ProfileEntry, 0, len(n.Content))
@@ -827,7 +842,7 @@ func (p *yamlParser) parseProfileEntry(n *yaml.Node, field string) (ProfileEntry
 	return e, true
 }
 
-// parseProfileShape reads a whole profile given as {rect: [w, h], radius: r}, {circle: r} or {slot: [length, r]}, centred on center, or {smooth: [[x, y], ...]}.
+// parseProfileShape reads a whole profile given as {rect: [w, h], radius: r}, {circle: r}, {slot: [length, r]}, {oval: [w, h]}, {arch: [w, h]}, {polygon: [corners, r]} or {spiral: [r0, r1], turns: n, width: w}, centred on center, or {smooth: [[x, y], ...]}.
 func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *ProfileDecl) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
@@ -837,24 +852,22 @@ func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *Profile
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown profile shape key %q", key), formspec.UnknownKeyFix(key, cadShapeObj.Keys(), "cad"))
 			continue
 		}
-		switch key {
-		case "rect", "slot":
+		if slices.Contains(profileShapes, key) {
 			if prof.Shape != "" {
-				p.schemaErr(kn, kf, "a profile shape is one of rect, circle, slot or smooth", "")
+				p.schemaErr(kn, kf, "a profile shape is one of "+strings.Join(profileShapes, ", "), "")
 			}
 			prof.Shape = key
+		}
+		switch key {
+		case "rect", "slot", "oval", "arch", "polygon", "spiral":
 			prof.Size, _ = p.parseVec2Expr(vn, kf)
 		case "circle":
-			if prof.Shape != "" {
-				p.schemaErr(kn, kf, "a profile shape is one of rect, circle, slot or smooth", "")
-			}
-			prof.Shape = key
 			prof.Radius = p.parseExpr(vn, kf)
+		case "turns":
+			prof.Turns = p.parseExpr(vn, kf)
+		case "width":
+			prof.Width = p.parseExpr(vn, kf)
 		case "smooth":
-			if prof.Shape != "" {
-				p.schemaErr(kn, kf, "a profile shape is one of rect, circle, slot or smooth", "")
-			}
-			prof.Shape = key
 			prof.Points = p.parseSmooth2D(vn, kf)
 		case "radius":
 			if prof.Shape == "circle" {
@@ -871,7 +884,7 @@ func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *Profile
 	}
 	switch prof.Shape {
 	case "":
-		p.schemaErr(n, field, "profile mapping needs rect: [w, h], circle: r, slot: [length, r] or smooth: [[x, y], ...]", "or give the profile as a list of [x, y] points")
+		p.schemaErr(n, field, "profile mapping needs rect: [w, h], circle: r, slot: [length, r], oval: [w, h], arch: [w, h], polygon: [corners, r], spiral: [r0, r1] or smooth: [[x, y], ...]", "or give the profile as a list of [x, y] points")
 	case "smooth":
 		if prof.Radius.Set || prof.HasCenter {
 			p.schemaErr(n, field, "smooth takes only smooth: [[x, y], ...] and segments", "")
@@ -880,6 +893,16 @@ func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *Profile
 		if prof.Radius.Set {
 			p.schemaErr(n, loaderr.Join(field, "radius"), "slot takes its radius as slot: [length, r]", "")
 		}
+	case "oval", "arch", "polygon", "spiral":
+		if prof.Radius.Set {
+			p.schemaErr(n, loaderr.Join(field, "radius"), "only a rect has rounded corners, not a "+prof.Shape, "drop radius")
+		}
+	}
+	switch strip := prof.Turns.Set || prof.Width.Set; {
+	case prof.Shape == "spiral" && !(prof.Turns.Set && prof.Width.Set):
+		p.schemaErr(n, field, "a spiral needs turns, how often it goes round, and width, how wide its strip is", "")
+	case prof.Shape != "spiral" && strip:
+		p.schemaErr(n, field, "turns and width are a spiral's", "")
 	}
 }
 
@@ -1528,6 +1551,8 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			}
 		case "cover":
 			part.Cover = p.parseCover(vn, kf)
+		case "heap":
+			part.Heap = p.parseHeap(vn, kf)
 		case "ops", "modifiers":
 			part.Ops = p.parseOps(vn, kf)
 		}
@@ -1565,10 +1590,13 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 	if part.Cover.Set {
 		kinds++
 	}
+	if part.Heap.Set {
+		kinds++
+	}
 	if kinds == 0 {
-		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), cover, or nested parts", "write what the part is, as in primitive: box, size: [4, 2, 1]")
+		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), cover, heap, or nested parts", "write what the part is, as in primitive: box, size: [4, 2, 1]")
 	} else if kinds > 1 {
-		p.schemaErr(n, field, "part may only specify one of primitive, use, cover, or nested parts", "")
+		p.schemaErr(n, field, "part may only specify one of primitive, use, cover, heap, or nested parts", "")
 	}
 	return part, true
 }
@@ -1804,6 +1832,64 @@ func (p *yamlParser) parseJitter(n *yaml.Node, field string) JitterSpec {
 	}
 	if spec.Rot.Set && spec.RotDeg.Set {
 		p.schemaErr(n, field, "cannot set both rot and rotDeg in jitter", "use rot (radians) or rotDeg (degrees)")
+	}
+	return spec
+}
+
+func (p *yamlParser) parseHeap(n *yaml.Node, field string) HeapSpec {
+	spec := HeapSpec{Set: true, Form: "chunk", Order: "mixed", Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "heap must be a YAML mapping", "as in heap: {on: tray, size: .04, materials: [coal, ash]}")
+		return spec
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadHeapObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown heap key %q", key), formspec.UnknownKeyFix(key, cadHeapObj.Keys(), "cad"))
+			continue
+		}
+		name := func(known []string) string {
+			s, ok := p.parseString(vn, kf)
+			s = strings.ToLower(strings.TrimSpace(s))
+			if ok && !slices.Contains(known, s) {
+				p.schemaErr(vn, kf, fmt.Sprintf("%s must be one of %s, got %q", key, strings.Join(known, ", "), s), formspec.ValueFix(key, s, known, ""))
+			}
+			return s
+		}
+		switch key {
+		case "on":
+			spec.On, _ = p.parseString(vn, kf)
+		case "form":
+			spec.Form = name(heapForms)
+		case "order":
+			spec.Order = name(heapOrders)
+		case "size":
+			spec.Size = p.parseExpr(vn, kf)
+		case "height":
+			spec.Height = p.parseExpr(vn, kf)
+		case "jitter":
+			spec.Jitter = p.parseExpr(vn, kf)
+		case "width":
+			if vn.Kind == yaml.ScalarNode {
+				spec.Width.X = p.parseExpr(vn, kf)
+			} else {
+				spec.Width, _ = p.parseVec2Expr(vn, kf)
+			}
+		case "at":
+			spec.At, _ = p.parseVec2Expr(vn, kf)
+		case "materials":
+			spec.Materials = p.stringList(vn, kf)
+		case "seed":
+			spec.Seed, _ = p.parseInt(vn, kf)
+		}
+	}
+	if spec.On == "" {
+		p.schemaErr(n, loaderr.Join(field, "on"), "heap needs on: the name of an earlier part to lie on or in", "")
+	}
+	if !spec.Size.Set {
+		p.schemaErr(n, loaderr.Join(field, "size"), "heap needs size: how long a piece is", "")
 	}
 	return spec
 }

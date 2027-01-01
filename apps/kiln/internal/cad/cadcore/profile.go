@@ -234,8 +234,8 @@ func dedupeLoop(pts []Vec2, closed bool) []Vec2 {
 	return out
 }
 
-// shapeProfile is the counter-clockwise loop of a rect (with optional corner radius r), circle (radius r) or slot (overall length and end radius, along x) centred on c.
-func ShapeProfile(shape string, size Vec2, r float64, c Vec2, segs int) ([]Vec2, error) {
+// ShapeProfile is the counter-clockwise loop of a rect (with optional corner radius r), circle (radius r), slot (overall length and end radius, along x), oval or arch (width and height; the arch stands on a flat foot), polygon (corners and the radius to them, one at the top) or spiral (inner and outer radius of its middle line) centred on c. A spiral is a strip wide across that goes round turns times.
+func ShapeProfile(shape string, size Vec2, r float64, c Vec2, segs int, turns, wide float64) ([]Vec2, error) {
 	if segs < 3 {
 		return nil, fmt.Errorf("%s needs at least 3 segments per turn, got %d", shape, segs)
 	}
@@ -287,6 +287,57 @@ func ShapeProfile(shape string, size Vec2, r float64, c Vec2, segs int) ([]Vec2,
 				out = append(out, Vec2{c.X + end.x + rad*math.Cos(a), c.Y + rad*math.Sin(a)})
 			}
 		}
+	case "oval":
+		if size.X <= 0 || size.Y <= 0 {
+			return nil, fmt.Errorf("oval needs a positive width and height, got [%g, %g]", size.X, size.Y)
+		}
+		for k := range segs {
+			a := 2 * math.Pi * float64(k) / float64(segs)
+			out = append(out, Vec2{c.X + size.X/2*math.Cos(a), c.Y + size.Y/2*math.Sin(a)})
+		}
+	case "arch":
+		hw, hh := size.X/2, size.Y/2
+		if hw <= 0 || hh <= 0 {
+			return nil, fmt.Errorf("arch needs a positive width and height, got [%g, %g]", size.X, size.Y)
+		}
+		// The top is half a circle, or flatter where that would be higher than the arch.
+		rise := min(hw, size.Y)
+		out = append(out, Vec2{c.X - hw, c.Y - hh}, Vec2{c.X + hw, c.Y - hh})
+		n := arcSteps(math.Pi, segs)
+		for k := 0; k <= n; k++ {
+			a := math.Pi * float64(k) / float64(n)
+			out = append(out, Vec2{c.X + hw*math.Cos(a), c.Y + hh - rise + rise*math.Sin(a)})
+		}
+	case "polygon":
+		n := int(size.X)
+		if size.X != math.Trunc(size.X) || n < 3 || n > 360 || size.Y <= 0 {
+			return nil, fmt.Errorf("polygon [corners, r] needs 3 to 360 corners and r > 0, got [%g, %g]", size.X, size.Y)
+		}
+		for k := range n {
+			a := math.Pi/2 + 2*math.Pi*float64(k)/float64(n)
+			out = append(out, Vec2{c.X + size.Y*math.Cos(a), c.Y + size.Y*math.Sin(a)})
+		}
+	case "spiral":
+		pitch := (size.Y - size.X) / turns
+		switch {
+		case turns <= 0 || turns > 100 || wide <= 0 || size.X < wide/2 || size.Y <= size.X:
+			return nil, fmt.Errorf("spiral [r0, r1] needs turns from 0 to 100, width > 0, r0 at least half the width and r1 above r0, got [%g, %g], turns %g, width %g", size.X, size.Y, turns, wide)
+		case turns >= 1 && pitch <= wide:
+			return nil, fmt.Errorf("the turns of the spiral lie %g apart, which a width of %g fills", pitch, wide)
+		}
+		n := arcSteps(2*math.Pi*turns, segs)
+		in := make([]Vec2, n+1)
+		for k := range in {
+			a := 2 * math.Pi * turns * float64(k) / float64(n)
+			rad := size.X + (size.Y-size.X)*float64(k)/float64(n)
+			p := Vec2{rad * math.Cos(a), rad * math.Sin(a)}
+			// The way on turns with the angle and runs outwards.
+			on := Vec2{pitch/(2*math.Pi)*math.Cos(a) - p.Y, pitch/(2*math.Pi)*math.Sin(a) + p.X}
+			off := Vec2{on.Y, -on.X}.Scale(wide / 2 / on.Len())
+			out = append(out, c.Add(p).Add(off))
+			in[n-k] = c.Add(p).Sub(off)
+		}
+		out = append(out, in...)
 	}
 	return dedupeLoop(out, true), nil
 }

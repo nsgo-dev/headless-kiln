@@ -74,8 +74,8 @@ import (
 // specTokenBudget is the most tokens (characters / 4) kiln spec may print for one of kiln's own formats, so an agent can learn a format in one cheap call.
 const specTokenBudget = 1500
 
-// specExampleTokens raises the budget of a format whose example has to show more than its keys do: sculpt's shows surface detail, a sharp crease, separate shells and a colour seam, and its key list names every surface a material can have, since agents copy the first example they see more closely than any rule, and the stops of a gradient, the lamp of a glow, the thread of a stitch, the lobes of a body, its ribs and their joints, the ornament of a band and the parts of an eye are sections of their own. cad's finishes the edges of the model, and its key list has the curved paths of a sweep, the ways the copies of a pattern differ and what a cover lays.
-var specExampleTokens = map[string]int{"sculpt": 900, "cad": 350}
+// specExampleTokens raises the budget of a format whose example has to show more than its keys do: sculpt's shows surface detail, a sharp crease, separate shells and a colour seam, and its key list names every surface a material can have, since agents copy the first example they see more closely than any rule, and the stops of a gradient, the lamp of a glow, the thread of a stitch, the lobes of a body, its ribs and their joints, the ornament of a band and the parts of an eye are sections of their own. cad's finishes the edges of the model, and its key list has the curved paths of a sweep, the ways the copies of a pattern differ and what a cover and a heap are made of.
+var specExampleTokens = map[string]int{"sculpt": 900, "cad": 500}
 
 // kilnFormats are the formats kiln describes itself, with their file suffix and parser.
 var kilnFormats = []struct {
