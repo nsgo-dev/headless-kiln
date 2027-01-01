@@ -12,8 +12,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// StudioGPUSamples is how many samples a pixel gets where the GPU traces a studio and the caller asks for no number. The GPU path tracer finds the small bright softboxes by chance alone, which takes about four times the samples of the CPU's for the same picture, and next to no time.
-const StudioGPUSamples = 256
+// FinishFunc works on a traced picture while it still holds its surroundings, as a denoiser must.
+type FinishFunc func(*lightbake.CameraImage) (*lightbake.CameraImage, error)
 
 // StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray there, and is empty when the GPU can draw it.
 func StudioDeviceGap(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) (string, error) {
@@ -29,17 +29,15 @@ func StudioDeviceGap(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.Ca
 	return img.FallbackReason, nil
 }
 
-// TraceStudio path-traces b in room, the surroundings whose baked light its environment holds, and returns its straight linear colour and coverage, without the room behind it.
-func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, room *render3d.HDRCubemap) (*lightbake.CameraImage, *image.Alpha, error) {
+// TraceStudio path-traces b in room, the surroundings whose baked light its environment holds, and returns its straight linear colour and coverage, without the room behind it. finish, when it is not nil, replaces the traced picture before the room behind b is taken out of it.
+func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, room *render3d.HDRCubemap, finish FinishFunc) (*lightbake.CameraImage, *image.Alpha, error) {
 	studio := *b
 	env := &studio.Environment
 	env.SkyKind, env.SkyCubemap = sceneformat.SkyHDR, room
 	env.Doc.Sky = &sceneformat.SkyDoc{Kind: sceneformat.SkyHDR}
-	if opts.Hardware == nil {
-		// The softboxes are small and bright, so rays that find them by chance alone leave speckle. The GPU path tracer has none of these and would leave the scene to the CPU, slowly and full of speckle.
-		opts.EnvironmentSampling = true
-		opts.Sampler, opts.FilterGlossy = lightbake.CameraSamplerSobol, 1
-	}
+	// The softboxes are small and bright, so rays that find them by chance alone leave speckle.
+	opts.EnvironmentSampling = true
+	opts.Sampler, opts.FilterGlossy = lightbake.CameraSamplerSobol, 1
 	img, err := lightbake.RenderCamera(&studio, cam, opts)
 	if err != nil {
 		return nil, nil, err
@@ -47,6 +45,11 @@ func TraceStudio(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.Camera
 	alpha, err := traceCoverage(&studio, cam, opts, img)
 	if err != nil {
 		return nil, nil, err
+	}
+	if finish != nil {
+		if img, err = finish(img); err != nil {
+			return nil, nil, err
+		}
 	}
 	invVP, ok := cam.ViewProj().Inverse()
 	for i, a := range alpha.Pix {

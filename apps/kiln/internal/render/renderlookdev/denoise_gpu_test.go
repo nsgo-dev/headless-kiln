@@ -79,7 +79,7 @@ func TestDenoiseGPUMatchesCPU(t *testing.T) {
 	const w, h = 96, 72
 	pos, nrm, obj := denoiseGBuffer(b, cam, w, h, image.Rect(0, 0, w, h), w, h)
 	src := denoiseTestRadiance(pos, nrm, obj)
-	for _, filter := range DenoiseFilters {
+	for _, filter := range []DenoiseFilter{DenoiseFilterRegression, DenoiseFilterATrous} {
 		cpu := FilterRadiance(filter, b, append([]math3d.Vec3(nil), src...), pos, nrm, obj, w, h)
 		got, err := g.Filter(filter, b, src, pos, nrm, obj, w, h)
 		if err != nil {

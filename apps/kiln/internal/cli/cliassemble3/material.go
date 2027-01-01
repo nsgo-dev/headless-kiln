@@ -3,7 +3,6 @@ package cliassemble3
 import (
 	"flag"
 	"fmt"
-	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/denoisenet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
@@ -95,7 +95,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.Float64Var(&adaptive, "adaptive", 0, climesh.AdaptiveHelp)
 	fs.IntVar(&spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
-	fs.BoolVar(&denoise, "denoise", false, "apply edge-stopping denoiser (needs -renderer pathtrace)")
+	fs.BoolVar(&denoise, "denoise", false, "remove the noise of the path-traced picture (needs -renderer pathtrace)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&exportStr, "engine", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(authornormal.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -engine: textures/, one directory per engine and materials.json (default out/<model>-materials)")
@@ -334,17 +334,24 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			info = selected
 			restoreColor := rendercore.ApplyColorManagementOverride(sc.Built, rOpts)
 			defer restoreColor()
+			var passes lightbake.CameraPasses
+			if denoise {
+				passes = lightbake.PassDenoise
+			}
 			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
-				Hardware:           hw,
-				HardwareRayQuery:   hw != nil,
-				HardwareWholePaths: hw != nil,
-				Width:              sz.W,
-				Height:             sz.H,
-				Samples:            spp,
-				AdaptiveError:      adaptive,
-				Bounces:            bounces,
-				DirectOnly:         bounces == 0,
-				Seed:               1,
+				Passes:              passes,
+				Hardware:            hw,
+				HardwareRayQuery:    hw != nil,
+				HardwareWholePaths:  hw != nil,
+				Width:               sz.W,
+				Height:              sz.H,
+				Samples:             spp,
+				AdaptiveError:       adaptive,
+				Bounces:             bounces,
+				DirectOnly:          bounces == 0,
+				Seed:                1,
+				Sampler:             lightbake.CameraSamplerSobol,
+				EnvironmentSampling: true,
 			})
 			if perr != nil {
 				return perr
@@ -357,13 +364,13 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.GPUReadbacks, doc.GPULightSamples = ci.HardwareReadbacks, ci.HardwareLightSamples
 			if denoise {
 				dc := &clicore.Common{Device: device, PathDevice: hw}
-				closeDenoiser, derr := climesh.OpenDenoiser(dc, true)
+				closeDenoiser, derr := climesh.OpenDenoiser(dc, renderlookdev.DenoiseFilterNetwork)
 				if derr != nil {
 					return derr
 				}
 				defer closeDenoiser()
 				denoiseDevice = dc.DenoiseDevice
-				if ci, perr = renderlookdev.DenoiseCameraImageOn(dc.Denoiser, sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci, renderlookdev.DenoiseFilterRegression); perr != nil {
+				if ci, perr = denoisenet.DenoiseImage(dc.DenoiseNet, ci, 0); perr != nil {
 					return perr
 				}
 			}
