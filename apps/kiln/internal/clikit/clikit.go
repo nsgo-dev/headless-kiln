@@ -86,7 +86,9 @@ type Result struct {
 	OK        bool   `json:"ok"`
 	Error     string `json:"error,omitempty"`
 	// BuildCache says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache: hit, miss or off. It is absent when the command built no model.
-	BuildCache  BuildCacheUse     `json:"buildCache,omitempty"`
+	BuildCache BuildCacheUse `json:"buildCache,omitempty"`
+	// NotWritten is the output file the command did not write because it failed. A command sets it before its first finding, and it is absent once the command succeeds.
+	NotWritten  string            `json:"notWritten,omitempty"`
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
 }
 
@@ -1007,11 +1009,17 @@ func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
 	}
 	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
 	r.OK = !failed
+	if !failed {
+		r.NotWritten = ""
+	}
 	if asJSON {
 		if err := WriteJSON(s.Stdout, doc); err != nil {
 			return err
 		}
 	} else {
+		if r.NotWritten != "" {
+			fmt.Fprintln(s.Stderr, notWrittenLine(s.name(r), r.NotWritten))
+		}
 		diag.Write(s.Stderr, r.Diagnostics, s.Full)
 	}
 	if r.Error != "" {

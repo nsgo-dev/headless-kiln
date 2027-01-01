@@ -341,6 +341,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		doc.Shells = surf.Shells
 		doc.MainSurface = surf.Main
 		extraction = surf.Extraction
+		doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.LoweredDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
 		b.Sampled = surf.SampledTriangles
 		smoothAll, decimateAll, targetAll = 0, 0, 0
@@ -418,8 +419,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	}
 
-	// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
-	bakeSize, bakeMax := 0, 0
+	// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, and bakeSpill the largest an explicit size gives way to where they do not.
+	bakeSize, bakeMax, bakeSpill := 0, 0, 0
 	// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
 	minDensity := 0.0
 	switch {
@@ -428,7 +429,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			bakeSize, bakeMax = o.UVAtlas, max(o.UVAtlas, 2048)
 		}
 	case explicitSize > 0:
-		bakeSize, bakeMax = explicitSize, explicitSize
+		bakeSize, bakeMax, bakeSpill = explicitSize, explicitSize, scenecore3.MaxTextureSize
 	case bakeNormals:
 		bakeSize, bakeMax = 1024, 2048
 		minDensity = max(field.NormalLayerDensity(), field.LookDensity())
@@ -462,6 +463,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		UnwrapUV:                o.UnwrapUV || explicitSize > 0 || bakeSize > 0,
 		UnwrapAtlasSize:         bakeSize,
 		UnwrapAtlasMax:          bakeMax,
+		UnwrapAtlasSpill:        bakeSpill,
 		UnwrapMinTexelsPerUnit:  minDensity,
 		UnwrapOptional:          bakePaint,
 		UnwrapFine:              fine,
@@ -484,6 +486,17 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	if err != nil {
 		return nil, err
+	}
+	if explicitSize > 0 && rep.UVAtlasSize > explicitSize {
+		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptColorTextureSize,
+			Stage:    diag.StageExport,
+			File:     inPath,
+			Object:   sdoc.Name,
+			Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit the %d-texel texture asked for with room between them, so its maps are %d texels", sdoc.Name, rep.UVCharts, explicitSize, rep.UVAtlasSize),
+			Fix:      fmt.Sprintf("nothing to do, or cut the number of charts with -decimate or -target-tris, which lets them fit %d again", explicitSize),
+		})
 	}
 	if bakePaint && rep.UVAtlasSize == 0 {
 		bakeColors = false

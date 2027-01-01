@@ -154,6 +154,9 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
 		opts.Format = format
+		if !a.ForCache {
+			doc.NotWritten = out
+		}
 		if doc.Diagnostics, err = clicore.PaletteLock(inPath); err != nil || diag.HasErrors(doc.Diagnostics) {
 			if err != nil {
 				return err

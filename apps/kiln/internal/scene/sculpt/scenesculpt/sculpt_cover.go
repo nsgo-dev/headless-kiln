@@ -1,12 +1,15 @@
 package scenesculpt
 
 import (
+	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -1096,7 +1099,7 @@ func CoverTarget(doc *SculptDoc, e *expandedPrim, srcs []int, groupByName map[st
 	return BodyTarget(doc, e.Sub("cover", "on"), e.P.Cover.On, "cover", e.Src, srcs, groupByName)
 }
 
-// BodyTarget is what field, the on of what (a cover, a band or a beard) in primitive src, names.
+// BodyTarget is what field, the on of what (a cover, a band, a beard or an eye) in primitive src, names.
 func BodyTarget(doc *SculptDoc, field, name, what string, src int, srcs []int, groupByName map[string]int) (prims []int32, group int, err error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -1110,10 +1113,16 @@ func BodyTarget(doc *SculptDoc, field, name, what string, src int, srcs []int, g
 		at := loaderr.Path("primitives", i)
 		op := strings.ToLower(strings.TrimSpace(p.Op))
 		switch {
-		case i >= src:
+		case i == src || p.Cover == nil && !slices.Contains(srcs, i):
 			fix := "move the " + what + " after it"
 			if what == "cover" {
 				fix += ", and after the limbs its plates should leave free"
+			}
+			for k := src + 1; k < i; k++ {
+				if laidOp(&doc.Primitives[k]) != "union" {
+					fix += fmt.Sprintf("; kiln builds it there by itself only where nothing between the two cuts or paints, as %s does", primRef(doc, k))
+					break
+				}
 			}
 			return nil, 0, SculptFieldErrFix(field, fix, "%s (%s) does not stand before the %s, which lies on what is built before it", at, name, what)
 		case op != "" && op != "union":
@@ -1132,4 +1141,116 @@ func BodyTarget(doc *SculptDoc, field, name, what string, src int, srcs []int, g
 		return nil, g, nil
 	}
 	return nil, 0, SculptFieldErrFix(field, "give the body a name and use it, or name a group", "no primitive or group is named %q", name)
+}
+
+// OrderLaid moves every cover, band, beard and eye of expanded that lies on a body later in the file to right after that body, as its `on` can mean nothing else, and returns a note for each. It leaves one where a cut or a paint stands between the two, which changes what stands before it, so its place is the author's to choose and BodyTarget says so. Nothing moves in a file whose bodies all stand first.
+func OrderLaid(doc *SculptDoc, expanded []expandedPrim) ([]expandedPrim, []SculptNote) {
+	var laid []int
+	for i := range doc.Primitives {
+		if on, _, _ := laidOn(&doc.Primitives[i]); on != "" {
+			laid = append(laid, i)
+		}
+	}
+	order, notes := expanded, map[int]SculptNote{}
+	// From the last to the first, so several on one body keep their order, and again for one that lies on another.
+	for range len(laid) + 1 {
+		moves := 0
+		for _, src := range slices.Backward(laid) {
+			on, field, what := laidOn(&doc.Primitives[src])
+			from, end := srcRun(order, src)
+			at, to := laterBody(doc, order, src, from, on)
+			if from < 0 || at < end || laidBlocker(doc, order[from:at]) >= 0 {
+				continue
+			}
+			next := slices.Concat(order[:from], order[end:at], order[from:end], order[at:])
+			order, moves = next, moves+1
+			body, path := primRef(doc, to), loaderr.Path("primitives", src)
+			notes[src] = SculptNote{Src: src, Code: diag.CodeSculptOrder, Field: path + "." + field, Key: path,
+				Why: fmt.Sprintf("%s stands after the %s in the file, so the %s was built right after it", body, what, what),
+				Fix: fmt.Sprintf("move the %s below %s in the file, which builds the same, or name a body above it to lie on that instead", what, body)}
+		}
+		if moves == 0 {
+			return order, slices.SortedFunc(maps.Values(notes), func(a, b SculptNote) int { return a.Src - b.Src })
+		}
+	}
+	// They lie on each other, so no order builds them.
+	return expanded, nil
+}
+
+// srcRun is where the copies of primitive src stand in order, from and just past the last, or -1.
+func srcRun(order []expandedPrim, src int) (from, end int) {
+	from = slices.IndexFunc(order, func(e expandedPrim) bool { return e.Src == src })
+	if from < 0 {
+		return -1, -1
+	}
+	for end = from; end < len(order) && order[end].Src == src; {
+		end++
+	}
+	return from, end
+}
+
+// laidOn is the body a cover, a band, a beard or an eye lies on, the key that names it and what p is; on is "" for any other primitive.
+func laidOn(p *SculptPrimitive) (on, field, what string) {
+	if p.Cover != nil {
+		return strings.TrimSpace(p.Cover.On), "cover.on", "cover"
+	}
+	if sh := strings.ToLower(strings.TrimSpace(p.Shape)); sh == "band" || sh == "beard" || sh == "eye" {
+		return strings.TrimSpace(p.On), "on", sh
+	}
+	return "", "", ""
+}
+
+// laterBody is the place in order just past the body named on, and its last primitive, when all of it stands after place from, where primitive src stands; else -1. As in BodyTarget, a primitive's name goes before a group's.
+func laterBody(doc *SculptDoc, order []expandedPrim, src, from int, on string) (at, to int) {
+	if i := slices.IndexFunc(doc.Primitives, func(p SculptPrimitive) bool { return p.Name == on }); i >= 0 {
+		if first, end := srcRun(order, i); i != src && first > from {
+			return end, i
+		}
+		return -1, -1
+	}
+	at, to = -1, -1
+	for k := range order {
+		p := &doc.Primitives[order[k].Src]
+		if order[k].Src == src || strings.TrimSpace(p.Group) != on || laidOp(p) == "paint" {
+			continue
+		}
+		if k < from {
+			return -1, -1
+		}
+		at, to = k+1, order[k].Src
+	}
+	return at, to
+}
+
+// laidBlocker is the first primitive of those in order that does more than add to the solid, or -1.
+func laidBlocker(doc *SculptDoc, order []expandedPrim) int {
+	for _, e := range order {
+		p := &doc.Primitives[e.Src]
+		if laidOp(p) != "union" {
+			return e.Src
+		}
+		g := strings.TrimSpace(p.Group)
+		if k := slices.IndexFunc(doc.Groups, func(sg SculptGroup) bool { return g != "" && sg.Name == g }); k >= 0 {
+			if op := strings.ToLower(strings.TrimSpace(doc.Groups[k].Op)); op != "" && op != "union" {
+				return e.Src
+			}
+		}
+	}
+	return -1
+}
+
+func laidOp(p *SculptPrimitive) string {
+	if op := strings.ToLower(strings.TrimSpace(p.Op)); op != "" {
+		return op
+	}
+	return "union"
+}
+
+// primRef names primitive i as messages do: its place in the file, and its name.
+func primRef(doc *SculptDoc, i int) string {
+	s := loaderr.Path("primitives", i)
+	if n := doc.Primitives[i].Name; n != "" {
+		s += " (" + n + ")"
+	}
+	return s
 }

@@ -74,6 +74,9 @@ func init() {
 	for _, op := range append([]string{ClipQuadruped, ClipCreature}, ClipGenerated...) {
 		ClipFlags[op] = append(ClipFlags[op], "sheet", "equip", "rig")
 	}
+	for _, op := range []string{animcore.EditLayer, ClipGraph} {
+		ClipFlags[op] = append(ClipFlags[op], "sheet")
+	}
 }
 
 // clipGraph is the clip operation that samples an animation graph, clipSprings the one that only bakes a clip's springs, clipQuadruped the one that generates a quadruped's gaits and clipCreature a bird's, serpent's, hexapod's or spider's.

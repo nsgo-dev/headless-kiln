@@ -53,6 +53,8 @@ var RigCommand = &cliassemble2.Command{
 	Name:    "rig",
 	Args:    "<model" + clicore.ModelArgExts + ">",
 	Summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it; for a skinned humanoid to start from use kiln init -template skinned",
+	// The empty extension lets /dev/null through.
+	OutExts: []string{".glb", ""},
 	Define:  defineRig,
 }
 
@@ -179,7 +181,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		lockWeights, levelsWeights, levelsBones   string
 	)
 	prevSz := clicore.Size{W: 480, H: 480}
-	fs.StringVar(&out, "o", "", "output `file` (.glb) (default out/<name>-rigged.glb)")
+	fs.StringVar(&out, "o", "", "output `file` (.glb) (default out/<name>-rigged.glb); /dev/null fits the skeleton and writes no model, for a look at the landmarks with -json or -preview")
 	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs, with a pair of wings when it has them; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis")
 	fs.IntVar(&segments, "segments", autorig.DefaultSegments, fmt.Sprintf("with -template serpent, the spine bones `N` from the neck to the tail's base (%d-%d)", autorig.MinSegments, autorig.MaxSegments))
 	fs.StringVar(&mapOut, "map-out", "", "also write the fitted bones' roles as a boneMap YAML `file`, which the -map flags of kiln clip and kiln retarget take: NSGo Game's humanoid or quadruped profile, or for the other templates a custom profile named for the template whose roles are its bones")
@@ -491,7 +493,8 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if out == "" {
 			out = filepath.Join("out", stem+"-rigged.glb")
 		}
-		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+		look := out == "/dev/null" || out == os.DevNull
+		if !look && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
 		abs, err := filepath.Abs(inPath)
@@ -811,10 +814,14 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				}
 			}
 		}
-		if err := mediaexr.WriteFile(out, data); err != nil {
-			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
+		if look {
+			out = "no model written"
+		} else {
+			if err := mediaexr.WriteFile(out, data); err != nil {
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
+			}
+			doc.Output = out
 		}
-		doc.Output = out
 		if mapOut != "" {
 			if !ranAutoRig {
 				doc.Error = "-map-out names the roles of the skeleton kiln rig fits, and this model was skinned already"

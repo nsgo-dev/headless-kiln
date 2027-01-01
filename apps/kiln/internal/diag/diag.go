@@ -239,6 +239,7 @@ const (
 	CodeSpriteClipUnplayed = "sprite-clip-unplayed"
 	// kiln texture of a layer whose one value never fills its mask
 	CodeTextureLayerThin = "texture-layer-thin"
+	CodeTextureAsUnused  = "texture-as-unused"
 	// -meshopt and -meshopt-khr on kiln glbopt and kiln export
 	CodeMeshoptUnused = "meshopt-unused"
 
@@ -276,6 +277,9 @@ const (
 	CodeSculptEmptyGroup          = "sculpt-empty-group"
 	CodeSculptKeyIgnored          = "sculpt-key-ignored"
 	CodeSculptMirrorBone          = "sculpt-mirror-bone"
+	CodeSculptMemberCut           = "sculpt-member-cut"
+	CodeSculptOrder               = "sculpt-order"
+	CodeSculptResolutionLowered   = "sculpt-resolution-lowered"
 	CodeSculptShellEmpty          = "sculpt-shell-empty"
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 	CodeSculptPaintGap            = "sculpt-paint-gap"

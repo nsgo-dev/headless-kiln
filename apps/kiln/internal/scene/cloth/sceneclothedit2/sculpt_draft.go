@@ -2,6 +2,7 @@ package sceneclothedit2
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
@@ -39,7 +40,7 @@ func (f *SculptField) prepareDraft(docMirror string, mainMinB, mainMaxB [3]float
 
 		tag := int32(k + 1)
 		in := func(i int32) bool {
-			return f.primShell != nil && f.primShell[i] == tag
+			return f.primShell != nil && f.primShell[i] == tag || slices.Contains(sh.members, i)
 		}
 		draftRes := sf.pickDraftRes(in)
 		if draftRes >= sf.Res {

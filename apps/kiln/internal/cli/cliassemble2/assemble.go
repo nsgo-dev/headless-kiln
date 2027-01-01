@@ -1,6 +1,7 @@
 package cliassemble2
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -118,6 +119,9 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 		doc := AssembleResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "assemble", Diagnostics: []diag.Diagnostic{}},
 			Input:      inPath,
+		}
+		if !a.ForCache {
+			doc.NotWritten = cmp.Or(out, filepath.Join("out", strings.TrimSuffix(clicore.CadStem(inPath), ".assembly")+".glb"))
 		}
 
 		asmDoc, ds := sceneassembly.ParseAssemblyVars(inPath, raw, vars.SceneVars())

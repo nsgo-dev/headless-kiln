@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	ClipFlags[animconstraints.EditConstrain] = []string{"clip", "map", "constraints", "rule"}
+	ClipFlags[animconstraints.EditConstrain] = []string{"clip", "map", "constraints", "rule", "sheet"}
 }
 
 // constraintRuleFlags collects repeatable -rule flags.

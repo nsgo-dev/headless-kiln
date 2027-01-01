@@ -347,8 +347,6 @@ func TestSculptCoverErrors(t *testing.T) {
 		{"shape: capsule, radius: .1, a: [0, 0, 0], b: [0, 1, 0], cover: {on: ball, size: .1}", "cover: a panel, ellipsoid, box or sphere covers a body, not a capsule"},
 		{"shape: panel, thickness: .01, cover: {size: .1}", "cover.on: the cover has no body"},
 		{"shape: panel, thickness: .01, cover: {on: bal, size: .1}", `cover.on: no primitive or group is named "bal"`},
-		{"shape: panel, thickness: .01, cover: {on: last, size: .1}", "cover.on: primitives[4] (last) does not stand before the cover"},
-		{"shape: panel, thickness: .01, cover: {on: later, size: .1}", `cover.on: group "later" has no members before this cover`},
 		{"shape: panel, thickness: .01, cover: {on: hole, size: .1}", "is a subtract, not a solid"},
 		{"shape: panel, thickness: .01, cover: {on: ring, size: .1}", "cover.on: a closed tube has no end"},
 		{"shape: panel, thickness: .01, cover: {on: ball}", "cover: the plates have no size"},

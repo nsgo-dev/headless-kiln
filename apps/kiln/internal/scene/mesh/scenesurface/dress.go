@@ -83,6 +83,9 @@ type Result struct {
 	Size int
 	// Texel is the side in metres of what one texel of a worn model's atlas covers, and 0 without Options.Wear.
 	Texel float64
+	// Materials are the model's material names and Unused the pairs of Options.As that none of them takes.
+	Materials []string
+	Unused    []As
 }
 
 // note records that pieces of the material name are drawn with the surface s at the given repeat.
@@ -126,11 +129,11 @@ type tile struct {
 
 // Dress gives every material of b that has no texture yet the maps of its surface (Classify), keeping its colour, metalness and mean roughness, and lays the parts out along their longest side. Glazed parts get maps of their own on one atlas, since their glaze follows the form of the pot. It returns the materials in the order they first appear; name tells a part's.
 func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scenemodel.Part) string) (*Result, error) {
-	res := &Result{}
 	pick, err := newPicker(b, o, name)
 	if err != nil {
 		return nil, err
 	}
+	res := &Result{Materials: pick.names, Unused: pick.unused}
 	seen := map[string]bool{}
 	surface := map[*scenemodel.Part]Surface{}
 	for _, d := range b.Drawables {
