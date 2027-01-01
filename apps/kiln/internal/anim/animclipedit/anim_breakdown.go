@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -125,7 +126,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 	if err != nil {
 		return rep, fmt.Errorf("animbreakdown: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animbreakdown: load glb: %w", err)
 	}
@@ -201,7 +202,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 	if err != nil {
 		return rep, fmt.Errorf("animbreakdown: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("animbreakdown: verify output glb: %w", err)
 	}
 	if err := asmtWriteFileAtomic(outPath, outGLB); err != nil {

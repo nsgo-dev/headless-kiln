@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -89,9 +90,9 @@ func defineBVH(a *App, fs *flag.FlagSet) func(args []string) error {
 		switch {
 		case err != nil:
 		case converted:
-			model, err = gltf.Load(glb, nil)
+			model, err = modelfile.Load(glb, nil)
 		default:
-			model, err = gltf.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
+			model, err = modelfile.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
 		}
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))

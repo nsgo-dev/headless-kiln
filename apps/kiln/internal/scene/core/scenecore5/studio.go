@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -83,7 +84,7 @@ func ApplyHDRIOverride(b *scenemodel.Built, opts scenecore3.HDRIOptions) (func()
 			IBLIntensity: &strength,
 		},
 	}
-	assets := scenemodel.NewAssets(os.DirFS(filepath.Dir(absPath)))
+	assets := scenemodel.NewAssets(os.DirFS(filepath.Dir(absPath))).MaxDecodedBytes(modelfile.MaxDecodedBytes)
 	builtHDR, err := scenemodel.Build(doc, scene3d.NewNode(""), assets)
 	if err != nil {
 		return nil, fmt.Errorf("hdri %q: %w", opts.Path, err)

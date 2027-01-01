@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -142,7 +143,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 		return nil, PoseBakeReport{}, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, PoseBakeReport{}, fmt.Errorf("pose bake: load glb: %w", err)
 	}

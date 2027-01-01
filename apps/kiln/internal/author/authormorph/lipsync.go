@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -1161,7 +1162,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 		cues = slices.Clone(opts.Cues)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("parse GLB: %w", err)
 	}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -1438,7 +1439,7 @@ func RenameRigGLB(glb []byte, targetConvention string) ([]byte, RigRenameReport,
 	if !ok {
 		return nil, RigRenameReport{}, fmt.Errorf("retargetmap: unknown target convention %q (want one of %s)", targetConvention, strings.Join(StandardRigConventions, ", "))
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, RigRenameReport{}, fmt.Errorf("retargetmap: load glb: %w", err)
 	}

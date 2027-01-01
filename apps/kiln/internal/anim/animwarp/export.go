@@ -10,8 +10,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // ExtrasKey is the key of an animation's glTF extras that holds its warp windows, beside the "events" NSGo Game reads. NSGo Game takes a window as a ranged clip event instead, which EncodeEngine writes for EngineNSGo.
@@ -56,7 +56,7 @@ func ParseExtras(raw json.RawMessage) (*ClipWarp, error) {
 
 // SetExtrasGLB stores cw as animation ai's extras.motion_warp, dropping the key for nil, and keeps its other extras, its keys and the rest of the file as they are.
 func SetExtrasGLB(glb []byte, ai int, cw *ClipWarp) ([]byte, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func SetExtrasGLB(glb []byte, ai int, cw *ClipWarp) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	check, err := gltf.Load(out, nil)
+	check, err := modelfile.Load(out, nil)
 	if err == nil {
 		_, err = anim3d.ClipFromGLTF(check, ai)
 	}

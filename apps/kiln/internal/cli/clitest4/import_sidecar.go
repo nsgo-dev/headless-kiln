@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -31,7 +32,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, err := scenemodel.Build(sdoc, scene3d.NewNode("level"), scenemodel.NewAssets(os.DirFS(dir)))
+	built, err := scenemodel.Build(sdoc, scene3d.NewNode("level"), scenemodel.NewAssets(os.DirFS(dir)).MaxDecodedBytes(modelfile.MaxDecodedBytes))
 	if err != nil {
 		t.Fatalf("scenemodel.Build: %v", err)
 	}

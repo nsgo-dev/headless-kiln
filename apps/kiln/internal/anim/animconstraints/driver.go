@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -104,7 +105,7 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 	if o.FPS < 0 {
 		return nil, rep, fmt.Errorf("fps must be >= 0, got %d", o.FPS)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("load glb: %w", err)
 	}

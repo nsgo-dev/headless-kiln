@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -99,7 +100,7 @@ func vmLoadMaterial(doc *gltf.Document, mi int, dropped map[string]bool) vmMat {
 
 // vmLoadSource reads a rigged humanoid .glb at its rest pose.
 func vmLoadSource(glb []byte) (*vmSource, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, err
 	}

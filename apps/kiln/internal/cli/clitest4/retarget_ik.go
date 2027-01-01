@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -23,7 +23,7 @@ func WritePlantedWalkGLB(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(base, nil)
+	doc, err := modelfile.Load(base, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

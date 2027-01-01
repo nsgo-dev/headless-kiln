@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -97,7 +98,7 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		return rep, fmt.Errorf("animspeed: read input: %w", err)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animspeed: load glb: %w", err)
 	}
@@ -234,7 +235,7 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 	if err != nil {
 		return rep, fmt.Errorf("animspeed: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("animspeed: verify output glb: %w", err)
 	}
 	if err := aspdWriteFileAtomic(outPath, outGLB); err != nil {

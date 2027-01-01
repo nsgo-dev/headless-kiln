@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 // writeControlRigGLB writes a skinned bar whose weighted bones lower > upper hang under the animated, unweighted control bone ctrl, beside the animated IK target ik_upper, with the unweighted socket tip under upper, and one clip, swing.
@@ -80,7 +80,7 @@ func WriteControlRigGLB(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rest, err := gltf.Load(clitest1.PackAnimTestGLB(doc0, nil), nil)
+	rest, err := modelfile.Load(clitest1.PackAnimTestGLB(doc0, nil), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

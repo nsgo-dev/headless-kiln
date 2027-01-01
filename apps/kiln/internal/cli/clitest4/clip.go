@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -24,7 +25,7 @@ func NewGLBPoser(t *testing.T, path string) *clitest3.GlbPoser {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(data, nil)
+	doc, err := modelfile.Load(data, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -43,7 +44,7 @@ func AttachLightmap(glb, png []byte, intensity float32, encoding string) ([]byte
 		return nil, errors.New("lightmap: the model has no materials to carry a lightmap")
 	}
 
-	src, err := gltf.Load(glb, nil)
+	src, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("lightmap: %w", err)
 	}
@@ -110,7 +111,7 @@ func AttachLightmap(glb, png []byte, intensity float32, encoding string) ([]byte
 
 // checkLightmap loads glb with NSGo Game's gltf package and requires every primitive a node draws to have TEXCOORD_1 and a material whose lightmap is texture on texCoord 1 at intensity.
 func checkLightmap(glb []byte, texture int, intensity float32) error {
-	d, err := gltf.Load(glb, nil)
+	d, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return err
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
@@ -65,7 +66,7 @@ func unityHumanName(slot string) string {
 
 // AnalyzeImportSettings reads what engines need to import the model glb: each clip's loop and root motion, from rootmotion's analysis (or the loop seam check when it finds no hips), and for a humanoid the bone map and rest skeleton Unity builds an avatar from.
 func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return ImportSettings{}, err
 	}

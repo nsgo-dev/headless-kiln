@@ -17,10 +17,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/framedata"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var FramedataCommand = &cliassemble2.Command{
@@ -137,7 +137,7 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if err != nil {
 			return fail(err)
 		}
-		doc, err := gltf.Load(data, nil)
+		doc, err := modelfile.Load(data, nil)
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", in, err))
 		}

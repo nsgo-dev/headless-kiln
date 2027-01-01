@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -110,7 +111,7 @@ func loadModel(file string) ([]modelDrawable, error) {
 		Name:    "piece",
 		Layers:  []sceneformat.LayerDoc{{Name: "main", Objects: []sceneformat.ObjectDoc{{ID: "piece", Model: filepath.Base(abs)}}}},
 	}
-	b, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(os.DirFS(filepath.Dir(abs))))
+	b, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(os.DirFS(filepath.Dir(abs))).MaxDecodedBytes(modelfile.MaxDecodedBytes))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}

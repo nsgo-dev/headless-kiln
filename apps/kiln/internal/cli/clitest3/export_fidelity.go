@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -22,7 +23,7 @@ func ExportGLB(t *testing.T, dir, out string, args ...string) (clibakemaps.Expor
 	}
 	var res clibakemaps.ExportResult
 	clitest1.DecodeOne(t, stdout, &res)
-	gdoc, err := gltf.LoadFS(os.DirFS(dir), out)
+	gdoc, err := modelfile.LoadFS(os.DirFS(dir), out)
 	if err != nil {
 		t.Fatalf("load %s: %v", out, err)
 	}

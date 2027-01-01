@@ -11,9 +11,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // runDepenetrate is kiln clip depenetrate: it writes in to out with every clip of clips whose forearms, hands or shins pass into the body corrected, and the rest as they were.
@@ -64,7 +64,7 @@ func runDepenetrate(a *App, fs *flag.FlagSet, in, out, mapFile, clips string, ma
 	if err != nil {
 		return fail(err)
 	}
-	model, err := gltf.Load(glb, nil)
+	model, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}

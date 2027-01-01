@@ -13,11 +13,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/assetlink"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -241,7 +241,7 @@ func identity(t *assetlink.Transform) bool {
 
 // setMorphs sets the default weight of each named morph target on every mesh of doc, the JSON of glb, that has one, and on the nodes drawing such a mesh that set weights of their own, which glTF puts before the mesh's.
 func setMorphs(glb []byte, doc map[string]json.RawMessage, weights map[string]float64) ([]MorphUse, error) {
-	parsed, err := gltf.Load(glb, nil)
+	parsed, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("read the source's morph targets: %w", err)
 	}

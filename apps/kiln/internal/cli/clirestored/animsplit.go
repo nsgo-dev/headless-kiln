@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 var animsplitCommand = &cliassemble2.Command{
@@ -101,7 +101,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			if err != nil {
 				return fail(err)
 			}
-			src, err := gltf.Load(glb, nil)
+			src, err := modelfile.Load(glb, nil)
 			if err != nil {
 				return fail(fmt.Errorf("load %s: %w", in, err))
 			}

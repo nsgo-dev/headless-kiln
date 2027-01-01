@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animwarp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // WarpwinCommand authors motion-warping windows for vault, climb, mantle and attack clips.
@@ -149,7 +149,7 @@ func warpwinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		model, err := gltf.Load(glb, nil)
+		model, err := modelfile.Load(glb, nil)
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))
 		}

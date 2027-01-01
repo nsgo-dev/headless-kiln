@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -34,7 +34,7 @@ func AddBone(glb []byte, opts scenecore1.AddBoneOptions) ([]byte, scenecore1.Add
 		}
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("pose add-bone: %w", err)
 	}
@@ -165,7 +165,7 @@ func SymmetrizeRig(glb []byte, opts scenecore1.SymmetrizeRigOptions) ([]byte, sc
 	}
 	rep.Dir = dir
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("pose symmetrize: %w", err)
 	}

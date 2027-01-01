@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -174,7 +175,7 @@ func ClipLoop(t *testing.T, dir, clip, name string, args ...string) animimport.A
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(raw, nil)
+	doc, err := modelfile.Load(raw, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

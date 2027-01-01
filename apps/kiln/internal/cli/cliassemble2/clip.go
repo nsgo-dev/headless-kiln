@@ -27,6 +27,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
@@ -487,7 +488,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		model, err := gltf.Load(glb, nil)
+		model, err := modelfile.Load(glb, nil)
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))
 		}
@@ -900,7 +901,7 @@ func planClipList(fs *flag.FlagSet, op, in, gait string, hold clispatial.HeldMod
 		// The operation reports it, as JSON when that is asked for.
 		return nil, nil
 	}
-	model, err := gltf.Load(glb, nil)
+	model, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, nil
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -118,7 +119,7 @@ func FixAnimQuatsGLBBytes(in []byte, opts AnimQuatFixOptions) ([]byte, AnimQuatF
 		return nil, rep, errors.New("animquatfix: input GLB is empty")
 	}
 
-	doc, err := gltf.Load(in, nil)
+	doc, err := modelfile.Load(in, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animquatfix: load glb: %w", err)
 	}
@@ -192,7 +193,7 @@ func FixAnimQuatsGLBBytes(in []byte, opts AnimQuatFixOptions) ([]byte, AnimQuatF
 	if err != nil {
 		return nil, rep, fmt.Errorf("animquatfix: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animquatfix: verify output glb: %w", err)
 	}

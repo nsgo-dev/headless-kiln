@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -135,7 +136,7 @@ func ClipBlink(glb, name string) ([][2]float64, error) {
 	if err != nil {
 		return nil, err
 	}
-	doc, err := gltf.Load(data, nil)
+	doc, err := modelfile.Load(data, nil)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", glb, err)
 	}

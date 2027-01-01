@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -291,7 +292,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	if err != nil {
 		return rep, fmt.Errorf("fcurve: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("fcurve: load glb: %w", err)
 	}
@@ -391,7 +392,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	if err != nil {
 		return rep, fmt.Errorf("fcurve: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("fcurve: verify output glb: %w", err)
 	}
 	if err := asnpWriteFileAtomic(outPath, outGLB); err != nil {

@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -38,7 +39,7 @@ type UnrealIKBonesReport struct {
 // AddUnrealIKBones adds the Unreal mannequin's IK bone hierarchy to a humanoid GLB as unskinned joints under its skeleton root, inserting a joint named root above the hips when nothing is above them, and bakes into every clip tracks that keep ik_foot_l, ik_foot_r, ik_hand_l and ik_hand_r on the feet and hands and ik_hand_gun on the right hand, keyed at each of the clip's keys and 30 times a second.
 func AddUnrealIKBones(glb []byte) ([]byte, UnrealIKBonesReport, error) {
 	var rep UnrealIKBonesReport
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("retargetmap: load glb: %w", err)
 	}

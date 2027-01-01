@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -91,7 +92,7 @@ func AttachModels(glb []byte, models []SocketAttachment) ([]byte, []SocketAttach
 	if err != nil {
 		return nil, nil, err
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -194,7 +195,7 @@ func (g *GlbSocketDoc) attachModel(doc *gltf.Document, target int, m SocketAttac
 	if err != nil {
 		return rep, err
 	}
-	prop, err := gltf.Load(m.GLB, nil)
+	prop, err := modelfile.Load(m.GLB, nil)
 	if err != nil {
 		return rep, err
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -156,7 +157,7 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 	if err != nil {
 		return rep, fmt.Errorf("animstat: read %q: %w", inPath, err)
 	}
-	doc, loadErr := gltf.Load(glb, nil)
+	doc, loadErr := modelfile.Load(glb, nil)
 	if loadErr != nil {
 		if doc, err = aaudParseRawGLB(glb); err != nil {
 			return rep, fmt.Errorf("animstat: load glb: %w", loadErr)

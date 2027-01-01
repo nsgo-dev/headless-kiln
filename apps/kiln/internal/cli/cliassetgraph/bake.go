@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -170,7 +171,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		}
 
 		fsys := os.DirFS(dir)
-		assets := scenemodel.NewAssets(fsys)
+		assets := scenemodel.NewAssets(fsys).MaxDecodedBytes(modelfile.MaxDecodedBytes)
 		resolved := parsed
 		if parsed.RefersToScenes() {
 			r, err := sceneformat.Resolve(parsed, assets)

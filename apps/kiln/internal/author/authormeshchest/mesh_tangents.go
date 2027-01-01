@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -185,7 +186,7 @@ func ComputeMeshTangentsGLB(inPath, outPath string, opts MeshTangentsOptions) (M
 
 // SyncAuthoredTangents aligns each primitive's Tangents slice in b with the authored TANGENT attributes in rawBytes, the glTF/GLB file b was built from, because scenemodel.Build only populates Tangents on normal-mapped materials and may auto-generate them when absent.
 func SyncAuthoredTangents(b *scenemodel.Built, rawBytes []byte) {
-	doc, err := gltf.Load(rawBytes, nil)
+	doc, err := modelfile.Load(rawBytes, nil)
 	if err != nil || doc == nil {
 		return
 	}

@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var animmirrorCommand = &cliassemble2.Command{
@@ -134,7 +134,7 @@ func defineAnimMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			outGLB, rep, err = animclipedit.MirrorClipsFromRest(glb, opts, bm, fps)
 		} else {
 			if swapLR {
-				model, err := gltf.Load(glb, nil)
+				model, err := modelfile.Load(glb, nil)
 				if err != nil {
 					return fail(fmt.Errorf("animmirror: load glb: %w", err))
 				}

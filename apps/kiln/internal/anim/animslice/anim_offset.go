@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -116,7 +117,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: load glb: %w", err)
 	}
@@ -239,7 +240,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: verify output glb: %w", err)
 	}

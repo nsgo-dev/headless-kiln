@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 // Import STL reads its file with NSGo Game's model importer (gltf.LoadModelFS), which gives triangles whose vertices split where their normals differ; kiln welds the corners back into vertices by their positions, numbered as the faces first use them. Import OBJ reads its file's own polygons, vertices and objects with gltf.LoadOBJTopologyFS.
@@ -89,7 +90,7 @@ func loadModel(x *gn.Exec) (*gltf.Document, error) {
 	if err != nil || name == "" {
 		return nil, err
 	}
-	doc, err := gltf.LoadModelFS(fsys, name)
+	doc, err := modelfile.LoadModelFS(fsys, name)
 	if err != nil {
 		if unreadable(err) {
 			return nil, nil

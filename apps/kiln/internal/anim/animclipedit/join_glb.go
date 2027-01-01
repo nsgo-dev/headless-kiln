@@ -8,10 +8,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // JoinAnchors are the anchors JoinClipsGLB lines two clips of a humanoid rig up by: the hips at the middle of the overlap, a foot planted through it, the support foot detected in it or the hips' velocities.
@@ -26,7 +26,7 @@ func JoinClipsGLB(glb []byte, o animslice.AnimConcatOptions, m *anim3d.BoneMap, 
 	if fps := int(o.FPS); fps < 1 || float64(fps) != o.FPS {
 		return nil, rep, diag.Usagef("animconcat: -anchor %s takes a whole number of frames per second, got %g", o.Anchor, o.FPS)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animconcat: load glb: %w", err)
 	}
@@ -73,7 +73,7 @@ func JoinClipsGLB(glb []byte, o animslice.AnimConcatOptions, m *anim3d.BoneMap, 
 		if err != nil {
 			return nil, rep, fmt.Errorf("animconcat: %w", err)
 		}
-		if stage, err = gltf.Load(staged, nil); err != nil {
+		if stage, err = modelfile.Load(staged, nil); err != nil {
 			return nil, rep, fmt.Errorf("animconcat: %w", err)
 		}
 		first = joined

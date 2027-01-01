@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -586,7 +587,7 @@ type vmWeaponReport struct {
 // vmLoadWeapon reads a weapon .glb's meshes into the frame of its socket_grip node (+Z along the barrel), and its sight and left-hand grip nodes.
 func vmLoadWeapon(glb []byte, gripName string) (*vmOutPrimSet, vmWeaponReport, error) {
 	var rep vmWeaponReport
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, err
 	}

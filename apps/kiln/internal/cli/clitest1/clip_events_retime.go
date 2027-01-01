@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // cevrEvents returns the clip events NSGo Game reads from clip in path, by name.
@@ -16,7 +16,7 @@ func CevrEvents(t *testing.T, path, clip string) map[string][]float64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(raw, nil)
+	doc, err := modelfile.Load(raw, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

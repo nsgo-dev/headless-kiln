@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
@@ -137,7 +138,7 @@ type signInk struct{ CX, CY, W, H float64 }
 // signMeasureLabel returns the ink box of s drawn as NSGo Game draws a label3d in font (a project-relative path, empty for Go Regular): it builds the label with scenemodel and lays out its glyph quads with render3d, then takes their union, each quad inset by the half distance-field band it is padded with. The size is chosen here from this ink, so the label matches the baked text. label3d's fit: shrink measures the laid-out lines instead, line height included (nsgo-game pkg/scenemodel/billboards3d.go:259-265 into text.SDFOptions.FitToBox), and the line box of text whose ink fills the text box is taller than the box, so writing the box as the label's width and height would shrink it below the baked text.
 func signMeasureLabel(root, s, font string) (signInk, error) {
 	o := sceneformat.ObjectDoc{ID: "measure", Label3D: &sceneformat.Label3DDoc{Text: s, Font: font, Size: 1}}
-	built, err := scenemodel.BuildObject(&o, scene3d.NewNode(""), scenemodel.NewAssets(os.DirFS(root)))
+	built, err := scenemodel.BuildObject(&o, scene3d.NewNode(""), scenemodel.NewAssets(os.DirFS(root)).MaxDecodedBytes(modelfile.MaxDecodedBytes))
 	if err != nil {
 		return signInk{}, &signUsageError{fmt.Errorf("label font: %w", err)}
 	}

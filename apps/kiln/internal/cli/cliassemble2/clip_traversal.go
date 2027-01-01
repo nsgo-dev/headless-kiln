@@ -15,11 +15,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // traversalFlags are the flags only the traversal clips take besides the obstacle's, which set GaitOptions directly.
@@ -125,7 +125,7 @@ func (f *traversalFlags) Run(a *App, fs *flag.FlagSet, op, in, out, mapFile stri
 	if err != nil {
 		return fail(err)
 	}
-	model, err := gltf.Load(glb, nil)
+	model, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}

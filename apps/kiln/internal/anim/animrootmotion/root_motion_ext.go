@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -156,7 +157,7 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		targetRootName = "Root"
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: load glb: %w", err)
 	}
@@ -189,7 +190,7 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		if err != nil {
 			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: %w", err)
 		}
-		doc, err = gltf.Load(workGLB, nil)
+		doc, err = modelfile.Load(workGLB, nil)
 		if err != nil {
 			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: reload glb after root insert: %w", err)
 		}

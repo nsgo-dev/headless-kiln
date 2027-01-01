@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
@@ -198,7 +199,7 @@ func Export(res *sceneterraingen.TerrainResult, lw *sceneterraingen.TerrainLayer
 
 // CheckMeshes loads every layer's mesh from fsys, the export directory, as NSGo Game's scenemodel does when it builds the terrain, and reports each one that does not load.
 func CheckMeshes(fsys fs.FS, rep *Report, opts Options) []diag.Diagnostic {
-	assets := scenemodel.NewAssets(fsys)
+	assets := scenemodel.NewAssets(fsys).MaxDecodedBytes(modelfile.MaxDecodedBytes)
 	var ds []diag.Diagnostic
 	for i, l := range rep.Layers {
 		if slices.Contains(sceneformat.MeshPrimitives(), l.Mesh) {

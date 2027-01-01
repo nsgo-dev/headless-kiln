@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 // PointerChannelsGLB returns the KHR_animation_pointer channels of every clip of glb, in file order. A file that never names the extension has none and is not decoded, so the anim edits can ask about an intermediate GLB gltf.Load would refuse.
@@ -14,7 +14,7 @@ func PointerChannelsGLB(glb []byte) ([]PointerChannel, error) {
 	if !bytes.Contains(glb, []byte("KHR_animation_pointer")) {
 		return nil, nil
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -72,7 +73,7 @@ func FilterModelMaterialsFrom(sc *sceneclothedit1.Scene, modelPath string, read 
 	if err != nil {
 		return nil, fmt.Errorf("hideMaterials read %s: %w", modelPath, err)
 	}
-	doc, err := gltf.Load(raw, func(uri string) ([]byte, error) {
+	doc, err := modelfile.Load(raw, func(uri string) ([]byte, error) {
 		if u, err := url.PathUnescape(uri); err == nil {
 			uri = u
 		}
