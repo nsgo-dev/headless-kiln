@@ -96,7 +96,7 @@ func TestCursorEndToEnd(t *testing.T) {
 		}
 	}
 	src, err := os.ReadFile(doc.Go)
-	if err != nil || !bytes.Contains(src, []byte("package uicursors\n")) || !bytes.Contains(src, []byte("var BusyFrames = []*core.CustomCursor{")) {
+	if err != nil || !bytes.Contains(src, []byte("package uicursors\n")) || !bytes.Contains(src, []byte("//go:embed busy-animated@2x.png\n")) {
 		t.Errorf("Go file (%v):\n%s", err, src)
 	}
 	if w, h := pngSize(t, filepath.Join(root, "sheet.png")); w != 8+3*(48+8) || h != 8+2*(48+8) {
