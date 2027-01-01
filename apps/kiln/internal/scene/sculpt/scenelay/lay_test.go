@@ -24,7 +24,7 @@ func egg(r Vec) Solid {
 
 // stands is how far q, a point of a layer's outer face, is from the nearest point of the solid, found by walking over its surface.
 func stands(s Solid, q Vec) float64 {
-	k := skin{s, 1}
+	k := skin{solid: s, reach: 1}
 	p, _ := k.settle(q, 1)
 	best := norm(sub(q, p))
 	for step := best / 2; step > 1e-7; step *= .7 {
@@ -199,6 +199,71 @@ func TestBandIntervalHoldsAcrossItsBox(t *testing.T) {
 			dir := unit(Vec{rnd.NormFloat64(), rnd.NormFloat64(), rnd.NormFloat64()})
 			if d := b.Dist(add(c.p, mul(dir, c.r*math.Cbrt(rnd.Float64())))); d < lo || d > hi {
 				t.Fatalf("%v within %g of %v is outside %v to %v", d, c.r, c.p, lo, hi)
+			}
+		}
+	}
+}
+
+// lobed is an egg of count panels that meet in creases depth deep about Y, its distance scaled to change no faster than a point moves.
+func lobed(r Vec, count, depth float64) Solid {
+	plain := egg(r)
+	rising := depth / min(r[0], r[2])
+	inv := 1 / math.Hypot(1+rising, 2*rising*count/math.Pi)
+	return func(p Vec) float64 {
+		u, v := p[0]/r[0], p[2]/r[2]
+		t := math.Atan2(u, v) * count / (2 * math.Pi)
+		across := 2 * math.Abs(t-math.Round(t))
+		return (plain(p) + depth*across*across*min(math.Hypot(u, v), 1)) * inv
+	}
+}
+
+// TestLayerIntervalsHoldOverCreases lays a band and a beard on deep sharp lobes, where the height over the body jumps from one side of a groove to the other.
+func TestLayerIntervalsHoldOverCreases(t *testing.T) {
+	r := Vec{.25, .21, .25}
+	band, err := NewBand(lobed(r, 14, .075), mul(r, -1), r, Vec{0, .02, 0}, level, .05, .01, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rolled, err := NewBand(lobed(r, 14, .075), mul(r, -1), r, Vec{0, .02, 0}, level, .05, .01, .003, &[2]float64{-1, 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := Vec{.13, .175, .109}
+	line := []Vec{{.12, -.04, 0}, {.1, -.07, .05}, {.05, -.08, .09}, {0, -.08, .1}, {-.05, -.08, .09}, {-.1, -.07, .05}, {-.12, -.04, 0}}
+	beard, err := NewBeard(lobed(head, 12, .03), mul(head, -1), head, line, []Vec{{0, -.25, .12}}, .014, 2.6, 14, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each ball holds surface although the distance at its middle, falling at most twice as fast as a point moves, would not reach 0.
+	lost := 0
+	for _, c := range []struct {
+		p, q Vec
+		r    float64
+	}{
+		{Vec{0.18864614241092922, 0.02768410684153488, -0.09090515773414277}, Vec{0.18843632597700005, 0.027805990783187007, -0.09090522300670335}, 3.0742e-4},
+		{Vec{0.04704678995803741, 0.013296827955810712, 0.20621967876903785}, Vec{0.04700489715698494, 0.013239388381547016, 0.2062358471378551}, 9.0196e-5},
+		{Vec{0.1279444869123916, 0.0346271525807233, -0.16052255473426708}, Vec{0.12789944935296507, 0.03460670917810862, -0.16049516454889814}, 5.8697e-5},
+	} {
+		band.Creased = false
+		if lo, _ := band.Interval(c.p, c.r); lo > 0 && band.Dist(c.q) <= 0 {
+			lost++
+		}
+		band.Creased = true
+		if lo, hi := band.Interval(c.p, c.r); band.Dist(c.q) < lo || band.Dist(c.q) > hi {
+			t.Errorf("%v at %v is outside %v to %v, its interval within %g of %v", band.Dist(c.q), c.q, lo, hi, c.r, c.p)
+		}
+	}
+	if lost == 0 {
+		t.Error("no case needs the wider interval")
+	}
+	rolled.Creased, beard.Creased = true, true
+	for k, c := range []struct {
+		name string
+		l    Layer
+	}{{"band", band}, {"rolled", rolled}, {"beard", beard}} {
+		for s := range 4 {
+			if bad := intervalMisses(t, c.name, c.l, uint64(100*k+s+20), 60000); bad > 0 {
+				t.Errorf("%s: %d of 60000 distances lie outside their interval", c.name, bad)
 			}
 		}
 	}

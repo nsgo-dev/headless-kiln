@@ -20,7 +20,7 @@ const bandSteps = 256
 
 // NewBand lays a band over solid, which fills the box from lo to hi.
 func NewBand(solid Solid, lo, hi, pos Vec, rot [3][3]float64, width, thickness, roll float64, around *[2]float64) (*Band, error) {
-	b := &Band{skin: skin{solid, thickness}, Pos: pos, Rot: rot, Width: width, thickness: thickness, roll: roll, around: around, lo: lo, hi: hi}
+	b := &Band{skin: skin{solid: solid, reach: thickness}, Pos: pos, Rot: rot, Width: width, thickness: thickness, roll: roll, around: around, lo: lo, hi: hi}
 	switch {
 	case !(width > 0) || math.IsInf(width, 0):
 		return nil, &Error{"width", -1, "a band needs a width", "set width, how wide the band is in metres, such as 0.04"}
@@ -183,8 +183,26 @@ func (b *Band) Interval(p Vec, r float64) (lo, hi float64) {
 		mid := mul(add(b.lo, b.hi), .5)
 		return max(o-r-b.roll, box-r), norm(sub(p, mid)) + norm(sub(b.hi, b.lo)) + norm(sub(mid, b.Pos)) + r
 	}
-	d := b.raw(p, o)
-	return least(max(d-slack*r, o-r-b.roll), box, r), most(d+slack*r, p, b.lo, b.hi, r)
+	var d span
+	if b.Creased {
+		d = b.rawSpan(b.heights(p, r), span{o - r, o + r})
+	} else {
+		at := b.raw(p, o)
+		d = span{at - slack*r, at + slack*r}
+	}
+	return least(max(d.lo, o-r-b.roll), box, r), most(d.hi, p, b.lo, b.hi, r)
+}
+
+// rawSpan is the span of raw over heights n and distances o from the band's planes and ends.
+func (b *Band) rawSpan(n, o span) span {
+	up := n.minus(span{b.thickness, b.thickness})
+	d := up.joined(o, b.thickness)
+	if b.roll > 0 {
+		x, y := o.plus(span{b.roll, b.roll}).size(), up.plus(span{b.roll / 2, b.roll / 2}).size()
+		e := span{math.Hypot(x.lo, y.lo) - b.roll, math.Hypot(x.hi, y.hi) - b.roll}
+		d = span{-smax(-d.lo, -e.lo, b.roll), -smax(-d.hi, -e.hi, b.roll)}
+	}
+	return d
 }
 
 func (b *Band) Bounds() (lo, hi Vec) { return b.lo, b.hi }

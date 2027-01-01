@@ -85,6 +85,8 @@ func smax(a, b, k float64) float64 {
 type skin struct {
 	solid Solid
 	reach float64
+	// Creased says that the solid has grooves whose two sides slope differently, such as a lantern's lobes: the height jumps across them, and heights bounds it by the solid's distance alone.
+	Creased bool
 }
 
 // slope is the gradient of the solid's distance at p, by the corners of a small tetrahedron.
@@ -140,6 +142,21 @@ func (s *skin) settle(p Vec, reach float64) (Vec, bool) {
 		q = sub(q, mul(g, d/max(l2, .25)))
 	}
 	return q, math.Abs(s.solid(q)) < 1e-4 && norm(sub(p, q)) <= reach
+}
+
+// heights bounds the height within r of p.
+func (s *skin) heights(p Vec, r float64) span {
+	if !s.Creased {
+		h := s.height(p)
+		return span{h - slack*r, h + slack*r}
+	}
+	d := s.solid(p)
+	a := span{d - slack*r, d + slack*r}
+	if far := 4 * s.reach; a.lo >= far || a.hi <= -far {
+		return a
+	}
+	// over divides the distance d, and the one at a foot at most |d|/l away, by a slope l of .5 or more: that comes to between 0 and 8 d.
+	return span{min(8*a.lo, 0), max(8*a.hi, 0)}
 }
 
 // slack is how much faster than the distance walked a height may change near the surface, where it is corrected for its slope.
