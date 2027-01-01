@@ -49,9 +49,11 @@ type reviewBuild struct {
 	as       []scenesurface.As
 	skip     []string
 	ground   bool
-	// maps are the texels across the colour and normal maps of a sculpt, 0 for what kiln sculpt picks, and device is what bakes them, empty for the CPU, which gives the same bytes on every machine.
+	// maps are the texels across the colour and normal maps of a sculpt, 0 for what kiln sculpt picks, and device is what bakes them, as sculptFlags takes it.
 	maps   int
 	device string
+	// draft builds sculpts as kiln sculpt -draft does, for a model that is only looked at.
+	draft bool
 }
 
 // reviewInput is one file of a build and what it made.
@@ -182,12 +184,7 @@ func (b *reviewBuild) model(in *reviewInput, kind string) {
 		flags = append(flags, "-ground")
 	}
 	if kind == "sculpt" {
-		if b.maps > 0 {
-			flags = append(flags, "-color-texture", strconv.Itoa(b.maps), "-normal-map", strconv.Itoa(b.maps))
-		}
-		if b.device != "" {
-			flags = append(flags, "-device", b.device)
-		}
+		flags = append(flags, sculptFlags(b.maps, b.device, b.draft)...)
 	}
 	if !b.textured || kind == "sculpt" {
 		in.ds, in.use, in.err = cliassemble2.BuildModelFile(in.file, in.glb, b.vars, flags...)

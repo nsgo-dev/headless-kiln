@@ -124,3 +124,56 @@ func TestSculptPrimThickness(t *testing.T) {
 		t.Errorf("thin primitives %v, want %v (voxel %v)", thin, want, f.InternalVoxel)
 	}
 }
+
+// TestCoarsenKeepsThinParts halves the grid of thick surfaces, stops where a thin part has coarseThinVoxels voxels across, leaves a surface alone that is too thin for its own grid, and changes nothing but the grids.
+func TestCoarsenKeepsThinParts(t *testing.T) {
+	doc, ds := sceneparams.ParseSculpt("t.sculpt.yaml", []byte(`version: 1
+resolution: 128
+mirror: x
+groups:
+  - {name: ball, surface: separate, resolution: 100}
+  - {name: wand, surface: separate, resolution: 120}
+  - {name: hair, surface: separate, resolution: 110}
+  - {name: bead, surface: separate, resolution: 40}
+primitives:
+  - {shape: sphere, radius: 0.5}
+  - {shape: sphere, radius: 0.2, pos: [1, 0, 0], group: ball}
+  - {shape: sphere, radius: 0.2, pos: [2, 0, 0], group: wand}
+  - {shape: capsule, radius: 0.011, a: [2, 0.1, 0], b: [2, 0.4, 0], group: wand}
+  - {shape: sphere, radius: 0.2, pos: [3, 0, 0], group: hair}
+  - {shape: capsule, radius: 0.001, a: [3, 0.1, 0], b: [3, 0.4, 0], group: hair}
+  - {shape: sphere, radius: 0.05, pos: [4, 0, 0], group: bead}
+`))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	full, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Coarsen()
+	if f.Res != 64 || f.InternalVoxel < 1.8*full.InternalVoxel || f.Half*2 != f.Nx {
+		t.Errorf("the main solid samples %d voxels of %g m, want 64 of about twice %g m, even across the mirror", f.Res, f.InternalVoxel, full.InternalVoxel)
+	}
+	for k, want := range []int{50, 0, 110, 40} {
+		sf, was := f.Shells[k].Field, full.Shells[k].Field
+		if want == 0 {
+			if across := 0.022 / sf.InternalVoxel; sf.Res <= 60 || sf.Res >= 120 || across < coarseThinVoxels || across > 1.1*coarseThinVoxels {
+				t.Errorf("the wand has %.2f voxels across at resolution %d, want just %d below its 120", across, sf.Res, coarseThinVoxels)
+			}
+			continue
+		}
+		if sf.Res != want || (sf.InternalVoxel == was.InternalVoxel) != (want == was.Res) {
+			t.Errorf("shell %d has resolution %d and voxels of %g m, want %d, from %d and %g m", k, sf.Res, sf.InternalVoxel, want, was.Res, was.InternalVoxel)
+		}
+	}
+	for _, p := range [][3]float64{{0.1, 0.5, 0.2}, {1.1, 0.2, 0}, {2, 0.3, 0.01}} {
+		if a, b := f.SDF(p[0], p[1], p[2]), full.SDF(p[0], p[1], p[2]); a != b {
+			t.Errorf("the field at %v is %g, want %g", p, a, b)
+		}
+	}
+}

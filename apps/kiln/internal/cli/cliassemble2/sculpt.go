@@ -56,6 +56,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 		device        string
 		pose          string
+		draft         bool
 		previewShape  string
 		vars          clicore.ModelVars
 	)
@@ -71,6 +72,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&previewShape, "preview-shape", "", "draw the -preview with the shape `name` from the file's shapes at full weight; the file still writes every shape at weight 0")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
+	fs.BoolVar(&draft, "draft", false, "for a look, not for a model to hand in: sample each surface at half its resolution, or at what its thinnest part needs, several times faster; the baked maps still carry the detail, and maps of 1024 texels grow to 2048 where a close-up would blur them. kiln review builds so without -glb")
 	fs.IntVar(&smoothIters, "smooth", def.Smooth, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
 	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1), instead of the file's triangles (excludes -target-tris)")
 	fs.IntVar(&targetTris, "target-tris", 0, "optional QEM decimation target triangle count `N`, overriding the file's triangles (excludes -decimate)")
@@ -98,7 +100,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			Resolution: resolution, Smooth: smoothIters, Decimate: decimate, TargetTris: targetTris,
 			UnwrapUV: unwrapUV, Center: center, Ground: ground, NormalizeSize: normalizeSize,
 			ColorTexture: colorTexture, NormalMap: normalMap, AOMap: aoMap, ORMMap: ormMap,
-			AORadius: aoRadius, AOStrength: aoStrength, Pose: pose, PreviewShape: previewShape,
+			AORadius: aoRadius, AOStrength: aoStrength, Pose: pose, PreviewShape: previewShape, Draft: draft,
 			Vars: vars.SceneVars(),
 		}
 		var err error

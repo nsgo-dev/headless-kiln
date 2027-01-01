@@ -155,3 +155,43 @@ func (sf *SculptField) pickDraftRes(include func(int32) bool) int {
 	}
 	return hi
 }
+
+// coarseMinRes is the resolution Coarsen leaves every surface that has it: below it a grid costs next to nothing.
+const coarseMinRes = 48
+
+// coarseThinVoxels is how many voxels across Coarsen leaves the thinnest part of a surface: the SculptThinVoxels that keep a part in one piece give a thin blade a stepped edge.
+const coarseThinVoxels = 3
+
+// Coarsen halves the grid of the main solid and of every shell, for a build that is only looked at. A surface with a part that the halved grid would sample with fewer than coarseThinVoxels voxels across gets the resolution which that part needs, and its own where that is not enough either. The field itself, and so what a bake reads of it, stays as it is. Call it before the surfaces are extracted.
+func (f *SculptField) Coarsen() {
+	if !f.NoMain {
+		if res := f.coarseRes(func(i int32) bool { return f.primShell == nil || f.primShell[i] == 0 }); res < f.Res {
+			f.Res = res
+			f.setGrid(scenesculpt.SizeSculptGrid(f.solid.lo, f.solid.hi, f.solid.k, res, f.MirAx))
+		}
+	}
+	for k := range f.Shells {
+		sh := &f.Shells[k]
+		if res := sh.Field.coarseRes(func(i int32) bool { return slices.Contains(sh.members, i) }); res < sh.Field.Res {
+			sh.Field.Res = res
+			f.sizeShell(sh, f.mirrorAxis(sh.members))
+		}
+	}
+}
+
+// coarseRes is the resolution Coarsen gives the surface sf, made of the primitives in accepts.
+func (sf *SculptField) coarseRes(in func(int32) bool) int {
+	half := max(sf.Res/2, min(coarseMinRes, sf.Res))
+	thin := math.Inf(1)
+	for i := range sf.Prims {
+		if sf.Prims[i].Op != "paint" && in(int32(i)) {
+			thin = math.Min(thin, scenesculpt.PrimThickness(&sf.Prims[i]))
+		}
+	}
+	for res := half; res < sf.Res; res++ {
+		if _, voxel := scenesculpt.SculptPadVoxel(sf.span, sf.inflation, res); coarseThinVoxels*voxel <= thin {
+			return res
+		}
+	}
+	return sf.Res
+}

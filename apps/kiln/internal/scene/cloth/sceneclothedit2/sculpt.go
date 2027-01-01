@@ -40,6 +40,11 @@ type SculptField struct {
 	Res       int `json:"-" yaml:"-" xml:"-"`
 	span      float64
 	inflation float64
+	// solid is the box that the main solid's grid samples before its padding, and the widest blend in it, for a grid of another resolution.
+	solid struct {
+		lo, hi [3]float64
+		k      float64
+	}
 	// bones is the skeleton in file order (parents first) and skinBlend the blend radius of the skin weights, both unused without bones.
 	Bones     []scenesculpt.InternalSculptBone `json:"-" yaml:"-" xml:"-"`
 	SkinBlend float64
@@ -871,6 +876,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
 	f.Draft = draft
+	f.solid.lo, f.solid.hi, f.solid.k = minB, maxB, maxK
 	f.setGrid(dims)
 	f.compileShells(res, docMirror)
 	if err := f.layPaints(ctx); err != nil {

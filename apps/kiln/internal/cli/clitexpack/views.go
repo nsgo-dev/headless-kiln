@@ -120,7 +120,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
-	fs.BoolVar(&draft, "draft", false, "for the edit loop: build a *.sculpt.yaml, *.cad.yaml or *.assembly.yaml file coarsely, without baked maps and in seconds, print the findings that need no full mesh and draw 480x480 tiles with the -fast rasterizer (or on -device gpu when given)")
+	fs.BoolVar(&draft, "draft", false, "for the edit loop: build a *.sculpt.yaml, *.cad.yaml or *.assembly.yaml file coarsely and in seconds, a sculpt as kiln sculpt -draft and kiln review without -glb do and with -ref or in an assembly without baked maps, print the findings that need no full mesh and draw 480x480 tiles with the -fast rasterizer (or on -device gpu when given)")
 	fs.StringVar(&ref, "ref", "", "a *.reference.yaml `file` whose views lead the sheet, each as a row of the reference, the model through the same camera and the silhouettes over each other, with the overlap and the worst regions printed as kiln compare finds them; without -views the other views follow")
 	return func(args []string) error {
 		if err := c.Validate(fs); err != nil {
@@ -230,7 +230,14 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			draftNote string
 			err       error
 		)
-		if draft {
+		if draft && ref == "" && clibakemaps.IsSculptFile(scenePath) {
+			device := ""
+			if clicore.FlagSet(fs, "device") {
+				device = c.Device
+			}
+			in, err = loadSculptDraft(scenePath, c.Vars, device, float32(c.Size.W)/float32(c.Size.H))
+			draftNote = draftSculptNote
+		} else if draft {
 			in, draftNote, err = loadDraft(scenePath, c.Vars)
 		} else {
 			in, err = cliassemble2.LoadRenderInputs(scenePath, c)

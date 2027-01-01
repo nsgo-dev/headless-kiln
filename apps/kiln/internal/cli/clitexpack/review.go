@@ -54,6 +54,11 @@ const (
 	reviewFindings = 5
 	// reviewMaps is how many texels across the maps of a sculpt are in a model that is handed in.
 	reviewMaps = 2048
+	// draftMaps is how many a sculpt has that is only looked at, and draftBlur how many pixels of a close-up one of them may cover before the draft gets maps of reviewMaps.
+	draftMaps = 1024
+	draftBlur = 2
+	// draftZoom is the zoom of a camera above which that is known before the model is built.
+	draftZoom = 4
 	// reviewTopMaterials is how many materials it names with their triangles.
 	reviewTopMaterials = 4
 	// reviewErrors is how many errors of a check it prints.
@@ -72,6 +77,8 @@ type ReviewResult struct {
 	clicore.JSONResult
 	Scene  string `json:"scene"`
 	Source string `json:"source,omitempty"`
+	// Draft is set when the sheet shows a sculpt that kiln sculpt -draft built, as it does without -glb: the figures and the findings are then those of the draft.
+	Draft bool `json:"draft,omitempty"`
 	// Files are the files of a build of several, and Model the .glb that -glb wrote.
 	Files     []string `json:"files,omitempty"`
 	Model     string   `json:"model,omitempty"`
@@ -114,19 +121,22 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var wear float64
 	var ground bool
 	fs.StringVar(&out, "o", "", "output sheet PNG `file` (default out/<name>-review.png); when the build fails, the sheet of an earlier run that this names is deleted")
-	fs.StringVar(&glb, "glb", "", "also write the model to this .glb `file`, built, with the materials of CAD files and assemblies textured as kiln texture -auto does, and several files joined with one draw call a material; it is checked as kiln check does, and the sheet shows it. A scene is written as kiln export does and shown in its own light. After a failed build the file of an earlier run stays")
+	fs.StringVar(&glb, "glb", "", "also write the model to this .glb `file`, with a sculpt in full, which without -glb is a draft as kiln sculpt -draft builds it, on the GPU where there is one; built, with the materials of CAD files and assemblies textured as kiln texture -auto does, and several files joined with one draw call a material; it is checked as kiln check does, and the sheet shows it. A scene is written as kiln export does and shown in its own light. After a failed build the file of an earlier run stays")
 	fs.Var(&ats, "at", fmt.Sprintf("show this from close by, up to %d times: the `name` of a part, node, material or file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%%, and a bone or a word such as knee or left hand names a place too", reviewPlaces))
 	fs.StringVar(&texture, "texture", "", "auto gives the flat-coloured materials of CAD files and assemblies wood grain, metal, cloth and the like, as their names say, and off leaves them plain (default auto with -glb or several files)")
 	fs.StringVar(&as, "as", "", "comma-separated `material=surface` pairs for materials whose name does not say what they are, as in kiln texture -auto -as; one list serves all files")
 	fs.StringVar(&skip, "skip", "", "comma-separated `materials` to leave as they are, by name or glob; one list serves all files")
 	fs.Float64Var(&wear, "wear", 0, "how used the textured materials look, an `amount` in [0, 1]")
-	fs.StringVar(&maps, "maps", "", fmt.Sprintf("bake the colours and the fine relief of a sculpt to maps this many `texels` wide, a power of two from 64 to 4096, or auto for what kiln sculpt picks (default %d with -glb, else auto)", reviewMaps))
+	fs.StringVar(&maps, "maps", "", fmt.Sprintf("bake the colours and the fine relief of a sculpt to maps this many `texels` wide, a power of two from 64 to 4096, or auto for what kiln sculpt picks (default %d with -glb, else %d, or %d where a close-up would blur them)", reviewMaps, draftMaps, reviewMaps))
 	fs.BoolVar(&ground, "ground", false, "stand the whole on y = 0; a finished model file itself stays as it is, and -glb writes the one that stands")
 	fs.StringVar(&source, "source", "", "the finer `model` this one was reduced from, to name what the reduction lost; found by itself for a name_lod1.glb with a name_lod0.glb or name.glb beside it; none turns that off")
-	return func(args []string) error {
+	var look func(args []string, sharp bool) error
+	// look runs the command. sharp gives the draft of a sculpt maps of reviewMaps.
+	look = func(args []string, sharp bool) error {
 		if err := c.Validate(fs); err != nil {
 			return err
 		}
+		asked, finer := c.Vars, source
 		if len(args) == 0 {
 			return clicore.Usagef("review takes a scene or model file, or several that make one model")
 		}
@@ -148,8 +158,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		if build != nil {
-			if glb != "" {
-				build.maps = reviewMaps
+			sharp = sharp || slices.ContainsFunc(ats, func(at reviewAt) bool { return at.zoom > draftZoom })
+			if build.maps = reviewMaps; build.draft && !sharp {
+				build.maps = draftMaps
 			}
 			if maps != "" && maps != "auto" {
 				n, err := strconv.Atoi(maps)
@@ -243,8 +254,8 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !c.Json {
 			seen = openSeen(args, glb, shown, id)
 		}
-		look := openLook(a, fs, args, id, out, source, built, doc.BuildCache)
-		if sheet, report, ok := look.kept(a); ok {
+		kept := openLook(a, fs, args, id, out, source, built, doc.BuildCache)
+		if sheet, report, ok := kept.kept(a); ok {
 			if glb != "" {
 				if err := build.write(made); err != nil {
 					return err
@@ -259,7 +270,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			seen.report(stdout)
 			return nil
 		}
-		a := look.record(a)
+		a := kept.record(a)
 		in, err := cliassemble2.LoadRenderInputs(shown, c)
 		if err != nil {
 			return failed(built, err)
@@ -267,7 +278,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		doc.Diagnostics = append(built, renamed(in.Ds, shown, name)...)
 		if build == nil {
 			doc.BuildCache = in.BuildCache
-			look.use = in.BuildCache
+			kept.use = in.BuildCache
 		}
 		if diag.HasErrors(doc.Diagnostics) {
 			return failed(doc.Diagnostics, nil)
@@ -330,6 +341,13 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if err != nil {
 			return failed(append(doc.Diagnostics, climesh.EmptyRenderDiag(path, nil, renderlookdev.Stats{})), nil)
 		}
+		if build != nil && build.draft {
+			doc.Draft = true
+			if maps == "" && !sharp && blurred(b, rep.Spots, c.Size.W) {
+				c.Vars, source = asked, finer
+				return look(args, true)
+			}
+		}
 		// Only a model that loads and shows something replaces the one of an earlier run.
 		if glb != "" {
 			if err := build.write(made); err != nil {
@@ -384,6 +402,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			for _, d := range ds {
+				if doc.Draft && slices.Contains(draftUnsaid, d.Code) {
+					continue
+				}
 				if !slices.ContainsFunc(doc.Diagnostics, func(e diag.Diagnostic) bool { return e.Code == d.Code && e.Message == d.Message }) {
 					doc.Diagnostics = append(doc.Diagnostics, d)
 				}
@@ -397,7 +418,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if err := a.Finish(true, &doc, &doc.JSONResult); err != nil {
 				return err
 			}
-			look.keep(out)
+			kept.keep(out)
 			return nil
 		}
 		for _, line := range reviewText(&doc, rep, unseen, build != nil) {
@@ -413,9 +434,10 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if diag.HasErrors(doc.Diagnostics) {
 			return clicore.ErrReported
 		}
-		look.keep(out)
+		kept.keep(out)
 		return nil
 	}
+	return func(args []string) error { return look(args, false) }
 }
 
 // reviewBuildOf is what the flags of fs ask to be built of files, or nil for a file that is looked at as kiln render shows it.
@@ -468,11 +490,12 @@ func reviewBuildOf(fs *flag.FlagSet, files []string, vars clicore.ModelVars, glb
 		}
 		b.as = append(b.as, p)
 	}
-	grounded, dressed := len(files) > 1, false
+	grounded, dressed, sculpts := len(files) > 1, false, false
 	for _, f := range files {
 		kind, _ := cliassemble2.ModelBuilder(f)
 		grounded = grounded || kind != "" || clispatial.IsModelFile(f)
 		dressed = dressed || kind == "cad" || kind == "assemble"
+		sculpts = sculpts || kind == "sculpt"
 		if msg, ok := authoruv.NotSceneMessage(f); ok {
 			return nil, clicore.Usagef("%s", msg)
 		}
@@ -483,7 +506,8 @@ func reviewBuildOf(fs *flag.FlagSet, files []string, vars clicore.ModelVars, glb
 	if ground && !grounded {
 		return nil, clicore.Usagef("-ground is for models, and %s is a scene, whose objects stand where it places them; leave -ground out", files[0])
 	}
-	if glb == "" && len(files) == 1 && !b.textured && !ground {
+	b.draft = sculpts && glb == ""
+	if glb == "" && len(files) == 1 && !b.textured && !ground && !b.draft {
 		return nil, nil
 	}
 	return b, nil
@@ -560,6 +584,9 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		if doc.Model == "" {
 			lines[1] += ", for this sheet only: -glb writes it so"
 		}
+	}
+	if doc.Draft {
+		lines = append(lines, "draft: sculpts have half the grid and smaller maps, and these are its figures; -glb builds in full and checks the mesh")
 	}
 	if doc.StudioLit {
 		lines[1] += ", without a light of its own, so shown in a studio"
