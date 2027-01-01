@@ -54,6 +54,8 @@ type SurfaceShader struct {
 	fine []int32
 	// pieces are those of the sculpt's covers, nil without any.
 	pieces *scenepiece.Set
+	// reaches are how far the coats look round on the whole sculpt.
+	reaches []float64
 }
 
 // NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
@@ -74,6 +76,20 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 			sh.relit[m] = l.ReadsRelief()
 		}
 	}
+	for _, m := range f.UsedMaterials() {
+		if l := f.Materials[m].Look; l != nil {
+			for _, r := range l.Reaches() {
+				if len(sh.reaches) == 0 && f.HasShells() {
+					// The occlusion the maps hold looks as far as the coats without a reach do.
+					sh.reaches = append(sh.reaches, 0)
+				}
+				// A sculpt of one surface already sees all of itself as far as its occlusion reaches.
+				if r > 0 && !slices.Contains(sh.reaches, r) {
+					sh.reaches = append(sh.reaches, r)
+				}
+			}
+		}
+	}
 	for i := range f.Prims {
 		if f.Prims[i].Tints {
 			sh.tints = append(sh.tints, int32(i))
@@ -84,6 +100,9 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 	}
 	return sh
 }
+
+// Reaches are how far in metres the coats look round on the whole sculpt, each once and a first 0 for AORadius, or none when what each surface knows of itself is enough.
+func (sh *SurfaceShader) Reaches() []float64 { return sh.reaches }
 
 // ShadedTexel is a texel with its surface drawn: the linear base colour, roughness and metalness, the light its own creases let through, from 0 to 1, and the unit normal of its relief.
 type ShadedTexel struct {
@@ -116,10 +135,10 @@ func (sh *SurfaceShader) Tinted(w []float64) bool {
 	return false
 }
 
-// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv. It reports false where no primitive with a surface paints.
+// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv; around is what its coats see of the whole sculpt, by Reaches. It reports false where no primitive with a surface paints.
 //
 // A pattern in sculpt space is drawn once for all the primitives of its material, so it runs on across their blends, and one that follows the grain, or lies on a piece of a cover, once per primitive. A paint that names only a colour tints what lies under it instead of covering its pattern.
-func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv float64) (ShadedTexel, bool) {
+func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv float64, around ...scenelook.Around) (ShadedTexel, bool) {
 	f := sh.f
 	var looks [maxLooks]lookShare
 	count := 0
@@ -206,7 +225,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 	for k := range count {
 		l := &looks[k]
 		surf := &f.Materials[l.mat]
-		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
+		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}

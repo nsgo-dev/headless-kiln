@@ -22,11 +22,16 @@ const (
 	Cast     Surface = "cast"
 	Worn     Surface = "worn"
 	Stone    Surface = "stone"
-	Cloth    Surface = "cloth"
-	Leather  Surface = "leather"
-	Rope     Surface = "rope"
-	Foliage  Surface = "foliage"
-	Paint    Surface = "paint"
+	// Brick and Masonry are walls of bricks and of cut stones, laid in level courses. A piece as small as one of them is plain stone.
+	Brick   Surface = "brick"
+	Masonry Surface = "masonry"
+	// Bark grows up a trunk and along a branch.
+	Bark    Surface = "bark"
+	Cloth   Surface = "cloth"
+	Leather Surface = "leather"
+	Rope    Surface = "rope"
+	Foliage Surface = "foliage"
+	Paint   Surface = "paint"
 	// PaintedWood is wood under a coat of paint, through which the grain only just shows.
 	PaintedWood Surface = "painted-wood"
 	// Glaze is the coloured glass on pottery, which Dress draws over the whole pot: it ran down, drew back from the rim and leaves the foot bare.
@@ -40,14 +45,17 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Plain}
+var Surfaces = []Surface{Wood, Metal, Polished, Brushed, Cast, Worn, Stone, Brick, Masonry, Bark, Soil, Moss, Cloth, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
 	Plain:   "glass glow emissive emitter light lights lamp led neon lens screen water liquid lava flame fire ember embers beacon headlight taillight bulb crystal gem jewel ice skin eye eyes iris pupil teeth tooth hair window windows display visor filament plasma energy hologram mirror reflector decal label glyph rune smoke steam",
-	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk bark branch wicker driftwood plywood parquet crate barrel stave staves piling",
+	Wood:    "wood wooden timber oak pine walnut mahogany birch cedar teak ebony maple cherry bamboo plank planks board boards beam beams log logs trunk wicker driftwood plywood parquet crate barrel stave staves piling",
 	Metal:   "metal steel iron brass bronze copper gold golden silver chrome aluminum aluminium titanium tin pewter gunmetal galvanized lead nickel zinc alloy blade chain rivet rivets bolt bolts nail nails hinge hinges hardware rust rusty wrought",
-	Stone:   "stone rock granite marble limestone sandstone slate basalt cobble cobblestone concrete cement mortar masonry brick bricks plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt bone ivory",
+	Stone:   "stone rock granite marble limestone sandstone slate basalt concrete cement mortar plaster stucco gravel boulder plinth travertine adobe clay terracotta asphalt bone ivory",
+	Brick:   "brick bricks brickwork firebrick",
+	Masonry: "masonry ashlar stonework cobble cobblestone cobblestones flagstone flagstones",
+	Bark:    "bark stump branch branches",
 	Cloth:   "cloth fabric velvet canvas linen silk wool cotton denim felt burlap sail sails banner flag curtain cushion pillow blanket carpet rug tarp awning sack mattress upholstery bedding sheet tent",
 	Leather: "leather hide rawhide suede strap straps saddle holster",
 	Rope:    "rope ropes twine cord cordage rigging hemp straw thatch",
@@ -62,6 +70,11 @@ var wordSurface = invert(surfaceWords)
 
 // coatWords in a name say that paint covers the wood or metal it names too.
 var coatWords = map[string]bool{"painted": true, "paint": true, "lacquered": true, "enamelled": true, "enameled": true}
+
+// quarried are the stones walls are built of, and wallWords beside one of them in a name say that it is laid in courses.
+var quarried = map[string]bool{"stone": true, "sandstone": true, "limestone": true, "granite": true}
+
+var wallWords = map[string]bool{"wall": true, "walls": true, "floor": true, "paving": true, "pavement": true, "chimney": true}
 
 // invert gives the surface of each word of words.
 func invert(words map[Surface]string) map[string]Surface {
@@ -144,6 +157,15 @@ func Classify(m *scenemodel.Material) Surface {
 		}
 		if coated && s == Metal {
 			return Paint
+		}
+		if words[i] == "trunk" && (len(words) == 1 || slices.Contains(words, "tree")) {
+			return Bark
+		}
+		if s == Masonry && slices.Contains(words, "brick") {
+			return Brick
+		}
+		if s == Stone && quarried[words[i]] && slices.ContainsFunc(words, func(w string) bool { return wallWords[w] }) {
+			return Masonry
 		}
 		if s != Metal && s != Plain && m.Metallic >= 0.6 {
 			return Metal

@@ -1,0 +1,402 @@
+package scenesurface
+
+import (
+	"cmp"
+	"math"
+	"slices"
+)
+
+// Grain is the way boards, fibres and courses run on a material.
+type Grain string
+
+const (
+	// Upright grain stands up, Level grain lies level, Along grain follows the longest side of each piece and Across grain crosses it.
+	Upright Grain = "up"
+	Level   Grain = "level"
+	Along   Grain = "along"
+	Across  Grain = "across"
+)
+
+// Grains are the ways grain can run, in the order a message lists them.
+var Grains = []Grain{Upright, Level, Along, Across}
+
+// Turn gives the materials that Material names, a name or glob, another grain than their surface's own.
+type Turn struct {
+	Material string
+	Grain    Grain
+}
+
+// unit counts of the surfaces laid in courses and of bark: how many stones a repeat holds from side to side and how many courses on top of each other. What closes round a post holds whole ones.
+var courses = map[Surface][2]float64{Brick: {4, 12}, Masonry: {3, 6}}
+
+// coursed reports whether s is laid in level courses.
+func coursed(s Surface) bool { return courses[s] != [2]float64{} }
+
+// walled reports whether the piece is large enough to be a wall of s, whose repeat covers repeat metres, and not one of its bricks or stones.
+func (o *shell) walled(s Surface, repeat float64) bool {
+	n := courses[s]
+	size := []float64{o.size[0], o.size[1], o.size[2]}
+	slices.Sort(size)
+	return size[2] > 1.5*repeat/n[0] && size[1] > 3*repeat/n[1]
+}
+
+// laid is where a part's triangles lie on a tile: the place of each corner in repeats, and for each triangle the directions in which U and V grow.
+type laid struct {
+	uv   [][2]float64
+	u, v []vec
+}
+
+// lay lays the shells of a part on a tile of repeat metres, by grain where the surface s or turn has one: bark goes up a stump and along a branch, courses run level round a tower, whatever its walls face. A boxed face keeps the place project gives it.
+func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat float64) laid {
+	out := laid{uv: make([][2]float64, len(pos)), u: make([]vec, len(tri)), v: make([]vec, len(tri))}
+	face := facings(pos)
+	if turn == "" && s != Bark && !coursed(s) {
+		for t, n := range face {
+			o := &shells[tri[t]]
+			out.put(pos, t, o, repeat, n)
+		}
+		return out
+	}
+	of := make([][]int, len(shells))
+	for t, i := range tri {
+		of[i] = append(of[i], t)
+	}
+	for i, ts := range of {
+		w := wrap{pos: pos, face: face, tris: ts, o: &shells[i], out: &out, repeat: repeat, units: [2]float64{1, 1}}
+		if n := courses[s]; coursed(s) {
+			w.units = n
+		}
+		w.turn(s, turn)
+		w.lay()
+	}
+	return out
+}
+
+// put lays the triangle t boxed: from the side of the shell it faces most.
+func (l *laid) put(pos []vec, t int, o *shell, repeat float64, n vec) {
+	u, v := o.side(n)
+	l.u[t], l.v[t] = u, v
+	for k := range 3 {
+		l.uv[3*t+k] = [2]float64{dot(pos[3*t+k], u)/repeat + o.offset[0], dot(pos[3*t+k], v)/repeat + o.offset[1]}
+	}
+}
+
+// capped is how far a face turns towards the axis the grain is laid by before it is an end and no side, as a cosine.
+const capped = 0.8
+
+// roundest is how well the faces round an axis must point away from it for the piece to be a post or a tower.
+const roundest = 0.93
+
+// wrap lays one shell round an axis: one direction of the tile runs along the axis and the other round it.
+type wrap struct {
+	pos  []vec
+	face []vec
+	tris []int
+	o    *shell
+	out  *laid
+	// axis is a unit vector, and swap is set where U runs along it and not V.
+	axis   vec
+	swap   bool
+	repeat float64
+	units  [2]float64
+}
+
+// turn finds the axis.
+func (w *wrap) turn(s Surface, g Grain) {
+	up, long := vec{0, 1, 0}, w.o.axes[2]
+	if g == "" {
+		if coursed(s) {
+			g = Level
+		} else {
+			w.axis = w.trunk()
+			return
+		}
+	}
+	w.axis = up
+	if g == Along || g == Across {
+		w.axis = long
+	}
+	along := g == Upright || g == Along
+	w.swap = along == coursed(s)
+}
+
+// trunk is the axis bark grows along: the one the piece is round about, which is not the longest side of a stump, else upwards on what stands and along what lies.
+func (w *wrap) trunk() vec {
+	up := vec{0, 1, 0}
+	best, most := vec{}, roundest
+	for i, a := range []vec{up, w.o.axes[2], w.o.axes[0], w.o.axes[1]} {
+		if _, r, share := w.round(a); share > 0.35 && r-0.01*float64(i) > most {
+			best, most = a, r-0.01*float64(i)
+		}
+	}
+	if best != (vec{}) {
+		return best
+	}
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, t := range w.tris {
+		for _, p := range w.pos[3*t : 3*t+3] {
+			lo, hi = min(lo, p[1]), max(hi, p[1])
+		}
+	}
+	if hi-lo > 0.6*w.o.size[2] {
+		return up
+	}
+	return w.o.axes[2]
+}
+
+// round returns the middle of the shell's sides round the axis a, how well they face away from it, 1 for a cylinder, and their share of its surface.
+func (w *wrap) round(a vec) (centre vec, round, share float64) {
+	whole, sides := 0.0, 0.0
+	for _, t := range w.tris {
+		n := cross(sub(w.pos[3*t+1], w.pos[3*t]), sub(w.pos[3*t+2], w.pos[3*t]))
+		l := length(n)
+		whole += l
+		if l == 0 || math.Abs(dot(n, a)) > capped*l {
+			continue
+		}
+		sides += l
+		m := w.middle(t)
+		for k := range centre {
+			centre[k] += l * m[k]
+		}
+	}
+	if sides == 0 {
+		return centre, 0, 0
+	}
+	for k := range centre {
+		centre[k] /= sides
+	}
+	for _, t := range w.tris {
+		n := cross(sub(w.pos[3*t+1], w.pos[3*t]), sub(w.pos[3*t+2], w.pos[3*t]))
+		l := length(n)
+		if l == 0 || math.Abs(dot(n, a)) > capped*l {
+			continue
+		}
+		round += l * math.Abs(dot(flat(n, a), flat(sub(w.middle(t), centre), a)))
+	}
+	return centre, round / sides, sides / whole
+}
+
+func (w *wrap) middle(t int) vec {
+	p := w.pos[3*t : 3*t+3]
+	return vec{(p[0][0] + p[1][0] + p[2][0]) / 3, (p[0][1] + p[1][1] + p[2][1]) / 3, (p[0][2] + p[1][2] + p[2][2]) / 3}
+}
+
+// flat is the direction of v across the axis a.
+func flat(v, a vec) vec {
+	d := dot(v, a)
+	return unit(vec{v[0] - a[0]*d, v[1] - a[1]*d, v[2] - a[2]*d})
+}
+
+// lay places every face of the shell.
+func (w *wrap) lay() {
+	a := w.axis
+	var sides []int
+	for _, t := range w.tris {
+		if n := unit(w.face[t]); math.Abs(dot(n, a)) <= capped && n != (vec{}) {
+			sides = append(sides, t)
+		} else {
+			w.end(t, n)
+		}
+	}
+	if len(sides) == 0 {
+		return
+	}
+	around := make([][3]float64, len(sides)) // metres round the axis
+	if centre, r, _ := w.round(a); r > roundest {
+		w.turned(sides, around, centre)
+	} else {
+		w.unrolled(sides, around)
+	}
+	// Two walls that meet keep their courses in line, so a shell is moved by whole stones and by pairs of courses.
+	off := w.o.offset
+	if w.units[0] > 1 {
+		off = [2]float64{math.Floor(off[0]*w.units[0]) / w.units[0], 2 * math.Floor(off[1]*w.units[1]/2) / w.units[1]}
+	}
+	for i, t := range sides {
+		n := unit(w.face[t])
+		tan := unit(cross(a, n))
+		// On a slope the tile lies in the face and not upright behind it.
+		lean, base, steep := dot(n, a), 0.0, 1.0
+		if math.Abs(lean) > 0.35 {
+			base, steep = lean*dot(w.middle(t), n), math.Sqrt(1-lean*lean)
+		}
+		rise := unit(sub(a, vec{n[0] * lean, n[1] * lean, n[2] * lean}))
+		w.out.u[t], w.out.v[t] = tan, vec{-rise[0], -rise[1], -rise[2]}
+		if w.swap {
+			w.out.u[t], w.out.v[t] = rise, tan
+		}
+		for k := range 3 {
+			h := (dot(w.pos[3*t+k], a) - base) / steep
+			uv := [2]float64{around[i][k] / w.repeat, -h / w.repeat}
+			if w.swap {
+				uv = [2]float64{h / w.repeat, around[i][k] / w.repeat}
+			}
+			w.out.uv[3*t+k] = [2]float64{uv[0] + off[0], uv[1] + off[1]}
+		}
+	}
+}
+
+// end lays the face t that looks along the axis, with the normal n: its courses run along the longer of the shell's other two sides.
+func (w *wrap) end(t int, n vec) {
+	var u vec
+	most := -1.0
+	for k, s := range w.o.axes {
+		if w.o.size[k] > most && math.Abs(dot(s, w.axis)) < 0.7 {
+			most, u = w.o.size[k], flat(s, w.axis)
+		}
+	}
+	v := cross(w.axis, u)
+	if dot(cross(u, v), n) > 0 {
+		v = vec{-v[0], -v[1], -v[2]}
+	}
+	w.out.u[t], w.out.v[t] = u, v
+	for k := range 3 {
+		w.out.uv[3*t+k] = [2]float64{dot(w.pos[3*t+k], u)/w.repeat + w.o.offset[0], dot(w.pos[3*t+k], v)/w.repeat + w.o.offset[1]}
+	}
+}
+
+// stone is the length in metres of one whole piece of the pattern round the axis.
+func (w *wrap) stone() float64 {
+	if w.swap {
+		return w.repeat / w.units[1]
+	}
+	return w.repeat / w.units[0]
+}
+
+// closing is what to stretch the way round of length l by, so that it holds whole stones and the pattern closes. A way too short for one is left alone.
+func (w *wrap) closing(l float64) float64 {
+	n := math.Round(l / w.stone())
+	if n < 1 {
+		return 1
+	}
+	if k := n * w.stone() / l; k > 0.7 && k < 1.43 {
+		return k
+	}
+	return 1
+}
+
+// turned measures the faces sides of a shell that is round about centre by their angle, its inside and its outside each at their own radius.
+func (w *wrap) turned(sides []int, around [][3]float64, centre vec) {
+	a := w.axis
+	e1 := w.o.axes[0]
+	if math.Abs(dot(e1, a)) > 0.7 {
+		e1 = w.o.axes[1]
+	}
+	e1 = flat(e1, a)
+	e2 := cross(a, e1)
+	var far, weight [2]float64
+	inside := make([]int, len(sides))
+	for i, t := range sides {
+		out := flat(sub(w.middle(t), centre), a)
+		if dot(w.face[t], out) < 0 {
+			inside[i] = 1
+		}
+		m := sub(w.middle(t), centre)
+		l := length(w.face[t])
+		far[inside[i]] += l * math.Hypot(dot(m, e1), dot(m, e2))
+		weight[inside[i]] += l
+	}
+	var metre [2]float64 // to the radian
+	for k := range metre {
+		if weight[k] > 0 {
+			r := far[k] / weight[k]
+			metre[k] = r * w.closing(2*math.Pi*r)
+		}
+	}
+	for i, t := range sides {
+		angle := func(p vec) float64 {
+			d := sub(p, centre)
+			return math.Atan2(dot(d, e2), dot(d, e1))
+		}
+		mid := angle(w.middle(t))
+		for k := range 3 {
+			turn := math.Remainder(angle(w.pos[3*t+k])-mid, 2*math.Pi)
+			around[i][k] = (mid + turn) * metre[inside[i]]
+			if inside[i] == 1 {
+				around[i][k] = -around[i][k]
+			}
+		}
+	}
+}
+
+// unrolled measures the faces sides as if the shell's walls were folded out flat: a course runs on round each corner, and the walls come apart at the sharpest one.
+func (w *wrap) unrolled(sides []int, around [][3]float64) {
+	type sheet struct {
+		parent int
+		shift  float64 // to the parent's measure
+	}
+	sheets := make([]sheet, len(sides))
+	for i := range sheets {
+		sheets[i].parent = i
+	}
+	var find func(i int) (root int, shift float64)
+	find = func(i int) (int, float64) {
+		if sheets[i].parent == i {
+			return i, 0
+		}
+		r, s := find(sheets[i].parent)
+		sheets[i] = sheet{r, sheets[i].shift + s}
+		return r, sheets[i].shift
+	}
+	tan := make([]vec, len(sides))
+	for i, t := range sides {
+		tan[i] = unit(cross(w.axis, unit(w.face[t])))
+	}
+	// Faces in one plane are one wall, also where a cut left them without a common edge.
+	type plane [4]int64
+	walls := map[plane]int{}
+	for i, t := range sides {
+		n := unit(w.face[t])
+		k := plane{int64(math.Round(n[0] * 200)), int64(math.Round(n[1] * 200)), int64(math.Round(n[2] * 200)), int64(math.Round(dot(w.middle(t), n) / (1e-3*w.o.size[2] + 1e-9)))}
+		if j, ok := walls[k]; ok {
+			sheets[i].parent = j
+		} else {
+			walls[k] = i
+		}
+	}
+	type fold struct {
+		a, b       int
+		turn, step float64 // step is how much less b measures on the edge than a
+	}
+	var folds []fold
+	first := map[[2]vec]int{}
+	for i, t := range sides {
+		for k := range 3 {
+			p, q := w.pos[3*t+k], w.pos[3*t+(k+1)%3]
+			if slices.Compare(p[:], q[:]) > 0 {
+				p, q = q, p
+			}
+			j, ok := first[[2]vec{p, q}]
+			if !ok {
+				first[[2]vec{p, q}] = i
+				continue
+			}
+			mid := vec{(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2}
+			turn := math.Round(100 * (1 - dot(tan[i], tan[j])))
+			folds = append(folds, fold{j, i, turn, dot(mid, tan[j]) - dot(mid, tan[i])})
+		}
+	}
+	slices.SortStableFunc(folds, func(a, b fold) int { return cmp.Compare(a.turn, b.turn) })
+	var loops []float64
+	for _, f := range folds {
+		a, sa := find(f.a)
+		b, sb := find(f.b)
+		if gap := f.step + sa - sb; a != b {
+			sheets[b] = sheet{a, gap}
+		} else if f.turn < 20 && math.Abs(gap) > 0.3*w.stone() {
+			loops = append(loops, math.Abs(gap))
+		}
+	}
+	stretch := 1.0
+	if len(loops) > 0 {
+		slices.Sort(loops)
+		stretch = w.closing(loops[len(loops)/2])
+	}
+	for i, t := range sides {
+		_, shift := find(i)
+		for k := range 3 {
+			around[i][k] = stretch * (dot(w.pos[3*t+k], tan[i]) + shift)
+		}
+	}
+}

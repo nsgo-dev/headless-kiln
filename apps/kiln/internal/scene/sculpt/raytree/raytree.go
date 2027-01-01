@@ -427,6 +427,15 @@ type Hit struct {
 
 // Closest returns the nearest triangle the ray o + t*d meets within [tMin, tMax], the one with the lowest id of those at the same distance. With facing set it leaves out the triangles whose unit normal has a dot product below -0.05 with it.
 func (t *Tree) Closest(o, d [3]float64, tMin, tMax float64, facing *[3]float64) (Hit, bool) {
+	return t.closest(o, d, tMin, tMax, facing, nil)
+}
+
+// ClosestOf is Closest among the triangles whose ids keep accepts.
+func (t *Tree) ClosestOf(o, d [3]float64, tMin, tMax float64, keep func(id int) bool) (Hit, bool) {
+	return t.closest(o, d, tMin, tMax, nil, keep)
+}
+
+func (t *Tree) closest(o, d [3]float64, tMin, tMax float64, facing *[3]float64, keep func(id int) bool) (Hit, bool) {
 	best, found := Hit{T: tMax}, false
 	if t.Empty() {
 		return Hit{}, false
@@ -447,7 +456,7 @@ func (t *Tree) Closest(o, d [3]float64, tMin, tMax float64, facing *[3]float64) 
 					continue
 				}
 				id := int(t.ids[i])
-				if found && dist == best.T && id > best.ID {
+				if found && dist == best.T && id > best.ID || keep != nil && !keep(id) {
 					continue
 				}
 				if facing != nil {

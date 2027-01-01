@@ -88,6 +88,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		mtlxShader       string
 		auto             bool
 		only, skip, as   string
+		grain            string
 		strength         float64
 		strict           bool
 		asJSON           bool
@@ -129,11 +130,12 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
 	fs.StringVar(&mtlxPath, "mtlx", "", "write the *.texture.yaml graph as a procedural MaterialX 1.39 `file` (.mtlx) an engine evaluates itself, in place of maps")
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
-	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -strict, -strength, -o, -size, -tile-size, -seed, -preview and -json")
+	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, polished, brushed, cast or worn metal, stone, level courses of brick and masonry, bark, soil, moss, cloth, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -grain, -strict, -strength, -o, -size, -tile-size, -seed, -preview and -json")
 	fs.StringVar(&only, "only", "", "with -auto, texture only these comma-separated `materials`, by name or glob")
 	fs.StringVar(&skip, "skip", "", "with -auto, leave these comma-separated `materials` exactly as they are, by name or glob")
 	fs.StringVar(&as, "as", "", "with -auto, comma-separated `material=surface` pairs that say what a material is when its name does not: "+surfaceNames()+"; one list serves every model of a set, as a pair whose material this model lacks is only a warning")
 	fs.BoolVar(&strict, "strict", false, "with -auto, fail when an -as pair names a material the model lacks")
+	fs.StringVar(&grain, "grain", "", "with -auto, comma-separated `material=direction` pairs that turn the boards, fibres or courses of a material: up, level, along (each piece's longest side) or across; by themselves brick and stone courses lie level, bark goes up a trunk and wood along each board")
 	fs.Float64Var(&strength, "strength", 1, "with -auto, how strongly the detail shows, by `factor`: 0 (not at all) to 2")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -165,9 +167,16 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				}
 				opts.As = append(opts.As, scenesurface.As{Material: strings.TrimSpace(material), Surface: scenesurface.Surface(strings.ToLower(strings.TrimSpace(surface)))})
 			}
+			for _, pair := range nameList(grain) {
+				material, way, ok := strings.Cut(pair, "=")
+				if !ok {
+					return clicore.Usagef("-grain %q must be material=direction, one of up, level, along, across", pair)
+				}
+				opts.Turns = append(opts.Turns, scenesurface.Turn{Material: strings.TrimSpace(material), Grain: scenesurface.Grain(strings.ToLower(strings.TrimSpace(way)))})
+			}
 			return runTextureAuto(a, set, inPath, out, preview, sizeStr, tileSize, opts, strict, asJSON)
 		}
-		for _, f := range []string{"only", "skip", "as", "strength", "strict"} {
+		for _, f := range []string{"only", "skip", "as", "grain", "strength", "strict"} {
 			if set[f] {
 				return clicore.Usagef("-%s applies with -auto", f)
 			}
@@ -916,8 +925,8 @@ func surfaceNames() string {
 // runTextureAuto gives the untextured materials of the model at inPath the maps of the surfaces they stand for and writes it to out.
 func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, opts scenesurface.Options, strict, asJSON bool) error {
 	for _, f := range slices.Sorted(maps.Keys(set)) {
-		if !slices.Contains([]string{"auto", "only", "skip", "as", "strict", "strength", "wear", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
-			return clicore.Usagef("-%s does not apply to -auto, which takes -wear, -only, -skip, -as, -strict, -strength, -o, -size, -tile-size, -seed and -preview", f)
+		if !slices.Contains([]string{"auto", "only", "skip", "as", "grain", "strict", "strength", "wear", "o", "size", "tile-size", "seed", "preview", "json"}, f) {
+			return clicore.Usagef("-%s does not apply to -auto, which takes -wear, -only, -skip, -as, -grain, -strict, -strength, -o, -size, -tile-size, -seed and -preview", f)
 		}
 	}
 	if inPath == "" {

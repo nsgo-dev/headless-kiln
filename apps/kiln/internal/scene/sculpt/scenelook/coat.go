@@ -16,7 +16,9 @@ type Coat struct {
 	// On is the mask (Masks) and Amount how much of the surface it covers, from 0 to 1: with the mask up, how far down it reaches.
 	On     string
 	Amount float64
-	kind   *coatKind
+	// Reach is how far in metres the coat looks for what shelters a point and for the edges it lies on, or 0 for as far as the sculpt's own occlusion does.
+	Reach float64
+	kind  *coatKind
 }
 
 // Masks are the places a coat settles: up on what faces up, cavity in what light does not reach, edge on convex edges, low and high on the bottom and the top of the detail layers' relief, and noise in patches anywhere.
@@ -121,13 +123,18 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	k := c.kind
 	seed := l.Seed + 0x71c9 + uint64(k.freq*4096)
 	var m float64
+	open, curv, seen := c.around(in)
 	switch k.on {
 	case "up":
-		m = k.up*(in.Up-settleLine(c.Amount)+k.down*c.Amount) + k.cavity*(1-in.Open) + k.crease*s.Shade + k.edge*max(0, in.Curv, in.Lean*4*(1-in.Lean))
+		m = k.up*(in.Up-settleLine(c.Amount)+k.down*c.Amount) + k.cavity*(1-open) + k.crease*s.Shade + k.edge*max(0, in.Curv, in.Lean*4*(1-in.Lean))
 	case "cavity":
-		m = 1.5*(1-in.Open) - 0.7*in.Curv + 0.6*s.Shade - 0.2
+		m = 1.5*(1-open) - 0.7*in.Curv + 0.6*s.Shade - 0.2
 	case "edge":
-		m = 2.2*in.Curv - 0.1
+		m = 2.2*curv - 0.1
+		if seen {
+			// Hands and weather do not reach an edge that another part covers.
+			m -= 1.5 * max(0, 0.6-open)
+		}
 	case "low":
 		m = in.Low*2 - 1
 	case "high":

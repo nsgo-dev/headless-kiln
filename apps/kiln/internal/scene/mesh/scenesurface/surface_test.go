@@ -39,6 +39,13 @@ func TestClassify(t *testing.T) {
 		{flat("mat_6", 0.02, 0.1, 0.6, 0, 0.4), Paint},
 		{flat("rock_moss", 0.1, 0.2, 0.05, 0, 0.95), Moss},
 		{flat("dry_dirt", 0.2, 0.12, 0.06, 0, 0.95), Soil},
+		{flat("brick_a", 0.3, 0.1, 0.06, 0, 0.9), Brick},
+		{flat("wall_stone", 0.3, 0.3, 0.3, 0, 0.9), Masonry},
+		{flat("stone", 0.3, 0.3, 0.3, 0, 0.9), Stone},
+		{flat("brick_masonry", 0.3, 0.1, 0.06, 0, 0.9), Brick},
+		{flat("tree_bark", 0.1, 0.06, 0.04, 0, 0.9), Bark},
+		{flat("trunk", 0.1, 0.06, 0.04, 0, 0.9), Bark},
+		{flat("luggage_trunk", 0.1, 0.06, 0.04, 0, 0.9), Wood},
 	} {
 		if got := Classify(c.m); got != c.want {
 			t.Errorf("%s: %s, want %s", c.m.Name, got, c.want)

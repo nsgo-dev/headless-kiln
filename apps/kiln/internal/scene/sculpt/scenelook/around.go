@@ -1,0 +1,43 @@
+package scenelook
+
+import "slices"
+
+// Around is what a coat sees of the whole model from a point, as far as Reach metres: Open is the share of the sky that everything on the model leaves, the gaps between its parts too, and Curv how the surface curves over that distance, from -1 to 1.
+type Around struct {
+	Reach, Open, Curv float64
+}
+
+// looksAround reports whether where the coat settles depends on what lies round a point.
+func (c *Coat) looksAround() bool {
+	return c.kind.on == "cavity" || c.kind.on == "edge" || c.kind.on == "up" && c.kind.cavity != 0
+}
+
+// LooksAround reports whether a coat of c's name and mask takes a Reach.
+func LooksAround(c Coat) bool {
+	c = c.filled()
+	return c.looksAround()
+}
+
+// Reaches are the distances the look's coats see the model from, 0 for that of the sculpt's own occlusion.
+func (l *Look) Reaches() []float64 {
+	var out []float64
+	for i := range l.Coats {
+		if c := &l.Coats[i]; c.looksAround() && !slices.Contains(out, c.Reach) {
+			out = append(out, c.Reach)
+		}
+	}
+	return out
+}
+
+// around is what the coat sees of the model from in, or what the surface alone says where nobody looked.
+func (c *Coat) around(in *Point) (open, curv float64, seen bool) {
+	for i := range in.Around {
+		if a := &in.Around[i]; a.Reach == c.Reach {
+			if c.Reach == 0 {
+				return a.Open, in.Curv, true
+			}
+			return a.Open, a.Curv, true
+		}
+	}
+	return in.Open, in.Curv, false
+}

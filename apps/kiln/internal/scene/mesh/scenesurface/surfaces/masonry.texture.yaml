@@ -1,0 +1,17 @@
+version: 1
+name: masonry
+size: 512
+color: '#857f76'
+roughness: 0.94
+metallic: 1
+bump: 2.6
+occlusion: 0.8
+layers:
+  - {name: wobble, pattern: fbm, period: 8, octaves: 5, opacity: 0}
+  - {name: block, pattern: bricks, period: [3, 6], gap: 0.085, bevel: 0.2, jitter: 0.4, warp: wobble, warpAmount: 0.13, height: 1}
+  - {name: face, pattern: bricks, period: [3, 6], gap: 0.085, bevel: 0.2, output: mask, warp: wobble, warpAmount: 0.13, opacity: 0}
+  - {name: tone, pattern: bricks, period: [3, 6], gap: 0.085, output: cell, warp: wobble, warpAmount: 0.13, mask: face, color: ['#c3bfb8', '#fffbf2', '#d9dbdd', '#f5ead6', '#b9bbbf', '#e6dfd2'], roughness: [0.8, 0.94]}
+  - {name: patches, pattern: fbm, period: 4, octaves: 6, mask: face, color: ['#a8a196', '#ffffff'], blend: multiply, opacity: 0.5, height: 0.3}
+  - {name: veins, pattern: ridged, period: 7, octaves: 5, levels: [0.7, 0.98], mask: face, color: '#8a847b', blend: multiply, opacity: 0.4, height: -0.22}
+  - {name: fine, pattern: perlin, period: 64, octaves: 3, mask: face, color: ['#b4b2ae', '#ffffff'], blend: multiply, opacity: 0.55, height: 0.14}
+  - {name: dirt, pattern: product, of: [cavity], levels: [0.5, 0.9], color: '#79726a', blend: multiply, opacity: 0.6}

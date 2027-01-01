@@ -45,6 +45,8 @@ type Options struct {
 	Only, Skip []string
 	// As gives materials another surface than the one their name and look call for.
 	As []As
+	// Turns give materials another grain than their surface's own: brick and masonry lie level, bark goes up a trunk, and the rest follows the longest side of each piece.
+	Turns []Turn
 	// Strength is how strongly the detail shows, 1 as drawn and 0 not at all.
 	Strength float64
 	// Glazes are the settings of glazed materials that differ from what suits them, by name.
@@ -103,7 +105,7 @@ func (r *Result) note(name string, s Surface, repeat float64) {
 
 // natural is the metres one repeat of a surface covers on a thing of everyday size, which makes its grain, threads and boards as large as real ones.
 var natural = map[Surface]float64{
-	Wood: 0.5, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Cloth: 0.12, Leather: 0.2, Rope: 0.15, Paint: 0.3,
+	Wood: 0.5, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Leather: 0.2, Rope: 0.15, Paint: 0.3,
 	Polished: 0.4, Brushed: 0.25, Cast: 0.3, Worn: 0.4,
 }
 
@@ -113,7 +115,7 @@ func (o *Options) repeat(s Surface, e float64) float64 {
 		return o.Repeat
 	}
 	r := natural[s]
-	if s != planks {
+	if s != planks && !coursed(s) {
 		r = min(r, max(e, 0.05)/2)
 	}
 	return max(r, min(e/12, 2.5))
@@ -125,6 +127,8 @@ type tile struct {
 	mean               [3]float64
 	roughness          float64
 	strength           float32
+	// own is set where the maps hold the material's own colour and do not multiply it.
+	own bool
 }
 
 // Dress gives every material of b that has no texture yet the maps of its surface (Classify), keeping its colour, metalness and mean roughness, and lays the parts out along their longest side. Glazed parts get maps of their own on one atlas, since their glaze follows the form of the pot. It returns the materials in the order they first appear; name tells a part's.
@@ -153,10 +157,10 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		}
 	}
 	if o.Wear > 0 {
-		return res, bakeWear(ctx, b, o, surface, name, res)
+		return res, bakeWear(ctx, b, o, pick, surface, name, res)
 	}
 	if slices.Contains(slices.Collect(maps.Values(surface)), Glaze) {
-		if err := bakeWear(ctx, b, o, surface, name, res); err != nil {
+		if err := bakeWear(ctx, b, o, pick, surface, name, res); err != nil {
 			return nil, err
 		}
 		for p, s := range surface {
@@ -165,8 +169,8 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			}
 		}
 	}
-	surface = splitPlanks(b, surface, name)
 	e := extent(b)
+	surface = split(b, surface, &o, e, name)
 	var part uint64
 	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{UnwrapUV: true, UVProject: func(p *scenemodel.Part, m render3d.Mesh, world math3d.Mat4) (lightbake.UnwrapResult, bool) {
 		part++
@@ -177,11 +181,20 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		pos, tri, n := corners(m, world)
 		repeat := o.repeat(s, e)
 		res.note(name(p), s, repeat)
-		return project(pos, tri, layOut(pos, tri, n, uint64(o.Seed)+part<<20), repeat), true
+		shells := layOut(pos, tri, n, uint64(o.Seed)+part<<20)
+		g := pick.turn(name(p))
+		if g == "" && s != Bark && !coursed(s) {
+			return project(pos, tri, shells, repeat), true
+		}
+		uv := make([]math3d.Vec2, len(pos))
+		for i, at := range lay(pos, tri, shells, s, g, repeat).uv {
+			uv[i] = math3d.Vec2{X: float32(at[0]), Y: float32(at[1])}
+		}
+		return lightbake.UnwrapResult{UV2: uv, PerCorner: true}, true
 	}}); err != nil {
 		return nil, err
 	}
-	tiles := map[Surface]*tile{}
+	tiles := map[tileKey]*tile{}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -192,13 +205,14 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			if s == Plain || s == Kept || len(p.Mesh.UVs) != len(p.Mesh.Positions) || len(p.Mesh.UVs) == 0 {
 				continue
 			}
-			t := tiles[s]
+			key := keyOf(s, &p.Material.BaseColor)
+			t := tiles[key]
 			if t == nil {
 				var err error
-				if t, err = draw(ctx, s, o); err != nil {
+				if t, err = draw(ctx, key, o); err != nil {
 					return nil, err
 				}
-				tiles[s] = t
+				tiles[key] = t
 				res.Size = max(res.Size, t.orm.Image.Bounds().Dx())
 			}
 			t.cover(&p.Material)
@@ -233,13 +247,14 @@ func extent(b *scenemodel.Built) float64 {
 	return max(0, float64(hi.X-lo.X), float64(hi.Y-lo.Y), float64(hi.Z-lo.Z))
 }
 
-func draw(ctx context.Context, s Surface, o Options) (*tile, error) {
+func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
+	s := key.surface
 	file := "surfaces/" + string(s) + ".texture.yaml"
 	raw, err := surfaceFS.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
-	stack, ds := sceneassembly.ParseTexture(file, raw)
+	stack, ds := sceneassembly.ParseTexture(file, key.coloured(raw))
 	if len(ds) > 0 {
 		return nil, fmt.Errorf("%s: %s", file, ds[0].Message)
 	}
@@ -251,7 +266,7 @@ func draw(ctx context.Context, s Surface, o Options) (*tile, error) {
 		return &scenemodel.Texture{Name: string(s) + "_" + kind, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	}
 	fade(r.ORM.Pix, o.Strength)
-	t := &tile{orm: tex("orm", r.ORM), roughness: r.MeanRoughness, strength: float32(o.Strength), mean: [3]float64{1, 1, 1}}
+	t := &tile{own: s == Brick, orm: tex("orm", r.ORM), roughness: r.MeanRoughness, strength: float32(o.Strength), mean: [3]float64{1, 1, 1}}
 	if s == Polished {
 		// A mirror shows every bump and stain, so it only gets a trace of handling in how sharply it reflects.
 		return t, nil
@@ -310,6 +325,9 @@ func (t *tile) cover(m *scenemodel.Material) {
 		gain = min(gain, max(1, 1/top))
 	}
 	c.X, c.Y, c.Z = float32(float64(c.X)*gain), float32(float64(c.Y)*gain), float32(float64(c.Z)*gain)
+	if t.own {
+		c.X, c.Y, c.Z = 1, 1, 1
+	}
 	m.Roughness = min(1, m.Roughness/float32(max(1e-3, t.roughness)))
 	if t.color != nil {
 		m.BaseColorTexture, m.NormalTexture, m.NormalScale = t.color, t.normal, t.strength

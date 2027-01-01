@@ -65,10 +65,17 @@ func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) strin
 			as = append(as, a.Material)
 		}
 		if !slices.Contains(Surfaces, a.Surface) {
-			return nil, diag.Usagef("-as %s=%s: no such surface; they are %s", a.Material, a.Surface, joinSurfaces())
+			return nil, diag.Usagef("-as %s=%s: no such surface; they are %s", a.Material, a.Surface, joinNames(Surfaces))
 		}
 	}
-	for _, err := range []error{check("-only", o.Only, true), check("-skip", o.Skip, false), check("-as", as, true)} {
+	turned := make([]string, len(o.Turns))
+	for i, t := range o.Turns {
+		turned[i] = t.Material
+		if !slices.Contains(Grains, t.Grain) {
+			return nil, diag.Usagef("-grain %s=%s: no such direction; they are %s", t.Material, t.Grain, joinNames(Grains))
+		}
+	}
+	for _, err := range []error{check("-grain", turned, true), check("-only", o.Only, true), check("-skip", o.Skip, false), check("-as", as, true)} {
 		if err != nil {
 			return nil, err
 		}
@@ -76,9 +83,9 @@ func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) strin
 	return &picker{o: o, names: names, unused: unused}, nil
 }
 
-func joinSurfaces() string {
-	s := make([]string, len(Surfaces))
-	for i, v := range Surfaces {
+func joinNames[T ~string](names []T) string {
+	s := make([]string, len(names))
+	for i, v := range names {
 		s[i] = string(v)
 	}
 	return strings.Join(s, ", ")
@@ -90,6 +97,17 @@ func Matches(pattern, name string) bool { return matches(pattern, name) }
 func matches(pattern, name string) bool {
 	ok, _ := path.Match(strings.ToLower(pattern), strings.ToLower(name))
 	return ok || strings.EqualFold(pattern, name)
+}
+
+// turn is the grain Options.Turns gives the material name, or "". The last one that names it counts.
+func (p *picker) turn(name string) Grain {
+	var g Grain
+	for _, t := range p.o.Turns {
+		if matches(t.Material, name) {
+			g = t.Grain
+		}
+	}
+	return g
 }
 
 func (p *picker) surface(m *scenemodel.Material) Surface {
