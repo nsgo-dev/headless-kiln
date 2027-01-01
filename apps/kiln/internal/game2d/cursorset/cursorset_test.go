@@ -11,9 +11,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/inputprompts"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 func options(style string) Options {
@@ -248,8 +250,8 @@ func TestWriteDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 14 still cursors at 3 scales, 8 busy frames at 3 scales, 15 .cur, one .ani, the sidecar and the Go file.
-	if want := 14*3 + 8*3 + 15 + 1 + 2; len(files) != want {
+	// 14 still cursors at 3 scales, 8 busy frames at 3 scales and their animated PNG at each, 15 .cur, one .ani, the sidecar and the Go file.
+	if want := 14*3 + 8*3 + 3 + 15 + 1 + 2; len(files) != want {
 		t.Errorf("%d files, want %d", len(files), want)
 	}
 	for _, f := range files {
@@ -263,7 +265,7 @@ func TestWriteDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"name": "resize-nesw"`, `"fallback": "nesw-resize"`, `"ani": "busy.ani"`, `"frameMillis": 100`, `"png": "arrow@3x.png"`, `"busy-7@2x.png"`} {
+	for _, want := range []string{`"name": "resize-nesw"`, `"fallback": "nesw-resize"`, `"ani": "busy.ani"`, `"frameMillis": 100`, `"png": "arrow@3x.png"`, `"busy-7@2x.png"`, `"animated": "busy-animated@3x.png"`} {
 		if !bytes.Contains(data, []byte(want)) {
 			t.Errorf("sidecar lacks %s", want)
 		}
@@ -344,7 +346,7 @@ var snippetDir = filepath.Join("nsgocheck")
 // TestGoFileMatchesNSGoCheck regenerates nsgocheck's cursors and holds the Go file to the copy there byte for byte; with -update it rewrites them. The PNGs only need to exist, since pixels may differ across GOARCH.
 func TestGoFileMatchesNSGoCheck(t *testing.T) {
 	o := options(inputprompts.StyleFlat)
-	o.Size, o.Scales, o.Shapes, o.Frames = 16, []int{1, 2}, []string{"arrow", "resize-ew", "busy"}, 2
+	o.Size, o.Scales, o.Shapes, o.Frames = 16, DefaultScales, []string{"arrow", "resize-ew", "busy"}, 2
 	s := mustBuild(t, o)
 	dir := t.TempDir()
 	if _, err := s.Write(dir, WriteOptions{Source: "builtin", GoPackage: "nsgocheck"}); err != nil {
@@ -355,6 +357,11 @@ func TestGoFileMatchesNSGoCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	pngs, _ := filepath.Glob(filepath.Join(dir, "*.png"))
+	// The frames of the busy cursor on their own are for other engines: the Go file embeds its animated PNGs.
+	pngs = slices.DeleteFunc(pngs, func(p string) bool { return !bytes.Contains(src, []byte("//go:embed "+filepath.Base(p)+"\n")) })
+	if len(pngs) != 9 {
+		t.Errorf("the Go file embeds %d of the PNGs, want 3 of each cursor", len(pngs))
+	}
 	if gametest.ShouldUpdateGolden() {
 		old, _ := filepath.Glob(filepath.Join(snippetDir, "*.png"))
 		for _, p := range old {
@@ -380,10 +387,81 @@ func TestGoFileMatchesNSGoCheck(t *testing.T) {
 			t.Errorf("nsgocheck lacks %s; rerun with -update", filepath.Base(p))
 		}
 	}
-	for _, w := range []string{"Image2x: core.ImageSource{Data: imgArrowF0X2}", "Hotspot: core.Point{X: 2, Y: 0}", "Fallback: core.CursorColResize", "const BusyFrameTime = 6 * time.Second / 60"} {
+	for _, w := range []string{"Image2x: core.ImageSource{Data: imgArrowX2}, Image3x: core.ImageSource{Data: imgArrowX3}", "//go:embed busy-animated@3x.png\nvar imgBusyX3 []byte", "Hotspot: core.Point{X: 2, Y: 0}", "Fallback: core.CursorColResize"} {
 		if !bytes.Contains(src, []byte(w)) {
 			t.Errorf("Go file lacks %s", w)
 		}
+	}
+}
+
+// TestGoFileScales declares only the images a set has: a 2x image left out leaves no gap in the file, and NSGo has no field for one over 3x.
+func TestGoFileScales(t *testing.T) {
+	o := options(inputprompts.StyleFlat)
+	o.Shapes, o.Scales = []string{"arrow"}, []int{1, 3, 4}
+	src, err := mustBuild(t, o).GoFile("cursors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(src, []byte("{Image: core.ImageSource{Data: imgArrowX1}, Image3x: core.ImageSource{Data: imgArrowX3}, Hotspot:")) || bytes.Contains(src, []byte("2x")) || bytes.Contains(src, []byte("4x")) {
+		t.Errorf("Go file of scales 1, 3 and 4:\n%s", src)
+	}
+}
+
+// TestAPNGPlaysInNSGo reads the busy cursor's animated PNG as NSGo does: every frame is the one drawn, each shows for its rate, and it plays for ever. A reader of still PNGs gets the first frame.
+func TestAPNGPlaysInNSGo(t *testing.T) {
+	o := options(inputprompts.Style3D)
+	o.Shapes, o.Frames, o.Rate = []string{"busy"}, 5, 9
+	var frames []*image.NRGBA
+	for _, row := range mustBuild(t, o).Cursors[0].Frames {
+		frames = append(frames, row[2])
+	}
+	data, err := APNG(frames, o.Rate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := func(got image.Image, want *image.NRGBA) bool {
+		if got.Bounds() != want.Rect {
+			return false
+		}
+		for y := range want.Rect.Dy() {
+			for x := range want.Rect.Dx() {
+				r, g, b, a := got.At(x, y).RGBA()
+				R, G, B, A := want.At(x, y).RGBA()
+				for _, d := range []int{int(r) - int(R), int(g) - int(G), int(b) - int(B), int(a) - int(A)} {
+					if d < -0x101 || d > 0x101 {
+						return false
+					}
+				}
+			}
+		}
+		return true
+	}
+	still, err := png.Decode(bytes.NewReader(data))
+	if err != nil || !same(still, frames[0]) {
+		t.Errorf("as a still PNG it is not the first frame (%v)", err)
+	}
+	a, err := core.DecodeImageFrames(t.Context(), data, core.DecodeImageOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Plays != 0 || len(a.Delays) != 5 || a.Delays[0] != 150*time.Millisecond {
+		t.Errorf("plays %d times at %v", a.Plays, a.Delays)
+	}
+	i := 0
+	for img, err := range a.Frames {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !same(img, frames[i]) {
+			t.Errorf("frame %d is not the one drawn", i)
+		}
+		i++
+	}
+	if _, err := APNG([]*image.NRGBA{frames[0], image.NewNRGBA(image.Rect(0, 0, 4, 4))}, 6); err == nil {
+		t.Error("frames of two sizes were accepted")
+	}
+	if _, err := APNG(nil, 6); err == nil {
+		t.Error("no frames were accepted")
 	}
 }
 
