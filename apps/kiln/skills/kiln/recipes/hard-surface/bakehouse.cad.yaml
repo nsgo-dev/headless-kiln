@@ -1,0 +1,78 @@
+version: 1
+name: bakehouse
+units: m
+edges: true
+materials:
+  mortar: {color: '#a89a86', roughness: 0.9}
+  brick_a: {color: '#9a5238', roughness: 0.85}
+  brick_b: {color: '#7f4030', roughness: 0.85}
+  brick_c: {color: '#b06a4a', roughness: 0.85}
+  grey_stone: {color: '#8f8b84', roughness: 0.85}
+  warm_stone: {color: '#a3927a', roughness: 0.85}
+  dark_oak: {color: '#5f4028', roughness: 0.7}
+  birch_wood: {color: '#b9986a', roughness: 0.7}
+  shingle_a_wood: {color: '#4b7a7a', roughness: 0.7}
+  shingle_b_wood: {color: '#62938c', roughness: 0.7}
+  shingle_c_wood: {color: '#3d646c', roughness: 0.7}
+  iron: {color: '#5d6167', roughness: 0.5, metallic: 1}
+  crust_a: {color: '#c98a45', roughness: 0.75}
+  crust_b: {color: '#b57335', roughness: 0.75}
+  coal: {color: '#2a2b2e', roughness: 0.6}
+  ember_glow: {color: '#d8401a', roughness: 0.9, emissive: '#e03a0c', emissiveIntensity: 0.8}
+  fire_glow: {color: '#ffa040', roughness: 0.9, emissive: '#ff8420', emissiveIntensity: 1.5}
+parts:
+  - {name: ground, material: mortar, primitive: box, size: [3.1, 0.1, 2.3], move: [0, 0.05, 0]}
+  - {name: paving, cover: {on: ground, face: top, form: stone, size: [0.34, 0.24], materials: [grey_stone, warm_stone]}}
+  # the oven: bricks follow the part they lie on, its openings left free
+  - name: base
+    material: mortar
+    primitive: box
+    size: [1.5, 0.66, 1.3]
+    move: [-0.4, 0.43, -0.1]
+    ops:
+      - {op: subtract, part: {primitive: extrude2d, profile: {arch: [0.66, 0.48]}, height: 0.9, dir: [0, 0, 1], move: [0, -0.07, 0.4]}}
+  - {name: base_bricks, cover: {on: base, size: [0.2, 0.075], materials: [brick_a, brick_b, brick_c]}}
+  - {name: shelf, material: grey_stone, primitive: box, size: [1.62, 0.1, 1.42], move: [-0.4, 0.81, -0.1]}
+  - name: dome
+    material: mortar
+    primitive: revolve
+    profile: [[0, 0], [0.62, 0], [0.6, 0.2], [0.5, 0.4], [0.32, 0.54], [0, 0.6]]
+    move: [-0.4, 0.86, -0.12]
+    ops:
+      - {op: subtract, part: {primitive: extrude2d, profile: {arch: [0.54, 0.32]}, height: 1, dir: [0, 0, 1], move: [0, 0.2, 0.2]}}
+  - {name: dome_bricks, cover: {on: dome, size: [0.16, 0.075], materials: [brick_a, brick_b, brick_c]}}
+  - {name: chimney, material: mortar, primitive: box, size: [0.34, 2.3, 0.3], move: [-0.4, 1.95, -0.62]}
+  - {name: chimney_bricks, cover: {on: chimney, size: [0.16, 0.075], materials: [brick_a, brick_b, brick_c]}}
+  - {name: embers, heap: {on: shelf, size: 0.07, width: [0.52, 0.6], at: [-0.4, 0.12], materials: [fire_glow, ember_glow, coal], order: middle}}
+  # copies that differ
+  - name: logs
+    primitive: cylinder
+    radius: 0.075
+    height: 0.55
+    axis: z
+    move: [-0.4, 0.18, 0.3]
+    pattern: {points: [[-0.21, 0, 0], [-0.04, 0, 0], [0.14, 0, 0], [-0.12, 0.14, 0], [0.05, 0.14, 0]], jitter: {offset: [0, 0, 0.05], rotDeg: [0, 4, 90], scale: 0.08}, materials: [dark_oak, birch_wood]}
+  # a bench with a tray of rolls: each leg from one point to another, mirror keeps both sides
+  - {name: bench, material: dark_oak, primitive: box, size: [0.72, 0.06, 0.52], move: [0.92, 0.62, 0.35]}
+  - {name: legs, material: dark_oak, primitive: box, width: 0.07, from: [1.22, 0.1, 0.56], to: [1.17, 0.6, 0.52], pattern: [{kind: mirror, center: [0.92, 0, 0.35]}, {kind: mirror, axis: z, center: [0.92, 0, 0.35]}]}
+  - name: tray
+    material: birch_wood
+    primitive: box
+    size: [0.62, 0.12, 0.42]
+    move: [0.92, 0.71, 0.35]
+    ops:
+      - {op: subtract, part: {primitive: box, size: [0.56, 0.12, 0.36], move: [0, 0.03, 0]}}
+  - {name: rolls, heap: {on: tray, form: stone, size: 0.11, materials: [crust_a, crust_b]}}
+  - {name: posts, material: dark_oak, primitive: box, width: 0.12, from: [1.35, 0.1, 0.9], to: [1.35, 1.9, 0.9], pattern: [{kind: mirror}, {kind: mirror, axis: z}]}
+  - {name: braces, material: dark_oak, primitive: box, width: 0.08, from: [1.35, 1.45, 0.9], to: [0.95, 1.9, 0.9], pattern: [{kind: mirror}, {kind: mirror, axis: z}]}
+  - {name: beams, material: dark_oak, primitive: box, width: 0.13, from: [-1.5, 1.92, 0.9], to: [1.5, 1.92, 0.9], pattern: {kind: mirror, axis: z}}
+  - {name: rafters, material: dark_oak, primitive: box, width: 0.1, from: [-1.3, 1.9, 1.15], to: [-1.3, 2.75, 0.06], pattern: [{kind: linear, count: 3, step: [1.3, 0, 0]}, {kind: mirror, axis: z}]}
+  - {name: roof, material: dark_oak, primitive: box, size: [3.1, 0.04, 1.58], rotDeg: [38, 0, 0], move: [0, 2.38, 0.627], pattern: {kind: mirror, axis: z}}
+  - {name: shingles, cover: {on: roof, form: scale, size: [0.2, 0.17], materials: [shingle_a_wood, shingle_b_wood, shingle_c_wood], except: [chimney]}}
+  - name: ridge
+    primitive: extrude2d
+    profile: [[-0.14, -0.11], [0, 0], [0.14, -0.11], [0.15, -0.08], [0, 0.04], [-0.15, -0.08]]
+    height: 0.24
+    dir: [1, 0, 0]
+    move: [0, 2.93, 0]
+    pattern: {kind: linear, count: 13, step: [0.238, 0, 0], center: true, jitter: {rotDeg: [2, 1, 2]}, materials: [shingle_a_wood, shingle_b_wood, shingle_c_wood]}

@@ -43,6 +43,11 @@ func TestProfileArcsAndFilletsMatchTheirAreas(t *testing.T) {
 		{"rect", "{rect: [3, 2], center: [5, 5]}", 6},
 		{"circle", "{circle: 10}", math.Pi * 100},
 		{"slot", "{slot: [30, 5]}", 20*10 + math.Pi*25},
+		{"oval", "{oval: [6, 4], segments: 96}", math.Pi * 6},
+		{"arch", "{arch: [2, 5]}", 2*4 + math.Pi/2},
+		{"low arch", "{arch: [4, 1]}", math.Pi},
+		{"hexagon", "{polygon: [6, 2]}", 6 * math.Sqrt(3)},
+		{"spiral", "{spiral: [1, 4], turns: 3, width: .2}", .2 * 2 * math.Pi * 3 * 2.5},
 		{"arc by radius", "[[-1, 0], [1, 0], {arc: [-1, 0], radius: 1}]", math.Pi / 2},
 		{"arc by radius clockwise", "[[1, 0], [-1, 0], {arc: [1, 0], radius: 1, cw: true}]", math.Pi / 2},
 		{"arc through a point", "[[-1, 0], [1, 0], {arc: [-1, 0], through: [0, 1]}]", math.Pi / 2},
@@ -143,6 +148,9 @@ func TestProfileErrors(t *testing.T) {
 		"{primitive: extrude2d, profile: {slot: [4, 1], radius: 1}}",
 		"{primitive: extrude2d, profile: [[0, 0], {fillet: 1, cw: true}]}",
 		"{primitive: extrude2d, profile: {square: 1}}",
+		"{primitive: extrude2d, profile: {oval: [2, 1], radius: .1}}",
+		"{primitive: extrude2d, profile: {oval: [2, 1], turns: 2}}",
+		"{primitive: extrude2d, profile: {spiral: [1, 2], turns: 2}}",
 	} {
 		if _, ds := cadcore.Parse("t.cad.yaml", []byte("version: 1\nparts:\n  - "+src+"\n")); !diag.HasErrors(ds) {
 			t.Errorf("%s parses without error", src)

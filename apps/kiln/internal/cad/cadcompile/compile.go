@@ -412,6 +412,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		if pd.Cover.Set {
 			base = "cover"
 		}
+		if pd.Heap.Set {
+			base = "heap"
+		}
 		if base == "" {
 			base = "group"
 		}
@@ -511,6 +514,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 
 	case pd.Cover.Set:
 		items = c.buildCover(pd, vars, scope, matName, fullName)
+
+	case pd.Heap.Set:
+		items = c.buildHeap(pd, vars, scope, matName, fullName)
 	}
 
 	if len(items) == 0 {

@@ -78,7 +78,7 @@ func TestSmoothProfileErrors(t *testing.T) {
 		{"[[0, 0], {smooth: [[1, 0], [2, 1], [1, 2]]}, {fillet: 0.1}, [0, 2]]", "smooth stretch"},
 		{"[[0, 0], {smooth: [[1, 0], [2, 1], [0, 1]], radius: 1}]", "smooth takes only"},
 		{"{smooth: [[1, 0], [2, 1], [0, 1]], center: [0, 1]}", "smooth takes only"},
-		{"{smooth: [[1, 0], [2, 1], [0, 1]], circle: 1}", "one of rect, circle, slot or smooth"},
+		{"{smooth: [[1, 0], [2, 1], [0, 1]], circle: 1}", "one of rect, circle, slot, oval, arch, polygon, spiral, smooth"},
 	} {
 		src := "version: 1\nparts:\n  - {primitive: extrude2d, profile: " + tc.profile + "}\n"
 		_, ds := cadcore.Parse("test.cad.yaml", []byte(src))

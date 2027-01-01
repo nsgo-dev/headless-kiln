@@ -22,10 +22,15 @@ var (
 	patternKinds      = []string{"linear", "radial", "grid", "points", "along", "mirror"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
 	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi", "glaze"}
+	// profileShapes are the outlines a profile names.
+	profileShapes = []string{"rect", "circle", "slot", "oval", "arch", "polygon", "spiral", "smooth"}
 	// coverForms, coverFaces and coverBonds are what a cover lays, where and how (package cadlay).
 	coverForms = []string{"brick", "stone", "shingle", "scale", "plank", "plate", "rivet"}
 	coverFaces = []string{"sides", "top", "bottom", "front", "back", "left", "right", "all"}
 	coverBonds = []string{"running", "stack", "third", "random"}
+	// heapForms are the pieces of a heap and heapOrders how its materials are spread.
+	heapForms  = []string{"chunk", "stone"}
+	heapOrders = []string{"mixed", "middle"}
 	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
 	exprFuncs  = expr.Funcs
 	exprConsts = expr.Consts
@@ -48,8 +53,8 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                                                                                                                     *formspec.Format
+	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                                                                                                 *formspec.Format
 )
 
 func init() {
@@ -152,6 +157,18 @@ func init() {
 		key("skip", formspec.List(formspec.AnyOf(e(), v3))).Note("from 0; grid: [i,j,k]"),
 		key("with", formspec.Map(formspec.AnyOf(e(), formspec.List(e())))).Note("params per copy: a list, or e over i, n, t, rand(a,b)"),
 	}}
+	cadHeapObj = &formspec.Object{Name: "Heap", Doc: "Loose pieces on a part's flat top or in its hollow.", Fields: []formspec.Field{
+		key("on", s()).Req().Note("earlier sibling"),
+		key("size", e()).Req(),
+		key("form", formspec.Enum(heapForms...)).Def("chunk").Note("coal, rubble; stone: round"),
+		key("width", formspec.AnyOf(e(), v2)).Note("[x,z]; default: all the room"),
+		key("height", e()).Note("middle over edge"),
+		key("at", v2).Note("middle, [x,z]"),
+		key("materials", formspec.List(s())).Note("drawn; last also beneath"),
+		key("order", formspec.Enum(heapOrders...)).Def("mixed").Note("middle: first material there, last at the edge"),
+		key("jitter", e()).Def(".6").Note("0..1"),
+		key("seed", formspec.Int()).Def("0"),
+	}}
 	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses of pieces over a part, cut at its edges and openings. Lengths follow from it.", Fields: []formspec.Field{
 		key("on", s()).Req().Note("earlier sibling"),
 		key("form", formspec.Enum(coverForms...)).Def("brick").Note("rivet follows outlines"),
@@ -171,7 +188,7 @@ func init() {
 		key("fillet", e()), key("smooth", formspec.List(v2)), key("segments", e()).Def("48").Note("/turn"),
 	}}
 	cadShapeObj = &formspec.Object{Name: "Shape", Fields: []formspec.Field{
-		key("rect", v2), key("circle", e()), key("slot", v2).Note("[len,r]"), key("smooth", formspec.List(v2)),
+		key("rect", v2), key("circle", e()), key("slot", v2).Note("[len,r]"), key("oval", v2), key("arch", v2).Note("[w,h], foot flat"), key("polygon", v2).Note("[corners,r]"), key("spiral", v2).Note("[r0,r1]"), key("turns", e()).Note("spiral"), key("width", e()).Note("spiral"), key("smooth", formspec.List(v2)),
 		key("radius", e()).Note("rect"), key("center", v2), key("segments", e()).Def("48"),
 	}}
 	profile := formspec.AnyOf(formspec.List(formspec.AnyOf(v2, formspec.Ref(cadSegObj))), formspec.Ref(cadShapeObj))
@@ -236,6 +253,7 @@ func init() {
 		key("with", formspec.Map(e())),
 		key("parts", formspec.List(formspec.Ref(CadPartObj))).Alias("children").Note("group"),
 		key("cover", formspec.Ref(cadCoverObj)).Note("instead of a primitive"),
+		key("heap", formspec.Ref(cadHeapObj)).Note("instead of a primitive"),
 		key("size", formspec.AnyOf(e(), v3)),
 		key("width", e()), key("height", e()), key("depth", e()),
 		key("radius", e()), key("radiusBottom", e()), key("radiusTop", e()),

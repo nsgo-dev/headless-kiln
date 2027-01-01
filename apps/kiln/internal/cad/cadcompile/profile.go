@@ -28,10 +28,12 @@ func (c *compiler) evalProfile(pd cadcore.ProfileDecl, closed bool, vars map[str
 		if pd.HasCenter {
 			ctr, okC = c.evalVec2(pd.Center, vars, field+".center", obj)
 		}
-		if !okS || !okR || !okZ || !okC {
+		turns, okT := c.evalOpt(pd.Turns, 0, vars, field+".turns", obj)
+		wide, okW := c.evalOpt(pd.Width, 0, vars, field+".width", obj)
+		if !okS || !okR || !okZ || !okC || !okT || !okW {
 			return nil, false
 		}
-		pts, err := cadcore.ShapeProfile(pd.Shape, size, r, ctr, segs)
+		pts, err := cadcore.ShapeProfile(pd.Shape, size, r, ctr, segs, turns, wide)
 		if err != nil {
 			c.err(diag.CodeCADGeometry, pd.Span, field, obj, err.Error(), "")
 			return nil, false
