@@ -1,8 +1,6 @@
 package sceneboids
 
 import (
-	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -12,18 +10,11 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -32,9 +23,9 @@ var ErrLiquidMovingGPU = errors.New("liquidsim: the GPU solver cannot move obsta
 
 // Liquid bake limits and defaults, named after Blender's Mantaflow liquid domain settings.
 const (
-	DefaultLiquidResolution     = 32
+	DefaultLiquidResolution     = 64
 	MinLiquidResolution         = 8
-	MaxLiquidResolution         = 128
+	MaxLiquidResolution         = 256
 	DefaultLiquidFrames         = 48
 	MaxLiquidFrames             = 1000
 	DefaultLiquidFPS            = 24
@@ -44,7 +35,9 @@ const (
 	MaxLiquidMeshScale          = 4
 	DefaultLiquidMeshSmoothing  = 1
 	MaxLiquidMeshSmoothing      = 8
-	MaxLiquidParticles          = 4 << 20
+	DefaultLiquidFoam           = 1
+	MaxLiquidFoam               = 10
+	MaxLiquidParticles          = 32 << 20
 	// liquidMaxSubsteps bounds the CFL-adaptive substeps of one frame, as Blender's Maximum timesteps does.
 	liquidMaxSubsteps = 32
 	// liquidFLIPRatio blends FLIP's grid velocity change into each particle's own velocity over the PIC grid velocity (Blender's FLIP Ratio, 0.97 there).
@@ -81,6 +74,12 @@ type LiquidSimOptions struct {
 	Name string
 	// Pose, when set, poses the scene at a time in seconds from the first frame, and the obstacles it moves push the liquid. Domain, liquid and inflow nodes keep their places at 0.
 	Pose func(t float64)
+	// Foam is how much spray, foam and bubbles there are, 1 the usual amount and 0 none.
+	Foam float64
+	// Scene keeps the obstacles in the GLB, moving as they moved.
+	Scene bool
+	// Sheet lists frames to put into LiquidSimResult.Sheet.
+	Sheet []int
 	// KeepParticles records every frame's particles in LiquidSimResult.Particles.
 	KeepParticles bool
 	// Hardware, when set, runs the solver's substeps in compute shaders on that GPU in float32, within the CPU solver's tolerances but not bit for bit; nil keeps the float64 CPU solver, bit-exact per GOARCH. Seeding, inflow seeding, exact obstacle push-out and meshing stay on the CPU either way.
@@ -95,6 +94,10 @@ type LiquidFrameStats struct {
 	Vertices  int     `json:"vertices"`
 	Triangles int     `json:"triangles"`
 	Volume    float64 `json:"volume"`
+	// Spray, Foam and Bubbles count the whitewater by kind.
+	Spray   int `json:"spray,omitempty"`
+	Foam    int `json:"foam,omitempty"`
+	Bubbles int `json:"bubbles,omitempty"`
 }
 
 // LiquidSimStats summarises a liquid bake.
@@ -122,7 +125,9 @@ type LiquidParticle struct {
 
 // LiquidSimResult is the flipbook GLB, one node per frame shown in turn by a STEP scale clip, with its statistics.
 type LiquidSimResult struct {
-	GLB   []byte
+	GLB []byte
+	// Sheet is a flipbook of the frames of LiquidSimOptions.Sheet alone, a second each, with the obstacles.
+	Sheet []byte
 	Stats LiquidSimStats
 	// Particles holds each frame's particles when LiquidSimOptions.KeepParticles is set.
 	Particles [][]LiquidParticle
@@ -132,6 +137,8 @@ type LiquidSimResult struct {
 type meshField struct {
 	phi   []float64
 	parts []meshFieldPart
+	// smooth marks the cells phi is as good as exact in, nil for none.
+	smooth []bool
 }
 
 type meshFieldPart struct {
@@ -163,8 +170,19 @@ type liquidSim struct {
 	count            []int32
 
 	pos, vel [][3]float64
-	rng      *rand.Rand
-	opts     LiquidSimOptions
+	// posNext and velNext are what sortParticles sorts into, layer the first particle of each z layer, and ids, kept when the particles are asked for, each particle's number in the order they were made.
+	posNext, velNext [][3]float64
+	layer            []int32
+	ids              []int32
+	// walls lists the faces enforceBoundaries sets, by component and z layer, until an obstacle moves, and valid is scratch for the faces beside the liquid.
+	walls [][]wallFace
+	valid []bool
+	// loose marks the liquid that falls off a ceiling.
+	loose []bool
+	// level is the surface as Surface last found it.
+	level *liquidLevel
+	rng   *rand.Rand
+	opts  LiquidSimOptions
 	// gpu holds the grids and particles on the hardware GPU when LiquidSimOptions.Hardware is set; pos and vel then hold the particles of the last download.
 	gpu *liquidGPU
 }
@@ -238,9 +256,13 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 			return nil, ErrLiquidMovingGPU
 		}
 	}
+	still := obstacles
 	if len(obstacles) > 0 {
 		s.still = s.meshField(obstacles)
 		s.obstacle = s.still
+		if len(s.moving) == 0 && opts.Hardware == nil {
+			s.findSmooth(s.still)
+		}
 		s.markSolid()
 	}
 	s.moveObstacles(0, 0, 1/float64(opts.FPS))
@@ -276,9 +298,12 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 	}
 
 	res := &LiquidSimResult{}
-	name := opts.Name
-	meshes := make([]render3d.Mesh, opts.Frames)
+	shots := make([]liquidShot, opts.Frames)
 	frameDt := 1 / float64(opts.FPS)
+	if opts.KeepParticles && s.gpu == nil {
+		s.ids = make([]int32, 0, len(s.pos))
+	}
+	white := newWhitewater(s)
 	for f := range opts.Frames {
 		fs := LiquidFrameStats{Frame: f}
 		if f > 0 {
@@ -308,7 +333,18 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 			return nil, fmt.Errorf("liquidsim: frame %d surface: %w", f, err)
 		}
 		stats.MeshGrid = grid
-		meshes[f] = m
+		if white != nil {
+			white.advance(s, frameDt)
+			n := white.kinds()
+			fs.Spray, fs.Foam, fs.Bubbles = n[sprayKind], n[foamKind], n[bubbleKind]
+			shots[f].foam = white.meshes()
+		}
+		walls := s.squareWalls(&m)
+		s.deepen(&m, walls)
+		if m, err = s.slim(m, walls); err != nil {
+			return nil, fmt.Errorf("liquidsim: frame %d surface: %w", f, err)
+		}
+		shots[f].water = m
 		fs.Vertices = len(m.Positions)
 		fs.Triangles = len(m.Indices) / 3
 		fs.Volume = meshVolume(m)
@@ -317,9 +353,13 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 		if opts.KeepParticles {
 			ps := make([]LiquidParticle, len(s.pos))
 			for i := range s.pos {
+				to := i
+				if i < len(s.ids) {
+					to = int(s.ids[i])
+				}
 				for c := range 3 {
-					ps[i].Pos[c] = float32(s.pos[i][c])
-					ps[i].Vel[c] = float32(s.vel[i][c])
+					ps[to].Pos[c] = float32(s.pos[i][c])
+					ps[to].Vel[c] = float32(s.vel[i][c])
 				}
 			}
 			res.Particles = append(res.Particles, ps)
@@ -327,11 +367,19 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 	}
 	stats.Particles = len(s.pos)
 
-	glb, err := liquidFlipbookGLB(name, meshes, opts.FPS)
-	if err != nil {
+	moving := s.moving
+	water := s.waterMaterial()
+	// The frames may need as much memory as the solver did.
+	s, white = nil, nil
+	book := &liquidBook{name: opts.Name, built: sc.Built, still: still, moving: moving, pose: opts.Pose, fps: opts.FPS, water: water}
+	if len(opts.Sheet) > 0 {
+		if res.Sheet, err = book.glb(shots, opts.Sheet, true); err != nil {
+			return nil, err
+		}
+	}
+	if res.GLB, err = book.glb(shots, nil, opts.Scene); err != nil {
 		return nil, err
 	}
-	res.GLB = glb
 	res.Stats = stats
 	return res, nil
 }
@@ -351,6 +399,11 @@ func validateLiquidOptions(o *LiquidSimOptions) error {
 	}
 	if o.Name == "" {
 		o.Name = "liquid"
+	}
+	for _, f := range o.Sheet {
+		if f < 0 || f >= o.Frames {
+			return fmt.Errorf("liquidsim: sheet frame %d is not one of the %d baked", f, o.Frames)
+		}
 	}
 	for _, c := range append(o.Gravity[:], o.Velocity[:]...) {
 		if !finite(c) {
@@ -376,6 +429,8 @@ func validateLiquidOptions(o *LiquidSimOptions) error {
 		return fmt.Errorf("liquidsim: mesh smoothing must be 0 to %d, got %d", MaxLiquidMeshSmoothing, o.MeshSmoothing)
 	case o.InflowFrames < 0:
 		return fmt.Errorf("liquidsim: inflow frames must be >= 0, got %d", o.InflowFrames)
+	case !finite(o.Foam) || o.Foam < 0 || o.Foam > MaxLiquidFoam:
+		return fmt.Errorf("liquidsim: foam must be 0 to %v, got %v", float64(MaxLiquidFoam), o.Foam)
 	}
 	return nil
 }
@@ -527,6 +582,16 @@ func (f *meshField) Sample(s *liquidSim, p [3]float64) float64 {
 	return acc
 }
 
+// holds reports whether the meshes hold world point p, by the field.
+func (f *meshField) holds(s *liquidSim, p [3]float64) bool {
+	for _, part := range f.parts {
+		if p[0] > part.lo[0]-s.h && p[1] > part.lo[1]-s.h && p[2] > part.lo[2]-s.h && p[0] < part.hi[0]+s.h && p[1] < part.hi[1]+s.h && p[2] < part.hi[2]+s.h {
+			return f.Sample(s, p) < 0
+		}
+	}
+	return false
+}
+
 func (f *meshField) sampleCell(s *liquidSim, i, j, k int) float64 {
 	return f.Sample(s, [3]float64{s.lo[0] + (float64(i)+0.5)*s.h, s.lo[1] + (float64(j)+0.5)*s.h, s.lo[2] + (float64(k)+0.5)*s.h})
 }
@@ -575,6 +640,61 @@ func (f *meshField) exact(p [3]float64) (float64, [3]float64, [3]float64) {
 		}
 	}
 	return best, nrm, vel
+}
+
+// findSmooth marks the cells near f's surface where the field strays from the meshes by less than 0.03 of a cell, as it does all along flat and gently curved faces but not round an edge. Most liquid touches an obstacle there, and exact queries are what a scene full of glass spends its time on.
+func (s *liquidSim) findSmooth(f *meshField) {
+	f.smooth = make([]bool, s.nx*s.ny*s.nz)
+	parallelBlocks(s.nz, 1, func(_, k, _ int) {
+		for j := range s.ny {
+			for i := range s.nx {
+				if math.Abs(f.sampleCell(s, i, j, k)) > 2*s.h {
+					continue
+				}
+				fits := true
+				for sub := 0; sub < 27 && fits; sub++ {
+					at := [3]float64{0.1 + 0.4*float64(sub%3), 0.1 + 0.4*float64(sub/3%3), 0.1 + 0.4*float64(sub/9)}
+					p := [3]float64{s.lo[0] + (float64(i)+at[0])*s.h, s.lo[1] + (float64(j)+at[1])*s.h, s.lo[2] + (float64(k)+at[2])*s.h}
+					d, _, _ := f.exact(p)
+					fits = math.Abs(d-f.Sample(s, p)) < 0.03*s.h
+				}
+				f.smooth[s.Cell(i, j, k)] = fits
+			}
+		}
+	})
+}
+
+// near is exact, by the field alone where that will do.
+func (f *meshField) near(s *liquidSim, p [3]float64) (float64, [3]float64, [3]float64) {
+	if f.smooth == nil || !f.smooth[s.CellOf(p)] {
+		return f.exact(p)
+	}
+	n := [3]int{s.nx, s.ny, s.nz}
+	var i, step [3]int
+	var t [3]float64
+	for c := range 3 {
+		x := min(max((p[c]-s.lo[c])/s.h, 0), float64(n[c]))
+		i[c] = min(int(x), n[c]-1)
+		t[c] = x - float64(i[c])
+	}
+	at := s.Node(i[0], i[1], i[2])
+	step = [3]int{1, s.nx + 1, (s.nx + 1) * (s.ny + 1)}
+	var d float64
+	var g [3]float64
+	for corner := range 8 {
+		o := [3]int{corner & 1, corner >> 1 & 1, corner >> 2}
+		w := [3]float64{lerpWeight(t[0], o[0]), lerpWeight(t[1], o[1]), lerpWeight(t[2], o[2])}
+		v := f.phi[at+o[0]*step[0]+o[1]*step[1]+o[2]*step[2]]
+		d += w[0] * w[1] * w[2] * v
+		for c := range 3 {
+			g[c] += float64(2*o[c]-1) * w[(c+1)%3] * w[(c+2)%3] * v
+		}
+	}
+	size := math.Sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2])
+	if size < 0.5*s.h {
+		return f.exact(p)
+	}
+	return d, [3]float64{g[0] / size, g[1] / size, g[2] / size}, [3]float64{}
 }
 
 func lerpWeight(t float64, d int) float64 {
@@ -628,8 +748,17 @@ func (s *liquidSim) insideObstacle(p [3]float64) bool {
 	if s.obstacle == nil || s.obstacle.Sample(s, p) > s.h {
 		return false
 	}
-	d, _, _ := s.obstacle.exact(p)
+	d, _, _ := s.obstacle.near(s, p)
 	return d <= 0
+}
+
+// touchesObstacle reports whether p is closer to an obstacle than pushOut leaves a particle.
+func (s *liquidSim) touchesObstacle(p [3]float64) bool {
+	if s.obstacle == nil || s.obstacle.Sample(s, p) > s.h {
+		return false
+	}
+	d, _, _ := s.obstacle.near(s, p)
+	return d < 0.05*s.h
 }
 
 func (s *liquidSim) CellOf(p [3]float64) int {
@@ -652,16 +781,18 @@ func (s *liquidSim) emitInflows() error {
 		if err := s.fillInflow(fi); err != nil {
 			return err
 		}
-		for pi, p := range s.pos {
-			if f.Sample(s, p) < 0 {
-				s.vel[pi] = s.opts.Velocity
+		parallelBlocks(len(s.pos), pressureBlock, func(_, lo, hi int) {
+			for pi := lo; pi < hi; pi++ {
+				if f.holds(s, s.pos[pi]) {
+					s.vel[pi] = s.opts.Velocity
+				}
 			}
-		}
+		})
 	}
 	return nil
 }
 
-// fillInflow seeds the cells of inflow fi that hold fewer than half the rest density, by s.count.
+// fillInflow seeds the cells of inflow fi that hold fewer than half the particles they have room for, by s.count. A cell half in the inflow has half the room: filling it as if it had all would pour out twice the liquid in gulps.
 func (s *liquidSim) fillInflow(fi int) error {
 	f := s.inflows[fi]
 	for _, c32 := range s.inflowCell[fi] {
@@ -670,7 +801,17 @@ func (s *liquidSim) fillInflow(fi int) error {
 			continue
 		}
 		i, j, k := c%s.nx, c/s.nx%s.ny, c/(s.nx*s.ny)
-		need := liquidParticlesPerCell - int(s.count[c])
+		room := 0
+		for sub := range liquidParticlesPerCell {
+			at := [3]float64{s.lo[0] + (float64(i)+0.25+0.5*float64(sub&1))*s.h, s.lo[1] + (float64(j)+0.25+0.5*float64(sub>>1&1))*s.h, s.lo[2] + (float64(k)+0.25+0.5*float64(sub>>2))*s.h}
+			if f.Sample(s, at) < 0 {
+				room++
+			}
+		}
+		if 2*int(s.count[c]) >= room {
+			continue
+		}
+		need := room - int(s.count[c])
 		for sub := 0; sub < liquidParticlesPerCell && need > 0; sub++ {
 			p := s.subcellPoint(i, j, k, sub&1, sub>>1&1, sub>>2)
 			if f.Sample(s, p) >= 0 {
@@ -696,14 +837,10 @@ func (s *liquidSim) advanceFrame(f int, dt float64, inflowOn bool) (int, error) 
 	push := s.obstacleSpeed(f, dt)
 	n := 0
 	for left > 1e-12 && n < liquidMaxSubsteps {
-		var vmax float64
-		for _, v := range s.vel {
-			vmax = max(vmax, math.Sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]))
-		}
-		vmax = max(vmax, push) + math.Sqrt(s.h*g)
+		vmax := max(s.topSpeed(), push) + math.Sqrt(s.h*g)
 		step := left
 		if vmax > 0 {
-			step = min(left, s.h/vmax)
+			step = min(left, s.stepCells()*s.h/vmax)
 		}
 		if n == liquidMaxSubsteps-1 {
 			step = left
@@ -759,14 +896,12 @@ func (s *liquidSim) Step(dt float64) {
 	copy(s.vOld, s.v)
 	copy(s.wOld, s.w)
 	gx, gy, gz := s.opts.Gravity[0]*dt, s.opts.Gravity[1]*dt, s.opts.Gravity[2]*dt
-	for i := range s.u {
-		s.u[i] += gx
-	}
-	for i := range s.v {
-		s.v[i] += gy
-	}
-	for i := range s.w {
-		s.w[i] += gz
+	for c, by := range [3]float64{gx, gy, gz} {
+		if v := [3][]float64{s.u, s.v, s.w}[c]; by != 0 {
+			for i := range v {
+				v[i] += by
+			}
+		}
 	}
 	if s.opts.Viscosity > 0 {
 		s.diffuse(dt)
@@ -775,8 +910,7 @@ func (s *liquidSim) Step(dt float64) {
 	s.Project(dt)
 	s.extrapolate()
 	s.enforceBoundaries()
-	s.gridToParticles()
-	s.advect(dt)
+	s.moveParticles(dt)
 }
 
 // faceComponent is one staggered velocity component: its grid, the FLIP copy, the weight scratch, its dimensions and its offset from the cell corner in cells.
@@ -795,75 +929,7 @@ func (s *liquidSim) components() [3]faceComponent {
 	}
 }
 
-// stencil returns the base index and trilinear fractions of p in component fc.
-func (s *liquidSim) stencil(fc *faceComponent, p [3]float64) ([3]int, [3]float64) {
-	var i0 [3]int
-	var t [3]float64
-	for c := range 3 {
-		x := (p[c]-s.lo[c])/s.h - fc.off[c]
-		x = min(max(x, 0), float64(fc.n[c]-1))
-		i0[c] = min(int(x), max(fc.n[c]-2, 0))
-		t[c] = x - float64(i0[c])
-	}
-	return i0, t
-}
-
 func faceIndex(fc *faceComponent, i, j, k int) int { return i + fc.n[0]*(j+fc.n[1]*k) }
-
-func (s *liquidSim) sampleComponent(fc *faceComponent, grid []float64, p [3]float64) float64 {
-	i0, t := s.stencil(fc, p)
-	var acc float64
-	for dz := range 2 {
-		for dy := range 2 {
-			for dx := range 2 {
-				acc += lerpWeight(t[0], dx) * lerpWeight(t[1], dy) * lerpWeight(t[2], dz) * grid[faceIndex(fc, i0[0]+dx, i0[1]+dy, i0[2]+dz)]
-			}
-		}
-	}
-	return acc
-}
-
-func (s *liquidSim) particlesToGrid() {
-	comps := s.components()
-	var wg sync.WaitGroup
-	for ci := range comps {
-		fc := &comps[ci]
-		wg.Go(func() {
-			clear(fc.val)
-			clear(fc.wt)
-			for pi, p := range s.pos {
-				i0, t := s.stencil(fc, p)
-				for dz := range 2 {
-					for dy := range 2 {
-						for dx := range 2 {
-							wt := lerpWeight(t[0], dx) * lerpWeight(t[1], dy) * lerpWeight(t[2], dz)
-							fi := faceIndex(fc, i0[0]+dx, i0[1]+dy, i0[2]+dz)
-							fc.val[fi] += wt * s.vel[pi][fc.axis]
-							fc.wt[fi] += wt
-						}
-					}
-				}
-			}
-			for i := range fc.val {
-				if fc.wt[i] > 1e-9 {
-					fc.val[i] /= fc.wt[i]
-				} else {
-					fc.val[i] = 0
-				}
-			}
-		})
-	}
-	wg.Wait()
-	clear(s.fluid)
-	clear(s.count)
-	for _, p := range s.pos {
-		c := s.CellOf(p)
-		s.count[c]++
-		if !s.solid[c] {
-			s.fluid[c] = true
-		}
-	}
-}
 
 // faceCells returns the cells on either side of face (i, j, k) of a component along axis, -1 beyond the domain.
 func (s *liquidSim) faceCells(axis, i, j, k int) (int, int) {
@@ -894,24 +960,6 @@ func (s *liquidSim) faceCells(axis, i, j, k int) (int, int) {
 	return a, b
 }
 
-// enforceBoundaries zeroes the normal velocity on the domain walls and sets it to the obstacle's on faces touching an obstacle cell.
-func (s *liquidSim) enforceBoundaries() {
-	comps := s.components()
-	for ci := range comps {
-		fc := &comps[ci]
-		for k := range fc.n[2] {
-			for j := range fc.n[1] {
-				for i := range fc.n[0] {
-					a, b := s.faceCells(fc.axis, i, j, k)
-					if a < 0 || b < 0 || s.solid[a] || s.solid[b] {
-						fc.val[faceIndex(fc, i, j, k)] = s.solidSpeed(a, b, fc.axis)
-					}
-				}
-			}
-		}
-	}
-}
-
 // solidSpeed is the speed along axis of the obstacle between cells a and b, the mean where both are solid, and 0 at a wall.
 func (s *liquidSim) solidSpeed(a, b, axis int) float64 {
 	switch {
@@ -925,415 +973,10 @@ func (s *liquidSim) solidSpeed(a, b, axis int) float64 {
 	return s.solidVel[b][axis]
 }
 
-// diffuse applies kinematic viscosity to the faces bordering liquid with backward-Euler Jacobi iterations, unconditionally stable at any viscosity.
-func (s *liquidSim) diffuse(dt float64) {
-	alpha := s.opts.Viscosity * dt / (s.h * s.h)
-	comps := s.components()
-	for ci := range comps {
-		fc := &comps[ci]
-		src := append([]float64(nil), fc.val...)
-		cur := append([]float64(nil), fc.val...)
-		next := make([]float64, len(cur))
-		active := make([]bool, len(cur))
-		for k := range fc.n[2] {
-			for j := range fc.n[1] {
-				for i := range fc.n[0] {
-					a, b := s.faceCells(fc.axis, i, j, k)
-					active[faceIndex(fc, i, j, k)] = (a >= 0 && s.fluid[a]) || (b >= 0 && s.fluid[b])
-				}
-			}
-		}
-		for range 20 {
-			for k := range fc.n[2] {
-				for j := range fc.n[1] {
-					for i := range fc.n[0] {
-						fi := faceIndex(fc, i, j, k)
-						if !active[fi] {
-							next[fi] = cur[fi]
-							continue
-						}
-						var sum float64
-						nn := 0
-						for _, d := range [6][3]int{{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}} {
-							x, y, z := i+d[0], j+d[1], k+d[2]
-							if x < 0 || y < 0 || z < 0 || x >= fc.n[0] || y >= fc.n[1] || z >= fc.n[2] {
-								continue
-							}
-							sum += cur[faceIndex(fc, x, y, z)]
-							nn++
-						}
-						next[fi] = (src[fi] + alpha*sum) / (1 + alpha*float64(nn))
-					}
-				}
-			}
-			cur, next = next, cur
-		}
-		copy(fc.val, cur)
-	}
-}
-
 // densityCorrection is the fraction of its density error a cell sheds in a step of dt: liquidDensityCorrection, but no faster than liquid falls through a cell or twice a frame. A rate that grew as the steps shrink would feed on itself, since the speed it gives the liquid is what shortens them, and blow the liquid up where an obstacle squeezes it.
 func (s *liquidSim) densityCorrection(dt float64) float64 {
 	g := math.Sqrt(s.opts.Gravity[0]*s.opts.Gravity[0] + s.opts.Gravity[1]*s.opts.Gravity[1] + s.opts.Gravity[2]*s.opts.Gravity[2])
 	return min(liquidDensityCorrection, dt*max(math.Sqrt(g/s.h), float64(s.opts.FPS)/2))
-}
-
-// project makes the liquid's velocity divergence-free, with zero pressure in air cells (the free surface) and no flow through walls and obstacles, by MIC(0)-preconditioned conjugate gradients; cells whose particle density strays from the rest density get a target divergence that moves it back, so FLIP's particle drift neither clumps nor inflates the liquid.
-func (s *liquidSim) Project(dt float64) {
-	nc := s.nx * s.ny * s.nz
-	diag := make([]float64, nc)
-	ax := make([]float64, nc)
-	ay := make([]float64, nc)
-	az := make([]float64, nc)
-	rhs := make([]float64, nc)
-	open := func(i, j, k int) bool {
-		return i >= 0 && j >= 0 && k >= 0 && i < s.nx && j < s.ny && k < s.nz && !s.solid[s.Cell(i, j, k)]
-	}
-	fluid := func(i, j, k int) bool { return open(i, j, k) && s.fluid[s.Cell(i, j, k)] }
-	correction := s.densityCorrection(dt)
-	hasRow := false
-	for k := range s.nz {
-		for j := range s.ny {
-			for i := range s.nx {
-				c := s.Cell(i, j, k)
-				if !s.fluid[c] {
-					continue
-				}
-				for _, d := range [6][3]int{{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}} {
-					if open(i+d[0], j+d[1], k+d[2]) {
-						diag[c]++
-					}
-				}
-				if fluid(i+1, j, k) {
-					ax[c] = -1
-				}
-				if fluid(i, j+1, k) {
-					ay[c] = -1
-				}
-				if fluid(i, j, k+1) {
-					az[c] = -1
-				}
-				div := (s.u[s.uIdx(i+1, j, k)] - s.u[s.uIdx(i, j, k)] + s.v[s.vIdx(i, j+1, k)] - s.v[s.vIdx(i, j, k)] + s.w[s.wIdx(i, j, k+1)] - s.w[s.wIdx(i, j, k)]) / s.h
-				// An overfull cell spreads out anywhere; an underfull one contracts only inside the liquid, since a surface cell is rightly part full.
-				excess := float64(s.count[c])/liquidParticlesPerCell - 1
-				if excess < 0 {
-					for _, d := range [6][3]int{{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}} {
-						if x, y, z := i+d[0], j+d[1], k+d[2]; open(x, y, z) && !fluid(x, y, z) {
-							excess = 0
-							break
-						}
-					}
-				}
-				div -= correction * min(max(excess, -1), 1) / dt
-				rhs[c] = -div * s.h * s.h / dt
-				if diag[c] > 0 {
-					hasRow = true
-				}
-			}
-		}
-	}
-	if !hasRow {
-		return
-	}
-	p := solveMICPCG(s.nx, s.ny, s.nz, diag, ax, ay, az, rhs)
-	scale := dt / s.h
-	pAt := func(i, j, k int) float64 {
-		if !fluid(i, j, k) {
-			return 0
-		}
-		return p[s.Cell(i, j, k)]
-	}
-	for k := range s.nz {
-		for j := range s.ny {
-			for i := 1; i < s.nx; i++ {
-				if open(i-1, j, k) && open(i, j, k) && (fluid(i-1, j, k) || fluid(i, j, k)) {
-					s.u[s.uIdx(i, j, k)] -= scale * (pAt(i, j, k) - pAt(i-1, j, k))
-				}
-			}
-		}
-	}
-	for k := range s.nz {
-		for j := 1; j < s.ny; j++ {
-			for i := range s.nx {
-				if open(i, j-1, k) && open(i, j, k) && (fluid(i, j-1, k) || fluid(i, j, k)) {
-					s.v[s.vIdx(i, j, k)] -= scale * (pAt(i, j, k) - pAt(i, j-1, k))
-				}
-			}
-		}
-	}
-	for k := 1; k < s.nz; k++ {
-		for j := range s.ny {
-			for i := range s.nx {
-				if open(i, j, k-1) && open(i, j, k) && (fluid(i, j, k-1) || fluid(i, j, k)) {
-					s.w[s.wIdx(i, j, k)] -= scale * (pAt(i, j, k) - pAt(i, j, k-1))
-				}
-			}
-		}
-	}
-}
-
-// solveMICPCG solves the 7-point pressure Poisson system (Bridson, Fluid Simulation for Computer Graphics, ch. 5) with a modified incomplete Cholesky preconditioner. It runs in a fixed cell order, so the result is bit-identical on one GOARCH.
-func solveMICPCG(nx, ny, nz int, diag, ax, ay, az, b []float64) []float64 {
-	n := nx * ny * nz
-	sx, sy, sz := 1, nx, nx*ny
-	const tau, sigma = 0.97, 0.25
-	precon := make([]float64, n)
-	for k := range nz {
-		for j := range ny {
-			for i := range nx {
-				c := i + j*sy + k*sz
-				if diag[c] == 0 {
-					continue
-				}
-				e := diag[c]
-				if i > 0 {
-					m := c - sx
-					e -= scenesculpt.Sq(ax[m]*precon[m]) + tau*ax[m]*(ay[m]+az[m])*scenesculpt.Sq(precon[m])
-				}
-				if j > 0 {
-					m := c - sy
-					e -= scenesculpt.Sq(ay[m]*precon[m]) + tau*ay[m]*(ax[m]+az[m])*scenesculpt.Sq(precon[m])
-				}
-				if k > 0 {
-					m := c - sz
-					e -= scenesculpt.Sq(az[m]*precon[m]) + tau*az[m]*(ax[m]+ay[m])*scenesculpt.Sq(precon[m])
-				}
-				if e < sigma*diag[c] {
-					e = diag[c]
-				}
-				precon[c] = 1 / math.Sqrt(e)
-			}
-		}
-	}
-	q := make([]float64, n)
-	applyPrecon := func(r, z []float64) {
-		for k := range nz {
-			for j := range ny {
-				for i := range nx {
-					c := i + j*sy + k*sz
-					if diag[c] == 0 {
-						q[c] = 0
-						continue
-					}
-					t := r[c]
-					if i > 0 {
-						t -= ax[c-sx] * precon[c-sx] * q[c-sx]
-					}
-					if j > 0 {
-						t -= ay[c-sy] * precon[c-sy] * q[c-sy]
-					}
-					if k > 0 {
-						t -= az[c-sz] * precon[c-sz] * q[c-sz]
-					}
-					q[c] = t * precon[c]
-				}
-			}
-		}
-		for k := nz - 1; k >= 0; k-- {
-			for j := ny - 1; j >= 0; j-- {
-				for i := nx - 1; i >= 0; i-- {
-					c := i + j*sy + k*sz
-					if diag[c] == 0 {
-						z[c] = 0
-						continue
-					}
-					t := q[c]
-					if i < nx-1 {
-						t -= ax[c] * precon[c] * z[c+sx]
-					}
-					if j < ny-1 {
-						t -= ay[c] * precon[c] * z[c+sy]
-					}
-					if k < nz-1 {
-						t -= az[c] * precon[c] * z[c+sz]
-					}
-					z[c] = t * precon[c]
-				}
-			}
-		}
-	}
-	applyA := func(x, out []float64) {
-		for k := range nz {
-			for j := range ny {
-				for i := range nx {
-					c := i + j*sy + k*sz
-					if diag[c] == 0 {
-						out[c] = 0
-						continue
-					}
-					t := diag[c] * x[c]
-					if i > 0 {
-						t += ax[c-sx] * x[c-sx]
-					}
-					if i < nx-1 {
-						t += ax[c] * x[c+sx]
-					}
-					if j > 0 {
-						t += ay[c-sy] * x[c-sy]
-					}
-					if j < ny-1 {
-						t += ay[c] * x[c+sy]
-					}
-					if k > 0 {
-						t += az[c-sz] * x[c-sz]
-					}
-					if k < nz-1 {
-						t += az[c] * x[c+sz]
-					}
-					out[c] = t
-				}
-			}
-		}
-	}
-	dot := func(a, b []float64) float64 {
-		var t float64
-		for i := range a {
-			t += a[i] * b[i]
-		}
-		return t
-	}
-	maxAbs := func(a []float64) float64 {
-		var t float64
-		for _, v := range a {
-			t = max(t, math.Abs(v))
-		}
-		return t
-	}
-	x := make([]float64, n)
-	r := make([]float64, n)
-	for c := range n {
-		if diag[c] != 0 {
-			r[c] = b[c]
-		}
-	}
-	tol := 1e-6 * max(maxAbs(r), 1e-12)
-	if maxAbs(r) == 0 {
-		return x
-	}
-	z := make([]float64, n)
-	applyPrecon(r, z)
-	sdir := append([]float64(nil), z...)
-	sigmaNew := dot(z, r)
-	as := make([]float64, n)
-	for range 400 {
-		applyA(sdir, as)
-		den := dot(sdir, as)
-		if den == 0 {
-			break
-		}
-		alpha := sigmaNew / den
-		for c := range n {
-			x[c] += alpha * sdir[c]
-			r[c] -= alpha * as[c]
-		}
-		if maxAbs(r) <= tol {
-			break
-		}
-		applyPrecon(r, z)
-		sigma := dot(z, r)
-		beta := sigma / sigmaNew
-		for c := range n {
-			sdir[c] = z[c] + beta*sdir[c]
-		}
-		sigmaNew = sigma
-	}
-	return x
-}
-
-// extrapolate carries velocities a few faces from the liquid into the air, so particles at the surface sample a meaningful field.
-func (s *liquidSim) extrapolate() {
-	comps := s.components()
-	for ci := range comps {
-		fc := &comps[ci]
-		valid := make([]bool, len(fc.val))
-		for k := range fc.n[2] {
-			for j := range fc.n[1] {
-				for i := range fc.n[0] {
-					a, b := s.faceCells(fc.axis, i, j, k)
-					valid[faceIndex(fc, i, j, k)] = (a >= 0 && s.fluid[a]) || (b >= 0 && s.fluid[b])
-				}
-			}
-		}
-		next := make([]bool, len(valid))
-		for range 3 {
-			copy(next, valid)
-			for k := range fc.n[2] {
-				for j := range fc.n[1] {
-					for i := range fc.n[0] {
-						fi := faceIndex(fc, i, j, k)
-						if valid[fi] {
-							continue
-						}
-						var sum float64
-						nn := 0
-						for _, d := range [6][3]int{{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}} {
-							x, y, z := i+d[0], j+d[1], k+d[2]
-							if x < 0 || y < 0 || z < 0 || x >= fc.n[0] || y >= fc.n[1] || z >= fc.n[2] {
-								continue
-							}
-							if ni := faceIndex(fc, x, y, z); valid[ni] {
-								sum += fc.val[ni]
-								nn++
-							}
-						}
-						if nn > 0 {
-							fc.val[fi] = sum / float64(nn)
-							next[fi] = true
-						}
-					}
-				}
-			}
-			copy(valid, next)
-		}
-	}
-}
-
-func (s *liquidSim) velocityAt(comps *[3]faceComponent, p [3]float64, old bool) [3]float64 {
-	var v [3]float64
-	for c := range 3 {
-		g := comps[c].val
-		if old {
-			g = comps[c].old
-		}
-		v[c] = s.sampleComponent(&comps[c], g, p)
-	}
-	return v
-}
-
-func (s *liquidSim) gridToParticles() {
-	comps := s.components()
-	parallelSlabs(len(s.pos), func(a, b int) {
-		for pi := a; pi < b; pi++ {
-			nv := s.velocityAt(&comps, s.pos[pi], false)
-			ov := s.velocityAt(&comps, s.pos[pi], true)
-			for c := range 3 {
-				flip := s.vel[pi][c] + nv[c] - ov[c]
-				s.vel[pi][c] = liquidFLIPRatio*flip + (1-liquidFLIPRatio)*nv[c]
-			}
-		}
-	})
-}
-
-// advect moves particles through the grid velocity by midpoint RK2 and keeps them out of the walls and obstacles, dropping the velocity that points into them. A particle that enters an obstacle stops where its path crossed the surface, so it cannot be pushed out through a face the obstacle shares with a wall.
-func (s *liquidSim) advect(dt float64) {
-	comps := s.components()
-	parallelSlabs(len(s.pos), func(a, b int) {
-		for pi := a; pi < b; pi++ {
-			old := s.pos[pi]
-			p := old
-			v1 := s.velocityAt(&comps, p, false)
-			mid := [3]float64{p[0] + 0.5*dt*v1[0], p[1] + 0.5*dt*v1[1], p[2] + 0.5*dt*v1[2]}
-			v2 := s.velocityAt(&comps, mid, false)
-			for c := range 3 {
-				p[c] += dt * v2[c]
-			}
-			s.clampWalls(&p, &s.vel[pi])
-			if s.obstacle != nil && s.obstacle.Sample(s, p) < s.h {
-				s.pushOut(old, &p, &s.vel[pi], dt)
-			}
-			s.pos[pi] = p
-		}
-	})
 }
 
 // clampWalls keeps p a thousandth of a cell inside the domain, dropping the velocity v into a wall it reached.
@@ -1355,15 +998,15 @@ func (s *liquidSim) clampWalls(p, v *[3]float64) {
 // pushOut keeps a particle that moved from old to p within dt a twentieth of a cell outside the obstacle by exact mesh queries, dropping its velocity v into the surface, which a moving obstacle replaces with its own.
 func (s *liquidSim) pushOut(old [3]float64, p, v *[3]float64, dt float64) {
 	margin := 0.05 * s.h
-	d, nrm, vel := s.obstacle.exact(*p)
+	d, nrm, vel := s.obstacle.near(s, *p)
 	if d >= margin {
 		return
 	}
-	d0, _, carry := s.obstacle.exact(old)
+	d0, _, carry := s.obstacle.near(s, old)
 	if d0 < margin {
 		// The obstacle ran over the particle: going along with it from where it was keeps it on the side it was hit from, where the nearest face may be one that stands on the domain's floor.
 		q := [3]float64{old[0] + dt*carry[0], old[1] + dt*carry[1], old[2] + dt*carry[2]}
-		if d1, _, _ := s.obstacle.exact(q); d1 > d0 {
+		if d1, _, _ := s.obstacle.near(s, q); d1 > d0 {
 			old, d0 = q, max(d1, d0)
 		}
 	}
@@ -1372,19 +1015,23 @@ func (s *liquidSim) pushOut(old [3]float64, p, v *[3]float64, dt float64) {
 		for range 10 {
 			t := (a + b) / 2
 			q := [3]float64{old[0] + t*(p[0]-old[0]), old[1] + t*(p[1]-old[1]), old[2] + t*(p[2]-old[2])}
-			if dq, _, _ := s.obstacle.exact(q); dq >= margin {
+			if dq, _, _ := s.obstacle.near(s, q); dq >= margin {
 				a = t
 			} else {
 				b = t
 			}
 		}
 		*p = [3]float64{old[0] + a*(p[0]-old[0]), old[1] + a*(p[1]-old[1]), old[2] + a*(p[2]-old[2])}
-		_, nrm, vel = s.obstacle.exact(*p)
+		_, nrm, vel = s.obstacle.near(s, *p)
 	} else {
 		for c := range 3 {
 			p[c] += (margin - d) * nrm[c]
 		}
 		s.clampWalls(p, v)
+		// The nearest face may be one that stands on the domain's floor, which leaves it inside.
+		if d0 > 0 && s.insideObstacle(*p) {
+			*p = old
+		}
 	}
 	if vn := (v[0]-vel[0])*nrm[0] + (v[1]-vel[1])*nrm[1] + (v[2]-vel[2])*nrm[2]; vn < 0 {
 		for c := range 3 {
@@ -1416,106 +1063,4 @@ func meshVolume(m render3d.Mesh) float64 {
 		v += ax*(by*cz-bz*cy) - ay*(bx*cz-bz*cx) + az*(bx*cy-by*cx)
 	}
 	return v / 6
-}
-
-// liquidFlipbookGLB writes one child node per frame under a root node and a STEP scale clip that shows only the current frame's node, so any glTF player flips through the baked surfaces however their topology changes. At rest only frame 0 shows.
-func liquidFlipbookGLB(name string, meshes []render3d.Mesh, fps int) ([]byte, error) {
-	root := scene3d.NewNode("main")
-	top := scene3d.NewNode(name)
-	if err := root.AddChild(top); err != nil {
-		return nil, err
-	}
-	mat := scenemodel.Material{
-		Name:         name + "_water",
-		BaseColor:    math3d.Vec4{X: 0.12, Y: 0.36, Z: 0.62, W: 1},
-		Roughness:    0.05,
-		Transmission: 0.85,
-		IOR:          1.33,
-		DoubleSided:  true,
-	}
-	built := &scenemodel.Built{
-		Layers:  map[string]*scene3d.Node{"main": root},
-		Objects: map[string]*scene3d.Node{name: top},
-	}
-	names := make([]string, len(meshes))
-	for f, m := range meshes {
-		names[f] = liquidFrameName(name, f)
-		nd := scene3d.NewNode(names[f])
-		if f > 0 {
-			nd.SetScale(math3d.Vec3{})
-		}
-		if err := top.AddChild(nd); err != nil {
-			return nil, err
-		}
-		built.Objects[names[f]] = nd
-		if len(m.Indices) == 0 {
-			continue
-		}
-		built.Drawables = append(built.Drawables, &scenemodel.Drawable{
-			Node:   nd,
-			Object: names[f],
-			Parts:  []scenemodel.Part{{Mesh: m, MeshID: uint32(len(built.Drawables) + 1), MaterialID: 1, Material: mat}},
-		})
-		built.Meshes++
-	}
-	if built.Meshes > 0 {
-		built.Materials = 1
-	}
-	glb, _, err := sceneexportglb.ExportGLB(built, nil)
-	if err != nil {
-		return nil, fmt.Errorf("liquidsim: export glb: %w", err)
-	}
-	if len(meshes) < 2 {
-		return glb, nil
-	}
-	idx, err := glbNodeIndices(glb)
-	if err != nil {
-		return nil, fmt.Errorf("liquidsim: %w", err)
-	}
-	times := make([]float32, len(meshes))
-	for f := range times {
-		times[f] = float32(float64(f) / float64(fps))
-	}
-	anim := scenecore4.GLBNodeAnimation{Name: "liquidsim", Times: times}
-	for f, nm := range names {
-		ni, ok := idx[nm]
-		if !ok {
-			return nil, fmt.Errorf("liquidsim: exported GLB lost node %q", nm)
-		}
-		vals := make([]float32, 3*len(meshes))
-		vals[3*f], vals[3*f+1], vals[3*f+2] = 1, 1, 1
-		anim.Channels = append(anim.Channels, scenecore2.GLBNodeChannel{Node: ni, Path: "scale", Values: vals, Interpolation: "STEP"})
-	}
-	glb, _, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{anim})
-	if err != nil {
-		return nil, fmt.Errorf("liquidsim: append clip: %w", err)
-	}
-	return glb, nil
-}
-
-// liquidFrameName names the node of frame f.
-func liquidFrameName(name string, f int) string { return fmt.Sprintf("%s_%03d", name, f) }
-
-// glbNodeIndices maps the node names of a binary glTF to their indices.
-func glbNodeIndices(glb []byte) (map[string]int, error) {
-	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, errors.New("not a binary glTF with a JSON chunk")
-	}
-	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
-	if 20+jLen > len(glb) {
-		return nil, errors.New("truncated GLB JSON chunk")
-	}
-	var doc struct {
-		Nodes []struct {
-			Name string `json:"name"`
-		} `json:"nodes"`
-	}
-	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
-		return nil, err
-	}
-	out := make(map[string]int, len(doc.Nodes))
-	for i, n := range doc.Nodes {
-		out[n.Name] = i
-	}
-	return out, nil
 }

@@ -15,10 +15,10 @@ const (
 	smoothReach = 0.5
 )
 
-// smoothSurface takes the ripples the particles leave out of m in passes passes. Vertices on a wall of the box lo..hi stay on it, the water's edge there follows the surface rather than the wall, and every separate drop gets its volume back.
+// smoothSurface takes the ripples the particles leave out of m in passes passes and gives it its normals. Vertices on a wall of the box lo..hi stay on it, the water's edge there follows the surface rather than the wall, and every separate drop gets its volume back.
 func smoothSurface(m *render3d.Mesh, lo, hi [3]float64, cell float64, passes int) {
 	n := len(m.Positions)
-	if passes == 0 || n == 0 {
+	if n == 0 {
 		return
 	}
 	rest := make([][3]float64, n)
@@ -100,7 +100,9 @@ func smoothSurface(m *render3d.Mesh, lo, hi [3]float64, cell float64, passes int
 		step(smoothIn)
 		step(smoothOut)
 	}
-	keepVolumes(m.Indices, rest, pos, wall)
+	if passes > 0 {
+		keepVolumes(m.Indices, rest, pos, wall)
+	}
 	normals := make([][3]float64, n)
 	for t := 0; t+2 < len(m.Indices); t += 3 {
 		a, b, c := m.Indices[t], m.Indices[t+1], m.Indices[t+2]

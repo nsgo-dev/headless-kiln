@@ -228,6 +228,8 @@ func TestLiquidOptionErrors(t *testing.T) {
 		"radius":      func(o *LiquidSimOptions) { o.ParticleRadius = 0 },
 		"viscosity":   func(o *LiquidSimOptions) { o.Viscosity = -1 },
 		"frames":      func(o *LiquidSimOptions) { o.Frames = 0 },
+		"foam":        func(o *LiquidSimOptions) { o.Foam = -1 },
+		"sheet":       func(o *LiquidSimOptions) { o.Sheet = []int{2} },
 		"nan gravity": func(o *LiquidSimOptions) { o.Gravity[1] = math.NaN() },
 	} {
 		opts := liquidOpts(2)

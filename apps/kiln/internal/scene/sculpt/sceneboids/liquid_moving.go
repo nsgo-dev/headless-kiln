@@ -106,6 +106,7 @@ func (s *liquidSim) moveObstacles(f int, t, dt float64) {
 		field = field.join(g)
 	}
 	s.obstacle = field.join(s.still)
+	s.walls = nil
 	clear(s.solid)
 	s.markSolid()
 	if s.solidVel == nil {

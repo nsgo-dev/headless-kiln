@@ -90,7 +90,7 @@ func TestBlendFieldsAndLiquid(t *testing.T) {
 		}
 	}
 
-	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", "-frames", "2", "-o", filepath.Join(dir, "liquid.glb"), in)
+	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", "-sheet", "none", "-frames", "2", "-o", filepath.Join(dir, "liquid.glb"), in)
 	if code != clicore.ExitOK {
 		t.Fatalf("liquidsim exited %d: %s %s", code, stderr, stdout)
 	}
@@ -112,7 +112,7 @@ func TestBlendFieldsAndLiquid(t *testing.T) {
 // TestBlendLiquidMovesItsEffector runs kiln liquidsim on a .blend file whose effector, a board, has an action and rides a cart that has another: both play, and the board moves.
 func TestBlendLiquidMovesItsEffector(t *testing.T) {
 	in := filepath.Join(blendSims, "liquid_push_b52.blend")
-	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", "-o", filepath.Join(t.TempDir(), "push.glb"), in)
+	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", "-sheet", "none", "-o", filepath.Join(t.TempDir(), "push.glb"), in)
 	if code != clicore.ExitOK {
 		t.Fatalf("liquidsim exited %d: %s %s", code, stderr, stdout)
 	}
