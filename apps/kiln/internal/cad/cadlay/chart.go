@@ -126,9 +126,16 @@ func area2(r []cadcore.Vec2) float64 {
 // round reads a patch that goes all the way round an axis, one through the middle of one of its rims.
 func (c *Chart) round(up vec) bool {
 	p := c.p
-	type axis struct{ o, d vec }
+	type axis struct {
+		o, d vec
+		rim  *notched
+	}
 	var try []axis
 	for _, l := range p.Loops {
+		if r, ok := notch(l); ok {
+			try = append(try, axis{r.o, r.n, &r})
+			continue
+		}
 		var mid, sum vec
 		for _, r := range l {
 			mid = mid.Add(r.A.Scale(1 / float64(len(l))))
@@ -136,7 +143,7 @@ func (c *Chart) round(up vec) bool {
 		for _, r := range l {
 			sum = sum.Add(r.A.Sub(mid).Cross(r.B.Sub(mid)))
 		}
-		try = append(try, axis{mid, sum.Norm()})
+		try = append(try, axis{mid, sum.Norm(), nil})
 	}
 	for _, ax := range try {
 		d := ax.d
@@ -180,10 +187,18 @@ func (c *Chart) round(up vec) bool {
 		}
 		c.o, c.axis = ax.o, d
 		c.closed, c.m = true, &coverlay.Map{Ms: make([]coverlay.Meridian, meridians)}
+		// The middle of a rim that an opening breaks into is an estimate, and the tip of a dome may lie a hair behind it.
+		behind := 0.0
+		if ax.rim != nil {
+			behind = 1e-3
+		}
 		for k := range c.m.Ms {
 			th := 2 * math.Pi * float64(k) / meridians
 			r := u.Scale(math.Cos(th)).Add(v.Scale(math.Sin(th)))
-			c.m.Ms[k] = p.slice(ax.o, r.Cross(d), d, r)
+			c.m.Ms[k] = p.slice(ax.o, r.Cross(d), d, r, behind)
+		}
+		if ax.rim != nil {
+			ax.rim.mend(c.m.Ms, d)
 		}
 		if most < 0 {
 			c.sign = -1
@@ -201,11 +216,86 @@ func (c *Chart) slope() bool {
 		return false
 	}
 	c.m = &coverlay.Map{Ms: make([]coverlay.Meridian, meridians+1), Open: true}
+	at := func(k int) float64 { return min(max(float64(k)/meridians, 1e-5), 1-1e-5) }
 	for k := range c.m.Ms {
-		t := min(max(float64(k)/meridians, 1e-5), 1-1e-5)
-		c.m.Ms[k] = c.p.slice(c.a.Scale(lo+(hi-lo)*t), c.a, c.s, vec{})
+		c.m.Ms[k] = c.p.slice(c.a.Scale(lo+(hi-lo)*at(k)), c.a, c.s, vec{}, 0)
+	}
+	whole := func(m coverlay.Meridian, g gable) bool {
+		return len(m.P) > 1 && m.Length() > .97*g.head.Sub(g.foot).Len()
+	}
+	left, right, ok := c.ends()
+	if !ok || whole(c.m.Ms[0], left) && whole(c.m.Ms[meridians], right) {
+		return c.measure()
+	}
+	// A line straight up the slope runs into an end that leans, if only by a hair, and rows squeezed between the two would fold: these go from one end to the other.
+	for k := range c.m.Ms {
+		g := gable{left.foot.Lerp(right.foot, at(k)), left.head.Lerp(right.head, at(k)), left.n.Lerp(right.n, at(k))}
+		side := g.head.Sub(g.foot).Norm()
+		// An end that bulges leaves the outermost lines in pieces, and measure gives them their neighbour's.
+		if c.m.Ms[k] = c.p.slice(g.foot, across(g.n, side), side, vec{}, 0); !whole(c.m.Ms[k], g) {
+			c.m.Ms[k] = coverlay.Meridian{}
+		}
 	}
 	return c.measure()
+}
+
+// gable is an end of an open patch, from its foot to its head, and the normal of the plane it lies in, which looks along the rows.
+type gable struct{ foot, head, n vec }
+
+// ends are the left and the right end of an open patch. ok is false for one that comes to a point, which has no two.
+func (c *Chart) ends() (left, right gable, ok bool) {
+	var ring []vec
+	longest := 0.0
+	for _, l := range c.p.Loops {
+		sum := 0.0
+		pts := make([]vec, len(l))
+		for i, r := range l {
+			pts[i] = r.A
+			sum += r.B.Sub(r.A).Len()
+		}
+		if sum > longest {
+			ring, longest = pts, sum
+		}
+	}
+	if len(ring) < 4 {
+		return left, right, false
+	}
+	x0, x1 := span(ring, c.a)
+	y0, y1 := span(ring, c.s)
+	if !(x1 > x0 && y1 > y0) {
+		return left, right, false
+	}
+	// The corners reach farthest along the diagonals.
+	corner := func(x, y float64) int {
+		best, most := 0, math.Inf(-1)
+		for i, p := range ring {
+			if d := x*(p.Dot(c.a)-x0)/(x1-x0) + y*(p.Dot(c.s)-y0)/(y1-y0); d > most {
+				best, most = i, d
+			}
+		}
+		return best
+	}
+	end := func(from, to int) gable {
+		a, b := ring[from], ring[to]
+		var sum vec
+		for i := from; i != to; i = (i + 1) % len(ring) {
+			sum = sum.Add(ring[i].Sub(a).Cross(ring[(i+1)%len(ring)].Sub(a)))
+		}
+		// A straight end leaves its plane open, and one square to the slope is as good as any.
+		if d := b.Sub(a); sum.Len() < .02*d.LenSq() {
+			sum = d.Cross(c.n)
+		}
+		n := sum.Norm()
+		if n.Dot(c.a) < 0 {
+			n = n.Neg()
+		}
+		return gable{a, b, n}
+	}
+	bl, br, tr, tl := corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)
+	left, right = end(tl, bl), end(br, tr)
+	left.foot, left.head = left.head, left.foot
+	foot, head := right.foot.Sub(left.foot).Dot(c.a), right.head.Sub(left.head).Dot(c.a)
+	return left, right, min(foot, head) > .25*max(foot, head)
 }
 
 // measure finishes a map: meridians that met nothing take their neighbour's, and the mean length follows.
@@ -253,8 +343,8 @@ func (c *Chart) measure() bool {
 	return c.wide > 0 && c.hi > 0
 }
 
-// slice is the line on which the plane through o with normal m meets the patch, in order along up; only on the side r points to when it has a length.
-func (p *Patch) slice(o, m, up, r vec) coverlay.Meridian {
+// slice is the line on which the plane through o with normal m meets the patch, in order along up; only on the side r points to when it has a length, and as little past o as the fraction behind of the patch.
+func (p *Patch) slice(o, m, up, r vec, behind float64) coverlay.Meridian {
 	size := 0.0
 	for _, v := range p.verts {
 		size = max(size, v.Sub(o).Len())
@@ -270,7 +360,7 @@ func (p *Patch) slice(o, m, up, r vec) coverlay.Meridian {
 				continue
 			}
 			q := a.Lerp(b, da/(da-db))
-			if r.Len() > 0 && q.Sub(o).Dot(r) <= 0 {
+			if r.Len() > 0 && q.Sub(o).Dot(r) <= -behind*size {
 				continue
 			}
 			pts = append(pts, q)
@@ -318,7 +408,11 @@ func (c *Chart) bore(far float64) []*cadcore.PolyMesh {
 		longest = max(longest, length(r))
 	}
 	var out []*cadcore.PolyMesh
-	for _, r := range c.p.Loops {
+	for i, r := range c.p.Loops {
+		if r, ok := notch(c.p.Loops[i]); ok && c.closed {
+			out = append(out, r.hulls(c.p.Loops[i], far)...)
+			continue
+		}
 		if c.closed {
 			// A rim goes round the axis, an opening beside it.
 			turn := 0.0

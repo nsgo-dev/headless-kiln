@@ -28,7 +28,7 @@ func (c *compiler) buildCover(pd cadcore.PartDecl, vars map[string]float64, scop
 	}
 	under, ok := scope[cv.On]
 	if !ok {
-		c.err(diag.CodeCADRef, cv.Span, "cover.on", obj, fmt.Sprintf("cover part %q not found (must be declared earlier in the same scope)", cv.On), "")
+		c.err(diag.CodeCADRef, cv.Span, "cover.on", obj, fmt.Sprintf("cover part %q not found beside it", cv.On), "")
 		return nil
 	}
 	sp := cadlay.Spec{Form: cv.Form, Bond: cv.Bond, Face: cv.Face, OnName: cv.On, Gap: -1, Jitter: -1, To: 1, Up: cadcore.Vec3{Y: 1}, Seed: int64(cv.Seed), Key: obj}
@@ -77,7 +77,7 @@ func (c *compiler) buildCover(pd cadcore.PartDecl, vars map[string]float64, scop
 	for i, name := range cv.Except {
 		at, ok := scope[name]
 		if !ok {
-			c.err(diag.CodeCADRef, cv.Span, fmt.Sprintf("cover.except[%d]", i), obj, fmt.Sprintf("except part %q not found (must be declared earlier in the same scope)", name), "")
+			c.err(diag.CodeCADRef, cv.Span, fmt.Sprintf("cover.except[%d]", i), obj, fmt.Sprintf("except part %q not found beside it", name), "")
 			return nil
 		}
 		meshes := make([]*cadcore.PolyMesh, len(at.parts))
