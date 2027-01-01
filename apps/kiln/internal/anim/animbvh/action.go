@@ -35,8 +35,8 @@ type action struct {
 	Trav *Traversal `json:"-" yaml:"-" xml:"-"`
 	// strike is an attack's or guard's plan, nil for any other action.
 	strike *strike
-	// wave is how a wave's arm is raised, nil for any other action.
-	wave *wave
+	// gesture is how the arms of a wave, a cheer or a salute are raised, nil for any other action.
+	gesture *gesture
 	// Move is a swim's, tread's, crawl's or prone crawl's plan, nil for any other action.
 	Move *moveCycle `json:"-" yaml:"-" xml:"-"`
 
@@ -459,7 +459,7 @@ func (a *action) poseKeyedBody(g *gaitPose, t float64) (animcore.BodyPose, [2]an
 	var b animcore.BodyPose
 	var feet [2]animcore.FootPose
 	swinging := func(arm animcore.GaitArm) bool { return a.both || arm.Side == a.side }
-	if a.kind == animcore.GaitJump || a.kind == GaitCheer || isTraversal(a.kind) {
+	if a.kind == animcore.GaitJump || isTraversal(a.kind) {
 		rise := animcore.Smoothstep(math.Pi/6, 2*math.Pi/3, k.flex)
 		b.ShoulderRot = func(arm animcore.GaitArm) math3d.Quat {
 			if !swinging(arm) {
