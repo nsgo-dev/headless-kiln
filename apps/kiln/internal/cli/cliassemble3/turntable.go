@@ -395,10 +395,11 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			if err != nil {
 				return err
 			}
-			c.PathDevice, c.DeviceChanged = hw, setDevice
+			c.PathDevice, c.Tracer, c.DeviceChanged = hw, new(rendercore.Tracer), setDevice
 			if hw != nil {
 				defer hw.Close()
 			}
+			defer c.Tracer.Close()
 			c.PinDevice(info)
 			closeDenoiser, err := climesh.OpenDenoiser(c, o.Denoises())
 			if err != nil {

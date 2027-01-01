@@ -219,10 +219,11 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if openErr != nil {
 				return openErr
 			}
-			c.PathDevice = hw
+			c.PathDevice, c.Tracer = hw, new(rendercore.Tracer)
 			if hw != nil {
 				defer hw.Close()
 			}
+			defer c.Tracer.Close()
 			c.PinDevice(info)
 			c.DeviceChanged = func(info rendercore.DeviceInfo) {
 				doc.DeviceDoc = clicore.DeviceDocOf(info)

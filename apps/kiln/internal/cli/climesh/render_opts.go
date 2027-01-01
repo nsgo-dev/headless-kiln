@@ -2608,7 +2608,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 					gap := ""
 					if !o.stage.traced {
 						// The first frame of a run says whether the GPU can draw the scene.
-						if gap, err = rendercore.StudioDeviceGap(studio, ptCam, ptOpts); err != nil {
+						if gap, err = rendercore.StudioDeviceGap(c.Tracer, studio, ptCam, ptOpts); err != nil {
 							return nil, nil, nil, renderlookdev.Stats{}, err
 						}
 						o.stage.traced = gap == ""
@@ -2618,19 +2618,19 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 						ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
 					}
 				}
-				ci, mask, err = rendercore.TraceStudio(studio, ptCam, ptOpts, in, finish)
+				ci, mask, err = rendercore.TraceStudio(c.Tracer, studio, ptCam, ptOpts, in, finish)
 				if err == nil && ptOpts.Hardware != nil && ci.FallbackReason != "" {
 					// Something came into view that the first frame did not have: the CPU draws this frame its own way too.
 					c.PathFallback(ci.FallbackReason)
 					o.stage.traced = false
 					ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
-					ci, mask, err = rendercore.TraceStudio(studio, ptCam, ptOpts, in, finish)
+					ci, mask, err = rendercore.TraceStudio(c.Tracer, studio, ptCam, ptOpts, in, finish)
 				}
 			} else if o.drawsBare() {
-				ci, mask, err = rendercore.TraceTransparent(sc.Built, ptCam, ptOpts, finish)
+				ci, mask, err = rendercore.TraceTransparent(c.Tracer, sc.Built, ptCam, ptOpts, finish)
 				traces = 2
 			} else {
-				ci, err = lightbake.RenderCamera(sc.Built, ptCam, ptOpts)
+				ci, err = c.Tracer.Render(sc.Built, ptCam, ptOpts)
 				if err == nil && finish != nil {
 					ci, err = finish(ci)
 				}
