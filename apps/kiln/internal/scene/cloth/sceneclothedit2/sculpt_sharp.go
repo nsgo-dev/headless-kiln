@@ -2,6 +2,7 @@ package sceneclothedit2
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -51,8 +52,8 @@ func (f *SculptField) SharpGate(x, y, z int, hits []int32) []int32 {
 	return hits
 }
 
-// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement, with the normal of the face it lies on (faceNormal) rather than a blend of the two beside a crease. Every vertex stays inside the cell, inset by 0.05 voxel, or 0.01 on a crease, so neighbouring vertices never weld. ok is false for a cell with no crossing.
-func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cval *[2][2][2]float64, x, y, z int, gated bool) (pos, nrm math3d.Vec3, feature, ok bool) {
+// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement, with the normal of the face it lies on (faceNormal) rather than a blend of the two beside a crease. Every vertex stays inside the cell, inset by 0.05 voxel, or 0.01 on a crease unless narrow is set (Unfold), so neighbouring vertices never weld. ok is false for a cell with no crossing.
+func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cval *[2][2][2]float64, x, y, z int, gated, narrow bool) (pos, nrm math3d.Vec3, feature, ok bool) {
 	minB, voxel := f.MinB, f.InternalVoxel
 	gradEps := voxel * 0.25
 	var sumX, sumY, sumZ float64
@@ -139,6 +140,10 @@ func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cva
 		box := cell
 		for c := range 3 {
 			box[0][c], box[1][c] = cell[0][c]+tight, cell[1][c]-tight
+		}
+		if narrow {
+			box = [2][3]float64{{loX, loY, loZ}, {hiX, hiY, hiZ}}
+			cell = box
 		}
 		m := [3]float64{px, py, pz}
 		faces = ns[:n]
@@ -309,18 +314,10 @@ func (f *SculptField) refineCrossing(evalSDF func(x, y, z float64) float64, cval
 	return at(t)
 }
 
-// quadDiagonal chooses the diagonal a quad splits along, reporting whether it is v0-v2. A quad without a vertex of a gated cell (gated nil, or none of its four) splits along its shorter diagonal, for better triangles. A quad with one, on or beside a crease, first avoids the diagonal that gives more triangles facing against the field's gradient at their centroids, which would turn the surface inside out; then the diagonal that gives more triangles facing against the quad's own orientation, (v2-v0) x (v3-v1), which would fold it over its neighbours; then it splits along the diagonal whose midpoint lies nearer the surface by the whole field, more than sculptDiagonalTol voxels nearer: across a crease that is the diagonal along it, while the other cuts across the solid or the air. Otherwise it keeps the shorter.
-func (f *SculptField) QuadDiagonal(positions []math3d.Vec3, gated []bool, v0, v1, v2, v3 int32) bool {
-	d02 := positions[v0].Sub(positions[v2]).LenSq()
-	d13 := positions[v1].Sub(positions[v3]).LenSq()
-	short := d02 <= d13
-	if gated == nil || !(gated[v0] || gated[v1] || gated[v2] || gated[v3]) {
-		return short
-	}
-	p0, p1, p2, p3 := scenesculpt.Vec64(positions[v0]), scenesculpt.Vec64(positions[v1]), scenesculpt.Vec64(positions[v2]), scenesculpt.Vec64(positions[v3])
-	// A triangle facing against the field's gradient at its centroid is turned inside out, whatever its neighbours do.
+// inverted counts the triangles of a quad that face against the field's gradient at their centroids, split along p0-p2 and along p1-p3: such a triangle is turned inside out, whatever its neighbours do.
+func (f *SculptField) inverted(p0, p1, p2, p3 [3]float64) (i02, i13 int) {
 	eps := f.InternalVoxel * 0.001
-	inverted := func(a, b, c [3]float64) int {
+	count := func(a, b, c [3]float64) int {
 		cx, cy, cz := (a[0]+b[0]+c[0])/3, (a[1]+b[1]+c[1])/3, (a[2]+b[2]+c[2])/3
 		g := [3]float64{
 			f.SDF(cx+eps, cy, cz) - f.SDF(cx-eps, cy, cz),
@@ -332,8 +329,52 @@ func (f *SculptField) QuadDiagonal(positions []math3d.Vec3, gated []bool, v0, v1
 		}
 		return 0
 	}
-	i02 := inverted(p0, p1, p2) + inverted(p0, p2, p3)
-	i13 := inverted(p0, p1, p3) + inverted(p1, p2, p3)
+	return count(p0, p1, p2) + count(p0, p2, p3), count(p0, p1, p3) + count(p1, p2, p3)
+}
+
+// Unfold places the feature vertices of quads that turn a triangle inside out along either diagonal again, within the 0.05 voxel inset every other vertex keeps: a crease that only cuts off the corner of a cell can draw its vertex so far into that corner that the triangles on the far side of the cell fold. quads calls back with each quad of the surface, and again places one vertex. It returns how many vertices moved.
+func (f *SculptField) Unfold(quads func(func(v0, v1, v2, v3 int32)) error, positions []math3d.Vec3, feature []bool, again func(v int32)) (int, error) {
+	moved := map[int32]bool{}
+	for {
+		var bad []int32
+		if err := quads(func(v0, v1, v2, v3 int32) {
+			q := [4]int32{v0, v1, v2, v3}
+			if !slices.ContainsFunc(q[:], func(v int32) bool { return feature[v] && !moved[v] }) {
+				return
+			}
+			if i02, i13 := f.inverted(scenesculpt.Vec64(positions[v0]), scenesculpt.Vec64(positions[v1]), scenesculpt.Vec64(positions[v2]), scenesculpt.Vec64(positions[v3])); min(i02, i13) == 0 {
+				return
+			}
+			for _, v := range q {
+				if feature[v] && !moved[v] {
+					bad = append(bad, v)
+				}
+			}
+		}); err != nil {
+			return len(moved), err
+		}
+		if len(bad) == 0 {
+			return len(moved), nil
+		}
+		for _, v := range bad {
+			if !moved[v] {
+				moved[v] = true
+				again(v)
+			}
+		}
+	}
+}
+
+// quadDiagonal chooses the diagonal a quad splits along, reporting whether it is v0-v2. A quad without a vertex of a gated cell (gated nil, or none of its four) splits along its shorter diagonal, for better triangles. A quad with one, on or beside a crease, first avoids the diagonal that gives more triangles facing against the field's gradient at their centroids, which would turn the surface inside out; then the diagonal that gives more triangles facing against the quad's own orientation, (v2-v0) x (v3-v1), which would fold it over its neighbours; then it splits along the diagonal whose midpoint lies nearer the surface by the whole field, more than sculptDiagonalTol voxels nearer: across a crease that is the diagonal along it, while the other cuts across the solid or the air. Otherwise it keeps the shorter.
+func (f *SculptField) QuadDiagonal(positions []math3d.Vec3, gated []bool, v0, v1, v2, v3 int32) bool {
+	d02 := positions[v0].Sub(positions[v2]).LenSq()
+	d13 := positions[v1].Sub(positions[v3]).LenSq()
+	short := d02 <= d13
+	if gated == nil || !(gated[v0] || gated[v1] || gated[v2] || gated[v3]) {
+		return short
+	}
+	p0, p1, p2, p3 := scenesculpt.Vec64(positions[v0]), scenesculpt.Vec64(positions[v1]), scenesculpt.Vec64(positions[v2]), scenesculpt.Vec64(positions[v3])
+	i02, i13 := f.inverted(p0, p1, p2, p3)
 	switch {
 	case i02 < i13:
 		return true
