@@ -122,7 +122,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var ground bool
 	fs.StringVar(&out, "o", "", "output sheet PNG `file` (default out/<name>-review.png); when the build fails, the sheet of an earlier run that this names is deleted")
 	fs.StringVar(&glb, "glb", "", "also write the model to this .glb `file`, with a sculpt in full, which without -glb is a draft as kiln sculpt -draft builds it, on the GPU where there is one; built, with the materials of CAD files and assemblies textured as kiln texture -auto does, and several files joined with one draw call a material; it is checked as kiln check does, and the sheet shows it. A scene is written as kiln export does and shown in its own light. After a failed build the file of an earlier run stays")
-	fs.Var(&ats, "at", fmt.Sprintf("show this from close by, up to %d times: the `name` of a part, node, material or file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%%, and a bone or a word such as knee or left hand names a place too", reviewPlaces))
+	fs.Var(&ats, "at", fmt.Sprintf("show this from close by, up to %d times: the `name` of a part, node, material or file, or of a group or primitive in a sculpt file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%%, and a bone or a word such as knee or left hand names a place too", reviewPlaces))
 	fs.StringVar(&texture, "texture", "", "auto gives the flat-coloured materials of CAD files and assemblies wood grain, metal, cloth and the like, as their names say, and off leaves them plain (default auto with -glb or several files)")
 	fs.StringVar(&as, "as", "", "comma-separated `material=surface` pairs for materials whose name does not say what they are, as in kiln texture -auto -as; one list serves all files")
 	fs.StringVar(&skip, "skip", "", "comma-separated `materials` to leave as they are, by name or glob; one list serves all files")
@@ -334,7 +334,16 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			var ds []diag.Diagnostic
-			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), bounds)
+			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), func() []reviewPart {
+				if build == nil {
+					return sculptParts(path, c.Vars, 0)
+				}
+				var out []reviewPart
+				for _, in := range inputs {
+					out = append(out, sculptParts(in.file, build.vars, in.raised)...)
+				}
+				return out
+			}, bounds)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
 		rep, err := review.Look(b, opts)

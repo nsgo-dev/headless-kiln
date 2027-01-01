@@ -187,12 +187,13 @@ func partsOf(parts []reviewPart, name string) (math3d.AABB, bool) {
 	return math3d.AABB{}, false
 }
 
-// places turns the -at list, without those of a clip, into what to show of a model within bounds, with the labels of their tiles, and warns of the names that nothing has: the rest of the sheet is still worth looking at.
-func (l reviewAts) places(file string, parts []reviewPart, bones []reviewBone, bounds math3d.AABB) ([]review.Place, []string, []diag.Diagnostic) {
+// places turns the -at list, without those of a clip, into what to show of a model within bounds, with the labels of their tiles, and warns of the names that nothing has: the rest of the sheet is still worth looking at. Written, unless it is nil, gives the parts that the source files name, which are asked for only when the model has none of a name.
+func (l reviewAts) places(file string, parts []reviewPart, bones []reviewBone, written func() []reviewPart, bounds math3d.AABB) ([]review.Place, []string, []diag.Diagnostic) {
 	var out []review.Place
 	var labels []string
 	var ds []diag.Diagnostic
 	size := bounds.Size().Len()
+	var source []reviewPart
 	for _, a := range l {
 		p := review.Place{Box: bounds, From: a.from, Radius: a.radius}
 		if a.name != "" {
@@ -200,12 +201,26 @@ func (l reviewAts) places(file string, parts []reviewPart, bones []reviewBone, b
 			if !ok {
 				box, ok = boneBox(bones, a.name)
 			}
+			if !ok && written != nil {
+				if source == nil {
+					source = written()
+				}
+				box, ok = partsOf(source, a.name)
+			}
 			if !ok {
 				var names []string
 				for _, q := range parts {
 					for _, n := range q.names {
 						if !slices.Contains(names, n) {
 							names = append(names, n)
+						}
+					}
+				}
+				// What a sculpt calls its groups and primitives says more than the one part it becomes.
+				for _, q := range source {
+					for i := len(q.names) - 1; i >= 0; i-- {
+						if !slices.Contains(names, q.names[i]) {
+							names = append(names, q.names[i])
 						}
 					}
 				}

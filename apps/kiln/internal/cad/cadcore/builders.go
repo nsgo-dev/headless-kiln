@@ -466,9 +466,11 @@ func Revolve(profile []Vec2, segs int, angle float64) (*PolyMesh, error) {
 
 // revolvePartial builds a watertight partial revolution sector of angle in (0, 2*pi).
 func revolvePartial(profile []Vec2, segs int, angle float64) (*PolyMesh, error) {
+	// cleanPoly2D drops the last point of a profile that ends where it starts, so whether it is closed is asked first.
+	closed := len(profile) > 3 && profile[0].Sub(profile[len(profile)-1]).LenSq() <= 1e-16
 	pts := cleanPoly2D(profile)
 	// If profile is open (endpoints have r > 0), close it back to the axis to form a closed 2D cross section.
-	if len(pts) >= 2 && pts[0].Sub(pts[len(pts)-1]).LenSq() > 1e-16 {
+	if !closed && len(pts) >= 2 && pts[0].Sub(pts[len(pts)-1]).LenSq() > 1e-16 {
 		if pts[len(pts)-1].X > 1e-9 {
 			pts = append(pts, Vec2{0, pts[len(pts)-1].Y})
 		}

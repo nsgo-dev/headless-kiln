@@ -412,7 +412,7 @@ kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
 | `-as material=surface` |  | comma-separated material=surface pairs for materials whose name does not say what they are, as in kiln texture -auto -as; one list serves all files |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-at name` |  | show this from close by, up to 8 times: the name of a part, node, material or file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%, and a bone or a word such as knee or left hand names a place too |
+| `-at name` |  | show this from close by, up to 8 times: the name of a part, node, material or file, or of a group or primitive in a sculpt file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%, and a bone or a word such as knee or left hand names a place too |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
@@ -999,7 +999,7 @@ kiln matops [flags] merge|assign <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.us
 List the parts of a model and keep or drop them by part name, material, index or triangle count; kiln split separates a model into its parts, kiln merge joins models.
 
 ```sh
-kiln parts [flags] list|filter <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
+kiln parts [flags] [list|filter] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm|scene.yaml>
 ```
 
 | Flag | Default | Description |

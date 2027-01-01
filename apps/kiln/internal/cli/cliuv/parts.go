@@ -24,7 +24,7 @@ import (
 
 var PartsCommand = &cliassemble2.Command{
 	Name:    "parts",
-	Args:    "list|filter <model" + clicore.ModelArgExts + "|scene.yaml>",
+	Args:    "[list|filter] <model" + clicore.ModelArgExts + "|scene.yaml>",
 	Summary: "List the parts of a model and keep or drop them by part name, material, index or triangle count; kiln split separates a model into its parts, kiln merge joins models",
 	Define:  defineParts,
 }
@@ -75,6 +75,16 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("parts requires a subcommand: list or filter")
 		}
 		op := strings.ToLower(strings.TrimSpace(args[0]))
+		if len(args) == 1 && partsFlags[op] == nil && op != "split" && filepath.Ext(op) != "" {
+			// A model alone is a question about its parts; with -keep and the like it is one to filter.
+			op = "list"
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name != "json" {
+					op = "filter"
+				}
+			})
+			args = []string{op, args[0]}
+		}
 		if op == "split" {
 			return clicore.Usagef("parts split is now kiln split: -by part, no longer the default, and material keep their names, -by island is -by loose, which joins shells that touch across parts, -out-dir keeps its name with the default out/<name>-split instead of out/<name>-parts, and -center-pivot is -recenter")
 		}

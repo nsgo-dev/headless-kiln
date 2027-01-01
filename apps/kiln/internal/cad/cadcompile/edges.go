@@ -1,6 +1,7 @@
 package cadcompile
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -43,8 +44,12 @@ func (c *compiler) evalEdges(e cadcore.EdgesDecl, vars map[string]float64, obj s
 	if !okS || !okW || !okN {
 		return s, false
 	}
+	if e.Bare && s.share > 0.25 && cmp.Or(c.doc.Units, "m") != "m" {
+		// No share is that large, and a bevel of 0.4 mm is what a file in millimetres asks for.
+		s.width, s.share = s.share, edgeShare
+	}
 	if s.share <= 0 || s.share > 0.25 {
-		c.err(diag.CodeCADGeometry, e.Span, "edges", obj, fmt.Sprintf("edges takes a share of the part's size above 0 and up to 0.25, got %g", s.share), "use edges: true, a share such as 0.02, or edges: {width: w} for a width in the file's units")
+		c.err(diag.CodeCADGeometry, e.Span, "edges", obj, fmt.Sprintf("edges takes a share of the part's size above 0 and up to 0.25, got %g", s.share), fmt.Sprintf("use edges: true, a share such as 0.02, or a width in the file's units, as in edges: {width: %g}", cmp.Or(math.Abs(s.share), 0.002)))
 		return s, false
 	}
 	if e.Width.Set && s.width <= 0 || e.Segments.Set && (s.segs < 1 || s.segs > 16) {

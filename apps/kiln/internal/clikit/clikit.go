@@ -450,6 +450,7 @@ func jsonArgument(args []string) bool {
 
 // ParseInterspersed parses args with fs, allowing flags after positional arguments (kiln check scene.yaml -json), and returns the positional arguments in order. A "--" ends the flags: everything after it is positional.
 func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	args = wholeRate(fs, args)
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {

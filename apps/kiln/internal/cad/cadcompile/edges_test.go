@@ -2,6 +2,7 @@ package cadcompile
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -115,6 +116,30 @@ func TestEdgesErrors(t *testing.T) {
 		}
 		if !diag.HasErrors(ds) || ds[0].Line != 2 {
 			t.Errorf("edges: %s gives %v", v, ds)
+		}
+	}
+}
+
+// TestEdgesBareWidth checks that a bare number too large for a share is a width in a file of small units, and that the error about one in metres gives the line that is.
+func TestEdgesBareWidth(t *testing.T) {
+	const box = "version: 1\nunits: %s\nedges: %s\nparts:\n  - {name: a, primitive: box, size: [40, 20, 30]}\n"
+	volume := func(edges string) float64 {
+		asm, ds := compileFinished(t, fmt.Sprintf(box, "mm", edges))
+		if len(ds) > 0 {
+			t.Fatalf("edges: %s gives %v", edges, ds)
+		}
+		return asm.Parts[0].Mesh.CheckTopology().Volume
+	}
+	if a, b := volume("0.4"), volume("{width: 0.4}"); a != b {
+		t.Errorf("a bare 0.4 leaves %g, a width of 0.4 %g", a, b)
+	}
+	for _, c := range [][2]string{{"m", "0.4"}, {"mm", "{share: 0.4}"}} {
+		doc, ds := cadcore.Parse("t.cad.yaml", fmt.Appendf(nil, box, c[0], c[1]))
+		if len(ds) == 0 {
+			_, ds = Compile(doc)
+		}
+		if !diag.HasErrors(ds) || !strings.Contains(ds[0].Fix, "edges: {width: 0.4}") {
+			t.Errorf("edges: %s in %s gives %v", c[1], c[0], ds)
 		}
 	}
 }
