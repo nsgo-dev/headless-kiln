@@ -21,6 +21,8 @@ type surface struct {
 	bounds math3d.AABB
 	// diag is the length of the bounds' diagonal, and area the sum of the faces' areas.
 	diag, area float64
+	// skinned is set when a skeleton moves any of it.
+	skinned bool
 }
 
 type face struct {
@@ -83,6 +85,7 @@ func newSurface(b *scenemodel.Built, level int) *surface {
 		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || d.LODLevel() > 0 {
 			continue
 		}
+		s.skinned = s.skinned || d.Skin != nil
 		if d.Skin != skin {
 			jm, skin = nil, d.Skin
 		}

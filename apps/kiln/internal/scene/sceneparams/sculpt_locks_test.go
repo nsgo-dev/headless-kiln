@@ -92,8 +92,12 @@ func TestSculptTubeCrescent(t *testing.T) {
 		}
 		last = n
 	}
-	if msg := compileSculptErr(t, strings.Replace(crescentSculpt, "%SECTION%", "edge: 0.5", 1)); !strings.Contains(msg, "no edge") {
+	if msg := compileSculptErr(t, strings.Replace(crescentSculpt, "%SECTION%", "section: stadium\n    edge: 0.5", 1)); !strings.Contains(msg, "no edge") {
 		t.Errorf("a stadium takes an edge (%q)", msg)
+	}
+	// An edge by itself asks for the section that has one.
+	if msg := compileSculptErr(t, strings.Replace(crescentSculpt, "%SECTION%", "edge: 0.5", 1)); msg != "" {
+		t.Errorf("an edge without a section: %q", msg)
 	}
 }
 

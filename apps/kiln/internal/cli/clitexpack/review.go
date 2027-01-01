@@ -85,6 +85,8 @@ type ReviewResult struct {
 	Clips []string `json:"clips,omitempty"`
 	// Findings are the measured faults, worst first.
 	Findings []review.Finding `json:"findings"`
+	// Plainest are the places with the least to look at, where a second pass shows most.
+	Plainest []review.Finding `json:"plainest,omitempty"`
 	clicore.DeviceDoc
 	GOARCH      string `json:"goarch"`
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
@@ -288,7 +290,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			doc.Model = glb
 		}
-		doc.Findings = append(doc.Findings, rep.Findings...)
+		doc.Findings, doc.Plainest = append(doc.Findings, rep.Findings...), rep.Plain
 		doc.Triangles, doc.Vertices, doc.Parts = rep.Triangles, rep.Vertices, rep.Parts
 
 		var clips []reviewClip
@@ -498,8 +500,11 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		}
 		lines = append(lines, fmt.Sprintf("%d. %s: %s", i+1, f.Code, f.Message), "   fix: "+f.Fix)
 	}
-	if len(doc.Findings) == 0 {
-		lines = append(lines, "no measurable fault; look at the sheet for what a program cannot judge: likeness, proportion, colour")
+	if len(doc.Findings) == 0 && errs == 0 {
+		lines = append(lines, "no measurable fault; likeness, proportion, colour, feeling, wear and light are for you to judge: improve the two or three plainest things once, then hand it in")
+	}
+	if errs == 0 {
+		lines = append(lines, reviewPlain(doc.Plainest)...)
 	}
 	if built {
 		lines = append(lines, reviewWarnings(doc.Diagnostics, reviewLines-len(lines))...)
@@ -521,6 +526,18 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		lines = append(lines, "kiln check has warnings too: "+strings.Join(order, ", "))
 	}
 	return lines[:min(len(lines), reviewLines)]
+}
+
+// reviewPlain says where the model is plainest, for the one round of improvements after the repairs.
+func reviewPlain(plain []review.Finding) []string {
+	if len(plain) == 0 {
+		return nil
+	}
+	lines := []string{"plainest that can be measured, for that one pass:"}
+	for _, f := range plain {
+		lines = append(lines, fmt.Sprintf("- %s: %s; %s", f.Code, f.Message, f.Fix))
+	}
+	return lines
 }
 
 // reviewWarnings are the warnings of ds in at most n lines, one of each code, and how many more there are like it.

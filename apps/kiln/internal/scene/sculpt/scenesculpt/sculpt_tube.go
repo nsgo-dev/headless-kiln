@@ -549,6 +549,10 @@ func CompileTube(path string, p *SculptPrimitive, used int, xf *RepeatXform, sna
 		// A ball swept along the tube would make a knot as long as the tube is thick.
 		section = "ellipse"
 	}
+	if section == "" && p.Edge != nil {
+		// Who rounds the edge of a cuff, a dial or a cap means one with flat ends, which a stadium closes with a ball.
+		section = "ellipse"
+	}
 	sec, err := tubeSection(field("section"), section)
 	if err != nil {
 		return nil, err

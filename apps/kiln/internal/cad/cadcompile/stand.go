@@ -36,10 +36,16 @@ func (c *compiler) stand(pd *cadcore.PartDecl, vars map[string]float64, obj stri
 			fix = "a sweep runs along its path"
 		}
 		return schema(pd.To.Span, "to", fmt.Sprintf("only a box, cylinder, cone, pipe or extrude2d stretches between from and to, not %s", kind+map[bool]string{true: "a group"}[kind == ""]), fix)
-	case pd.Height.Set:
-		return schema(pd.Height.Span, "height", "from and to already give the height", "drop height")
-	case pd.Size.Set:
-		return schema(pd.Size.Span, "size", "a box between from and to takes width and depth, not size", "give width, which lies level, and depth")
+	}
+	if pd.Height.Set {
+		c.warn(diag.CodeCADNoEffect, pd.Height.Span, "height", obj, "from and to already give the height, so this one changes nothing", "drop height")
+	}
+	if pd.Size.Set {
+		// The height of a box between two points is their distance, whatever the size says.
+		if kind == "box" || kind == "cube" {
+			pd.Width, pd.Depth = pd.Size.X, pd.Size.Z
+		}
+		pd.Size = cadcore.Vec3Expr{}
 	}
 	a, okA := c.evalVec3(pd.From, vars, "from", obj)
 	b, okB := c.evalVec3(pd.To, vars, "to", obj)

@@ -387,11 +387,28 @@ func split(src string) (statement, error) {
 
 const jointPrefix = "weight:"
 
+// apart is formulas with each of those that hold several, parted by semicolons or new lines, as as many formulas.
+func apart(formulas []string) []string {
+	var out []string
+	for _, src := range formulas {
+		if !strings.ContainsAny(src, ";\n") {
+			out = append(out, src)
+			continue
+		}
+		for one := range strings.FieldsFuncSeq(src, func(r rune) bool { return r == ';' || r == '\n' }) {
+			if one = strings.TrimSpace(one); one != "" {
+				out = append(out, one)
+			}
+		}
+	}
+	return out
+}
+
 // compile compiles formulas and where over s, adding to s.custom the attributes they create.
 func compile(formulas []string, where string, s *scope) (*program, error) {
 	p := &program{scope: s, whereSrc: where}
 	var sts []statement
-	for _, src := range formulas {
+	for _, src := range apart(formulas) {
 		st, err := split(src)
 		if err != nil {
 			return nil, err

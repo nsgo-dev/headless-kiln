@@ -520,10 +520,16 @@ func ParseSelection(span, only string) (selection, error) {
 			if err != nil {
 				return s, clicore.Usagef("-only wants comma-separated whole frame numbers, such as 1,7,13, got %q", only)
 			}
-			if n < 1 {
-				return s, clicore.Usagef("-only frame numbers are 1-based, got %d", n)
+			if n < 0 {
+				return s, clicore.Usagef("-only wants frame numbers from 1, got %d", n)
 			}
 			s.only = append(s.only, n)
+		}
+		// Who asks for frame 0 counts from 0.
+		if slices.Contains(s.only, 0) {
+			for i := range s.only {
+				s.only[i]++
+			}
 		}
 		slices.Sort(s.only)
 		s.only = slices.Compact(s.only)
