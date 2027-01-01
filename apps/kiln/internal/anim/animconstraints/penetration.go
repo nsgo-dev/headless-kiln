@@ -96,13 +96,14 @@ type penBody struct {
 	radius float32
 }
 
-// penSeg is a limb segment: from joint from to joint to, or to tip in joint's frame when to is negative, as thick as radius.
+// penSeg is a limb segment: from joint from to joint to, or to tip in joint's frame when to is negative, as thick as radius. A prop the hand holds is a segment from start to tip, both in the hand's frame, named prop.
 type penSeg struct {
-	limb     int
-	joint    int
-	from, to int
-	tip      math3d.Vec3
-	radius   float32
+	limb       int
+	joint      int
+	from, to   int
+	start, tip math3d.Vec3
+	radius     float32
+	prop       string
 }
 
 // penLimb is a two-bone chain a correction solves: an arm moves its hand, a leg its knee.
@@ -110,6 +111,8 @@ type penLimb struct {
 	leg               bool
 	upper, lower, end int
 	moved             int
+	// holds says the hand has a prop, which a correction may turn too.
+	holds bool
 }
 
 type penPair struct {
@@ -224,11 +227,33 @@ func newPenRig(doc *gltf.Document, bm *anim3d.BoneMap, margin float64) (*penRig,
 			}
 			tip := g[e].Pos.Add(dir.Scale(reach))
 			r.segs = append(r.segs, penSeg{limb: li, joint: e, from: e, to: -1, tip: g[e].Inverse().TransformPoint(tip), radius: skinRadius(e, g[e].Pos, tip)})
+			for _, h := range animbvh.HeldLines(doc, rp, u, l, e) {
+				r.limbs[li].holds = true
+				r.segs = append(r.segs, penSeg{limb: li, joint: e, from: e, to: -1, start: h.A, tip: h.B, radius: float32(h.Radius), prop: h.Name})
+			}
+		}
+	}
+	bodies := len(r.bodies)
+	if slices.ContainsFunc(r.segs, func(s penSeg) bool { return s.prop != "" }) {
+		// A blade may cut into a shin, which no arm reaches.
+		for _, side := range []string{"Left", "Right"} {
+			if l, e := bone(side+"LowerLeg"), bone(side+"Foot"); l >= 0 && e >= 0 {
+				if rad := skinRadius(l, g[l].Pos, g[e].Pos); rad > 0 {
+					r.bodies = append(r.bodies, penBody{joint: l, a: g[l].Pos, b: g[e].Pos, radius: rad})
+				}
+			}
 		}
 	}
 	for si, s := range r.segs {
 		lm := r.limbs[s.limb]
 		for bi, b := range r.bodies {
+			if s.prop != "" {
+				r.pairs = append(r.pairs, penPair{seg: si, body: bi, radius: b.radius})
+				continue
+			}
+			if bi >= bodies {
+				continue
+			}
 			if lm.leg {
 				// A shin is measured against the other thigh only.
 				other := "LeftUpperLeg"
@@ -262,6 +287,9 @@ func arr64(v math3d.Vec3) [3]float64 {
 
 // segment returns the ends of s posed by the model-space transforms g.
 func (r *penRig) Segment(g []math3d.Transform, s penSeg) (math3d.Vec3, math3d.Vec3) {
+	if s.prop != "" {
+		return g[s.joint].TransformPoint(s.start), g[s.joint].TransformPoint(s.tip)
+	}
 	if s.to < 0 {
 		return g[s.from].Pos, g[s.joint].TransformPoint(s.tip)
 	}
@@ -274,10 +302,11 @@ func (r *penRig) Body(g []math3d.Transform, b penBody) (math3d.Vec3, math3d.Vec3
 	return m.TransformPoint(b.a), m.TransformPoint(b.b)
 }
 
-// penGap is how far a limb segment's surface is from a body capsule's, negative inside, and the direction n that pushes the segment out.
+// penGap is how far a limb segment's surface is from a body capsule's, negative inside, and the direction n that pushes the segment out. at is where on the segment that is, and prop whether the segment is a held prop's.
 type penGap struct {
 	clearance float32
-	n         math3d.Vec3
+	n, at     math3d.Vec3
+	prop      bool
 }
 
 func (r *penRig) gap(g []math3d.Transform, p penPair) penGap {
@@ -306,7 +335,7 @@ func (r *penRig) gap(g []math3d.Transform, p penPair) penGap {
 			n = math3d.Vec3{Z: 1}
 		}
 	}
-	return penGap{clearance: dist - s.radius - p.radius, n: n.Norm()}
+	return penGap{clearance: dist - s.radius - p.radius, n: n.Norm(), at: c1, prop: s.prop != ""}
 }
 
 // closestSegmentParams returns where along p0-p1 and a-b the two segments come closest, each 0 to 1 (Ericson, Real-Time Collision Detection, 5.1.9).
@@ -414,6 +443,9 @@ func (r *penRig) hits(frames [][]math3d.Transform) []PenetrationHit {
 }
 
 func (r *penRig) segName(si int) string {
+	if r.segs[si].prop != "" {
+		return r.segs[si].prop
+	}
 	return r.rp.Rig.BoneName(r.segs[si].joint)
 }
 

@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
@@ -189,7 +192,7 @@ func TestSocketAttachCommand(t *testing.T) {
 	}
 	out := filepath.Join(dir, "armed.glb")
 	code, stdout, stderr := clitest1.RunCapture(t, "socket", hero, "-add", "socket_float::0,2,0", "-attach", sword+":socket_float", "-attach", sword+":socket_float", "-o", out)
-	if code != clicore.ExitOK || !strings.Contains(stdout, "sword_mount, ") || !strings.Contains(stdout, "its origin at the socket socket_float, under the scene") || !strings.Contains(stdout, "begin with sword_2") {
+	if code != clicore.ExitOK || !strings.Contains(stdout, "sword_mount, ") || !strings.Contains(stdout, "its socket_grip at the socket socket_float, under the scene") || !strings.Contains(stdout, "begin with sword_2") {
 		t.Fatalf("exit %d\n%s%s", code, stdout, stderr)
 	}
 	// NSGo Game would not draw a mesh that sits on a socket of the attached model.
@@ -230,5 +233,70 @@ func TestSocketAttachCommand(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "bad.glb")); err == nil {
 		t.Error("a failed run wrote its output")
+	}
+}
+
+// TestSocketAttachClosesFingers gives a rig with finger bones and two clips a sword: in both clips the fingers and thumb of that hand hold the pose kiln grip finds round its handle, nothing else of the clips changes, and -fingers keep leaves them alone.
+func TestSocketAttachClosesFingers(t *testing.T) {
+	dir := t.TempDir()
+	hero, _ := clitest4.RigModel(t, dir, clitest2.RigHuman, "-fingers")
+	sword, armed, kept := filepath.Join(dir, "sword.glb"), filepath.Join(dir, "armed.glb"), filepath.Join(dir, "kept.glb")
+	for _, args := range [][]string{
+		{"clip", "walk", hero, "-o", hero},
+		{"clip", "cheer", hero, "-o", hero},
+		{"gen", "mesh", "sword", "-o", sword},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s", args, code, stderr)
+		}
+	}
+	r := runAttach(t, hero, "-attach", sword+":RightHand", "-o", armed)
+	if len(r.Attached) != 1 || r.Attached[0].Place != authorcrowd.AttachPalm || !slices.Equal(r.Attached[0].Closed, []string{"walk", "cheer"}) {
+		t.Fatalf("attached %+v, want the fingers closed in walk and cheer", r.Attached)
+	}
+	before, after := loadGLB(t, hero), loadGLB(t, armed)
+	held := slices.IndexFunc(after.Nodes, func(n gltf.Node) bool { return n.Name == r.Attached[0].Node })
+	tris, _ := animbvh.PropTriangles(after, held)
+	pose, ok := animbvh.HeldFingers(after, 1, tris)
+	if !ok || len(pose.Bones) != 15 {
+		t.Fatalf("the hand does not reach the handle, or has not 15 joints: %v", pose)
+	}
+	for i, a := range before.Animations {
+		b := after.Animations[i]
+		if a.Name != b.Name || a.Duration != b.Duration {
+			t.Errorf("clip %d is %s of %g s, was %s of %g s", i, b.Name, b.Duration, a.Name, a.Duration)
+		}
+		fingers := 0
+		for _, ch := range b.Channels {
+			name := after.Nodes[ch.TargetNode].Name
+			if want, ok := pose.Bones[name]; ok && ch.Path == gltf.PathRotation {
+				fingers++
+				for k := range ch.Values {
+					if math.Abs(float64(ch.Values[k])-want.Quaternion[k%4]) > 1e-5 {
+						t.Errorf("%s: %s is not held at the grip", b.Name, name)
+						break
+					}
+				}
+				continue
+			}
+			if !slices.ContainsFunc(a.Channels, func(c gltf.AnimationChannel) bool {
+				return c.TargetNode == ch.TargetNode && c.Path == ch.Path && slices.Equal(c.Values, ch.Values) && slices.Equal(c.Times, ch.Times)
+			}) {
+				t.Errorf("%s: the %s of %s changed", b.Name, ch.Path, name)
+			}
+		}
+		if fingers != 15 {
+			t.Errorf("%s holds %d finger joints, want 15", b.Name, fingers)
+		}
+	}
+
+	if r := runAttach(t, hero, "-attach", sword+":RightHand", "-fingers", "keep", "-o", kept); len(r.Attached[0].Closed) > 0 {
+		t.Errorf("-fingers keep closed them in %v", r.Attached[0].Closed)
+	}
+	if string(glbSections(t, hero)["animations"]) != string(glbSections(t, kept)["animations"]) {
+		t.Error("-fingers keep changed the clips")
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "socket", hero, "-attach", sword+":RightHand", "-fingers", "open", "-o", kept); code != clicore.ExitUsage || !strings.Contains(stderr, "close or keep") {
+		t.Errorf("-fingers open: exit %d %s", code, stderr)
 	}
 }

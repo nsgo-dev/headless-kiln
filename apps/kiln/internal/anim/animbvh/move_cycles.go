@@ -418,6 +418,10 @@ func (m *moveCycle) solve(g *gaitPose, local []math3d.Transform, t float64) (pla
 		case GaitSwim:
 			goal = u.Add(m.swimHand(i, t).Scale(float32(m.reach[i])))
 			pole = e.Add(tvec(arm.Side*0.7*m.S, 0.5*m.S, -0.2*m.S))
+			if m.stroke != StrokeBreaststroke {
+				out := cyclePath(freeElbow, t/m.T+0.5*float64(i))
+				pole = u.Add(goal.Sub(u).Scale(0.5)).Add(tvec(arm.Side*float64(out.X), float64(out.Y), float64(out.Z)).Scale(float32(m.S)))
+			}
 		default:
 			goal = u.Add(m.treadHand(i, t).Scale(float32(m.reach[i])))
 			pole = e.Add(tvec(arm.Side*m.S, 0, -0.5*m.S))
@@ -433,10 +437,15 @@ func (m *moveCycle) solve(g *gaitPose, local []math3d.Transform, t float64) (pla
 	return plant, hand
 }
 
-// reachHand turns arm's upper and lower joints in local so its hand reaches goal, the elbow bending toward pole, and, with palm, turns the hand to that world orientation; it returns how far the hand ends from goal.
+// reachHand turns arm's upper and lower joints in local so its hand reaches goal, the elbow bending toward pole as far as an elbow does, and, with palm, turns the hand to that world orientation; it returns how far the hand ends from goal.
 func reachHand(rp *animclipedit.RigPose, local []math3d.Transform, arm animcore.GaitArm, goal, pole math3d.Vec3, palm *math3d.Quat) float64 {
 	gl := rp.Globals(local)
 	u, e, h := gl[arm.Upper].Pos, gl[arm.Lower].Pos, gl[arm.Hand].Pos
+	if out := rejection(pole.Sub(u), goal.Sub(u)); out.Len() > 1e-6 {
+		if swung, moved := elbowSide(rp, gl, arm, goal, out.Norm(), math.Pi/2); moved {
+			pole = u.Add(goal.Sub(u).Scale(0.5)).Add(swung.Scale(float32(e.Sub(u).Len() + h.Sub(e).Len())))
+		}
+	}
 	_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, e, h, goal, pole)
 	upperRot := rootRot.Mul(gl[arm.Upper].Rot).Norm()
 	lowerRot := midRot.Mul(rootRot).Mul(gl[arm.Lower].Rot).Norm()
@@ -837,9 +846,17 @@ var freeHand = []cycleKey{
 	{0.12, 0.10, -0.45, 0.78},
 	{0.30, -0.15, -0.88, 0.15},
 	{0.45, 0.05, -0.55, -0.70},
-	{0.55, 0.20, -0.05, -0.88},
-	{0.70, 0.45, 0.35, -0.35},
-	{0.85, 0.30, 0.30, 0.40},
+	{0.55, 0.20, -0.10, -0.86},
+	{0.70, 0.48, 0.12, -0.38},
+	{0.85, 0.36, 0.14, 0.35},
+}
+
+// freeElbow is the way the left elbow points along that path: up and out under the water, the high elbow of the catch, and straight up over it.
+var freeElbow = []cycleKey{
+	{0, 0.7, 0.5, -0.2},
+	{0.3, 0.7, 0.5, -0.2},
+	{0.6, 0.5, 1, 0},
+	{0.8, 0.5, 1, 0},
 }
 
 // Breaststroke: both hands glide ahead, sweep out and in under the chest, and shoot forward again, the legs drawing the heels up, kicking out and sweeping together into the glide; breastPull is where the pull starts.

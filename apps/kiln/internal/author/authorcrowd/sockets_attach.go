@@ -25,6 +25,8 @@ type SocketAttachment struct {
 	GLB  []byte
 	// Target names the bone, socket or other node it hangs from.
 	Target string
+	// KeepFingers leaves the fingers of a hand it goes into as the clips have them.
+	KeepFingers bool
 }
 
 // Where AttachModels puts a model.
@@ -58,6 +60,10 @@ type SocketAttachReport struct {
 	// Skins is how many skins of its own the model brought, and Clips the names its animation clips have now.
 	Skins int      `json:"skins,omitempty"`
 	Clips []string `json:"clips,omitempty"`
+	// Handle is whether a hand holds it by the handle found from its shape, having no socket_grip node.
+	Handle bool `json:"handle,omitempty"`
+	// Closed are the clips in which the fingers of the hand it hangs from now close round it.
+	Closed []string `json:"closed,omitempty"`
 	// Prefix is what the model's node names begin with now, when one of them was taken.
 	Prefix string `json:"prefix,omitempty"`
 	// Dropped are the glTF extensions of the model that were left out.
@@ -79,7 +85,7 @@ func ParseSocketAttachment(raw string) (model, target string, err error) {
 	return model, target, nil
 }
 
-// AttachModels hangs models from nodes of a GLB: their nodes, meshes, materials, textures, skins and clips are added after its own, which stay as they are, so its skins, clips, morph targets, LODs, extras and extensions do not change. A model goes under the bone it names, or beside the socket it names, since NSGo Game draws nothing below a socket.
+// AttachModels hangs models from nodes of a GLB: their nodes, meshes, materials, textures, skins and clips are added after its own, which stay as they are, so its skins, clips, morph targets, LODs, extras and extensions do not change, but for the finger joints of a hand that takes hold of a model, which close round it in every clip. A model goes under the bone it names, or beside the socket it names, since NSGo Game draws nothing below a socket.
 func AttachModels(glb []byte, models []SocketAttachment) ([]byte, []SocketAttachReport, error) {
 	g, err := DecodeGLBSocketDoc(glb)
 	if err != nil {
@@ -107,6 +113,18 @@ func AttachModels(glb []byte, models []SocketAttachment) ([]byte, []SocketAttach
 	out, err := g.Encode()
 	if err != nil {
 		return nil, nil, err
+	}
+	durs := make([]float64, len(doc.Animations))
+	for i := range durs {
+		durs[i] = float64(doc.Animations[i].Duration)
+	}
+	if err := g.closeHands(out, models, reps, durs); err != nil {
+		return nil, nil, err
+	}
+	if slices.ContainsFunc(reps, func(r SocketAttachReport) bool { return len(r.Closed) > 0 }) {
+		if out, err = g.Encode(); err != nil {
+			return nil, nil, err
+		}
 	}
 	return out, reps, nil
 }
@@ -297,6 +315,9 @@ func (g *GlbSocketDoc) attachPlace(doc *gltf.Document, target int, tris [][3][3]
 				return 0, world, err
 			}
 			if ok {
+				if grip == nil {
+					_, rep.Handle = animbvh.HandleSocket(tris)
+				}
 				rep.Place = AttachHand
 				if palm {
 					rep.Place = AttachPalm

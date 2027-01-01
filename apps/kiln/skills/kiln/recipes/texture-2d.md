@@ -44,14 +44,12 @@ kiln render textured.glb -studio -size 900x600 -o textured.png
 From a model with clips (`kiln skill rig-animate`):
 
 ```sh
-kiln clip walk hero.glb -in-place -o s.glb
-kiln animspeed s.glb -clip walk -duration 0.8 -o s.glb
+kiln clip idle,walk,attack hero.glb -o s.glb
 kiln sprite s.glb -clip walk -dirs 8 -size 128 -fps 10 -loop -studio -normal-map -device auto -o walk.png
 kiln sprite s.glb -clip walk -dirs 4 -size 64 -fps 10 -loop -pixel-art -palette 24 -outline '#1b1420' -studio -device auto -o pixel.png
 ```
 
-- `-in-place`, or the figure walks out of its cell.
-- `-loop` needs seconds × fps to be a whole number: 0.8 s at 10 fps is 8 frames.
+- `-loop` keeps a walking figure in the middle of its cells and spreads the nearest whole number of frames over the clip. Leave it out for an attack.
 - `-device auto` takes seconds; the default, `cpu`, takes minutes on a detailed model.
 - `walk.json` is a TexturePacker atlas with a tag for each direction (`walk_S`, `walk_SW`, ...). One sheet per clip keeps one row per direction.
 - Isometric game: `-projection dimetric -start-angle 45`. Side view: `-dirs 1 -elevation 0 -start-angle 270` faces right.

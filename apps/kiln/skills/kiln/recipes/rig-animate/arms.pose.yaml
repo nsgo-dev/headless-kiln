@@ -1,5 +1,0 @@
-version: 1
-name: arms-down
-bones:
-  LeftUpperArm: {rotation: [0, 0, -25]}
-  RightUpperArm: {rotation: [0, 0, 25]}

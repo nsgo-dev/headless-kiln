@@ -222,7 +222,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Var(&clips, "anim", "timeline cutscene (*.cutscene.yaml) to bake every frame of per direction: one `file`, or repeat as name=file to put several clips in one atlas, their frames and tags named <name>_<direction>")
 	fs.Var(&modelClips, "clip", "a model file's own clip to bake every frame of per direction in place of -anim, by `name` or 0-based index, as kiln frames -clip plays it; repeat it to put several clips in one atlas, their frames and tags named <name>_<direction>; kiln inspect lists them")
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim and -clip (1-%d)", animcore.MaxFPS))
-	fs.Var(&loop, "loop", "mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once")
+	fs.Var(&loop, "loop", "mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once. A looping -clip that travels, as a walk with root motion does, stays in the middle of its cells, and a length that is not a whole number of frames is shared evenly by the nearest number of them")
 	fs.IntVar(&dirs, "dirs", 8, "number of evenly spaced azimuth directions `N` (1, 2, 4, 8 or 16)")
 	fs.Float64Var(&elevation, "elevation", 30, "camera elevation angle in `degrees` (-85 to 89)")
 	fs.StringVar(&projection, "projection", "", "orthographic projection `preset` that sets -elevation: isometric (true isometric, 35.264 degrees down) or dimetric (2:1 pixel-art dimetric, 30 degrees down), as kiln render -view isometric and dimetric; with -start-angle 45 a subject's ground edges along X and Z line up with isometric or 2:1 tiles")

@@ -32,21 +32,21 @@
     "RightThumbProximal": [0,0.012693,0.050773,0.99863]
   },
   "grip": {
-    "RightIndexDistal": [0,0,0.58706,0.809543],
-    "RightIndexIntermediate": [0,0,0.527179,0.849754],
-    "RightIndexProximal": [0,0,0.496001,0.868322],
-    "RightLittleDistal": [0,0,0.58706,0.809543],
-    "RightLittleIntermediate": [0,0,0.527179,0.849754],
-    "RightLittleProximal": [0,0,0.496001,0.868322],
-    "RightMiddleDistal": [0,0,0.58706,0.809543],
-    "RightMiddleIntermediate": [0,0,0.527179,0.849754],
-    "RightMiddleProximal": [0,0,0.496001,0.868322],
-    "RightRingDistal": [0,0,0.58706,0.809543],
-    "RightRingIntermediate": [0,0,0.527179,0.849754],
-    "RightRingProximal": [0,0,0.496001,0.868322],
-    "RightThumbDistal": [0,0.085199,0.340797,0.936269],
-    "RightThumbMetacarpal": [0,-0.048706,-0.146118,0.988067],
-    "RightThumbProximal": [0,-0.037356,-0.149423,0.988067]
+    "RightIndexDistal": [0,0,0.642788,0.766044],
+    "RightIndexIntermediate": [0,0,0.415209,0.909726],
+    "RightIndexProximal": [0,0,0.631034,0.775755],
+    "RightLittleDistal": [0,0,0.642788,0.766044],
+    "RightLittleIntermediate": [0,0,0.415209,0.909726],
+    "RightLittleProximal": [0,0,0.631034,0.775755],
+    "RightMiddleDistal": [0,0,0.642788,0.766044],
+    "RightMiddleIntermediate": [0,0,0.415209,0.909726],
+    "RightMiddleProximal": [0,0,0.631034,0.775755],
+    "RightRingDistal": [0,0,0.642788,0.766044],
+    "RightRingIntermediate": [0,0,0.415209,0.909726],
+    "RightRingProximal": [0,0,0.631034,0.775755],
+    "RightThumbDistal": [0.077926,-0.105718,-0.500797,0.855543],
+    "RightThumbMetacarpal": [0.019029,0.060257,0.161742,0.984808],
+    "RightThumbProximal": [0,0,-0.000001,1]
   },
   "pinch": {
     "LeftIndexDistal": [0,0,-0.29404,0.955793],
@@ -95,7 +95,7 @@
     "LeftRingProximal": [0,0,-0.425779,0.904827],
     "LeftThumbDistal": [0,-0.042116,-0.168463,0.984808],
     "LeftThumbMetacarpal": [0,0,0,1],
-    "LeftThumbProximal": [0,-0.025352,-0.101407,0.994522],
+    "LeftThumbProximal": [0,-0.025352,-0.101408,0.994522],
     "RightIndexDistal": [0,0,0.148672,0.988886],
     "RightIndexIntermediate": [0,0,0.225801,0.974173],
     "RightIndexProximal": [0,0,0.187381,0.982287],
@@ -110,7 +110,7 @@
     "RightRingProximal": [0,0,0.425779,0.904827],
     "RightThumbDistal": [0,0.042116,0.168463,0.984808],
     "RightThumbMetacarpal": [0,0,0,1],
-    "RightThumbProximal": [0,0.025352,0.101407,0.994522]
+    "RightThumbProximal": [0,0.025352,0.101408,0.994522]
   },
   "point": {
     "LeftIndexDistal": [0,0,0,1],

@@ -126,6 +126,11 @@ func BlendBody(a, b BodyPose, w float64) BodyPose {
 		ArmRot:     func(arm GaitArm) math3d.Quat { return a.ArmRot(arm).Slerp(b.ArmRot(arm), f) },
 		ElbowOf:    func(arm GaitArm) float64 { return a.ElbowOf(arm) + (b.ElbowOf(arm)-a.ElbowOf(arm))*w },
 	}
+	for i := range out.Blade {
+		for k := range out.Blade[i] {
+			out.Blade[i][k] = a.Blade[i][k] + (b.Blade[i][k]-a.Blade[i][k])*w
+		}
+	}
 	if a.ShoulderRot != nil || b.ShoulderRot != nil {
 		lift := func(x BodyPose, arm GaitArm) math3d.Quat {
 			if x.ShoulderRot == nil {

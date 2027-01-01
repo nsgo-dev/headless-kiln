@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -65,6 +67,69 @@ func TestPlaceHeldProp(t *testing.T) {
 	}
 	if out := placed(got, math3d.Vec3{Y: 0.05, Z: 1}).Sub(wrist); out.Y > -0.99 {
 		t.Errorf("the prop's +Z points to %v, want down the hand", out)
+	}
+
+	// A mitten whose wrist is a ball with most of its vertices: the grip still goes through the middle of the hand.
+	var pts []math3d.Vec3
+	for i := range 200 {
+		s, c := math.Sincos(float64(i) * 2.4)
+		y := 1 - 2*float64(i)/199
+		r := math.Sqrt(1 - y*y)
+		pts = append(pts, wrist.Add(math3d.Vec3{X: float32(0.03 * r * c), Y: float32(0.03 * y), Z: float32(0.03 * r * s)}))
+	}
+	palmAt, half := wrist.Add(math3d.Vec3{X: 0.01, Y: -0.09, Z: 0.005}), math3d.Vec3{X: 0.015, Y: 0.09, Z: 0.04}
+	for i := range 5 {
+		for _, c := range [][2]float32{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}} {
+			pts = append(pts, palmAt.Add(math3d.Vec3{X: c[0] * half.X, Y: half.Y * (float32(i)/2 - 1), Z: c[1] * half.Z}))
+		}
+	}
+	joints, weights := make([][4]uint16, len(pts)), make([]math3d.Vec4, len(pts))
+	for i := range weights {
+		weights[i].X = 1
+	}
+	inverse, _ := bare.Nodes[hand].WorldMatrix.Inverse()
+	bare.Meshes = []gltf.Mesh{{Name: "mitten", Primitives: []gltf.Primitive{{Positions: pts, Joints0: joints, Weights0: weights}}}}
+	bare.Skins = []gltf.Skin{{Joints: []int{hand}, InverseBindMatrices: []math3d.Mat4{inverse}}}
+	bare.Nodes = append(bare.Nodes, gltf.Node{Name: "mitten", Parent: -1, Rotation: math3d.QuatIdentity(), Scale: math3d.Vec3One(), Skin: 0, Camera: -1, Light: -1})
+	if err := bare.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, ok, err = animbvh.PlaceHeldProp(bare, hand, 1, tris, socket); err != nil || !ok {
+		t.Fatalf("a mitten: ok %t: %v", ok, err)
+	}
+	if d := placed(got, math3d.Vec3{Y: 0.05}).Sub(palmAt); math.Hypot(float64(d.X), float64(d.Y)) > 0.3*2*float64(half.X) {
+		t.Errorf("the grip passes %v m from the middle of the mitten, 0.03 m thick", d)
+	}
+
+	// Finger joints in a hand modelled as one lump do not make it a palm with fingers: the grip goes through it just the same.
+	lump := vrmRig(t)
+	pts = pts[:0]
+	for i := range 300 {
+		s, c := math.Sincos(float64(i) * 2.4)
+		y := 1 - 2*float64(i)/299
+		r := math.Sqrt(1 - y*y)
+		pts = append(pts, palmAt.Add(math3d.Vec3{X: float32(0.045 * r * c), Y: float32(0.09 * y), Z: float32(0.05 * r * s)}))
+	}
+	joints, weights = make([][4]uint16, len(pts)), make([]math3d.Vec4, len(pts))
+	for i := range weights {
+		joints[i][0], weights[i].X = uint16(hand), 1
+	}
+	var skin gltf.Skin
+	for i := range lump.Nodes {
+		inv, _ := lump.Nodes[i].WorldMatrix.Inverse()
+		skin.Joints, skin.InverseBindMatrices = append(skin.Joints, i), append(skin.InverseBindMatrices, inv)
+	}
+	lump.Skins = []gltf.Skin{skin}
+	lump.Meshes = append(lump.Meshes, gltf.Mesh{Name: "lump", Primitives: []gltf.Primitive{{Positions: pts, Joints0: joints, Weights0: weights}}})
+	lump.Nodes = append(lump.Nodes, gltf.Node{Name: "lump", Parent: -1, Rotation: math3d.QuatIdentity(), Scale: math3d.Vec3One(), Mesh: len(lump.Meshes) - 1, Skin: 0, Camera: -1, Light: -1})
+	if err := lump.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	if got, palm, ok, err = animbvh.PlaceHeldProp(lump, hand, 1, tris, socket); err != nil || !ok || palm {
+		t.Fatalf("a lump of a hand: palm %t ok %t: %v", palm, ok, err)
+	}
+	if d := placed(got, math3d.Vec3{Y: 0.05}).Sub(palmAt); math.Hypot(float64(d.X), float64(d.Y)) > 0.015 {
+		t.Errorf("the grip passes %v m from the middle of the lump, 0.09 m thick", d)
 	}
 
 	if _, _, ok, err := animbvh.PlaceHeldProp(&gltf.Document{Nodes: []gltf.Node{{Name: "RightHand", Parent: -1, WorldMatrix: math3d.Mat4Identity()}}}, 0, 1, tris, socket); ok || err != nil {
@@ -261,6 +326,94 @@ func TestAttackHandIsNoWeapon(t *testing.T) {
 		hold(t, doc, c.hand, c.back, c.front, 1)
 		if rep := attack(doc); rep.Strike.Held != "blade" || rep.Strike.Weapon != c.weapon || rep.Side != c.side {
 			t.Errorf("a blade from %g to %g m in the %s: the %s hand strikes with %q as %s, want it as %s", -c.back, c.front, c.hand, rep.Side, rep.Strike.Held, rep.Strike.Weapon, c.weapon)
+		}
+	}
+}
+
+// TestClipJoints generates every clip, and every style of attack with every kind of weapon, and holds each to what a body does: no elbow and no knee bends backwards, and no joint turns farther from one frame to the next than a fast one does.
+func TestClipJoints(t *testing.T) {
+	type clip struct {
+		name string
+		doc  *gltf.Document
+		o    animcore.GaitOptions
+	}
+	var clips []clip
+	kinds := []string{animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast, animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animbvh.GaitStun,
+		animbvh.GaitCrouch, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitClimb,
+		animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround}
+	for _, list := range [][]string{animbvh.MoveKinds, animbvh.HeldKinds} {
+		kinds = append(kinds, list...)
+	}
+	for _, kind := range kinds {
+		clips = append(clips, clip{name: kind, doc: vrmRig(t), o: animcore.GaitOptions{Kind: kind}})
+	}
+	for _, w := range []struct {
+		kind        string
+		back, front float32
+	}{{animbvh.WeaponUnarmed, 0, 0}, {animbvh.WeaponDagger, 0.05, 0.17}, {animbvh.WeaponOneHand, 0.1, 0.75}, {animbvh.WeaponTwoHand, 0.3, 1.1}, {animbvh.WeaponSpear, 0.7, 1.1}} {
+		doc := vrmRig(t)
+		if w.front > 0 {
+			hold(t, doc, "RightHand", w.back, w.front, 1)
+		}
+		clips = append(clips, clip{name: w.kind + " guard", doc: doc, o: animcore.GaitOptions{Kind: animbvh.GaitGuard, Weapon: w.kind}})
+		for _, style := range animbvh.StrikeStyles {
+			clips = append(clips, clip{name: w.kind + " " + style, doc: doc, o: animcore.GaitOptions{Kind: animcore.GaitAttack, Weapon: w.kind, Style: style}})
+		}
+	}
+	const degree = 180 / math.Pi
+	for _, c := range clips {
+		c.o.FPS = 30
+		an, _, err := animbvh.Gait(c.doc, c.o)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		rig, err := anim3d.NewRigAllSkins(c.doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rp := animclipedit.NewRigPose(rig)
+		frames, err := animbvh.ClipFrames(rp, an)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// off is how far the bend of a limb is from its own side, ahead for an elbow and back for a knee on a limb that hangs.
+		off := func(gl []math3d.Transform, trunk, upper, mid, end string, ahead float32) (off, flex float64) {
+			b := boneOf(t, rp, trunk)
+			inv := gl[b].Rot.Mul(rp.RestG[b].Rot.Inverse()).Inverse()
+			at := func(name string) math3d.Vec3 { return inv.RotateVec3(gl[boneOf(t, rp, name)].Pos) }
+			d, f := at(mid).Sub(at(upper)).Norm(), at(end).Sub(at(mid)).Norm()
+			flex = math.Acos(min(1, max(-1, float64(d.Dot(f))))) * degree
+			bend := f.Sub(d.Scale(f.Dot(d))).Norm()
+			own := animcore.QuatFromTo(math3d.Vec3{Y: -1}, d).RotateVec3(math3d.Vec3{Z: ahead})
+			return math.Acos(min(1, max(-1, float64(bend.Dot(own))))) * degree, flex
+		}
+		worst, fast, bone, when := 0.0, 0.0, "", 0
+		for f, local := range frames {
+			gl := rp.Globals(local)
+			for _, side := range []string{"Left", "Right"} {
+				if a, flex := off(gl, "UpperChest", side+"UpperArm", side+"LowerArm", side+"Hand", 1); flex > 25 {
+					if worst = max(worst, a); a > 100 {
+						t.Errorf("%s, frame %d: the %s elbow, bent %.0f degrees, is %.0f off its own side", c.name, f, side, flex, a)
+					}
+				}
+				if a, flex := off(gl, "Hips", side+"UpperLeg", side+"LowerLeg", side+"Foot", -1); flex > 25 && a > 100 {
+					t.Errorf("%s, frame %d: the %s knee, bent %.0f degrees, is %.0f off its own side", c.name, f, side, flex, a)
+				}
+			}
+			if f == 0 {
+				continue
+			}
+			for _, name := range []string{"Hips", "Spine", "Chest", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"} {
+				b := boneOf(t, rp, name)
+				if a := float64(frames[f-1][b].Rot.AngleTo(local[b].Rot)) * degree; a > fast {
+					fast, bone, when = a, name, f
+				}
+			}
+		}
+		t.Logf("%s: elbows within %.0f degrees of their side, %s fastest, %.0f degrees at frame %d", c.name, worst, bone, fast, when)
+		if fast > 100 {
+			t.Errorf("%s: %s turns %.0f degrees in one frame, %d", c.name, bone, fast, when)
 		}
 	}
 }

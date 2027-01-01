@@ -85,10 +85,12 @@ func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
 			clips[i].Import = &ci
 			continue
 		}
-		o := animrootmotion.DefaultRootMotionExtOptions()
-		o.Mode, o.Clip = animrootmotion.RootMotionExtCurve, a.Name
-		if _, m, err := animrootmotion.ProcessGLBRootMotion(glb, o); err == nil {
-			ci.Loop = m.IsCyclicLoop
+		seamless, m, err := seamlessClip(glb, a.Name)
+		if err != nil {
+			return ImportSettings{}, fmt.Errorf("clip %q: %w", a.Name, err)
+		}
+		ci.Loop = clipLoops(a, seamless)
+		if m != nil {
 			d := m.NetDisplacement
 			ci.RootMotion = &animcore.ClipRootMotion{
 				Bone:            m.RootBone,
@@ -99,10 +101,6 @@ func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
 				TotalYawDeg:     m.TotalYawDeg,
 				AvgSpeedXZ:      m.AvgSpeedXZ,
 			}
-		} else if rep, err := CheckAnimLoop(glb, AnimLoopOptions{Clip: a.Name}); err == nil {
-			ci.Loop = rep.MaxPosSeamErrBefore <= animcore.DefaultLoopPosTol && rep.MaxRotSeamDegBefore <= animcore.DefaultLoopRotTolDeg
-		} else {
-			return ImportSettings{}, fmt.Errorf("clip %q: %w", a.Name, err)
 		}
 		clips[i].Import = &ci
 	}
@@ -281,9 +279,10 @@ func ApplyNSGoImportSettings(f *importsettings.File, s ImportSettings) {
 }
 
 // unityClipFlags is the root motion and loop block of one clipAnimations entry. Each line is a serialized field of Unity's ClipAnimationInfo (https://github.com/Unity-Technologies/UnityCsReference/blob/master/Editor/Mono/ImportSettings/AnimationClipInfoProperties.cs); ModelImporterClipAnimation exposes them as loopTime, loopPose (loopBlend), lockRootRotation (loopBlendOrientation), lockRootHeightY (loopBlendPositionY), lockRootPositionXZ (loopBlendPositionXZ), keepOriginalOrientation, keepOriginalPositionY, keepOriginalPositionXZ and cycleOffset (https://docs.unity3d.com/ScriptReference/ModelImporterClipAnimation.html). Without analysis it is Unity's default for a new clip, which clip events -engine has always written.
-func unityClipFlags(ci *animcore.ClipImport) string {
+func unityClipFlags(c EngineClip) string {
+	ci := c.Import
 	if ci == nil {
-		return "      cycleOffset: 0\n      loop: 0\n      hasAdditiveReferencePose: 0\n      loopTime: 0\n      loopBlend: 0\n      loopBlendOrientation: 0\n      loopBlendPositionY: 0\n      loopBlendPositionXZ: 0\n      keepOriginalOrientation: 0\n      keepOriginalPositionY: 1\n      keepOriginalPositionXZ: 0\n"
+		ci = &animcore.ClipImport{Loop: c.Loop != nil && *c.Loop}
 	}
 	b := func(v bool) int {
 		if v {

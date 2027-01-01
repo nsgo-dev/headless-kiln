@@ -257,7 +257,7 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *sceneclothedit1.Scene, 
 	return clip, l.sorted(), nil
 }
 
-// FramesExact reports whether the cutscene's length is a whole number of frames, which a loop needs so its last frame is one frame before the seam. The length of a glTF clip is a float32 of seconds, so it counts within that rounding.
+// FramesExact reports whether the cutscene's length is a whole number of frames, so the last frame of a loop is one frame before the seam. The length of a glTF clip is a float32 of seconds, so it counts within that rounding.
 func (c *Clip) FramesExact() bool {
 	return scenecore2.WholeFrames(c.Length().Seconds(), float64(c.FPS))
 }
@@ -265,8 +265,11 @@ func (c *Clip) FramesExact() bool {
 // Length returns the cutscene's length.
 func (c *Clip) Length() time.Duration { return time.Duration(c.Cutscene.Length) }
 
-// Time returns the time frame n (1-based) is posed at, (n-1)/FPS rounded to the nanosecond, computed from the whole number n so every frame's time is exact and independent of the others.
+// Time returns the time frame n (1-based) is posed at, (n-1)/FPS rounded to the nanosecond, computed from the whole number n so every frame's time is exact and independent of the others. The frames of a loop whose length is not a whole number of them share its length evenly instead, so its last one is as far from the seam as from the one before, and it plays at most half a frame longer or shorter.
 func (c *Clip) Time(n int) time.Duration {
+	if c.Loop && c.Frames > 0 && !c.FramesExact() {
+		return time.Duration(math.Round(float64(n-1) * float64(c.Length()) / float64(c.Frames)))
+	}
 	return time.Duration(math.Round(float64(n-1) * float64(time.Second) / float64(c.FPS)))
 }
 

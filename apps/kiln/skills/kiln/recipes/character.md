@@ -27,13 +27,11 @@ Look at both pictures; aim `-look-at` at the middle of your head. When the shape
 
 ```sh
 kiln rig hero.glb -chains hair,skirt -o hero-rig.glb -preview weights.png -view front >/dev/null
-kiln skill rig-animate/arms.pose.yaml > arms.pose.yaml
-kiln pose apply -pose arms.pose.yaml -bake-rest hero-rig.glb -o hero-rig.glb
-for c in idle walk run attack jump; do kiln clip $c hero-rig.glb -sheet $c.png -o hero-rig.glb; done
+kiln clip idle,walk,run,attack,jump hero-rig.glb -sheet clips.png -o hero-rig.glb
 kiln check hero-rig.glb
 ```
 
-In `weights.png` upper arm, forearm and hand have a colour each, and none of a leg or the skirt. If one is off, or a landmark is reported as estimated, give it: `-landmark elbow.L=.31,.925,0 -landmark elbow.R=-.31,.925,0`, likewise neck, head, shoulder, wrist, handTip. A point t metres along the frame `arm` lies at x + .66 t, y - .75 t. The pose lowers the arms from the A-pose by 25 degrees, or the character would walk with them spread; the angle is in `arms.pose.yaml`, less for a stout body. Short legs walk hurriedly: `kiln clip walk -cadence 110 -stride .55`. Look at `run.png` and `attack.png`. A weapon goes into the hand before the clips, which aim it: `kiln skill rig-animate`, also for more clips.
+In `weights.png` upper arm, forearm and hand have a colour each, and none of a leg or the skirt. If one is off, or a landmark is reported as estimated, give it: `-landmark elbow.L=.31,.925,0 -landmark elbow.R=-.31,.925,0`, likewise neck, head, shoulder, wrist, handTip. A point t metres along the frame `arm` lies at x + .66 t, y - .75 t. Short legs walk hurriedly: `kiln clip walk -cadence 110 -stride .55`. Look at `clips-run.png` and `clips-attack.png`. A weapon: add `-equip sword.glb` to the call; more on it and other clips: `kiln skill rig-animate`.
 
 ## Another character
 
@@ -53,15 +51,15 @@ In `weights.png` upper arm, forearm and hand have a colour each, and none of a l
 An empty-handed knight looks unfinished. Colours for all of it stand in the two files' `materials`:
 
 ```sh
-for f in character/knight.sculpt.yaml character/shield.sculpt.yaml rig-animate/arms.pose.yaml; do kiln skill $f > $(basename $f); done
+for f in character/knight.sculpt.yaml character/shield.sculpt.yaml; do kiln skill $f > $(basename $f); done
 kiln sculpt knight.sculpt.yaml -color-texture 2048 -device auto -o knight.glb && kiln sculpt shield.sculpt.yaml -o shield.glb
 kiln gen mesh sword -style broadsword -hd -textured -o sword.glb
-kiln rig knight.glb -o rig.glb -preview weights.png -view front >/dev/null && kiln pose apply -pose arms.pose.yaml -bake-rest rig.glb -o rig.glb
-kiln socket rig.glb -add shield_arm:LeftLowerArm:.15,-.03,.03:0,65,25 -attach shield.glb:shield_arm -attach sword.glb:RightHand -o armed.glb
-kiln clip walk armed.glb -sheet walk.png -o armed.glb
+kiln rig knight.glb -o rig.glb -preview weights.png -view front >/dev/null
+kiln socket rig.glb -add shield_arm:LeftLowerArm:.15,-.03,.03:0,65,25 -attach shield.glb:shield_arm -o armed.glb
+kiln clip idle,walk,attack armed.glb -equip sword.glb -sheet clips.png -o armed.glb
 ```
 
-Its fists are modelled closed, so neither `-fingers` nor `kiln grip`; `finger` and `thumb` from the hero open them. The shield's socket stands it upright outside a forearm lowered by `arms.pose.yaml`. More clips: `kiln skill rig-animate`.
+Its fists are modelled closed, so no `-fingers`; `finger` and `thumb` from the hero open them. The shield's socket stands it upright outside the lowered forearm. More clips: `kiln skill rig-animate`.
 
 A picture of the finished character, posed: `kiln skill present`.
 

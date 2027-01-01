@@ -72,7 +72,7 @@ var ClipGenerated = []string{
 
 func init() {
 	for _, op := range append([]string{ClipQuadruped, ClipCreature}, ClipGenerated...) {
-		ClipFlags[op] = append(ClipFlags[op], "sheet")
+		ClipFlags[op] = append(ClipFlags[op], "sheet", "equip", "rig")
 	}
 }
 
@@ -102,6 +102,12 @@ type ClipResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Clip   string `json:"clip,omitempty"`
+	// Loop is whether the clip is a cycle, as its "loop" extra says to the engine import files.
+	Loop *bool `json:"loop,omitempty"`
+	// Clips are the reports of the clips of a list, in its order, Rigged the skeleton the model was given first and Held what was put in its hands.
+	Clips  []ClipResult `json:"clips,omitempty"`
+	Rigged string       `json:"rigged,omitempty"`
+	Held   []HeldReport `json:"held,omitempty"`
 	// Sheet is the picture of the clip's moments -sheet wrote.
 	Sheet string `json:"sheet,omitempty"`
 	// Sidecars are the files clip events -engine writes beside -o.

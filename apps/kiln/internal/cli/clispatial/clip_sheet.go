@@ -186,3 +186,28 @@ func StrikeSummary(r *animcore.StrikeReport) string {
 	}
 	return s
 }
+
+// CarryClipsDiag warns that what a hand carries through the clip op of the rig at in passes into the body or the ground, ok false when it stays out of both.
+func CarryClipsDiag(in, op string, c animcore.CarryReport) (diag.Diagnostic, bool) {
+	var where string
+	switch {
+	case c.BodyGap < 0:
+		where = fmt.Sprintf("%.2g m into the body", -c.BodyGap)
+	case c.GroundGap < 0:
+		where = fmt.Sprintf("%.2g m into the ground", -c.GroundGap)
+	default:
+		return diag.Diagnostic{}, false
+	}
+	return diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeWeaponClips, Stage: diag.StageAnim, File: in,
+		Message: fmt.Sprintf("the %s goes %s in the %s, whichever way the %s hand carries it", cmp.Or(c.Held, c.Weapon+" weapon"), where, op, c.Hand),
+		Fix:     "attach a shorter or slimmer weapon, or one held nearer its end, with kiln socket"}, true
+}
+
+// CarrySummary is what the clip command prints of a weapon a hand carries.
+func CarrySummary(c animcore.CarryReport) string {
+	s := fmt.Sprintf(", %s %s in the %s hand", c.Weapon, cmp.Or(c.Held, "weapon"), c.Hand)
+	if c.BodyGap > 0 && c.GroundGap > 0 {
+		s += fmt.Sprintf(" %.2g m clear of the body and %.2g m of the ground", c.BodyGap, c.GroundGap)
+	}
+	return s
+}

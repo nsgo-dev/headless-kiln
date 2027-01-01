@@ -482,3 +482,24 @@ func (g *gaitPose) shapeBody(b *animcore.BodyPose, phi, yaw, side float64) {
 		return p.Elbow + p.ElbowSwing*(0.5+0.5*w)
 	}
 }
+
+// standReach is how much of their length a standing figure's legs span: nearly all of it, a knee a few degrees off straight. straightRest is the span at rest below which a figure is modelled with bent legs, which straighten by only as much as those of one that just is not.
+const (
+	standReach   = 0.998
+	straightRest = 0.985
+)
+
+// standTall is how far above their height in b the hips stand so that the leg under the higher hip, the one that carries the weight, is nearly straight with both feet on the spots they have at rest; the other hip is lower, and its knee softer.
+func (g *gaitPose) standTall(b animcore.BodyPose) float64 {
+	at, up := g.upperJoints(b), [2]float64{}
+	for i, l := range g.legs {
+		span := float64(l.Ankle.Sub(g.rp.RestG[l.Upper].Pos).Len()) / l.Length
+		reach := min(standReach, span+standReach-straightRest) * l.Length
+		d := l.Ankle.Sub(at[i])
+		up[i] = float64(d.Y) + math.Sqrt(max(0, reach*reach-float64(d.X)*float64(d.X)-float64(d.Z)*float64(d.Z)))
+	}
+	// The lower of the two, rounded where the weight changes legs.
+	round := 0.0008 * g.S
+	low := min(up[0], up[1])
+	return low - round*math.Log(math.Exp((low-up[0])/round)+math.Exp((low-up[1])/round))
+}

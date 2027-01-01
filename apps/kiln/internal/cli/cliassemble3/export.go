@@ -767,6 +767,15 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if rate == 0 {
 				rate = float64(fps)
 			}
+			if strings.EqualFold(filepath.Ext(scenePath), ".glb") {
+				glb, err := os.ReadFile(scenePath)
+				if err != nil {
+					return err
+				}
+				if err := animimport.MarkLoops(glb, engineClips); err != nil {
+					return fmt.Errorf("export: %w", err)
+				}
+			}
 			files, err := clicore.WriteEngineEvents(eventsFor, engineClips, animimport.EngineEventsOptions{Model: filepath.Base(out), FPS: rate}, clicore.EngineEventsPath(out, eventsFor))
 			if err != nil {
 				return err

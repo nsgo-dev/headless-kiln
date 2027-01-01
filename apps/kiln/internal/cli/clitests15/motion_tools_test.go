@@ -3,6 +3,7 @@ package clitests15
 import (
 	"encoding/json"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -412,21 +413,52 @@ func TestFramesFollowMorphClips(t *testing.T) {
 	}
 }
 
-// TestSpriteLoopOfFloat32Clip bakes a looping sheet from a clip of 23 frames at 30 per second, a length float32 rounds down: it is a whole number of frames at 30 and at 60 frames per second, and not at 7.
+// TestSpriteLoopOfFloat32Clip bakes a looping sheet from a clip of 23 frames at 30 per second, a length float32 rounds down: 23 frames at 30 per second, 46 at 60 and the nearest whole number, 5 of 5.4, at 7.
 func TestSpriteLoopOfFloat32Clip(t *testing.T) {
 	dir := t.TempDir()
 	rig := motionAdult(t, dir, "adult", 1)
 	walk := filepath.Join(dir, "walk.glb")
 	var ignore map[string]any
 	motionJSON(t, &ignore, "clip", "walk", rig, "-in-place", "-cadence", "156", "-o", walk)
-	for fps, want := range map[string]int{"30": 23, "60": 46} {
+	for fps, want := range map[string]int{"30": 23, "60": 46, "7": 5} {
 		var doc struct{ FramesPerDir int }
 		motionJSON(t, &doc, "sprite", walk, "-clip", "walk", "-dirs", "1", "-fps", fps, "-size", "16", "-loop", "-o", filepath.Join(dir, "walk"+fps+".png"))
 		if doc.FramesPerDir != want {
 			t.Errorf("at %s frames per second the loop has %d frames, want %d", fps, doc.FramesPerDir, want)
 		}
 	}
-	if code, _, stderr := clitest1.RunCapture(t, "sprite", walk, "-clip", "walk", "-dirs", "1", "-fps", "7", "-size", "16", "-loop", "-o", filepath.Join(dir, "walk7.png")); code == clicore.ExitOK {
-		t.Errorf("a loop that is no whole number of frames was baked: %s", stderr)
+}
+
+// TestSpriteLoopTravel bakes a walk with root motion and the same walk in place: the figure stays in the middle of its cells and is drawn at the same size in both.
+func TestSpriteLoopTravel(t *testing.T) {
+	dir := t.TempDir()
+	rig := motionAdult(t, dir, "adult", 1)
+	var sheets []image.Image
+	for _, args := range [][]string{{"-in-place"}, nil} {
+		walk, sheet := filepath.Join(dir, fmt.Sprintf("walk%d.glb", len(args))), filepath.Join(dir, fmt.Sprintf("walk%d.png", len(args)))
+		var ignore map[string]any
+		motionJSON(t, &ignore, append([]string{"clip", "walk", rig, "-o", walk}, args...)...)
+		motionJSON(t, &ignore, "sprite", walk, "-clip", "walk", "-dirs", "2", "-start-angle", "90", "-fps", "8", "-size", "32", "-fit", "-loop", "-o", sheet)
+		sheets = append(sheets, clitest4.DecodeExportPNG(t, sheet))
+	}
+	still, going := sheets[0], sheets[1]
+	if still.Bounds() != going.Bounds() {
+		t.Fatalf("the sheets are %v and %v", still.Bounds(), going.Bounds())
+	}
+	differ, drawn := 0, 0
+	for y := range still.Bounds().Dy() {
+		for x := range still.Bounds().Dx() {
+			_, _, _, a := still.At(x, y).RGBA()
+			_, _, _, b := going.At(x, y).RGBA()
+			if a > 0x8000 {
+				drawn++
+			}
+			if (a > 0x8000) != (b > 0x8000) {
+				differ++
+			}
+		}
+	}
+	if drawn == 0 || differ > drawn/12 {
+		t.Errorf("%d of %d pixels of the travelling walk's sheet are not where the walk in place has them", differ, drawn)
 	}
 }

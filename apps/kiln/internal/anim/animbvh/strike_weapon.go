@@ -37,6 +37,21 @@ type heldWeapon struct {
 	offGrip                math3d.Vec3
 	edge                   math3d.Vec3
 	length, back, halfWide float64
+	// node is what the weapon is: a node with all below it, or primitive prim of node's own mesh when that is not negative.
+	node, prim int
+}
+
+// carries reports whether primitive prim of the mesh of node ni is the weapon, or all of ni's for a negative prim.
+func (w *heldWeapon) carries(doc *gltf.Document, ni, prim int) bool {
+	if w.prim >= 0 {
+		return ni == w.node && prim == w.prim
+	}
+	for p := ni; p >= 0; p = doc.Nodes[p].Parent {
+		if p == w.node {
+			return true
+		}
+	}
+	return false
 }
 
 // unscaled is joint frame t in metres, whatever the armature above it is scaled by: a weapon is measured and swung at the size it is seen.
@@ -62,7 +77,8 @@ func findHeldWeapon(doc *gltf.Document, rp *animclipedit.RigPose, arm animcore.G
 		grip math3d.Vec3
 		pts  []math3d.Vec3
 		// held says a socket_grip node marks it as something to hold.
-		held bool
+		held       bool
+		node, prim int
 	}
 	var things []thing
 	index := map[int]int{}
@@ -89,7 +105,7 @@ func findHeldWeapon(doc *gltf.Document, rp *animclipedit.RigPose, arm animcore.G
 			if !ok {
 				i = len(things)
 				index[root] = i
-				things = append(things, thing{name: doc.Nodes[root].Name, grip: inv.TransformPoint(n.WorldMatrix.TransformPoint(math3d.Vec3{}))})
+				things = append(things, thing{name: doc.Nodes[root].Name, node: root, prim: -1, grip: inv.TransformPoint(n.WorldMatrix.TransformPoint(math3d.Vec3{}))})
 			}
 			for _, pr := range doc.Meshes[n.Mesh].Primitives {
 				for _, p := range pr.Positions {
@@ -102,11 +118,11 @@ func findHeldWeapon(doc *gltf.Document, rp *animclipedit.RigPose, arm animcore.G
 			continue
 		}
 		sk := &doc.Skins[n.Skin]
-		for _, pr := range doc.Meshes[n.Mesh].Primitives {
+		for pi, pr := range doc.Meshes[n.Mesh].Primitives {
 			if len(pr.Joints0) != len(pr.Positions) || len(pr.Weights0) != len(pr.Positions) || len(pr.Positions) == 0 {
 				continue
 			}
-			th := thing{name: n.Name}
+			th := thing{name: n.Name, node: ni, prim: pi}
 			for v, p := range pr.Positions {
 				js, ws := pr.Joints0[v], pr.Weights0[v]
 				w := [4]float32{ws.X, ws.Y, ws.Z, ws.W}
@@ -145,7 +161,7 @@ func findHeldWeapon(doc *gltf.Document, rp *animclipedit.RigPose, arm animcore.G
 			continue
 		}
 		if w := bladeOf(th.pts, th.grip, along, arm.Length); w != nil && (best == nil || w.length > best.length) {
-			w.name = th.name
+			w.name, w.node, w.prim = th.name, th.node, th.prim
 			best = w
 		}
 	}
@@ -313,64 +329,421 @@ const wristBend = 26 * math.Pi / 180
 
 // hold is the turn of arm's hand with its blade along blade, the hand carrying on from the forearm as nearly as the grip lets it, so the wrist bends least and the edge on the knuckles' side leads the cut.
 func (w *heldWeapon) hold(rp *animclipedit.RigPose, gl []math3d.Transform, arm animcore.GaitArm, blade math3d.Vec3) math3d.Quat {
-	return turnHand(gl, arm, w.blade, w.along, blade)
-}
-
-// across is the turn of the other hand, o, on the same grip.
-func (w *heldWeapon) across(rp *animclipedit.RigPose, gl []math3d.Transform, o animcore.GaitArm, blade math3d.Vec3) math3d.Quat {
-	return turnHand(gl, o, w.offBlade, w.offAlong, blade)
-}
-
-func turnHand(gl []math3d.Transform, arm animcore.GaitArm, local, along, blade math3d.Vec3) math3d.Quat {
 	fore := gl[arm.Hand].Pos.Sub(gl[arm.Lower].Pos).Norm()
-	if c := float64(fore.Dot(blade)); c > math.Cos(wristBend) {
-		// Tip the blade the way it leans off the forearm's line, and over the top of it where it crosses, so it swings past the line instead of jumping it.
-		side := blade.Sub(fore.Scale(float32(c)))
-		up := math3d.Vec3{Y: 1}.Sub(fore.Scale(fore.Y))
-		if up.Len() < 1e-3 {
-			up = math3d.Vec3{Z: 1}
-		}
-		lean := float64(side.Len()) / math.Sin(wristBend)
-		side = side.Norm().Scale(float32(lean)).Add(up.Norm().Scale(float32(1 - lean)))
-		blade = fore.Scale(float32(math.Cos(wristBend))).Add(side.Norm().Scale(float32(math.Sin(wristBend))))
+	return turnHand(w.blade, w.along, tipBlade(fore, blade, besideForearm(fore, blade)), fore)
+}
+
+// besideForearm is the side of the forearm, which runs along fore, a blade along blade lies on. Within wristBend of the forearm's line it is taken over the top of it where it crosses, so it swings past the line instead of jumping it.
+func besideForearm(fore, blade math3d.Vec3) math3d.Vec3 {
+	side := rejection(blade, fore)
+	if fore.Dot(blade) <= float32(math.Cos(wristBend)) {
+		return side.Norm()
 	}
+	up := rejection(math3d.Vec3{Y: 1}, fore)
+	if up.Len() < 1e-3 {
+		up = math3d.Vec3{Z: 1}
+	}
+	lean := min(1, float64(side.Len())/math.Sin(wristBend))
+	return side.Norm().Scale(float32(lean)).Add(up.Norm().Scale(float32(1 - lean))).Norm()
+}
+
+// tipBlade is blade tipped off the line of the forearm, fore, toward side as far as the wrist has to bend for it. A blade farther off the line goes over to its own side.
+func tipBlade(fore, blade, side math3d.Vec3) math3d.Vec3 {
+	off := math.Acos(min(1, max(-1, float64(fore.Dot(blade)))))
+	own := animcore.Smoothstep(wristBend, 1.5*wristBend, off)
+	if own >= 1 {
+		return blade
+	}
+	side = rejection(side.Scale(float32(1-own)).Add(rejection(blade, fore).Norm().Scale(float32(own))), fore).Norm()
+	s, c := math.Sincos(max(wristBend, off))
+	return fore.Scale(float32(c)).Add(side.Scale(float32(s)))
+}
+
+// turnHand is the turn of a hand that has its grip, along local in it, along blade and, turned about that, points the way along in it does as nearly along ahead as the grip lets it.
+func turnHand(local, along, blade, ahead math3d.Vec3) math3d.Quat {
 	q := animcore.QuatFromTo(local, blade)
-	a := q.RotateVec3(along)
-	a = a.Sub(blade.Scale(a.Dot(blade)))
-	b := fore.Sub(blade.Scale(fore.Dot(blade)))
+	a, b := rejection(q.RotateVec3(along), blade), rejection(ahead, blade)
 	if a.Len() < 1e-4 || b.Len() < 1e-4 {
 		return q
 	}
-	a, b = a.Norm(), b.Norm()
-	roll := math.Atan2(float64(a.Cross(b).Dot(blade)), float64(a.Dot(b)))
-	return math3d.QuatFromAxisAngle(blade, float32(roll)).Mul(q).Norm()
+	return math3d.QuatFromAxisAngle(blade, float32(turnFrom(a, b, blade))).Mul(q).Norm()
 }
 
-// rollArm spreads the hand's turn about its forearm up the arm, a third of it to the elbow and a quarter to the shoulder, as an arm rolls along its whole length, so the skin of the wrist is not wrung. mid is the middle of the turns the hand makes, half a circle from which it would jump from one way round to the other: near there the arm above gives its share back.
-func rollArm(rp *animclipedit.RigPose, local []math3d.Transform, arm animcore.GaitArm, mid float64) {
-	if rp.Parents[arm.Hand] != arm.Lower || rp.Parents[arm.Lower] != arm.Upper || local[arm.Hand].Pos.Len() < 1e-6 || local[arm.Lower].Pos.Len() < 1e-6 {
-		return
-	}
+// armTurn is how far, in radians, the hand of arm is turned about its forearm from where it hangs, and how plainly it is: a hand bent back along the forearm is turned no way more than another.
+func armTurn(rp *animclipedit.RigPose, local []math3d.Transform, arm animcore.GaitArm) (turn, sure float64) {
 	axis := local[arm.Hand].Pos.Norm()
 	rest := rp.RestG[arm.Lower].Rot.Inverse().Mul(rp.RestG[arm.Hand].Rot)
 	d := local[arm.Hand].Rot.Mul(rest.Inverse())
-	turn := mid + math.Remainder(2*math.Atan2(float64(d.X*axis.X+d.Y*axis.Y+d.Z*axis.Z), float64(d.W))-mid, 2*math.Pi)
-	turn *= 1 - animcore.Smoothstep(5*math.Pi/6, math.Pi, math.Abs(turn-mid))
+	about, w := float64(d.X*axis.X+d.Y*axis.Y+d.Z*axis.Z), float64(d.W)
+	return math.Remainder(2*math.Atan2(about, w), 2*math.Pi), about*about + w*w
+}
+
+// rollArm spreads turn, the hand's turn about its forearm, up the arm, most of it to the elbow and a quarter to the shoulder, as an arm rolls along its whole length, so the skin of the wrist is not wrung.
+func rollArm(rp *animclipedit.RigPose, local []math3d.Transform, arm animcore.GaitArm, turn float64) {
+	if rp.Parents[arm.Hand] != arm.Lower || rp.Parents[arm.Lower] != arm.Upper || local[arm.Hand].Pos.Len() < 1e-6 || local[arm.Lower].Pos.Len() < 1e-6 {
+		return
+	}
 	// Turning a bone about its own length and its child back leaves the child where it was.
 	roll := func(bone, child int, about math3d.Vec3, angle float64) {
 		q := math3d.QuatFromAxisAngle(about, float32(angle))
 		local[bone].Rot = local[bone].Rot.Mul(q).Norm()
 		local[child].Rot = q.Inverse().Mul(local[child].Rot).Norm()
 	}
-	roll(arm.Lower, arm.Hand, axis, 0.6*turn)
+	roll(arm.Lower, arm.Hand, local[arm.Hand].Pos.Norm(), 0.6*turn)
 	roll(arm.Upper, arm.Lower, local[arm.Lower].Pos.Norm(), 0.25*turn)
 }
 
-// bodyCapsule is a part of the body a blade keeps off: a segment in joint's frame and how far its skin stands off it. head marks the head and the neck.
+// roll spreads the turn of hand i of a strike up its arm at t, as steadyArms has it once it has been over the frames.
+func (s *strike) roll(rp *animclipedit.RigPose, local []math3d.Transform, arm animcore.GaitArm, i int, t float64) {
+	turn, sure := armTurn(rp, local, arm)
+	if s.seen != nil {
+		s.seen[i].turn, s.seen[i].turned = turn, sure*sure
+	}
+	if n := len(s.turns[i]); n > 0 {
+		turn = s.turns[i][min(n-1, max(0, int(math.Round(t/s.step))))]
+	} else {
+		// Near half a circle, where it would jump to the other way round, the arm gives its share back.
+		turn *= 1 - animcore.Smoothstep(5*math.Pi/6, math.Pi, math.Abs(turn))
+	}
+	rollArm(rp, local, arm, turn)
+}
+
+// rejection is what is left of v across axis.
+func rejection(v, axis math3d.Vec3) math3d.Vec3 {
+	if axis.LenSq() < 1e-12 {
+		return v
+	}
+	a := axis.Norm()
+	return v.Sub(a.Scale(v.Dot(a)))
+}
+
+// turnFrom is the angle from a to b about axis, both across it.
+func turnFrom(a, b, axis math3d.Vec3) float64 {
+	return math.Atan2(float64(a.Cross(b).Dot(axis)), float64(a.Dot(b)))
+}
+
+// trunkTurn is how far the trunk an arm hangs from has turned from rest in the pose gl.
+func trunkTurn(rp *animclipedit.RigPose, gl []math3d.Transform, arm animcore.GaitArm) math3d.Quat {
+	p := rp.Parents[arm.Upper]
+	if p >= 0 && p == arm.Shoulder {
+		p = rp.Parents[p]
+	}
+	if p < 0 {
+		return math3d.QuatIdentity()
+	}
+	return gl[p].Rot.Mul(rp.RestG[p].Rot.Inverse()).Norm()
+}
+
+// elbowOff is how far, in radians, the forearm fore of an upper arm along upper is bent from the way an elbow bends it on a trunk turned trunk: forward on an arm that hangs, up on one held out ahead. A shoulder turns the upper arm a quarter circle either way; past that the elbow is bent backwards.
+func elbowOff(trunk math3d.Quat, upper, fore math3d.Vec3) float64 {
+	inv := trunk.Inverse()
+	d, f := inv.RotateVec3(upper).Norm(), inv.RotateVec3(fore).Norm()
+	p := rejection(f, d)
+	if p.Len() < 1e-4 {
+		return 0
+	}
+	n := animcore.QuatFromTo(math3d.Vec3{Y: -1}, d).RotateVec3(math3d.Vec3{Z: 1})
+	return math.Acos(min(1, max(-1, float64(p.Norm().Dot(n)))))
+}
+
+// elbowAt is the elbow, from the shoulder, of an arm with bones a and b long whose hand is at reach and whose elbow leaves the line between them along out.
+func elbowAt(a, b float64, reach, out math3d.Vec3) math3d.Vec3 {
+	d := min((a+b)*0.9999, max(math.Abs(a-b)*1.0001, float64(reach.Len())))
+	x := (a*a - b*b + d*d) / (2 * d)
+	return reach.Norm().Scale(float32(x)).Add(out.Scale(float32(math.Sqrt(max(0, a*a-x*x)))))
+}
+
+// elbowPast tells how far past limit from its own side the elbow of arm bends, its hand at goal, when it leaves the line from the shoulder along a way across that line. An arm all but straight has no side to keep, and one of no length has none at all.
+func elbowPast(rp *animclipedit.RigPose, gl []math3d.Transform, arm animcore.GaitArm, goal math3d.Vec3, limit float64) func(out math3d.Vec3) float64 {
+	u := gl[arm.Upper].Pos
+	a, b := float64(gl[arm.Lower].Pos.Sub(u).Len()), float64(gl[arm.Hand].Pos.Sub(gl[arm.Lower].Pos).Len())
+	reach := goal.Sub(u)
+	if a < 1e-6 || b < 1e-6 || reach.Len() < 1e-6 {
+		return nil
+	}
+	trunk := trunkTurn(rp, gl, arm)
+	return func(out math3d.Vec3) float64 {
+		el := elbowAt(a, b, reach, out)
+		fore := reach.Sub(el)
+		flex := math.Acos(min(1, max(-1, float64(el.Norm().Dot(fore.Norm())))))
+		return elbowOff(trunk, el, fore) - limit - (math.Pi-limit)*(1-animcore.Smoothstep(10*math.Pi/180, 25*math.Pi/180, flex))
+	}
+}
+
+// elbowSide swings out, the way the elbow of arm leaves the line from its shoulder to goal, about that line until the elbow bends no farther than limit from its own side, and tells whether it had to.
+func elbowSide(rp *animclipedit.RigPose, gl []math3d.Transform, arm animcore.GaitArm, goal, out math3d.Vec3, limit float64) (math3d.Vec3, bool) {
+	past := elbowPast(rp, gl, arm, goal, limit)
+	if past == nil {
+		return out, false
+	}
+	axis := goal.Sub(gl[arm.Upper].Pos).Norm()
+	at := func(turn float64) math3d.Vec3 {
+		return math3d.QuatFromAxisAngle(axis, float32(turn)).RotateVec3(out)
+	}
+	over := func(turn float64) float64 { return past(at(turn)) }
+	if over(0) <= 0 {
+		return out, false
+	}
+	const step = 5 * math.Pi / 180
+	least, best := math.Inf(1), 0.0
+	for i := 1; i <= 36; i++ {
+		for _, sign := range []float64{1, -1} {
+			turn := sign * float64(i) * step
+			v := over(turn)
+			if v <= 0 {
+				in, back := turn, sign*float64(i-1)*step
+				for range 12 {
+					if mid := (in + back) / 2; over(mid) <= 0 {
+						in = mid
+					} else {
+						back = mid
+					}
+				}
+				return at(in), true
+			}
+			if v < least {
+				least, best = v, turn
+			}
+		}
+	}
+	return at(best), true
+}
+
+// bendArm turns arm's upper and lower joints in local so its hand reaches goal with the elbow off the line to it along out, the upper arm rolled so the elbow bends as the hinge it is.
+func bendArm(rp *animclipedit.RigPose, local []math3d.Transform, arm animcore.GaitArm, goal, out math3d.Vec3) {
+	gl := rp.Globals(local)
+	u := gl[arm.Upper].Pos
+	a, b := float64(gl[arm.Lower].Pos.Sub(u).Len()), float64(gl[arm.Hand].Pos.Sub(gl[arm.Lower].Pos).Len())
+	reach := goal.Sub(u)
+	if a < 1e-6 || b < 1e-6 || reach.Len() < 1e-6 {
+		return
+	}
+	el := elbowAt(a, b, reach, out)
+	upper, fore := el.Norm(), reach.Sub(el)
+	trunk := trunkTurn(rp, gl, arm)
+	hang := trunk.Mul(arm.Hang)
+	rest := rp.RestG
+	turn := animcore.QuatFromTo(hang.RotateVec3(rest[arm.Lower].Pos.Sub(rest[arm.Upper].Pos)), upper)
+	front, bend := rejection(turn.RotateVec3(trunk.RotateVec3(math3d.Vec3{Z: 1})), upper), rejection(out.Scale(-1), upper)
+	if front.Len() > 1e-4 && bend.Len() > 1e-4 {
+		turn = math3d.QuatFromAxisAngle(upper, float32(turnFrom(front, bend, upper))).Mul(turn)
+	}
+	whole := turn.Mul(hang)
+	hinge := animcore.QuatFromTo(whole.RotateVec3(rest[arm.Hand].Pos.Sub(rest[arm.Lower].Pos)), fore)
+	upperRot, lowerRot := whole.Mul(rest[arm.Upper].Rot).Norm(), hinge.Mul(whole).Mul(rest[arm.Lower].Rot).Norm()
+	local[arm.Upper].Rot = rp.ParentG(gl, arm.Upper).Rot.Inverse().Mul(upperRot).Norm()
+	gl = rp.Globals(local)
+	local[arm.Lower].Rot = rp.ParentG(gl, arm.Lower).Rot.Inverse().Mul(lowerRot).Norm()
+}
+
+// The ways an arm is held that steadyArms keeps steady, each about an axis: where its elbow points off the line from the shoulder to the hand, on which side of the forearm the blade lies, and where the hand points about the grip.
+const (
+	layElbow = iota
+	laySide
+	layPalm
+	layWays
+)
+
+// armSight is how solve would hold one arm at a moment: each way, zero where the arm has none, the axis it is about, and how plainly the pose says which it is.
+type armSight struct {
+	way, axis [layWays]math3d.Vec3
+	sure      [layWays]float64
+	// thumb is the side of the forearm the thumb of a hand that hangs is on, toward which the elbow bends, turn how far the hand is turned about the forearm from there and turned how plainly.
+	thumb        math3d.Vec3
+	turn, turned float64
+	// past tells how far past what an elbow does one that points a way bends.
+	past func(out math3d.Vec3) float64
+}
+
+// saw notes one way of holding arm i.
+func (s *strike) saw(i, k int, way, axis math3d.Vec3, sure float64) {
+	if s.seen != nil {
+		s.seen[i].way[k], s.seen[i].axis[k], s.seen[i].sure[k] = way, axis, sure
+	}
+}
+
+// laid is way k of holding the weapon's arm, 0, or the other, 1, at t as steadyArms has it, across axis, and way itself where it has none.
+func (s *strike) laid(i, k int, t float64, way, axis math3d.Vec3) (math3d.Vec3, bool) {
+	lay := s.lay[i][k]
+	n := len(lay)
+	if n == 0 {
+		return way, false
+	}
+	x := min(float64(n-1), max(0, t/s.step))
+	a := min(int(x), n-1)
+	b := min(a+1, n-1)
+	out := rejection(lay[a].Lerp(lay[b], float32(x-float64(a))), axis)
+	if out.Len() < 1e-3 {
+		return way, false
+	}
+	return out.Norm(), true
+}
+
+// steadyArms carries the elbows and the hands of a strike steadily through its frames. Where a hand passes its shoulder nothing says which way the elbow points, where a blade crosses the line of the forearm on which side of it it lies, nor where a grip runs along the forearm which way the hand is turned round it, and each would flip there from one frame to the next: they go round as evenly as the frames on either side let them.
+func (s *strike) steadyArms(g *gaitPose, times []float64) {
+	if s.arm.Lower < 0 || s.arm.Hand < 0 || len(times) < 3 {
+		return
+	}
+	look := func() [][2]armSight {
+		seen := make([][2]armSight, len(times))
+		for n, t := range times {
+			s.seen = &seen[n]
+			s.frame(g, t)
+		}
+		s.seen = nil
+		return seen
+	}
+	two := s.weapon.kind == WeaponTwoHand || s.weapon.kind == WeaponSpear
+	// A hand alone on its weapon rolls over between palm up and palm down, as a wrist does, never under, and so does one on a shaft that would otherwise have gone once round its forearm by the end.
+	over := [2]bool{!two, false}
+	// beat is a frame in thirtieths of a second.
+	beat := 30 * s.step
+again:
+	// How a hand lies round the grip moves the wrist, and with it the elbow, which turns the forearm the hand goes by: the hands are gone over again after the elbows.
+	for _, k := range []int{laySide, layPalm, layElbow, laySide, layPalm} {
+		seen := look()
+		for i := range s.lay {
+			stiff, fast := 0.3, 0.5
+			if k == layPalm {
+				stiff = 0.05
+			}
+			if i == 1 {
+				// The other hand follows the weapon's, and has no edge to bring into the cut: it may go round all the more evenly.
+				stiff, fast = 3*stiff, 0.2
+			}
+			if seen[0][i].axis[k] == (math3d.Vec3{}) {
+				continue
+			}
+			want, sure := make([]float64, len(times)), make([]float64, len(times))
+			refs := make([]math3d.Vec3, len(times))
+			for n := range seen {
+				v := &seen[n][i]
+				axis := v.axis[k]
+				refs[n] = v.way[k]
+				if k == laySide && over[i] {
+					refs[n] = rejection(v.thumb, axis).Norm()
+				} else if n > 0 {
+					refs[n] = rejection(animcore.QuatFromTo(seen[n-1][i].axis[k], axis).RotateVec3(refs[n-1]), axis).Norm()
+				}
+				want[n], sure[n] = turnFrom(refs[n], v.way[k], axis), v.sure[k]
+			}
+			lay := make([]math3d.Vec3, len(times))
+			past := func(n int, turn float64) float64 {
+				v := &seen[n][i]
+				if k != layElbow || v.past == nil {
+					return 0
+				}
+				return max(0, v.past(math3d.QuatFromAxisAngle(v.axis[k], float32(turn)).RotateVec3(refs[n])))
+			}
+			for n, turn := range steadyTurns(want, sure, stiff/(beat*beat), fast*beat, k == laySide && over[i], past) {
+				lay[n] = math3d.QuatFromAxisAngle(seen[n][i].axis[k], float32(turn)).RotateVec3(refs[n])
+			}
+			s.lay[i][k] = lay
+		}
+	}
+	seen := look()
+	for i := range s.turns {
+		want, sure := make([]float64, len(times)), make([]float64, len(times))
+		for n := range seen {
+			want[n], sure[n] = seen[n][i].turn, seen[n][i].turned
+		}
+		spread := func(whole bool) []float64 {
+			return steadyTurns(want, sure, 0.3/(beat*beat), 0.5*beat, whole, func(int, float64) float64 { return 0 })
+		}
+		turns := spread(false)
+		if math.Abs(turns[len(turns)-1]-turns[0]) < math.Pi {
+			s.turns[i] = turns
+		} else if over[i] {
+			// The arm does not go round with a hand that does.
+			s.turns[i] = spread(true)
+		} else {
+			over[i] = true
+			s.lay, s.turns = [2][layWays][]math3d.Vec3{}, [2][]float64{}
+			goto again
+		}
+	}
+}
+
+// steadyTurns are the angles, one for each frame, nearest to want, each as much as sure says and the first and the last wholly, that change most evenly, stiff weighing one against the other and a step of more than fast counting as a jump, and stay where past is 0. Angles a whole turn apart are the same unless whole, which keeps them within half a turn of 0.
+func steadyTurns(want, sure []float64, stiff, fast float64, whole bool, past func(n int, turn float64) float64) []float64 {
+	n := len(want)
+	// The best way through all the frames is found among turns a few degrees apart, each frame's from what it wants.
+	const states = 120
+	turn := func(i, k int) float64 {
+		return math.Remainder(want[i]+float64(k)*2*math.Pi/states, 2*math.Pi)
+	}
+	cost, from := make([]float64, states), make([][states]int, n)
+	for k := 1; k < states; k++ {
+		cost[k] = math.Inf(1)
+	}
+	for i := 1; i < n; i++ {
+		next := make([]float64, states)
+		for k := range next {
+			next[k] = math.Inf(1)
+			if i == n-1 && k > 0 {
+				break
+			}
+			at := turn(i, k)
+			off, out := math.Remainder(at-want[i], 2*math.Pi), past(i, at)
+			if whole {
+				off = at - math.Remainder(want[i], 2*math.Pi)
+			}
+			own := (sure[i]+1e-4)*off*off + 1000*out*out
+			for j, c := range cost {
+				d := at - turn(i-1, j)
+				if !whole {
+					d = math.Remainder(d, 2*math.Pi)
+				}
+				if c += own + stiff*d*d*(1+math.Pow(d/fast, 4)); c < next[k] {
+					next[k], from[i][k] = c, j
+				}
+			}
+		}
+		cost = next
+	}
+	way := make([]float64, n)
+	for i, k := n-1, 0; i >= 0; i-- {
+		way[i] = turn(i, k)
+		k = from[i][k]
+	}
+	if !whole {
+		for i := 1; i < n; i++ {
+			way[i] = way[i-1] + math.Remainder(way[i]-way[i-1], 2*math.Pi)
+		}
+	}
+	// What is left of the steps between them is smoothed out.
+	out, diag := make([]float64, n), make([]float64, n)
+	for i := range out {
+		w := max(0.3, sure[i])
+		if i == 0 || i == n-1 {
+			w = 100
+		}
+		diag[i], out[i] = w, w*way[i]
+		if i > 0 {
+			diag[i] += stiff
+		}
+		if i < n-1 {
+			diag[i] += stiff
+		}
+	}
+	for i := 1; i < n; i++ {
+		m := -stiff / diag[i-1]
+		diag[i] += m * stiff
+		out[i] -= m * out[i-1]
+	}
+	out[n-1] /= diag[n-1]
+	for i := n - 2; i >= 0; i-- {
+		out[i] = (out[i] + stiff*out[i+1]) / diag[i]
+	}
+	return out
+}
+
+// bodyCapsule is a part of the body a blade keeps off: a segment in joint's frame, how far its skin stands off it and, wide, how far all but the last of its skin does. head marks the head and the neck.
 type bodyCapsule struct {
 	joint int
 	a, b  math3d.Vec3
 	r     float64
+	wide  float64
 	head  bool
 }
 
@@ -407,7 +780,7 @@ func bodyCapsules(doc *gltf.Document, g *gaitPose, arm animcore.GaitArm) []bodyC
 		for _, p := range probes[j] {
 			d = append(d, segDist(tvec(p[0], p[1], p[2]), a, b))
 		}
-		c.r = percentile(d, 0.8)
+		c.r, c.wide = percentile(d, 0.8), percentile(d, 0.92)
 		out = append(out, c)
 	}
 	add("Hips", "Spine")
@@ -426,6 +799,25 @@ func bodyCapsules(doc *gltf.Document, g *gaitPose, arm animcore.GaitArm) []bodyC
 		add(side+"LowerLeg", side+"Foot")
 		if (side == "Left") != (arm.Side > 0) {
 			add(side+"UpperArm", side+"LowerArm")
+		}
+	}
+	for _, chain := range RigChains(rp.Rig) {
+		if chain.kind != "Skirt" {
+			continue
+		}
+		for i := 0; i+1 < len(chain.Joints); i++ {
+			j := chain.Joints[i]
+			if len(probes[j]) < 4 {
+				continue
+			}
+			a, b := rp.RestG[j].Pos, rp.RestG[chain.Joints[i+1]].Pos
+			var d []float64
+			for _, p := range probes[j] {
+				d = append(d, segDist(tvec(p[0], p[1], p[2]), a, b))
+			}
+			inv := rp.RestG[j].Inverse()
+			// The panel's skin spreads to the sides of its chain: its near points say how thick it is.
+			out = append(out, bodyCapsule{joint: j, a: inv.TransformPoint(a), b: inv.TransformPoint(b), r: percentile(d, 0.4)})
 		}
 	}
 	return out
@@ -499,16 +891,24 @@ func (s *strike) bodyGap(gl []math3d.Transform, base, tip math3d.Vec3) float64 {
 	return gap
 }
 
-// clearance finds where the blade base to tip comes nearest the body or the ground in the pose gl: how much farther than it is it must be to clear margin, how far along the blade, and which way is out. A side beside, unless it is 0, is the way out of the head.
-func (s *strike) clearance(gl []math3d.Transform, base, tip math3d.Vec3, margin, beside float64) (pen, where float64, way math3d.Vec3, ground bool) {
+// bladePen is how much farther from what it is nearest a blade must be to clear it, how far along the blade that is, and which way is out.
+type bladePen struct {
+	pen, where float64
+	way        math3d.Vec3
+}
+
+// clearance finds where the blade base to tip lacks the most of margin to the body and to the ground in the pose gl. A side beside, unless it is 0, is the way out of the head. With past, the way out from between two parts, such as the thighs, is past both, not from the one into the other.
+func (s *strike) clearance(gl []math3d.Transform, base, tip math3d.Vec3, margin, beside float64, past bool) (body, ground bladePen) {
 	for _, f := range s.samples {
 		p := base.Lerp(tip, float32(f))
-		if d := margin - (float64(p.Y) - s.floor); d > pen {
-			pen, where, way, ground = d, f, math3d.Vec3{Y: 1}, true
+		if d := margin - (float64(p.Y) - s.floor); d > ground.pen {
+			ground = bladePen{pen: d, where: f, way: math3d.Vec3{Y: 1}}
 		}
+		var deep bladePen
+		var ways []math3d.Vec3
 		for _, c := range s.body {
 			at, d := segNear(p, gl[c.joint].TransformPoint(c.a), gl[c.joint].TransformPoint(c.b))
-			if d = c.r + margin - d; d > pen {
+			if d = c.r + margin - d; d > 0 {
 				out := p.Sub(at)
 				// Out of the body is ahead of it, not up through it.
 				out.Y *= 0.3
@@ -518,9 +918,26 @@ func (s *strike) clearance(gl []math3d.Transform, base, tip math3d.Vec3, margin,
 				if c.head && beside != 0 {
 					out = math3d.Vec3{X: float32(beside), Z: max(0, out.Norm().Z)}
 				}
-				pen, where, way, ground = d, f, out.Norm(), false
+				way := out.Norm().Scale(float32(d))
+				ways = append(ways, way)
+				if d > deep.pen {
+					deep = bladePen{pen: d, where: f, way: way}
+				}
 			}
 		}
+		if deep.pen > body.pen {
+			out := deep.way
+			for _, way := range ways {
+				if past && way.Dot(deep.way) < 0 {
+					out = out.Add(way)
+				}
+			}
+			if out.Len() < 1e-4 {
+				out = math3d.Vec3{Z: 1}
+			}
+			deep.way = out.Norm()
+			body = deep
+		}
 	}
-	return pen, where, way, ground
+	return body, ground
 }

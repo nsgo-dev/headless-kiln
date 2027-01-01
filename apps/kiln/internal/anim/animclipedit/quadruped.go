@@ -167,6 +167,19 @@ type quadFoot struct {
 
 // Quadruped generates a quadruped gait or idle clip on a rig carrying NSGo Game's quadruped roles: each paw lands at its gait's phase of the cycle, stays planted by two-bone IK for its duty factor, peels off and folds through its swing to the next plant a stride ahead, while the body bounces, rocks and flexes its back, the neck nods against it and the tail follows through. The rig faces the way its chest is from its hips and stands with up along +Y. Stride and speed default from the leg length by the Froude number, the stride after Alexander's 2.3·h·Fr^0.3. The cycle starts at the first footfall and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. Each landing marks a footstep event on the first frame the paw is down, its payload the foot. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
 func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimation, QuadrupedReport, error) {
+	an, rep, err := quadrupedClip(doc, o)
+	if o.Stride > 0 {
+		return an, rep, err
+	}
+	shortenStride(rep.Stride, err, func(stride float64) (float64, error) {
+		o.Stride = stride
+		an, rep, err = quadrupedClip(doc, o)
+		return rep.HipDrop, err
+	})
+	return an, rep, err
+}
+
+func quadrupedClip(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimation, QuadrupedReport, error) {
 	var none scenecore4.GLBNodeAnimation
 	rep := QuadrupedReport{Gait: o.Gait}
 	if o.FPS <= 0 {
@@ -299,7 +312,7 @@ func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimat
 			dy := float64(d.Dot(q.up))
 			dh := math.Sqrt(max(0, float64(d.LenSq())-dy*dy))
 			if dh >= l.reach {
-				return none, rep, fmt.Errorf("clip quadruped %s: the %s paw lands %.3g m from its shoulder or hip, beyond the leg's %.3g m reach; lower -stride or -travel-speed", rep.Gait, strings.ReplaceAll(QuadrupedFeet[i], "_", " "), dh, l.reach)
+				return none, rep, reachError{fmt.Errorf("clip quadruped %s: the %s paw lands %.3g m from its shoulder or hip, beyond the leg's %.3g m reach; lower -stride or -travel-speed", rep.Gait, strings.ReplaceAll(QuadrupedFeet[i], "_", " "), dh, l.reach), float64(q.rp.RestG[l.upper].Pos.Sub(l.contact).Dot(q.up))}
 			}
 			drop = max(drop, -dy-math.Sqrt(l.reach*l.reach-dh*dh))
 		}

@@ -48,8 +48,8 @@ func defineGrip(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&out, "o", "", "output `file` (.pose.yaml) (default <stem>.<preset or grip>-<hand>.pose.yaml)")
 	fs.StringVar(&hand, "hand", "right", "the `hand` to pose: left, right, or both (presets only)")
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("a hand shape without a prop, by `name`: %s", strings.Join(animbvh.HandPresets, ", ")))
-	fs.StringVar(&prop, "prop", "", "the held `prop`: a .glb file, put in the palm by its socket_grip node or else kept in the rig's model space, or the name of a node of the rig")
-	fs.BoolVar(&inPlace, "in-place", false, "keep a prop .glb where it is instead of putting its socket_grip node in the palm")
+	fs.StringVar(&prop, "prop", "", "the held `prop`: a .glb file, put in the palm by its socket_grip node or, without one, by its handle unless it already lies in the hand, or the name of a node of the rig")
+	fs.BoolVar(&inPlace, "in-place", false, "keep a prop .glb where it is instead of putting it in the palm")
 	fs.Float64Var(&skin, "skin", animbvh.DefaultGripSkin, "the gap in `metres` the fingers stop at from the prop")
 	fs.Float64Var(&maxCurl, "max-curl", 1, "scale each finger joint's range of curl by `factor` (0-2]")
 	fs.StringVar(&name, "name", "", "the pose's `name` (default the preset, or grip)")
@@ -140,6 +140,11 @@ func defineGrip(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 					return fail(fmt.Errorf("grip: prop: %w", err))
 				}
 				tris, socket := animbvh.PropTriangles(pdoc, -1)
+				if socket == nil && !inPlace && !animbvh.InHand(rig, hands[0], tris) {
+					// A prop that lies away from the hand is a model of its own, held by its handle.
+					held := animbvh.HeldSocket(tris)
+					socket = &held
+				}
 				if socket != nil && !inPlace {
 					placed, place, err := animbvh.PlaceGripProp(rig, hands[0], tris, *socket, skin)
 					if err != nil {

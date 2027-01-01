@@ -19,6 +19,8 @@ import (
 
 // app is what the subcommands read from and write to, and the parts a test replaces.
 type App struct {
+	// ClipLine receives what kiln clip would print of the clip it made, for a run that makes several.
+	ClipLine       *string   `json:"-" yaml:"-" xml:"-"`
 	Stdin          io.Reader `json:"-" yaml:"-" xml:"-"`
 	Stdout, Stderr io.Writer `json:"-" yaml:"-" xml:"-"`
 	// lookPath finds an external program such as ffmpeg; nil means exec.LookPath.

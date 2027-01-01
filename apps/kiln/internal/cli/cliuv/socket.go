@@ -57,11 +57,13 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		manifest   string
 		out        string
 		asJSON     bool
+		fingers    string
 	)
 	fs.BoolVar(&list, "list", false, "list all empty/socket nodes with their parent bone/node, local TRS and world position/forward/up vectors")
 	fs.Var(&adds, "add", "insert or update a named socket empty node as `name[:parent][:x,y,z[:rx,ry,rz]]` (positions in metres, rotations in XYZ degrees); repeatable")
 	fs.Var(&removes, "remove", "remove the named socket empty node `name`; repeatable")
-	fs.Var(&attaches, "attach", "attach `model.glb:node`, a weapon, shield, hat or other model to hang from the bone or socket node, so it follows that in every clip; repeatable. The input's skins, clips, morph targets, LODs and extras stay as they are, and the model keeps its size, materials and textures. A hand bone, such as RightHand, holds it by its socket_grip node, or its origin when it has none, with that node's +Y toward the index finger: in the palm where the hand has finger bones, as kiln grip -prop puts it, else through the middle of the hand. A socket or any other bone takes that point at its own place and axes. A model's own skin and clips come along, its clips after the input's. Runs after -auto, -add and -remove")
+	fs.Var(&attaches, "attach", "attach `model.glb:node`, a weapon, shield, hat or other model to hang from the bone or socket node, so it follows that in every clip; repeatable. The input's skins, clips, morph targets, LODs and extras stay as they are, but for the fingers (see -fingers), and the model keeps its size, materials and textures. A hand bone, such as RightHand, holds it by its socket_grip node, or its origin when it has none, with that node's +Y toward the index finger: in the palm where the hand has finger bones, as kiln grip -prop puts it, else through the middle of the hand. A socket or any other bone takes that point at its own place and axes. A model's own skin and clips come along, its clips after the input's. Runs after -auto, -add and -remove")
+	fs.StringVar(&fingers, "fingers", "close", "`mode` of the finger bones of a hand that takes an -attach model, in every clip of the input: close, round what it holds, or keep, as the clips have them")
 	fs.StringVar(&autoPreset, "auto", "", "auto-place standard game-engine hardpoints for `preset`: "+strings.Join(authormeshislands.AutoSocketPresets, ", "))
 	fs.BoolVar(&validate, "validate", false, "validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes")
 	fs.StringVar(&manifest, "manifest", "", "export an engine-ready JSON socket manifest to `file`")
@@ -95,6 +97,9 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			addSpecs = append(addSpecs, spec)
 		}
 
+		if fingers != "close" && fingers != "keep" {
+			return clicore.Usagef("-fingers must be close or keep, got %q", fingers)
+		}
 		models := make([]string, len(attaches))
 		attachments := make([]authorcrowd.SocketAttachment, len(attaches))
 		for i, raw := range attaches {
@@ -104,7 +109,7 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			base := filepath.Base(model)
 			models[i] = model
-			attachments[i] = authorcrowd.SocketAttachment{Name: base[:len(base)-len(".glb")], Target: target}
+			attachments[i] = authorcrowd.SocketAttachment{Name: base[:len(base)-len(".glb")], Target: target, KeepFingers: fingers == "keep"}
 		}
 
 		mutating := preset != "" || len(addSpecs) > 0 || len(removes) > 0 || len(attachments) > 0
@@ -312,15 +317,18 @@ func attachWarnings(model string, rep authorcrowd.SocketAttachReport) []diag.Dia
 func attachLine(at SocketAttached) string {
 	var b strings.Builder
 	point := "origin"
-	if at.Grip {
+	switch {
+	case at.Grip:
 		point = "socket_grip"
+	case at.Handle:
+		point = "handle"
 	}
 	fmt.Fprintf(&b, "%s: %s, %d triangles, ", at.Model, at.Node, at.Triangles)
 	switch at.Place {
 	case authorcrowd.AttachPalm:
 		fmt.Fprintf(&b, "its %s in the palm of %s", point, at.Target)
 	case authorcrowd.AttachHand:
-		fmt.Fprintf(&b, "its %s in the middle of %s, which has no finger bones", point, at.Target)
+		fmt.Fprintf(&b, "its %s in the middle of %s, whose fingers do not close", point, at.Target)
 	case authorcrowd.AttachSocket:
 		parent := at.Parent
 		if parent == "" {
@@ -329,6 +337,13 @@ func attachLine(at SocketAttached) string {
 		fmt.Fprintf(&b, "its %s at the socket %s, under %s", point, at.Target, parent)
 	default:
 		fmt.Fprintf(&b, "its %s at %s", point, at.Target)
+	}
+	if n := len(at.Closed); n > 0 {
+		clips := "its clip"
+		if n > 1 {
+			clips = fmt.Sprintf("its %d clips", n)
+		}
+		fmt.Fprintf(&b, "; the fingers close round it in %s", clips)
 	}
 	if at.Skins > 0 {
 		b.WriteString("; its skin moves with it")

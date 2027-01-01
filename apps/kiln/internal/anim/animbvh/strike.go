@@ -70,6 +70,11 @@ type strike struct {
 	// step is the time between corrections, times apart, and turn and push how the blade is turned and its hand moved at each to stay off the body and the ground.
 	step       float64
 	turn, push []math3d.Vec3
+	// lay is how the weapon's arm and the other are held at each frame, step apart, once steadyArms has gone over them, and seen, when set, takes how solve would have held them.
+	lay  [2][layWays][]math3d.Vec3
+	seen *[2]armSight
+	// turns is how far each hand is turned about its forearm at each frame, followed past half a circle, empty until steadyArms has found it.
+	turns [2][]float64
 	// rolls is how far the forearm rolls the edge into each cut, in the order of the hits.
 	rolls []float64
 	body  []bodyCapsule
@@ -77,6 +82,10 @@ type strike struct {
 	// samples are the points of the weapon kept clear, in blade lengths from its grip.
 	samples []float64
 	rep     *animcore.StrikeReport
+	// facing turns the strike's axes about the vertical, for a two-handed weapon carried round a turn; zero leaves them the model's.
+	facing math3d.Quat
+	// stance scales how far apart the feet stand and step, for legs too short or too wide apart for a fighter's.
+	stance float64
 }
 
 // at is the strike's key at t.
@@ -186,8 +195,10 @@ func cutKeys(style, kind string, reach float64) []strikeKey {
 			{t: 0.80, hand: [3]float64{-0.66, -0.58, 0.32}, blade: [3]float64{-0.92, -0.32, 0.1}, off: out, hipsYaw: -26, yaw: -48, lean: 26, bend: 6, drop: 0.16, shift: reach, heel: 42, hold: true, name: "Follow-through"},
 		}
 	}
+	struck := false
 	for i := range k {
 		h := &k[i].hand
+		struck = struck || k[i].hit
 		if kind == WeaponTwoHand || kind == WeaponSpear {
 			// Two hands on one grip keep the shoulders squarer.
 			k[i].yaw, k[i].hipsYaw = max(k[i].yaw, 0.45*k[i].yaw), max(k[i].hipsYaw, 0.6*k[i].hipsYaw)
@@ -208,6 +219,10 @@ func cutKeys(style, kind string, reach float64) []strikeKey {
 			if style == "thrust" {
 				h[1] -= 0.2
 				h[2] *= 0.86
+			} else if b := &k[i].blade; !struck && b[2] < 0 {
+				// The other hand holds the shaft ahead of the first: laid back over the shoulder as a sword is, it would take that hand through the neck. A shaft winds up standing before the shoulder.
+				b[0], b[1], b[2] = 0.8*b[0], b[1]+0.55, 0.3*b[2]
+				h[1], h[2] = min(h[1], 0.1+0.3*h[1]), max(h[2], 0.15+0.3*max(0, h[1]))
 			}
 		case WeaponUnarmed:
 			if style == "thrust" {
@@ -227,7 +242,7 @@ var strikeTimes = map[string]float64{"slash": 1.4, "horizontal": 1.4, "backhand"
 
 // newStrike plans a's attack or guard from o for legs S metres long.
 func newStrike(a *action, o animcore.GaitOptions, doc *gltf.Document, rig strikeRig, S, froude float64) error {
-	s := &strike{loop: o.Kind == GaitGuard}
+	s := &strike{loop: o.Kind == GaitGuard, stance: 1}
 	switch o.Side {
 	case "", "left", "right":
 	default:
@@ -241,12 +256,7 @@ func newStrike(a *action, o animcore.GaitOptions, doc *gltf.Document, rig strike
 	}
 	// The hand that holds something strikes; empty-handed, the right does, but for attack2's left.
 	side := o.Side
-	var held [2]*heldWeapon
-	for _, arm := range rig.arms {
-		if arm.Hand >= 0 {
-			held[animcore.HandIndex(arm)] = findHeldWeapon(doc, rig.rp, arm)
-		}
-	}
+	held := heldWeapons(doc, rig.rp, rig.arms)
 	if side == "" {
 		switch {
 		case held[1] != nil:
@@ -467,15 +477,38 @@ func (s *strike) foot(a *action, g *gaitPose, i int, t float64) (z, lift, toe fl
 			continue
 		}
 		x := (t - st.lift) / (st.plant - st.lift)
-		return z + (st.to-z)*animcore.Ease(x), stepLift * math.Sin(math.Pi*x), 0.3 * math.Sin(math.Pi*x) * math.Sin(math.Pi*x), false
+		return s.stance * (z + (st.to-z)*animcore.Ease(x)), stepLift * math.Sin(math.Pi*x), 0.3 * math.Sin(math.Pi*x) * math.Sin(math.Pi*x), false
 	}
-	return z, 0, 0, true
+	return s.stance * z, 0, 0, true
+}
+
+// fitStance brings the feet and the lunge as close together as the legs need to reach the ground at every one of times.
+func (s *strike) fitStance(g *gaitPose, times []float64) {
+	reaches := func() bool {
+		for _, t := range times {
+			b, feet, err := g.Pose(t, 0)
+			if err != nil {
+				return true
+			}
+			for i, hip := range g.upperJoints(b) {
+				d := feet[i].Ankle.Sub(hip)
+				if math.Hypot(float64(d.X), float64(d.Z)) > 0.97*g.legs[i].Length*g.p.Reach {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	for s.stance > 0.25 && !reaches() {
+		s.stance -= 0.05
+	}
 }
 
 // pose is the strike's body and feet at t, the arms left for solve.
 func (s *strike) pose(a *action, g *gaitPose, t, drop float64) (animcore.BodyPose, [2]animcore.FootPose) {
 	k := s.at(t)
 	S, deg, w := g.S, math.Pi/180, s.side
+	// The guard breathes twice while the weight goes from the back foot to the front one and home.
 	var breath, sway float64
 	if s.loop {
 		tau := t / a.duration
@@ -483,10 +516,10 @@ func (s *strike) pose(a *action, g *gaitPose, t, drop float64) (animcore.BodyPos
 		sway = math.Sin(2 * math.Pi * tau)
 	}
 	// A turn toward the weapon's side takes the shoulder back: the left's to the left, about +Y.
-	yaw, hy := w*k.yaw*deg, w*(k.hipsYaw+1.2*sway)*deg
-	lean, bend := (k.lean-1.5*breath)*deg, -w*k.bend*deg
+	yaw, hy := w*k.yaw*deg, w*(k.hipsYaw+3*sway)*deg
+	lean, bend := (k.lean-2.5*breath)*deg, -w*(k.bend-1.5*sway)*deg
 	var b animcore.BodyPose
-	b.HipsPos = g.rp.RestG[g.hips].Pos.Add(tvec(w*(k.sway+0.006*sway)*S, -(k.drop+0.012*breath)*S-drop, k.shift*S))
+	b.HipsPos = g.rp.RestG[g.hips].Pos.Add(tvec(w*(k.sway-0.02*sway)*S, -(k.drop-0.018*breath)*S-drop, s.stance*(k.shift+0.03*sway)*S))
 	b.HipsRot = animcore.RotY(hy).Mul(animcore.RotX(0.35 * lean))
 	b.Spine = tilt(animcore.RotY(hy+0.35*(yaw-hy)).Mul(animcore.RotX(0.65*lean)), 0.5*bend)
 	b.Chest = tilt(animcore.RotY(hy+0.8*(yaw-hy)).Mul(animcore.RotX(0.9*lean)), 0.85*bend)
@@ -584,6 +617,14 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 	k := s.at(t)
 	rp := g.rp
 	arm := s.arm
+	if s.loop && g.Act != nil && g.Act.duration > 0 {
+		// The hands rise and fall with the chest and give with the weight, and the blade nods after them.
+		tau := t / g.Act.duration
+		breath, late := (1-math.Cos(4*math.Pi*tau))/2, math.Sin(2*math.Pi*tau-0.9)+math.Sin(0.9)
+		k.hand[1], k.hand[2] = k.hand[1]+0.03*breath, k.hand[2]-0.02*late
+		k.off[1], k.off[2] = k.off[1]+0.03*breath, k.off[2]-0.02*late
+		k.blade[0], k.blade[2] = k.blade[0]+0.045*late, k.blade[2]-0.05*breath
+	}
 	if arm.Lower < 0 || arm.Hand < 0 {
 		// One bone: it points at the hand's place.
 		gl := rp.Globals(local)
@@ -609,6 +650,11 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 		local[arm.Upper].Rot = rp.ParentG(gl, arm.Upper).Rot.Inverse().Mul(q).Norm()
 		return
 	}
+	face := s.facing
+	if face == (math3d.Quat{}) {
+		face = math3d.QuatIdentity()
+	}
+	mapSide := func(v [3]float64, side float64) math3d.Vec3 { return face.RotateVec3(mapSide(v, side)) }
 	A := arm.Length
 	turn, push := s.correction(t)
 	gl := rp.Globals(local)
@@ -640,6 +686,9 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 				}
 			}
 			second := goal.Add(blade.Scale(float32(spacing)))
+			if lack := s.before(rp, gl, second); lack.LenSq() > 0 {
+				goal, second = goal.Add(lack), second.Add(lack)
+			}
 			if d := second.Sub(os); float64(d.Len()) > 0.97*o.Length {
 				goal = goal.Add(d.Scale(float32(0.97*o.Length/float64(d.Len()) - 1)))
 			}
@@ -657,21 +706,66 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 		}
 		return shoulder.Add(d.Scale(float32(min(0.993*A, max(0.36*A, n)) / n)))
 	}
-	pole := func(v [3]float64, side float64) math3d.Vec3 {
-		high := animcore.Smoothstep(0.1, 0.6, v[1])
-		return tvec(side*(0.55+0.3*high), -0.8+0.7*high, -0.35+0.6*high)
+	// place puts the hand of arm, i in lay, at to. The elbow hangs out and down, behind a hand drawn close to its shoulder, as the free hand's is all along, and goes out to the side of a hand raised.
+	var bends [2]math3d.Vec3
+	place := func(i int, arm animcore.GaitArm, to math3d.Vec3) {
+		gl := rp.Globals(local)
+		d := to.Sub(gl[arm.Upper].Pos)
+		back := 1.0
+		if i == 0 || two {
+			back = 1 - animcore.Smoothstep(0.45, 0.75, float64(d.Len())/arm.Length)
+		}
+		high := animcore.Smoothstep(0.1, 0.6, float64(d.Y)/arm.Length)
+		mix := func(low, close, raised float64) float64 {
+			v := low + (close-low)*back
+			return v + (raised-v)*high
+		}
+		pole := face.RotateVec3(tvec(arm.Side*mix(0.55, 0.5, 0.85), mix(-0.8, -0.35, -0.1), mix(-0.35, -0.8, 0.25)))
+		out := rejection(pole, d)
+		sure := float64(out.LenSq() / pole.LenSq())
+		if out.Len() < 1e-4 {
+			out = rejection(math3d.Vec3{Y: -1}, d)
+		}
+		out, _ = elbowSide(rp, gl, arm, to, out.Norm(), elbowLimit)
+		s.saw(i, layElbow, out, d.Norm(), sure)
+		if s.seen != nil {
+			s.seen[i].past = elbowPast(rp, gl, arm, to, elbowLimit+5*math.Pi/180)
+		}
+		if way, ok := s.laid(i, layElbow, t, out, d); ok {
+			out, _ = elbowSide(rp, gl, arm, to, way, elbowLimit+10*math.Pi/180)
+		}
+		// The elbow folds the forearm away from where it points.
+		bends[i] = out.Scale(-1)
+		bendArm(rp, local, arm, to, out)
+	}
+	// grasp is the turn of hand i on a grip along grip in it, a hand that points along in its own frame, that has the blade along blade, rolled about it by roll, the more surely the nearer cut is to 1.
+	grasp := func(i int, arm animcore.GaitArm, grip, along, blade math3d.Vec3, roll, cut float64) math3d.Quat {
+		gl := rp.Globals(local)
+		fore := gl[arm.Hand].Pos.Sub(gl[arm.Lower].Pos).Norm()
+		side := besideForearm(fore, blade)
+		if s.seen != nil {
+			s.seen[i].thumb = bends[i]
+		}
+		s.saw(i, laySide, side, fore, min(1, float64(rejection(blade, fore).LenSq())/math.Pow(math.Sin(wristBend), 2)))
+		side, _ = s.laid(i, laySide, t, side, fore)
+		blade = tipBlade(fore, blade, side)
+		q := math3d.QuatFromAxisAngle(blade, float32(roll)).Mul(turnHand(grip, along, blade, fore))
+		palm := rejection(q.RotateVec3(along), blade).Norm()
+		s.saw(i, layPalm, palm, blade, max(4*cut, math.Pow(max(0, float64(rejection(fore, blade).LenSq())-0.1), 2)))
+		if way, ok := s.laid(i, layPalm, t, palm, blade); ok {
+			q = math3d.QuatFromAxisAngle(blade, float32(turnFrom(palm, way, blade))).Mul(q)
+		}
+		return q.Norm()
 	}
 	goal = reach(goal, shoulder, A)
-	reachHand(rp, local, arm, goal, shoulder.Add(mapSide(k.hand, s.side).Scale(float32(0.5*A))).Add(pole(k.hand, s.side).Scale(float32(A))), nil)
+	place(0, arm, goal)
 	gl = rp.Globals(local)
 	if s.weapon.kind != WeaponUnarmed && s.weapon.length > 0 {
-		q := s.weapon.hold(rp, gl, arm, blade)
-		if roll, w := s.cutting(t); w > 0 {
-			// The forearm rolls the edge into the cut as far as it comfortably goes.
-			q = q.Mul(math3d.QuatFromAxisAngle(s.weapon.blade, float32(w*roll))).Norm()
-		}
+		// The forearm rolls the edge into the cut as far as it comfortably goes.
+		roll, w := s.cutting(t)
+		q := grasp(0, arm, s.weapon.blade, s.weapon.along, blade, w*roll, w)
 		local[arm.Hand].Rot = rp.ParentG(gl, arm.Hand).Rot.Inverse().Mul(q).Norm()
-		rollArm(rp, local, arm, -arm.Side*math.Pi/6)
+		s.roll(rp, local, arm, 0, t)
 	}
 	if !s.hasOff {
 		return
@@ -679,13 +773,20 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 	o := s.off
 	gl = rp.Globals(local)
 	os := gl[o.Upper].Pos
-	to := os.Add(mapSide(k.off, o.Side).Scale(float32(o.Length)))
+	free := mapSide(k.off, o.Side)
+	if n := float64(free.Len()); s.weapon.kind != WeaponUnarmed && n > 1e-6 {
+		// The free arm trails behind the body all but straight, as an arm swung back does.
+		free = free.Scale(float32(1 + animcore.Smoothstep(0, 0.6, 0.6-k.off[2])*(max(n, 0.9)/n-1)))
+	}
+	to := os.Add(free.Scale(float32(o.Length)))
 	if two {
 		to = goal.Add(blade.Scale(float32(spacing)))
 	}
 	hold := func(to math3d.Vec3) {
-		to = reach(to, os, o.Length)
-		reachHand(rp, local, o, to, os.Add(to.Sub(os).Scale(0.5)).Add(pole(k.off, o.Side).Scale(float32(o.Length))), nil)
+		if two {
+			to = to.Add(s.before(rp, gl, to))
+		}
+		place(1, o, reach(to, os, o.Length))
 	}
 	hold(to)
 	if !two {
@@ -697,15 +798,37 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 		at := first.TransformPoint(s.weapon.grip.Add(s.weapon.blade.Scale(float32(spacing))))
 		shaft := first.Rot.RotateVec3(s.weapon.blade)
 		for range 4 {
-			hold(at.Sub(s.weapon.across(rp, rp.Globals(local), o, shaft).RotateVec3(s.weapon.offGrip)))
+			hold(at.Sub(grasp(1, o, s.weapon.offBlade, s.weapon.offAlong, shaft, 0, 0).RotateVec3(s.weapon.offGrip)))
 		}
 		blade = shaft
 	}
 	gl = rp.Globals(local)
-	q := s.weapon.across(rp, gl, o, blade)
+	q := grasp(1, o, s.weapon.offBlade, s.weapon.offAlong, blade, 0, 0)
 	local[o.Hand].Rot = rp.ParentG(gl, o.Hand).Rot.Inverse().Mul(q).Norm()
-	rollArm(rp, local, o, o.Side*5*math.Pi/9)
+	s.roll(rp, local, o, 1, t)
 }
+
+// before is how far the other hand of a grip in both must go ahead from at to pass before its own shoulder in the pose gl instead of through it, where the arm folded shut would spring from below it to above.
+func (s *strike) before(rp *animclipedit.RigPose, gl []math3d.Transform, at math3d.Vec3) math3d.Vec3 {
+	o := s.off
+	trunk := trunkTurn(rp, gl, o)
+	d := trunk.Inverse().RotateVec3(at.Sub(gl[o.Upper].Pos)).Scale(float32(1 / o.Length))
+	const clear = 0.44
+	across := float64(d.X*d.X+d.Y*d.Y) / (clear * clear)
+	if across >= 1 {
+		return math3d.Vec3{}
+	}
+	return trunk.RotateVec3(tvec(0, 0, max(0, clear*(1-across)-float64(d.Z))*o.Length))
+}
+
+// elbowLimit is how far, in radians, a strike's elbow bends from its own side.
+const elbowLimit = 75 * math.Pi / 180
+
+// relaxRounds is how many times a strike's frames are moved off the body, the head and the ground, each time by part of what they lack.
+const relaxRounds = 120
+
+// even is how much of its distance to its neighbours' mean a correction gives up in the first of those rounds, ever less up to half of them.
+const even = 0.2
 
 // edgeRoll is how far, in radians, the forearm turns a blade off its natural grip to bring the edge into the cut.
 const edgeRoll = 50 * math.Pi / 180
@@ -767,38 +890,47 @@ func (s *strike) plan(doc *gltf.Document, a *action, g *gaitPose, times []float6
 	n := len(times)
 	s.step = times[1] - times[0]
 	w := s.weapon
+	relax := func(lo, hi, rounds int, spread bool) {}
+	margin, give := 0.03*g.S, float32(even)
 	if w.length > 0 && w.kind != WeaponUnarmed {
 		s.body, s.samples = bodyCapsules(doc, g, s.arm), w.samplesOf(s.arm.Length)
 		s.turn, s.push = make([]math3d.Vec3, n), make([]math3d.Vec3, n)
-		margin := 0.03 * g.S
 		// relax moves the corrections of frames lo to hi until the blade clears, spread over their neighbours so it swings round what it would have cut through.
-		relax := func(lo, hi, rounds int, spread bool) {
-			for range rounds {
+		relax = func(lo, hi, rounds int, spread bool) {
+			least, turn, push := math.Inf(1), s.turn, s.push
+			for round := range rounds {
 				dt, dp := make([]math3d.Vec3, n), make([]math3d.Vec3, n)
 				worst := 0.0
 				for i := lo; i <= hi; i++ {
 					gl := rp.Globals(s.frame(g, times[i]))
 					base, tip := w.ends(gl, s.arm)
-					pen, where, way, ground := s.clearance(gl, base, tip, margin, s.beside(rp, times[i]))
-					if pen <= 0 {
-						continue
+					body, ground := s.clearance(gl, base, tip, margin, s.beside(rp, times[i]), give == 0)
+					if fist, out := s.fistGap(gl, base, margin); fist > 0 {
+						worst = max(worst, fist)
+						dp[i] = out.Scale(float32(0.8 * fist))
 					}
-					worst = max(worst, pen)
-					dir := tip.Sub(base)
-					arm := dir.Scale(float32(where))
-					axis := arm.Cross(way)
-					if l := axis.Len(); l > 1e-9 {
-						share := 0.7
-						if ground {
-							share = 1
+					worst = max(worst, body.pen, ground.pen)
+					// The body and the ground are cleared together, or a long blade before a short figure goes from the one into the other.
+					swing := func(p bladePen, share float64) {
+						if p.pen <= 0 {
+							return
 						}
-						dt[i] = axis.Scale(1 / l).Scale(float32(share * pen / max(0.15*w.length, float64(arm.Len()))))
+						arm := tip.Sub(base).Scale(float32(p.where))
+						axis := arm.Cross(p.way)
+						if l := axis.Len(); l > 1e-9 {
+							dt[i] = dt[i].Add(axis.Scale(float32(share * p.pen / float64(l) / max(0.15*w.length, float64(arm.Len())))))
+						}
 					}
-					if !ground {
-						dp[i] = way.Scale(float32(0.5 * pen))
+					swing(ground, 1)
+					swing(body, 0.7)
+					if body.pen > 0 {
+						dp[i] = dp[i].Add(body.way.Scale(float32(0.5 * body.pen)))
 					}
 				}
-				if worst < 0.002*g.S {
+				if worst < least {
+					least, turn, push = worst, slices.Clone(s.turn), slices.Clone(s.push)
+				}
+				if worst < 0.002*g.S && (!spread || give == 0 || round == 0 || round >= rounds/2) {
 					return
 				}
 				if spread {
@@ -807,45 +939,125 @@ func (s *strike) plan(doc *gltf.Document, a *action, g *gaitPose, times []float6
 					}
 					// The clip still starts and ends in the guard.
 					dt[0], dt[n-1], dp[0], dp[n-1] = math3d.Vec3{}, math3d.Vec3{}, math3d.Vec3{}, math3d.Vec3{}
+					if give := give * (1 - float32(round)/float32(rounds/2)); give > 0 {
+						// A correction far from those of the frames about it would jerk the weapon aside and back: each gives toward its neighbours, and what clears the body again gives way with them.
+						for i := 1; i < n-1; i++ {
+							dt[i] = dt[i].Add(s.turn[i-1].Add(s.turn[i+1]).Scale(0.5).Sub(s.turn[i]).Scale(give))
+							dp[i] = dp[i].Add(s.push[i-1].Add(s.push[i+1]).Scale(0.5).Sub(s.push[i]).Scale(give))
+						}
+					}
 				}
 				for i := range dt {
 					s.turn[i] = s.turn[i].Add(dt[i])
 					s.push[i] = s.push[i].Add(dp[i])
 				}
 			}
+			if give == 0 {
+				// Where the blade finds no way clear of all it is near, the best it came to stays.
+				s.turn, s.push = turn, push
+			}
 		}
 		relax(0, 0, 20, false)
 		for i := range s.turn {
 			s.turn[i], s.push[i] = s.turn[0], s.push[0]
 		}
+		for range 4 {
+			if !s.loop {
+				break
+			}
+			// The guard sways under one correction, for the moment the weapon comes nearest the body.
+			near, least := 0, math.Inf(1)
+			for i, t := range times {
+				gl := rp.Globals(s.frame(g, t))
+				base, tip := w.ends(gl, s.arm)
+				if gap := s.bodyGap(gl, base, tip); gap < least {
+					near, least = i, gap
+				}
+			}
+			relax(near, near, 20, false)
+			turn, push := s.turn[near], s.push[near]
+			for i := range s.turn {
+				s.turn[i], s.push[i] = turn, push
+			}
+		}
 		if !s.loop {
-			relax(1, n-2, 40, true)
+			relax(1, n-2, relaxRounds, true)
 		}
 	}
-	if w.edge != (math3d.Vec3{}) && w.kind != WeaponUnarmed {
+	// edges rolls each cut's edge into it, from what it is rolled now.
+	edges := func() {
+		if w.edge == (math3d.Vec3{}) || w.kind == WeaponUnarmed {
+			return
+		}
+		limit := edgeRoll
+		if w.kind == WeaponTwoHand || w.kind == WeaponSpear || w.kind == WeaponDagger {
+			// Bent arms carry a grip in two hands, and roll it farther, as a hand does a short blade.
+			limit *= 1.5
+		}
 		var rolls []float64
 		for _, k := range s.keys {
 			if !k.hit {
 				continue
 			}
-			if k.point {
-				rolls = append(rolls, 0)
-				continue
+			roll := 0.0
+			if !k.point {
+				if len(rolls) < len(s.rolls) {
+					roll = s.rolls[len(rolls)]
+				}
+				gl, before := rp.Globals(s.frame(g, k.t)), rp.Globals(s.frame(g, k.t-s.step))
+				_, tip := w.ends(gl, s.arm)
+				_, from := w.ends(before, s.arm)
+				q := gl[s.arm.Hand].Rot
+				roll += w.edgeOff(q, q.RotateVec3(w.blade), tip.Sub(from))
 			}
-			gl, before := rp.Globals(s.frame(g, k.t)), rp.Globals(s.frame(g, k.t-s.step))
-			_, tip := w.ends(gl, s.arm)
-			_, from := w.ends(before, s.arm)
-			q := gl[s.arm.Hand].Rot
-			limit := edgeRoll
-			if w.kind == WeaponTwoHand || w.kind == WeaponSpear || w.kind == WeaponDagger {
-				// Bent arms carry a grip in two hands, and roll it farther, as a hand does a short blade.
-				limit *= 1.5
-			}
-			rolls = append(rolls, min(limit, max(-limit, w.edgeOff(q, q.RotateVec3(w.blade), tip.Sub(from)))))
+			rolls = append(rolls, min(limit, max(-limit, roll)))
 		}
 		s.rolls = rolls
 	}
+	edges()
+	if !s.loop {
+		s.steadyArms(g, times)
+		// Steady arms bring the blade to the hit another way round than the ones its edge was rolled for.
+		edges()
+		s.lay, s.turns = [2][layWays][]math3d.Vec3{}, [2][]float64{}
+		s.steadyArms(g, times)
+		// The roll of the forearm and the steadied hands carry the blade a little, back into what it cleared.
+		relax(1, n-2, relaxRounds, true)
+		// What is left in the body comes out of it by the least that does, without giving way again.
+		margin, give = margin/4, 0
+		relax(1, n-2, relaxRounds/2, true)
+	}
 	s.measure(g, times)
+}
+
+// fistGap finds how much farther from the head, hair and helmet included, the fist at grip and the forearm behind it must be to clear margin in the pose gl, and which way is out.
+func (s *strike) fistGap(gl []math3d.Transform, grip math3d.Vec3, margin float64) (pen float64, way math3d.Vec3) {
+	if s.arm.Lower < 0 || s.arm.Hand < 0 {
+		return 0, way
+	}
+	elbow, wrist := gl[s.arm.Lower].Pos, gl[s.arm.Hand].Pos
+	for _, c := range s.body {
+		if !c.head {
+			continue
+		}
+		a, b := gl[c.joint].TransformPoint(c.a), gl[c.joint].TransformPoint(c.b)
+		for i, p := range []math3d.Vec3{grip, wrist, wrist.Lerp(elbow, 0.4)} {
+			thick := 0.11
+			if i > 0 {
+				thick = 0.08
+			}
+			at, d := segNear(p, a, b)
+			if d = c.wide + thick*s.arm.Length + margin/2 - d; d > pen {
+				out := p.Sub(at)
+				out.Y *= 0.3
+				if out.Len() < 1e-4 {
+					out = tvec(s.side, 0, 0.5)
+				}
+				pen, way = d, out.Norm()
+			}
+		}
+	}
+	return pen, way
 }
 
 // blur averages each of v with its neighbours, kept as large as the frames that asked.
@@ -869,7 +1081,7 @@ func (s *strike) measure(g *gaitPose, times []float64) {
 	r, rp, w := s.rep, g.rp, s.weapon
 	var before math3d.Vec3
 	for _, st := range s.steps {
-		r.Lunge = max(r.Lunge, animcore.R6((st.to-guardLead)*g.S))
+		r.Lunge = max(r.Lunge, animcore.R6(s.stance*(st.to-guardLead)*g.S))
 	}
 	clear, ground := math.Inf(1), math.Inf(1)
 	hit, point := math.Inf(1), false

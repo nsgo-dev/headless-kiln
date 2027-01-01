@@ -122,7 +122,7 @@ func AddCommon(fs *flag.FlagSet, pose, renders bool) *Common {
 	fs.IntVar(&c.Shadow, "shadow-res", 0, "width and height in `texels` of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it")
 	fs.StringVar(&c.Anim, "anim", "", "timeline cutscene `file` (*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument")
 	fs.IntVar(&c.Fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim, 1-%d: the clip has round(length*N) frames, and frame n is posed at t=(n-1)/N", animcore.MaxFPS))
-	fs.BoolVar(&c.Loop, "loop", false, "-anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames")
+	fs.BoolVar(&c.Loop, "loop", false, "-anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them")
 	fs.StringVar(&c.Camera, "camera", "", "render through the camera with this `id` instead of the scene's current camera: a camera object, or a glTF camera node of a model as <object>/<node name> or <object>/#<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts")
 	fs.BoolVar(&c.Json, "json", false, "write one JSON document to stdout, also on failure")
 	if pose {

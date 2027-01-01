@@ -83,6 +83,20 @@ type GaitEvent struct {
 	Payload string  `json:"payload,omitempty"`
 }
 
+// CarryReport is how a hand carries a weapon through a clip.
+type CarryReport struct {
+	// Hand is left or right, Weapon the kind of weapon and Held the node in the hand it was taken from.
+	Hand   string `json:"hand"`
+	Weapon string `json:"weapon"`
+	Held   string `json:"held,omitempty"`
+	// Pitch is how many degrees the blade points above level and Out how many it turns out to the hand's side.
+	Pitch float64 `json:"pitch"`
+	Out   float64 `json:"out"`
+	// BodyGap and GroundGap are the least distances in metres from the blade to the body's skin, measured to capsules fitted round it, and to the ground.
+	BodyGap   float64 `json:"bodyGap"`
+	GroundGap float64 `json:"groundGap"`
+}
+
 // StrikeReport is how an attack or guard holds and moves its weapon.
 type StrikeReport struct {
 	// Weapon is the kind of weapon and Held the node in the hand it was taken from, empty for none; Style is the attack's.
@@ -144,6 +158,8 @@ type GaitReport struct {
 	Height    float64 `json:"height,omitempty"`
 	Distance  float64 `json:"distance,omitempty"`
 	AirTime   float64 `json:"airTime,omitempty"`
+	// Carry is how each hand that holds a weapon carries it through a clip that does not strike with it.
+	Carry []CarryReport `json:"carry,omitempty"`
 	// Strike is what an attack or guard planned.
 	Strike *StrikeReport `json:"strike,omitempty"`
 	// PushKnee is how straight a run's legs get while they push off, the less straight of the knees in degrees, 180 straight.
@@ -180,12 +196,12 @@ var GaitRoles = []string{"Hips", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "Ri
 
 // gaitParams are a walk's or run's shape: duty is the share of a cycle a foot is down, reach the share of the leg's length the knee may straighten to, and the angles are in radians.
 type GaitParams struct {
-	Duty, Reach                      float64 `json:"-" yaml:"-" xml:"-"`
-	Stride, Cadence, StepH, Bounce   float64 `json:"-" yaml:"-" xml:"-"`
-	Arm, Elbow, ElbowSwing           float64 `json:"-" yaml:"-" xml:"-"`
-	Yaw, Roll, Lean, Lateral         float64
-	Run, Idle                        bool    `json:"-" yaml:"-" xml:"-"`
-	Breath, Sway, Duration, KneeBend float64 `json:"-" yaml:"-" xml:"-"`
+	Duty, Reach                    float64 `json:"-" yaml:"-" xml:"-"`
+	Stride, Cadence, StepH, Bounce float64 `json:"-" yaml:"-" xml:"-"`
+	Arm, Elbow, ElbowSwing         float64 `json:"-" yaml:"-" xml:"-"`
+	Yaw, Roll, Lean, Lateral       float64
+	Run, Idle                      bool    `json:"-" yaml:"-" xml:"-"`
+	Breath, Sway, Duration         float64 `json:"-" yaml:"-" xml:"-"`
 	// foot is the foot roll of a walk or run, nil with flat feet.
 	Foot *footRoll `json:"-" yaml:"-" xml:"-"`
 	// Shape is the per-moment shape of a walk's or run's legs, hips and arms; nil carries the hips on one cosine at the height the longest reach leaves them.
@@ -282,6 +298,8 @@ type GaitArm struct {
 	// length is the rest distance from the upper arm's joint through the elbow to the hand's, 0 without a lower arm and hand.
 	Length float64     `json:"-" yaml:"-" xml:"-"`
 	Hang   math3d.Quat `json:"-" yaml:"-" xml:"-"`
+	// Fore turns the forearm from its rest bend at the elbow while the arm hangs, in the hanging arm's frame.
+	Fore math3d.Quat `json:"-" yaml:"-" xml:"-"`
 }
 
 // GaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs.
@@ -302,7 +320,7 @@ func GaitDefaults(kind string, S float64) *GaitParams {
 			Shape: &GaitShape{Extend: [][2]float64{{0, 0.985}, {0.5, 0.92}, {1, 0.998}},
 				Knee: 118 * deg, KneeAt: 0.42, KneeOut: 1, Thigh: 62 * deg, ThighAt: 0.7, HipsPitch: 10 * deg, HipsAhead: 0.05, Track: 0.45, ArmLead: 0.07, ArmForward: 0, ArmOut: 6 * deg, ArmIn: 14 * deg}}
 	case GaitIdle:
-		return &GaitParams{Idle: true, Reach: 0.998, Duration: 4, Sway: 0.03 * S, Breath: 1.5 * deg, Roll: 2.5 * deg, Elbow: 14 * deg, KneeBend: 0.002 * S}
+		return &GaitParams{Idle: true, Reach: 0.998, Duration: 4, Sway: 0.03 * S, Breath: 1.5 * deg, Roll: 2.5 * deg, Elbow: 14 * deg}
 	}
 	return nil
 }
@@ -344,6 +362,8 @@ type BodyPose struct {
 	ArmRot, ShoulderRot                           func(a GaitArm) math3d.Quat
 	ElbowOf                                       func(a GaitArm) float64 `json:"-" yaml:"-" xml:"-"`
 	Detail                                        func(d *DetailState)
+	// Blade is the pitch and the turn out, in radians, of the weapon each hand carries, by hand index.
+	Blade [2][2]float64 `json:"-" yaml:"-" xml:"-"`
 }
 
 // smoothCycle eases s in [0, 1] from 0 to 1 with zero speed at both ends.

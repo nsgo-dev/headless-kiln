@@ -187,6 +187,52 @@ func TestGaitDetail(t *testing.T) {
 	}
 }
 
+// TestIdleStandsTall stands the idle on nearly straight legs: the one that carries the weight within ten degrees of straight, the free one softer, and neither foot moving.
+func TestIdleStandsTall(t *testing.T) {
+	_, rep, rp, frames := gaitFrames(t, vrmRig(t), animcore.GaitIdle)
+	bend := func(f int, side string) float64 {
+		g := rp.Globals(frames[f])
+		hip, knee, ankle := g[boneOf(t, rp, side+"UpperLeg")].Pos, g[boneOf(t, rp, side+"LowerLeg")].Pos, g[boneOf(t, rp, side+"Foot")].Pos
+		return math.Acos(min(1, float64(knee.Sub(hip).Norm().Dot(ankle.Sub(knee).Norm())))) * 180 / math.Pi
+	}
+	for f := range frames {
+		if l, r := bend(f, "Left"), bend(f, "Right"); min(l, r) > 12 || max(l, r) > 22 {
+			t.Errorf("frame %d stands with its knees bent %.1f and %.1f degrees", f, l, r)
+		}
+	}
+	// The weight starts on the left leg and is on the right one halfway.
+	half := (len(frames) - 1) / 2
+	if l, r := bend(0, "Left"), bend(0, "Right"); l > 10 || r < l+3 {
+		t.Errorf("on the left leg the knees bend %.1f and %.1f degrees, want the left near straight and the right softer", l, r)
+	}
+	if l, r := bend(half, "Left"), bend(half, "Right"); r > 10 || l < r+3 {
+		t.Errorf("on the right leg the knees bend %.1f and %.1f degrees, want the right near straight and the left softer", l, r)
+	}
+	if rep.PlantError > 1e-3 {
+		t.Errorf("a foot moves %g m", rep.PlantError)
+	}
+}
+
+// TestGuardMoves plays the guard as an armed idle: the weight shifts and the chest breathes far enough to see, over feet that stay where they stand.
+func TestGuardMoves(t *testing.T) {
+	_, rep, rp, frames := gaitFrames(t, vrmRig(t), animbvh.GaitGuard)
+	travel := func(name string) float64 {
+		lo, hi := math3d.Vec3{X: 9, Y: 9, Z: 9}, math3d.Vec3{X: -9, Y: -9, Z: -9}
+		for _, local := range frames {
+			p := rp.Globals(local)[boneOf(t, rp, name)].Pos
+			lo = math3d.Vec3{X: min(lo.X, p.X), Y: min(lo.Y, p.Y), Z: min(lo.Z, p.Z)}
+			hi = math3d.Vec3{X: max(hi.X, p.X), Y: max(hi.Y, p.Y), Z: max(hi.Z, p.Z)}
+		}
+		return float64(hi.Sub(lo).Len())
+	}
+	if hips, hand := travel("Hips"), travel("RightHand"); hips < 0.04 || hand < 0.05 {
+		t.Errorf("the hips move %.3g m and the weapon's hand %.3g m, want a shift to see", hips, hand)
+	}
+	if rep.PlantError > 2e-3 || travel("LeftFoot") > 0.01 || travel("RightFoot") > 0.01 {
+		t.Errorf("the feet move %.3g and %.3g m, want them planted", travel("LeftFoot"), travel("RightFoot"))
+	}
+}
+
 func TestRetargetFaceBindings(t *testing.T) {
 	src, dst := vrmRig(t), vrmRig(t)
 	face := len(src.Nodes) - 1

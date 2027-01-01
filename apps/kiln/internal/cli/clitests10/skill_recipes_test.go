@@ -427,10 +427,8 @@ func TestSkillExamplesBuild(t *testing.T) {
 	runSkill(t, "gen", "kit", "dungeon", "-map", writeSkillFile(t, "recipes/scene/level.txt"), "-ceiling", "-scene", "level.scene.yaml", "-o", "level.glb")
 	built["recipes/scene/level.txt"] = true
 
-	// Rigs and clips, on the coarse sculpts; the pose belongs to the hero.
-	built["recipes/rig-animate/arms.pose.yaml"] = true
+	// Rigs and clips, on the coarse sculpts.
 	runSkill(t, "rig", "hero.glb", "-voxels", "96", "-fingers", "-o", "rig.glb")
-	runSkill(t, "pose", "apply", "-pose", writeSkillFile(t, "recipes/rig-animate/arms.pose.yaml"), "-bake-rest", "rig.glb", "-o", "rig.glb")
 	clips := regexp.MustCompile("Also `(hit [a-z0-9_ ]+)`").FindStringSubmatch(skillFile(t, "recipes/rig-animate.md"))
 	if clips == nil {
 		t.Fatal("rig-animate.md does not list the clips")
@@ -467,14 +465,14 @@ func TestSkillExamplesBuild(t *testing.T) {
 	built["recipes/creature/lantern.tween.yaml"] = true
 	runSkill(t, "clip", "tween", "lantern.glb", "-spec", writeSkillFile(t, "recipes/creature/lantern.tween.yaml"), "-o", "lantern.glb")
 
-	// limbs.py adds the octopus' joints and writes its clip.
+	// limbs.py adds the octopus' joints.
 	built["recipes/creature/limbs.py"] = true
 	if python, err := exec.LookPath("python3"); err == nil && runtime.GOOS != "windows" {
 		if out, err := exec.Command(python, "-I", writeSkillFile(t, "recipes/creature/limbs.py"), "octopus.sculpt.yaml").CombinedOutput(); err != nil {
 			t.Fatalf("limbs.py: %v\n%s", err, out)
 		}
 		runSkill(t, "sculpt", "octopus.sculpt.yaml", "-o", "octopus.glb")
-		runSkill(t, "clip", "tween", "octopus.glb", "-spec", "sway.tween.yaml", "-o", "octopus.glb")
+		runSkill(t, "clip", "idle,sway", "octopus.glb", "-o", "octopus.glb")
 	}
 
 	for _, p := range files {

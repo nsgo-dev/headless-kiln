@@ -1,11 +1,13 @@
 package clitintmask
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"image"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -1002,4 +1004,37 @@ func remappedAutoRigBones(bones []scenelod.RemappedBone) []sceneautorig.AutoRigB
 		})
 	}
 	return out
+}
+
+func init() {
+	cliassemble2.RigModel = func(a *cliassemble2.App, in, out, template string, fingers bool) ([]diag.Diagnostic, error) {
+		var buf bytes.Buffer
+		inner := *a
+		inner.Stdout, inner.Stderr, inner.OnResult = &buf, io.Discard, nil
+		fs := flag.NewFlagSet("kiln rig", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		run := defineRig(&inner, fs)
+		args := []string{"-json", "-template", template, "-o", out}
+		if fingers {
+			args = append(args, "-fingers")
+		}
+		if err := fs.Parse(append(args, in)); err != nil {
+			return nil, err
+		}
+		err := run(fs.Args())
+		var doc RigResult
+		if jerr := json.Unmarshal(buf.Bytes(), &doc); jerr != nil {
+			return nil, errors.Join(err, jerr)
+		}
+		if doc.Error != "" {
+			return doc.Diagnostics, errors.New(doc.Error)
+		}
+		if err != nil {
+			return doc.Diagnostics, err
+		}
+		if i := slices.IndexFunc(doc.Diagnostics, func(d diag.Diagnostic) bool { return d.Severity == diag.Error }); i >= 0 {
+			return doc.Diagnostics, errors.New(doc.Diagnostics[i].Message)
+		}
+		return doc.Diagnostics, nil
+	}
 }

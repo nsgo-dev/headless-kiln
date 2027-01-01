@@ -483,3 +483,109 @@ func TestCreatureDeterministicAndErrors(t *testing.T) {
 		t.Errorf("mapped hexapod: %+v, %v", rep, err)
 	}
 }
+
+// radialRig is a body with arms chains of four joints all round it, named as no template names bones, lying low and curling up at the tips.
+func radialRig(t *testing.T, arms int) *gltf.Document {
+	t.Helper()
+	b := &boneDoc{doc: &gltf.Document{}}
+	body := b.Add("Mantle", -1, 0, 0.2, 0, 0)
+	for i := range arms {
+		s, c := math.Sincos(2 * math.Pi * (float64(i) + 0.5) / float64(arms))
+		at := func(r, y float64) (x, h, z float32) { return float32(r * s), float32(y), float32(r * c) }
+		j := body
+		for k, p := range [][2]float64{{0.1, 0}, {0.16, -0.1}, {0.16, -0.05}, {0.18, 0.05}} {
+			x, y, z := at(p[0], p[1])
+			j = b.Add(fmt.Sprintf("arm%d_%d", i, k), j, x, y, z, 0)
+		}
+	}
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return b.doc
+}
+
+// TestLimbsClip sways and idles bodies of any number of limbs: every limb moves, no two neighbours alike, none sinks below where it rests, the clip closes, and a gait such a body does not have says which it has.
+func TestLimbsClip(t *testing.T) {
+	for _, arms := range []int{3, 5, 8} {
+		doc := radialRig(t, arms)
+		for gait, least := range map[string]float64{animclipedit.CreatureSway: 0.1, animclipedit.CreatureIdle: 0.02} {
+			rep, rp, gl, _ := creatureFrames(t, doc, animclipedit.CreatureOptions{Gait: gait})
+			if rep.Body != animclipedit.CreatureLimbs || rep.Gait != gait || rep.Limbs != arms {
+				t.Fatalf("%d arms: the report says body %s, gait %s, %d limbs", arms, rep.Body, rep.Gait, rep.Limbs)
+			}
+			checkLoop(t, fmt.Sprintf("%d arms, %s", arms, gait), gl)
+			tips := make([][]math3d.Vec3, arms)
+			for i := range tips {
+				j := jointOf(t, rp, fmt.Sprintf("arm%d_3", i))
+				for _, f := range gl {
+					tips[i] = append(tips[i], f[j].Pos)
+				}
+			}
+			for i, path := range tips {
+				moves, apart, low := 0.0, 0.0, math.Inf(1)
+				for f, p := range path {
+					moves = max(moves, float64(p.Sub(path[0]).Len()))
+					// The next arm's tip in this arm's place.
+					q := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, float32(-2*math.Pi/float64(arms))).RotateVec3(tips[(i+1)%arms][f])
+					apart = max(apart, float64(p.Sub(q).Len()))
+					low = min(low, float64(p.Y))
+				}
+				if moves < least || apart < least/4 {
+					t.Errorf("%d arms, %s: arm %d's tip moves %.3f m and at most %.3f m apart from its neighbour's", arms, gait, i, moves, apart)
+				}
+				if low < 0.04 {
+					t.Errorf("%d arms, %s: arm %d's tip sinks to %.3f m, below the lowest joint's rest", arms, gait, i, low)
+				}
+			}
+		}
+	}
+	if _, _, err := animclipedit.Creature(radialRig(t, 8), animclipedit.CreatureOptions{Gait: animclipedit.CreatureTripod, FPS: 30}); err == nil || !strings.Contains(err.Error(), "sway or idle") {
+		t.Errorf("a tripod gait on a body of free limbs: %v", err)
+	}
+}
+
+// TestCreatureDefaultStrides runs every gait of the legged bodies on legs their first guess at a stride is too long for: the default gets shorter, and a stride asked for does not.
+func TestCreatureDefaultStrides(t *testing.T) {
+	for legs, gaits := range map[int][]string{6: {animclipedit.CreatureTripod, animclipedit.CreatureWave}, 8: {animclipedit.CreatureTetrapod, animclipedit.CreatureWave}} {
+		rig := steepRig(t, legs)
+		for _, gait := range gaits {
+			_, rep, err := animclipedit.Creature(rig, animclipedit.CreatureOptions{Gait: gait, FPS: 30})
+			if err != nil {
+				t.Errorf("%d legs, %s: %v", legs, gait, err)
+				continue
+			}
+			if rep.Stride < 0.01 {
+				t.Errorf("%d legs, %s: the stride is %.3f m", legs, gait, rep.Stride)
+			}
+			if _, _, err := animclipedit.Creature(rig, animclipedit.CreatureOptions{Gait: gait, FPS: 30, Stride: 0.4}); err == nil || !strings.Contains(err.Error(), "lower -stride") {
+				t.Errorf("%d legs, %s with a stride of 0.4 m: %v", legs, gait, err)
+			}
+		}
+	}
+}
+
+// steepRig is leggedRig with legs that stand almost straight down, so a foot has little room to step.
+func steepRig(t *testing.T, legs int) *gltf.Document {
+	t.Helper()
+	b := &boneDoc{doc: &gltf.Document{}}
+	th := b.Add("Thorax", -1, 0, 0.09, 0, 0)
+	b.Add("Head", th, 0, 0, 0.06, 0)
+	b.Add("Abdomen", th, 0, 0, -0.04, 0)
+	m := legs / 2
+	for k := 1; k <= m; k++ {
+		z := float32(0.03 * (float64(m+1)/2 - float64(k)))
+		for _, sd := range []struct {
+			n string
+			x float32
+		}{{"Left", 1}, {"Right", -1}} {
+			p := fmt.Sprintf("%s%d", sd.n, k)
+			up := b.Add(p+"UpperLeg", th, 0.03*sd.x, 0, z, 0)
+			low := b.Add(p+"LowerLeg", up, 0.025*sd.x, -0.03, 0, 0)
+			b.Add(p+"Foot", low, 0.01*sd.x, -0.06, 0, 0)
+		}
+	}
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return b.doc
+}

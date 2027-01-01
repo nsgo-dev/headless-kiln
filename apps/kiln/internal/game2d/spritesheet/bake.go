@@ -278,6 +278,8 @@ func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 type world struct {
 	sc    *sceneclothedit1.Scene
 	clips []*animimport.Clip
+	// travel is how far each clip carries its figure from its first pose to its last, which the camera goes along with; see clipTravel.
+	travel []math3d.Vec3
 	// cur is the clip posed last, -1 when the scene is at rest.
 	cur int
 }
@@ -291,6 +293,14 @@ func (w *world) pose(ci, n int) {
 	if ci >= 0 {
 		w.clips[ci].Pose(w.clips[ci].Time(n))
 	}
+}
+
+// along returns how far the camera has gone with the figure of clip ci at its frame n.
+func (w *world) along(ci, n int) math3d.Vec3 {
+	if ci < 0 || w.clips[ci].Length() <= 0 {
+		return math3d.Vec3{}
+	}
+	return w.travel[ci].Scale(float32(float64(w.clips[ci].Time(n)) / float64(w.clips[ci].Length())))
 }
 
 func (w *world) particles() []*particles.Emitter3D {
@@ -330,13 +340,14 @@ func (o *Options) load(path string) (*world, []diag.Diagnostic, error) {
 			diag.Sort(ds)
 			return nil, ds, nil
 		}
-		switch {
-		case clip.Frames < 1:
+		if clip.Frames < 1 {
 			return nil, ds, usagef("%s is %v long, less than one frame at -fps %d", c.File, clip.Length(), o.FPS)
-		case c.Loop && !clip.FramesExact():
-			return nil, ds, usagef("-loop needs a length that is a whole number of frames: %s is %v long, %.4g frames at -fps %d; change its length or -fps", c.File, clip.Length(), clip.Length().Seconds()*float64(o.FPS), o.FPS)
 		}
-		w.clips = append(w.clips, clip)
+		var travel math3d.Vec3
+		if c.Loop && c.Load != nil {
+			travel = clipTravel(sc.Built, clip)
+		}
+		w.clips, w.travel = append(w.clips, clip), append(w.travel, travel)
 	}
 	diag.Sort(ds)
 	return w, ds, nil
@@ -469,6 +480,8 @@ func Bake(o Options) (*Result, error) {
 		for _, ps := range poses {
 			w.pose(ps.clip, ps.n)
 			fb, ok, err := scenecore8.TargetBounds(w.sc.Built, p.target)
+			at := w.along(ps.clip, ps.n)
+			fb.Min, fb.Max = fb.Min.Sub(at), fb.Max.Sub(at)
 			if err != nil {
 				restore()
 				return res, usagef("-target: %v", err)
@@ -516,7 +529,7 @@ func Bake(o Options) (*Result, error) {
 			if o.Fit {
 				for _, ps := range poses {
 					w.pose(ps.clip, ps.n)
-					if err := p.ext.measure(w.sc.Built, p.target, p.cams, p.anchor); err != nil {
+					if err := p.ext.measure(w.sc.Built, p.target, moved(p.cams, w.along(ps.clip, ps.n)), p.anchor.Add(w.along(ps.clip, ps.n))); err != nil {
 						restore()
 						return res, usagef("-target: %v", err)
 					}
@@ -911,6 +924,9 @@ func (o *Options) annotate(w *world, p *plan, at *Atlas) error {
 			w.pose(-1, 0)
 		}
 		cam := p.cams[f.DirIndex]
+		if len(o.Clips) > 0 {
+			cam = moved([]*scene3d.Camera{cam}, w.along(ci[f.Clip], f.Frame))[0]
+		}
 		for _, pt := range points {
 			wm := pt.node.WorldMatrix()
 			wp := wm.MulVec4(math3d.Vec4{W: 1})
@@ -1101,10 +1117,15 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 			c := ci[f.Clip]
 			to, backward := motionStep(x.w.clips[c], o.Clips[c].Loop, f.Frame)
 			x.w.pose(c, to)
-			snap = renderpasses.CaptureVelocitySnapshot(x.w.sc.Built, &cam, backward)
+			next := cam
+			next.Pos = next.Pos.Add(x.w.along(c, to))
+			snap = renderpasses.CaptureVelocitySnapshot(x.w.sc.Built, &next, backward)
 		}
+		middle := p.sphereCenter
 		if len(o.Clips) > 0 {
 			x.w.pose(ci[f.Clip], f.Frame)
+			at := x.w.along(ci[f.Clip], f.Frame)
+			cam.Pos, middle = cam.Pos.Add(at), middle.Add(at)
 		}
 		img, _, err := x.sess.Frame(&cam)
 		if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
@@ -1114,7 +1135,7 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 			img = mediacore.Downsample(img, scale, o.PixelArt.Filter == "nearest")
 			mediacore.HardAlpha(img, img.Rect)
 		}
-		cc := renderCompanionCells(x.w.sc.Built, &cam, img, p.sphereCenter, p.sphereRadius, o.W, o.H, o.Transparent, companionWant{normal: o.NormalMap, depth: o.DepthMap, emission: o.EmissionMap, mask: o.MaskMap})
+		cc := renderCompanionCells(x.w.sc.Built, &cam, img, middle, p.sphereRadius, o.W, o.H, o.Transparent, companionWant{normal: o.NormalMap, depth: o.DepthMap, emission: o.EmissionMap, mask: o.MaskMap})
 		var mv *motionvec.Field
 		if snap != nil {
 			mv = motionCell(x.w.sc.Built, &cam, snap, img, o.W, o.H, o.Transparent)
