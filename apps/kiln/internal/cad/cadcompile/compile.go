@@ -123,6 +123,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		vars:      make(map[string]float64),
 		zUp:       doc.ZUp,
 		opts:      opts,
+		tight:     make(map[cadcore.Span]string),
 	}
 
 	unitScale, ok := cadcore.UnitScale(doc.Units)
@@ -238,7 +239,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 			at = at.Scale(1 / unitScale)
 			c.err(diag.CodeCADGeometry, bp.Span, "parts", bp.Name,
 				fmt.Sprintf("part %q passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs), so it bounds no solid", bp.Name, at.X, at.Y, at.Z, cmp.Or(doc.Units, "m"), n),
-				"check the primitive's dimensions, such as a sweep whose radius is wider than its path's bend")
+				crossingFix(c.tight[bp.Span], bp.piece))
 		}
 		asm.Parts = append(asm.Parts, bp)
 		asm.Bounds.ExpandBox(bp.Bounds)
@@ -249,6 +250,17 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	}
 
 	return asm, c.sortedDiags()
+}
+
+// crossingFix is what to do about a part that passes through itself, tight being what easeSweep said of it and piece whether a cover laid it.
+func crossingFix(tight string, piece bool) string {
+	switch {
+	case tight != "":
+		return tight
+	case piece:
+		return "the piece folds where the surface turns more tightly than it is wide or high: give the cover a smaller size, or cover the surface in two parts"
+	}
+	return "check the primitive's dimensions, such as a sweep whose radius is wider than its path's bend"
 }
 
 // placed is where a named part already stands, and what it is made of.
@@ -275,6 +287,8 @@ type compiler struct {
 	bareGears bool
 	// toolEdges holds the edges entries on tools that were reported (warnToolEdges).
 	toolEdges map[cadcore.Span]bool
+	// tight says of the sweeps that cross themselves in a bend which one it is.
+	tight map[cadcore.Span]string
 }
 
 func (c *compiler) cancelled() bool {
@@ -377,27 +391,55 @@ func (c *compiler) evalVec3Slice(es []cadcore.Vec3Expr, vars map[string]float64,
 	return out, okAll
 }
 
+// buildPartList builds decls, which see one another by name in scope. A cover waits for the parts it names, wherever they stand among decls; the model keeps the order of the file.
 func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float64, scope map[string]placed, namePrefix, inheritedMat string, depth int) []CompiledPart {
-	var out []CompiledPart
-	for _, pd := range decls {
+	built := make([][]CompiledPart, len(decls))
+	build := func(i int) {
+		pd := decls[i]
 		parts := c.buildPart(pd, vars, scope, namePrefix, inheritedMat, depth)
-		if len(parts) == 0 {
-			continue
+		if built[i] = parts; len(parts) == 0 || pd.Name == "" {
+			return
 		}
 		// Register the local name's combined BBox in scope for subsequent parts' on/align.
-		if pd.Name != "" {
-			bb := cadcore.EmptyBBox()
-			for _, p := range parts {
-				bb.ExpandBox(p.Mesh.Bounds())
-			}
-			scope[pd.Name] = placed{bb, parts}
-			if namePrefix != "" {
-				scope[namePrefix+"."+pd.Name] = placed{bb, parts}
-			}
+		bb := cadcore.EmptyBBox()
+		for _, p := range parts {
+			bb.ExpandBox(p.Mesh.Bounds())
 		}
-		out = append(out, parts...)
+		scope[pd.Name] = placed{bb, parts}
+		if namePrefix != "" {
+			scope[namePrefix+"."+pd.Name] = placed{bb, parts}
+		}
 	}
-	return out
+	var waiting []int
+	for i := range decls {
+		if coverWaits(decls, i, scope, namePrefix) {
+			waiting = append(waiting, i)
+			continue
+		}
+		build(i)
+	}
+	for len(waiting) > 0 {
+		k := max(slices.IndexFunc(waiting, func(i int) bool { return !coverWaits(decls, i, scope, namePrefix) }), 0)
+		build(waiting[k])
+		waiting = slices.Delete(waiting, k, k+1)
+	}
+	return slices.Concat(built...)
+}
+
+// coverWaits reports whether decls[i] is a cover that names another of decls which is not built yet.
+func coverWaits(decls []cadcore.PartDecl, i int, scope map[string]placed, namePrefix string) bool {
+	cv := &decls[i].Cover
+	if !cv.Set {
+		return false
+	}
+	return slices.ContainsFunc(append([]string{cv.On}, cv.Except...), func(name string) bool {
+		if _, ok := scope[name]; ok {
+			return false
+		}
+		return slices.ContainsFunc(decls, func(o cadcore.PartDecl) bool {
+			return o.Name != "" && o.Name != decls[i].Name && (o.Name == name || namePrefix+"."+o.Name == name)
+		})
+	})
 }
 
 func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope map[string]placed, namePrefix, inheritedMat string, depth int) []CompiledPart {
@@ -835,6 +877,12 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			}
 		}
 		mesh, err = cadcore.Sweep(prof, path, opts)
+		if err == nil && len(pd.PathCurve.Smooth) > 0 {
+			var tight string
+			if mesh, tight = easeSweep(mesh, prof, path, opts); tight != "" && !c.rough {
+				c.tight[pd.Span] = tight
+			}
+		}
 
 	case "gear":
 		teeth, okTe := c.evalIntOpt(pd.Teeth, 12, vars, "teeth", obj)

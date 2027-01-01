@@ -170,7 +170,7 @@ func init() {
 		key("seed", formspec.Int()).Def("0"),
 	}}
 	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses of pieces over a part, cut at its edges and openings. Lengths follow from it.", Fields: []formspec.Field{
-		key("on", s()).Req().Note("earlier sibling"),
+		key("on", s()).Req().Note("sibling"),
 		key("form", formspec.Enum(coverForms...)).Def("brick").Note("rivet follows outlines"),
 		key("face", formspec.Enum(coverFaces...)).Note("default: walls or slopes"),
 		key("size", formspec.AnyOf(e(), v2)).Note("[length,height]"),

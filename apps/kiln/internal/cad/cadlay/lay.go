@@ -61,6 +61,8 @@ type layer struct {
 	long, high, gap, thick, lap, hang float64
 	regions                           map[[3]float64]*cadcore.PolyMesh
 	out                               []Piece
+	// starters are the pieces under the lowest row of a lapped cover, which come last.
+	starters []Piece
 	// steep is the slope of the lapped pieces of chart and row steepOf.
 	steep   float64
 	steepOf [2]int
@@ -145,6 +147,9 @@ func Lay(solids []Solid, sp Spec) ([]Piece, error) {
 	if len(l.out) == 0 {
 		return nil, errors.New("no piece fits on the surface")
 	}
+	if l.out = append(l.out, l.starters...); len(l.out) > MaxPieces {
+		return nil, tooMany()
+	}
 	return l.out, nil
 }
 
@@ -199,21 +204,42 @@ func (l *layer) courses(group []*Chart, lo, hi float64) error {
 				}
 			}
 			last = l.joints(c, rw, r, last)
-			for j := range len(last) - 1 {
-				x0, x1 := last[j], last[j+1]
-				if !rw.closed && j == 0 {
-					x0 -= out[0]
-				}
-				if !rw.closed && j == len(last)-2 {
-					x1 += out[1]
-				}
-				if x1-x0-l.gap < .12*l.long {
-					continue
-				}
-				if err := l.piece(c, rw, r, j, [4]float64{x0, x1, y0, y1}, out, hi); err != nil {
+			if err := l.fill(c, rw, r, last, [2]float64{y0, y1}, out, hi); err != nil {
+				return err
+			}
+			if laps && r == 0 {
+				// The lowest row lies as steeply as the others, on a course that fills what would gape under it. Its joints are those of an odd row, between the ones above.
+				if err := l.fill(c, rw, starter, l.joints(c, rw, starter, nil), [2]float64{y0, y1}, out, hi); err != nil {
 					return err
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// starter is the number of the course under the lowest row of a lapped cover.
+const starter = MaxPieces | 1
+
+func tooMany() error {
+	return fmt.Errorf("the cover has more than %d pieces: give a larger size", MaxPieces)
+}
+
+// fill lays the pieces of row r, which meet at the joints at, from y[0] to y[1].
+func (l *layer) fill(c *Chart, rw row, r int, at []float64, y, out [2]float64, top float64) error {
+	for j := range len(at) - 1 {
+		x0, x1 := at[j], at[j+1]
+		if !rw.closed && j == 0 {
+			x0 -= out[0]
+		}
+		if !rw.closed && j == len(at)-2 {
+			x1 += out[1]
+		}
+		if x1-x0-l.gap < .12*l.long {
+			continue
+		}
+		if err := l.piece(c, rw, r, j, [4]float64{x0, x1, y[0], y[1]}, out, top); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -351,17 +377,23 @@ func (l *layer) piece(c *Chart, rw row, r, j int, cell [4]float64, out [2]float6
 		// Every row lies parallel to the one below, just clear of it, and its upper end on the deck.
 		pitch := cell[3] - cell[2]
 		end := cell[2] + pitch*(1+l.f.laps)
-		y0, y1 = cell[2]+.14*jt*pitch*u(21), min(end, top)
+		y0 = cell[2] + .14*jt*pitch*u(21)
+		if r == starter {
+			// A course lower, and set back from the edge of the row on it, which casts its shadow there.
+			end -= pitch
+			y0 = cell[2] + (.14*jt+.1)*pitch
+		}
+		y1 = min(end, top)
 		yc = (y0 + y1) / 2
-		slope := l.steepness(c, rw, r, cell[2], pitch)
+		slope := l.steepness(c, rw, r%starter, cell[2], pitch)
 		rest := func(p vec2) float64 { return slope * (end - yc - p.Y) }
 		high = func(p vec2) float64 { return rest(p) + t }
-		if low = rest; r == 0 {
+		if low = rest; r == starter {
 			low = func(vec2) float64 { return -sink }
 		}
 	}
 	xc := (x0 + x1) / 2
-	pts := l.outline(x1-x0, y1-y0, u)
+	pts := l.outline(r, x1-x0, y1-y0, u)
 	if l.sp.Form == "stone" {
 		// A stone's face is not quite level with the wall.
 		tx, ty := .5*jt*(u(22)-.5)*t/(x1-x0), .5*jt*(u(23)-.5)*t/(y1-y0)
@@ -374,8 +406,13 @@ func (l *layer) piece(c *Chart, rw row, r, j int, cell [4]float64, out [2]float6
 			pts[i] = vec2{X: p.X*math.Cos(a) - p.Y*math.Sin(a), Y: p.X*math.Sin(a) + p.Y*math.Cos(a)}
 		}
 	}
+	_, lift := rw.at(xc, yc)
+	even := 0.0
 	at := func(p vec2, h float64) vec {
 		q, n := rw.at(xc+p.X, yc+p.Y)
+		if even > 0 {
+			n = n.Lerp(lift, even).Norm()
+		}
 		return q.Add(n.Scale(h))
 	}
 	bevel := l.f.bevel * min(x1-x0, y1-y0, l.high)
@@ -407,8 +444,20 @@ func (l *layer) piece(c *Chart, rw row, r, j int, cell [4]float64, out [2]float6
 	}
 	across, along := c.turns(rw, xc, yc, x1-x0, y1-y0)
 	pc.Mesh = prism(pts, low, high, bevel, across, along, at)
+	// Over a hollow bend what stands off the surface along its normals runs together and may cross; along one direction it does not.
+	for c.m != nil && even < 1 {
+		if n, _ := pc.Mesh.SelfIntersections(); n == 0 {
+			break
+		}
+		even += .5
+		pc.Mesh = prism(pts, low, high, bevel, across, along, at)
+	}
+	if r == starter {
+		l.starters = append(l.starters, pc)
+		return nil
+	}
 	if l.out = append(l.out, pc); len(l.out) > MaxPieces {
-		return fmt.Errorf("the cover has more than %d pieces: give a larger size", MaxPieces)
+		return tooMany()
 	}
 	return nil
 }
@@ -428,11 +477,14 @@ func (c *Chart) turns(rw row, x, y, w, h float64) (along, up float64) {
 
 type vec2 = cadcore.Vec2
 
-// outline is a piece w by h about its middle, counterclockwise from its lower left.
-func (l *layer) outline(w, h float64, u func(int) float64) []vec2 {
+// outline is a piece of row r, w by h, about its middle, counterclockwise from its lower left.
+func (l *layer) outline(r int, w, h float64, u func(int) float64) []vec2 {
 	a, b, jt := w/2, h/2, l.sp.Jitter
 	least := min(w, h)
 	corners := []vec2{{X: -a, Y: -b}, {X: a, Y: -b}, {X: a, Y: b}, {X: -a, Y: b}}
+	if r == starter {
+		return corners
+	}
 	switch l.sp.Form {
 	case "brick":
 		for i := range corners {
