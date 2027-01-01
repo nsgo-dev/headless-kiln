@@ -49,8 +49,17 @@ type Point struct {
 	// Base, Rough and Metal are the colour, roughness and metalness the material gives the point.
 	Base         RGB
 	Rough, Metal float64
+	// Own is the frame the pattern is drawn in when the point lies on one piece of many, so that no piece continues another's, or nil for P itself. Joint is how close another piece meets it, from 0 to 1, and Lean how far the surface leans out of the piece's face, from 0 to 1 on its side.
+	Own         *Frame
+	Joint, Lean float64
 	// Texel is the size in metres of what the result is stored in; anything finer fades out rather than turning into noise.
 	Texel float64
+}
+
+// Frame is where one piece draws its pattern: the coordinates of a point are its offset from Origin along Axes, in units of the look's scale, moved by Shift.
+type Frame struct {
+	Axes          [3][3]float64
+	Origin, Shift [3]float64
 }
 
 // Sample is what a surface looks like at a point. Height is its relief in metres and Shade how much light its own creases keep out, from 0 to 1.
@@ -197,7 +206,17 @@ func (l *Look) At(in *Point) (Sample, [3]float64) {
 func (l *Look) eval(in *Point, heightOnly bool) Sample {
 	s := Sample{Color: in.Base, Rough: in.Rough, Metal: in.Metal, heightOnly: heightOnly}
 	q := scaled(in.P, 1/l.Scale)
-	l.Kind.draw(&s, in, q, l)
+	own := q
+	if f := in.Own; f != nil {
+		d := [3]float64{in.P[0] - f.Origin[0], in.P[1] - f.Origin[1], in.P[2] - f.Origin[2]}
+		for a := range own {
+			own[a] = (d[0]*f.Axes[a][0]+d[1]*f.Axes[a][1]+d[2]*f.Axes[a][2])/l.Scale + f.Shift[a]
+		}
+	}
+	l.Kind.draw(&s, in, own, l)
+	if in.Own != nil {
+		l.part(&s, in, own)
+	}
 	for i := range l.Coats {
 		l.Coats[i].lay(&s, in, q, l)
 	}
@@ -210,6 +229,42 @@ func (l *Look) eval(in *Point, heightOnly bool) Sample {
 	s.Metal = clamp01(s.Metal)
 	s.Shade = clamp01(s.Shade)
 	return s
+}
+
+// The look of a piece's joints and rim: the shade of a joint and how dark the piece's colour is there, and how far its rim goes towards the pale colour of fresh breaks, on a surface and on a flat colour, which a strong rim would outline.
+const (
+	jointShade = 0.8
+	jointDark  = 0.2
+	rimPale    = 0.9
+	rimTint    = 0.35
+)
+
+// part sets one piece of a cover off from the next: dirt and shade in the joint between them, and the shoulder of its rim worn pale, both ragged by noise in the piece's own frame.
+func (l *Look) part(s *Sample, in *Point, own [3]float64) {
+	rag := l.fbm(in, own, 3, 3, 301)
+	deep := clamp01(in.Joint * (1 + 0.5*rag))
+	s.Shade = max(s.Shade, jointShade*deep)
+	if s.heightOnly {
+		return
+	}
+	worn := rimWorn(in.Lean) * (1 - in.Joint) * clamp01(0.7+1.2*rag)
+	s.Color = s.Color.toward(s.Color.toward(in.Base, 0.5).times(1.6), rimPale*worn)
+	s.Color = s.Color.toward(s.Color.dark(jointDark), deep)
+	s.Rough += 0.08 * deep
+}
+
+// Part is what part does to the flat colour c of a piece without a surface.
+func Part(c RGB, joint, lean float64) RGB {
+	c = c.times(1 + rimTint*rimWorn(lean)*(1-joint))
+	return c.toward(c.dark(jointDark), clamp01(joint))
+}
+
+// rimWorn is how worn a rim is where the surface leans out of the piece's face by lean: most on its shoulder, which sticks out, and not on the side below.
+func rimWorn(lean float64) float64 { return step(0.02, 0.22, lean) * step(0.95, 0.5, lean) }
+
+// Along is the frame for a pattern that already follows the piece's grain: moved along it, where turning it would cut across.
+func (f *Frame) Along() Frame {
+	return Frame{Axes: [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, Shift: [3]float64{2: f.Shift[2]}}
 }
 
 // see is how much of a feature of the given size, in units of the look's scale, the texels can hold: all of it from two texels across, none at two thirds of one, for a texel of noise still reads as grain.

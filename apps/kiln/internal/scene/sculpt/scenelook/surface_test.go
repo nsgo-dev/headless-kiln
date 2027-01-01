@@ -122,21 +122,37 @@ func TestSurfacesFinite(t *testing.T) {
 	}
 }
 
-// TestCoatsSettle checks where coats lie: moss on top rather than underneath, more of it for a larger amount, and a coat in the detail's low places there alone.
+// TestCoatsSettle checks where coats lie: moss, snow and dust on top rather than on a side, further down for a larger amount and in hollows and joints before the open face, and a coat in the detail's low places there alone.
 func TestCoatsSettle(t *testing.T) {
-	green := func(name string, amount float64, up bool) float64 {
+	// covered is how far the coat moves the mean colour towards its own on faces that face up by up.
+	covered := func(name string, amount, up, open, joint float64) float64 {
+		bare, worn := lookOf(Plain), lookOf(Plain, Coat{Name: name, Amount: amount, Color: RGB{0, 0, 1}, HasColor: true})
 		n, g := 0.0, 0.0
-		sampleGrid(lookOf(name, Coat{Name: "moss", Amount: amount}), 128, 1.0/128, up, func(s Sample, _ [3]float64) {
-			n++
-			if s.Color[1] > 1.1*s.Color[0] {
-				g++
+		for i := range 64 {
+			for j := range 64 {
+				in := Point{P: [3]float64{float64(i) / 64, 0.31, float64(j) / 64}, Up: up, Open: open, Joint: joint, Side: [3]float64{0, 1, 0}, Low: -1, Base: RGB{1, 0, 0}, Rough: 0.9, Texel: 1.0 / 128}
+				if joint > 0 {
+					in.Own = &Frame{Axes: [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}
+				}
+				s, _ := worn.At(&in)
+				b, _ := bare.At(&in)
+				n++
+				g += 1 - s.Color[0]/b.Color[0]
 			}
-		})
+		}
 		return g / n
 	}
-	top, side, much := green("cracked-stone", 0.5, true), green("cracked-stone", 0.5, false), green("cracked-stone", 0.9, true)
-	if top < 0.25 || top > 0.7 || side > 0.5*top || much < 1.5*top {
-		t.Errorf("moss covers %.2f of the top, %.2f of the side and, at amount 0.9, %.2f of the top", top, side, much)
+	for _, name := range []string{"moss", "snow", "dust"} {
+		top, slope, side := covered(name, 0.5, 1, 1, 0), covered(name, 0.5, 0.4, 1, 0), covered(name, 0.5, 0, 1, 0)
+		if top < 0.55 || slope > 0.8*top || side > 0.4*slope {
+			t.Errorf("half of %s covers %.2f of what is level, %.2f of a slope and %.2f of a wall", name, top, slope, side)
+		}
+		if little, all := covered(name, 0.15, 1, 1, 0), covered(name, 1, 0, 1, 0); little > 0.4 || all < 0.8 {
+			t.Errorf("a little %s covers %.2f of what is level, and all of it %.2f of a wall", name, little, all)
+		}
+		if hollow, joint := covered(name, 0.5, 0.2, 0.5, 0), covered(name, 0.5, 0.2, 1, 0.9); hollow < 1.2*covered(name, 0.5, 0.2, 1, 0) || joint < 1.2*covered(name, 0.5, 0.2, 1, 0) {
+			t.Errorf("%s covers %.2f of a steep face, %.2f of a hollow in it and %.2f of a joint", name, covered(name, 0.5, 0.2, 1, 0), hollow, joint)
+		}
 	}
 	l := lookOf(Plain, Coat{Color: RGB{1, 0, 0}, HasColor: true, On: "low", Amount: 0.5})
 	if !l.ReadsRelief() || lookOf("bark").ReadsRelief() {
@@ -148,6 +164,30 @@ func TestCoatsSettle(t *testing.T) {
 	}
 	if deep, high, none := at(1), at(0), at(-1); deep[1] > 0.02 || high != (RGB{0.2, 0.2, 0.2}) || none != high {
 		t.Errorf("a coat in the low places colours the bottom %v, the top %v and a place without relief %v", deep, high, none)
+	}
+}
+
+// TestPiecesStandApart checks that a piece of a cover is darker in the joint to the next one and paler on the shoulder of its rim than on its face, with a surface and without, and that a point of no piece is drawn as ever.
+func TestPiecesStandApart(t *testing.T) {
+	l := lookOf("stone")
+	frame := &Frame{Axes: [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}
+	mean := func(own *Frame, joint, lean float64) float64 {
+		sum := 0.0
+		for i := range 1024 {
+			s, _ := l.At(&Point{P: [3]float64{float64(i%32) / 64, 0.31, float64(i/32) / 64}, Up: 1, Open: 1, Side: [3]float64{0, 1, 0}, Low: -1, Base: RGB{0.25, 0.22, 0.18}, Rough: 0.9, Texel: 1.0 / 256, Own: own, Joint: joint, Lean: lean})
+			sum += s.Color.luma()
+		}
+		return sum / 1024
+	}
+	if face, joint, rim := mean(frame, 0, 0), mean(frame, 1, 0), mean(frame, 0, 0.35); joint > 0.5*face || rim < 1.15*face {
+		t.Errorf("a stone has brightness %.3f on its face, %.3f in the joint and %.3f on its rim", face, joint, rim)
+	}
+	if mean(nil, 0, 0) != mean(nil, 1, 0.35) {
+		t.Error("a joint shows on a point of no piece")
+	}
+	flat := RGB{0.2, 0.3, 0.1}
+	if Part(flat, 0, 0) != flat || Part(flat, 1, 0).luma() > 0.5*flat.luma() || Part(flat, 0, 0.35).luma() < 1.1*flat.luma() {
+		t.Error("a piece of one colour has no joints and rim")
 	}
 }
 

@@ -322,6 +322,14 @@ func TestSculptCoverKeys(t *testing.T) {
 			t.Fatalf("%s has radii %v, want the file's", studs.Paths[i], r)
 		}
 	}
+	// How far the way up a plate of the first rows leans, which its lift tips back.
+	lean := func(lift string) float64 {
+		f := compile(panel, "size: .2"+lift)
+		return f.Prims[first(plates(f))[9]].Rot[1][1]
+	}
+	if rest := lean(""); lean(", lift: .05") != rest || lean(", lift: 0") == rest || lean(", lift: .8") == rest {
+		t.Errorf("a plate leans %.3f at rest, %.3f with a lift too small to clear the row below, %.3f flat and %.3f with a large one", rest, lean(", lift: .05"), lean(", lift: 0"), lean(", lift: .8"))
+	}
 	rough := compile(panel, "size: .2, jitter: .3, colors: ['#ff0000', '#00ff00']")
 	again := compile(panel, "size: .2, jitter: .3, colors: ['#ff0000', '#00ff00']")
 	if !reflect.DeepEqual(rough.Prims[3:], again.Prims[3:]) {

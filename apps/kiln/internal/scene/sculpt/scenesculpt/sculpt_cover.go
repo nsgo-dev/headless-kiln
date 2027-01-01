@@ -15,7 +15,7 @@ import (
 
 // A cover lays one plate over a body again and again, in rows that overlap like roof tiles. The body is seen through a map of its surface: azimuth round an axis (or round a tube's own centre line) against the fraction of the way over the surface from its lower or rear end to its upper or front one, read off the distance field by rays. Rows are lines of equal fraction, so they follow whatever the field holds: a dome that is no ellipsoid, a cut rim, a tube that bends.
 
-// SculptCover turns a panel, ellipsoid, box or sphere into plates laid over On, the name of a primitive or group before it, in rows from its lower end to its top along the axis Along (y when empty), or along a tube's centre line. A plate is Size wide and as long as its Form or outline makes it, stretched so that whole rows fit; with Rows the rows give the length. Overlap is the fraction of a plate's length the next row hides (negative leaves gaps), Lift the radians its free edge tips out (enough to clear the row below when nil), From and To the stretch covered as fractions of the way, and Around the stretch of azimuth, in radians from +Z towards +X for rows along y, and from +Y for the others. Jitter varies each plate's size, turn, lift and corners by a hash of the seeds and its place, and Colors are the colours plates draw from.
+// SculptCover turns a panel, ellipsoid, box or sphere into plates laid over On, the name of a primitive or group before it, in rows from its lower end to its top along the axis Along (y when empty), or along a tube's centre line. A plate is Size wide and as long as its Form or outline makes it, stretched so that whole rows fit; with Rows the rows give the length. Overlap is the fraction of a plate's length the next row hides (negative leaves gaps), Lift the radians its free edge tips out (at least enough to clear the row below unless it is 0 or less), From and To the stretch covered as fractions of the way, and Around the stretch of azimuth, in radians from +Z towards +X for rows along y, and from +Y for the others. Jitter varies each plate's size, turn, lift and corners by a hash of the seeds and its place, and Colors are the colours plates draw from.
 type SculptCover struct {
 	On      string      `yaml:"on"`
 	Along   string      `yaml:"along"`
@@ -48,7 +48,7 @@ type coverForm struct {
 }
 
 var coverForms = map[string]coverForm{
-	"plate":   {[][]float64{{-.9, 1.35}, {.9, 1.35}, {1, .3}, {1, -.25}, {.42, -1}, {-.42, -1}, {-1, -.25}, {-1, .3}}, 1.05, .42},
+	"plate":   {[][]float64{{-.9, 1.35}, {.9, 1.35}, {1, .3}, {.9, -.1}, {.8, -.5}, {.42, -1}, {-.42, -1}, {-.8, -.5}, {-.9, -.1}, {-1, .3}}, 1.05, .42},
 	"scale":   {[][]float64{{-.9, 1}, {.9, 1}, {1, .3}, {1, -.15}, {.9, -.52}, {.66, -.79}, {.35, -.95}, {0, -1}, {-.35, -.95}, {-.66, -.79}, {-.9, -.52}, {-1, -.15}, {-1, .3}}, 1.15, .45},
 	"feather": {[][]float64{{-.6, 1}, {.6, 1}, {1, .3}, {.98, -.2}, {.8, -.6}, {.42, -.88}, {0, -1}, {-.42, -.88}, {-.8, -.6}, {-.98, -.2}, {-1, .3}}, 2.4, .5},
 	"shingle": {[][]float64{{-1, 1}, {1, 1}, {1, -1}, {-1, -1}}, 1.5, .35},
@@ -839,7 +839,7 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 			raise := .5 * jt * h * cv.rnd(bi, &pl, 2)
 			if j%2 == 1 && cv.overlap >= 0 {
 				// Every other plate stands a little prouder, so neighbours in one plane still read as two.
-				raise += .3 * h
+				raise += .4 * h
 			}
 			lift := lift * (1 + jt*cv.rnd(bi, &pl, 1))
 			pl.settle(lift, pl.rest(lift, sink)+raise, .6*jt*cv.rnd(bi, &pl, 3), 1+jt*(.3+.4*cv.rnd(bi, &pl, 4)), 1+.4*jt*math.Abs(cv.rnd(bi, &pl, 5)))
@@ -907,15 +907,19 @@ func (cv *compiledCover) tooMany() error {
 	return SculptFieldErrFix(cv.field(), "make the plates larger, or cover less of the body with from, to and around", "the sculpt expands to more than the %d primitives kiln compiles", SculptMaxExpandedPrimitives)
 }
 
-// lift is the angle a plate h thick tips out by: the file's, or enough for its free edge to lie on the row a pitch below, sunk into it by a third.
+// lift is the angle a plate h thick tips out by: enough for its free edge to lie on the row a pitch below, sunk into it by a third, or the file's where that is more, flat or inwards. A smaller one would sink the plates into each other until they read as one.
 func (cv *compiledCover) lift(h, pitch float64) float64 {
+	lift := cv.c.Lift
+	rest := math.Asin(math.Min(.7*h/pitch, .6))
 	switch {
-	case cv.c.Lift != nil:
-		return *cv.c.Lift
+	case lift != nil && (*lift <= 0 || cv.overlap < 0):
+		return *lift
 	case cv.overlap < 0:
 		return 0
+	case lift != nil:
+		return math.Max(*lift, rest)
 	}
-	return math.Asin(math.Min(.7*h/pitch, .6))
+	return rest
 }
 
 // rnd is component comp of a plate's random amount in [-1, 1).

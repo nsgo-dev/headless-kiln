@@ -51,12 +51,17 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	if s.heightOnly {
 		return
 	}
-	tone := 1 + 0.55*big + 0.20*cellTone(c.id) + 0.38*grit
+	// One stone of many is of one kind: what stains a whole face of rock here and there would run as camouflage over stones of its own size.
+	stain := 1.0
+	if in.Own != nil {
+		stain = 0.3
+	}
+	tone := 1 + 0.55*stain*big + 0.20*cellTone(c.id) + 0.38*grit
 	col := s.Color.times(max(0.28, tone))
 	// Iron stains one side of the tone, damp the other.
 	hue := noise(scaled(q, 0.55), l.Seed+10)
-	col = col.toward(col.mul(RGB{1.20, 1.0, 0.78}), 0.6*step(0.0, 0.5, hue))
-	col = col.toward(col.mul(RGB{0.78, 0.92, 1.05}), 0.7*step(0.0, 0.5, -hue))
+	col = col.toward(col.mul(RGB{1.20, 1.0, 0.78}), 0.6*stain*step(0.0, 0.5, hue))
+	col = col.toward(col.mul(RGB{0.78, 0.92, 1.05}), 0.7*stain*step(0.0, 0.5, -hue))
 	col = col.toward(col.dark(0.45), 0.7*pit)
 	// Water has run down and left dark streaks.
 	wet := step(0.05, 0.45, l.fbm(in, [3]float64{q[0] * 1.6, q[1] * 0.45, q[2] * 1.6}, 1.1, 3, 12))
