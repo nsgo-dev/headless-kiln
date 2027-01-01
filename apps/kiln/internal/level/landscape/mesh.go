@@ -161,10 +161,28 @@ func frameOf(m *render3d.Mesh, i int) frame {
 	return frame{n, tv, Scale(Cross(n, tv), float64(t.W))}
 }
 
+// framesOf is the tangent space of every point of a mesh.
+func framesOf(m *render3d.Mesh) []frame {
+	fs := make([]frame, len(m.Positions))
+	rows(len(fs)/4096+1, func(c int) {
+		for i := c * 4096; i < min((c+1)*4096, len(fs)); i++ {
+			fs[i] = frameOf(m, i)
+		}
+	})
+	return fs
+}
+
 // into expresses a direction of the model in a tangent space, interpolated between four corners of a cell.
-func into(f [4]frame, u, v float64, n Vec) Vec {
-	at := func(k func(frame) Vec) Vec { return Lerp(Lerp(k(f[0]), k(f[1]), u), Lerp(k(f[2]), k(f[3]), u), v) }
-	return Unit(Vec{Dot(n, Unit(at(func(f frame) Vec { return f.t }))), Dot(n, Unit(at(func(f frame) Vec { return f.b }))), Dot(n, Unit(at(func(f frame) Vec { return f.n })))})
+func into(a, b, c, d *frame, u, v float64, n Vec) Vec {
+	// Unit, with the product arm64 does not fuse named, so that flat ground is flat to the last bit.
+	at := func(a, b, c, d *Vec) Vec {
+		m := Lerp(Lerp(*a, *b, u), Lerp(*c, *d, u), v)
+		if l := math.Sqrt(m[0]*m[0] + float64(m[1]*m[1]) + m[2]*m[2]); l > 1e-12 {
+			return Scale(m, 1/l)
+		}
+		return Vec{0, 1, 0}
+	}
+	return Unit(Vec{Dot(n, at(&a.t, &b.t, &c.t, &d.t)), Dot(n, at(&a.b, &b.b, &c.b, &d.b)), Dot(n, at(&a.n, &b.n, &c.n, &d.n))})
 }
 
 // tangents gives a mesh the tangents a normal map is baked and shaded with.

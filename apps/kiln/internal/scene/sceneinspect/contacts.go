@@ -506,6 +506,9 @@ func (in *Inspector) sunk(things []*placed, i int) (move math3d.Vec3, on *placed
 			if depth <= max(least, move.Y) || depth > .6*p.height() || f.min.X > p.box.Max.X || f.max.X < p.box.Min.X || f.min.Z > p.box.Max.Z || f.max.Z < p.box.Min.Z {
 				continue
 			}
+			if !o.reaches(f, p.box) {
+				continue
+			}
 			if share, _, _ := p.crossing(o.solid, f, math3d.Vec3{}); share >= throughShare && !p.besideStep(o, f) {
 				move.Y, on = depth, o
 			}

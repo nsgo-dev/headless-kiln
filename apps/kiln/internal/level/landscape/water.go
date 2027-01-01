@@ -31,6 +31,10 @@ func (w WaterStyle) color(l *Land, x, z, texel float64) (Vec, float64) {
 	k := 1 - math.Exp(-max(depth, 0)/w.Clear)
 	c, a := Lerp(w.Shallow, w.Deep, k), 0.12+0.86*k
 	a *= Smooth(-0.02, 0.06, depth)
+	if depth <= -0.02 {
+		// Dry land, where the foam and the weed below come to nothing.
+		return c, a
+	}
 	if w.Foam > 0 {
 		lace := p.noise(0.9, 5, 1)
 		edge := math.Exp(-math.Pow((depth-0.05-0.06*p.noise(3, 2, 2))/0.05, 2))
@@ -200,6 +204,7 @@ func (st *Style) water(name string, n int) (near, far *surface, err error) {
 	if l.Size > 100 || w.Scum != (Vec{}) {
 		texels = 1536
 	}
+	texels /= Coarse
 	const over = 0.12 // metres of ground above the water the mesh reaches under
 	near, far = &surface{}, &surface{}
 	tile := waterTile

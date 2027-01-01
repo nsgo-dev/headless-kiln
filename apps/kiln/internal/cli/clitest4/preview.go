@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/landscape"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
 	"github.com/zalando/go-keyring"
 )
 
 func Main(m *testing.M) {
+	// Command tests look at a level's shapes, places and files, not at how finely its pictures are painted.
+	landscape.Coarse = 4
 	// Tests, and the kiln processes kiln mcp's tests start, never touch the real keychain.
 	keyring.MockInit()
 	// Tests, and the kiln processes they start, keep built models in a cache of their own, removed when the tests end.

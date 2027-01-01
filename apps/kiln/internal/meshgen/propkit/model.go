@@ -261,6 +261,11 @@ func (m *Model) Built(name string) (*scenemodel.Built, error) {
 
 // ParseColor reads an sRGB #rrggbb colour as linear RGB.
 func ParseColor(s string) (Vec, error) {
+	if len(s) == 7 && s[0] == '#' {
+		if r, g, b := nibbles[s[1]]<<4|nibbles[s[2]], nibbles[s[3]]<<4|nibbles[s[4]], nibbles[s[5]]<<4|nibbles[s[6]]; r|g|b >= 0 {
+			return Vec{linearByte[r], linearByte[g], linearByte[b]}, nil
+		}
+	}
 	h := strings.TrimPrefix(strings.TrimSpace(s), "#")
 	v, err := strconv.ParseUint(h, 16, 32)
 	if err != nil || len(h) != 6 {
@@ -268,6 +273,20 @@ func ParseColor(s string) (Vec, error) {
 	}
 	return Vec{linearByte[v>>16&255], linearByte[v>>8&255], linearByte[v&255]}, nil
 }
+
+// nibbles is the value of every hexadecimal digit and -1 for any other byte.
+var nibbles = func() (t [256]int) {
+	for i := range t {
+		t[i] = -1
+	}
+	for i, c := range "0123456789abcdef" {
+		t[c] = i
+	}
+	for i, c := range "ABCDEF" {
+		t[c] = 10 + i
+	}
+	return t
+}()
 
 // linearByte is linear for every byte, since the painters ask for a colour again and again.
 var linearByte = func() (t [256]float64) {

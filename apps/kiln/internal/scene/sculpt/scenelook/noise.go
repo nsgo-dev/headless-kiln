@@ -2,9 +2,20 @@ package scenelook
 
 import "math"
 
+// The factors a lattice cell's coordinates are hashed by.
+const (
+	hashX = 0x9e3779b97f4a7c15
+	hashY = 0xc2b2ae3d27d4eb4f
+	hashZ = 0x165667b19e3779f9
+)
+
 // hash3 mixes a lattice cell's coordinates and a seed into 64 well-spread bits.
 func hash3(x, y, z int64, seed uint64) uint64 {
-	h := uint64(x)*0x9e3779b97f4a7c15 ^ uint64(y)*0xc2b2ae3d27d4eb4f ^ uint64(z)*0x165667b19e3779f9 ^ seed
+	return mixed(uint64(x)*hashX ^ uint64(y)*hashY ^ uint64(z)*hashZ ^ seed)
+}
+
+// mixed spreads the bits of h, a cell's coordinates times their factors and a seed xored together, into 64 well-spread ones.
+func mixed(h uint64) uint64 {
 	h ^= h >> 32
 	h *= 0xd6e8feb86659fd93
 	h ^= h >> 32
@@ -15,29 +26,25 @@ func hash3(x, y, z int64, seed uint64) uint64 {
 // unit01 is the top 53 bits of h as a number in [0, 1).
 func unit01(h uint64) float64 { return float64(h>>11) * (1.0 / (1 << 53)) }
 
-// corner is the dot product of (x, y, z) with one of the 12 edge gradients of improved Perlin noise.
-func corner(h uint64, x, y, z float64) float64 {
-	u, v := x, y
-	switch g := h >> 60; {
-	case g >= 12:
-		// The four spare values repeat gradients, as Perlin's own table does.
-		if g&1 == 0 {
-			v = z
-		} else {
-			u, v = y, z
+// edges are the 12 edge gradients of improved Perlin noise, by the top six bits of a hash: four bits choose the two axes, the spare values repeating gradients as Perlin's own table does, and the lowest two the signs.
+var edges = func() (t [64][3]float64) {
+	for i := range t {
+		u, v := 0, 1
+		switch g := i >> 2; {
+		case g >= 12 && g&1 == 0, g >= 4 && g < 8:
+			v = 2
+		case g >= 8:
+			u, v = 1, 2
 		}
-	case g >= 8:
-		u, v = y, z
-	case g >= 4:
-		v = z
+		t[i][u], t[i][v] = 1-2*float64(i&1), 1-2*float64(i>>1&1)
 	}
-	if h>>58&1 != 0 {
-		u = -u
-	}
-	if h>>59&1 != 0 {
-		v = -v
-	}
-	return u + v
+	return t
+}()
+
+// corner is the dot product of (x, y, z) with the edge gradient of a hash.
+func corner(h uint64, x, y, z float64) float64 {
+	g := &edges[h>>58]
+	return g[0]*x + g[1]*y + g[2]*z
 }
 
 func fade(t float64) float64 { return t * t * t * (t*(t*6-15) + 10) }
@@ -47,13 +54,16 @@ func lerp(a, b, t float64) float64 { return a + t*(b-a) }
 // noise is gradient noise in [-1, 1], mostly within ±0.7, one lattice cell per unit.
 func noise(p [3]float64, seed uint64) float64 {
 	fx, fy, fz := math.Floor(p[0]), math.Floor(p[1]), math.Floor(p[2])
-	ix, iy, iz := int64(fx), int64(fy), int64(fz)
 	x, y, z := p[0]-fx, p[1]-fy, p[2]-fz
+	x1, y1, z1 := x-1, y-1, z-1
+	hx, hy, hz := uint64(int64(fx))*hashX, uint64(int64(fy))*hashY, uint64(int64(fz))*hashZ
+	hx1, hy1, hz1 := hx+hashX, hy+hashY, (hz+hashZ)^seed
+	hz ^= seed
 	u, v, w := fade(x), fade(y), fade(z)
-	a := lerp(corner(hash3(ix, iy, iz, seed), x, y, z), corner(hash3(ix+1, iy, iz, seed), x-1, y, z), u)
-	b := lerp(corner(hash3(ix, iy+1, iz, seed), x, y-1, z), corner(hash3(ix+1, iy+1, iz, seed), x-1, y-1, z), u)
-	c := lerp(corner(hash3(ix, iy, iz+1, seed), x, y, z-1), corner(hash3(ix+1, iy, iz+1, seed), x-1, y, z-1), u)
-	d := lerp(corner(hash3(ix, iy+1, iz+1, seed), x, y-1, z-1), corner(hash3(ix+1, iy+1, iz+1, seed), x-1, y-1, z-1), u)
+	a := lerp(corner(mixed(hx^hy^hz), x, y, z), corner(mixed(hx1^hy^hz), x1, y, z), u)
+	b := lerp(corner(mixed(hx^hy1^hz), x, y1, z), corner(mixed(hx1^hy1^hz), x1, y1, z), u)
+	c := lerp(corner(mixed(hx^hy^hz1), x, y, z1), corner(mixed(hx1^hy^hz1), x1, y, z1), u)
+	d := lerp(corner(mixed(hx^hy1^hz1), x, y1, z1), corner(mixed(hx1^hy1^hz1), x1, y1, z1), u)
 	return lerp(lerp(a, b, v), lerp(c, d, v), w)
 }
 
@@ -70,49 +80,72 @@ const cellJitter = 0.86
 // cells finds the cell of p. Unlike the difference of the two nearest distances, edge is measured to the plane between two cells, so lines drawn along the borders keep their width.
 func cells(p [3]float64, seed uint64) cell {
 	fx, fy, fz := math.Floor(p[0]), math.Floor(p[1]), math.Floor(p[2])
-	ix, iy, iz := int64(fx), int64(fy), int64(fz)
 	x, y, z := p[0]-fx, p[1]-fy, p[2]-fz
-	const lo = (1 - cellJitter) / 2
+	hx, hy, hz := uint64(int64(fx)-1)*hashX, uint64(int64(fy)-1)*hashY, uint64(int64(fz)-1)*hashZ
+	const lo, unit = (1 - cellJitter) / 2, cellJitter / (1 << 21)
+	// Of the 27 feature points around, most are too far to be the nearest or to have a border near p, which the least their cells' places allow already tells: away is that along each axis, squared.
+	away := [3][3]float64{{sq(x + lo), 0, sq(1 + lo - x)}, {sq(y + lo), 0, sq(1 + lo - y)}, {sq(z + lo), 0, sq(1 + lo - z)}}
 	var pts [27][3]float64
 	var ids [27]uint64
-	best, bd := 0, math.Inf(1)
-	n := 0
-	for i := int64(-1); i <= 1; i++ {
-		for j := int64(-1); j <= 1; j++ {
-			for k := int64(-1); k <= 1; k++ {
-				h := hash3(ix+i, iy+j, iz+k, seed)
-				const unit = cellJitter / (1 << 21)
-				q := [3]float64{
-					float64(i) + lo + float64(h&(1<<21-1))*unit - x,
-					float64(j) + lo + float64(h>>21&(1<<21-1))*unit - y,
-					float64(k) + lo + float64(h>>42&(1<<21-1))*unit - z,
-				}
-				d := q[0]*q[0] + q[1]*q[1] + q[2]*q[2]
-				if d < bd {
-					best, bd = n, d
-				}
-				pts[n], ids[n] = q, h
-				n++
-			}
+	var far [27]float64
+	var read [27]bool
+	look := func(n int) float64 {
+		i, j, k := n/9, n/3%3, n%3
+		h := mixed((hx + uint64(i)*hashX) ^ (hy + uint64(j)*hashY) ^ (hz + uint64(k)*hashZ) ^ seed)
+		q := [3]float64{
+			float64(i-1) + lo + float64(h&(1<<21-1))*unit - x,
+			float64(j-1) + lo + float64(h>>21&(1<<21-1))*unit - y,
+			float64(k-1) + lo + float64(h>>42&(1<<21-1))*unit - z,
+		}
+		pts[n], ids[n], read[n] = q, h, true
+		return float64(q[0]*q[0]) + q[1]*q[1] + q[2]*q[2]
+	}
+	const middle = 13
+	best, bd := middle, look(middle)
+	far[middle] = bd
+	for n := range pts {
+		if n == middle {
+			continue
+		}
+		if far[n] = away[0][n/9] + away[1][n/3%3] + away[2][n%3]; far[n]*(1-1e-9) > bd {
+			continue
+		}
+		if d := look(n); d < bd || d == bd && n < best {
+			best, bd = n, d
 		}
 	}
 	a := pts[best]
 	edge := math.Inf(1)
-	for m := range pts {
-		if m == best {
-			continue
-		}
-		b := pts[m]
+	border := func(b *[3]float64) {
 		dx, dy, dz := b[0]-a[0], b[1]-a[1], b[2]-a[2]
-		l2 := dx*dx + dy*dy + dz*dz
+		// The rounded products are those arm64 does not fuse with their sum, whatever stands around them.
+		l2 := float64(dx*dx) + dy*dy + dz*dz
 		// Half of |b|² - |a|² over |b - a| is the distance from the point, the origin here, to the plane halfway between a and b.
-		num := b[0]*b[0] + b[1]*b[1] + b[2]*b[2] - bd
+		num := float64(b[0]*b[0]) + b[1]*b[1] + b[2]*b[2] - bd
 		if num*num < 4*edge*edge*l2 {
 			edge = num / (2 * math.Sqrt(l2))
 		}
 	}
-	return cell{centre: math.Sqrt(bd), edge: edge, id: ids[best] * 0x9e3779b97f4a7c15, off: [3]float64{-a[0], -a[1], -a[2]}}
+	for n := range pts {
+		if read[n] && n != best {
+			border(&pts[n])
+		}
+	}
+	// The border towards a point lies at least half as far away as the point is farther than the nearest.
+	centre := math.Sqrt(bd)
+	reach := sq(centre+2*edge) * (1 + 1e-9)
+	for n := range pts {
+		if !read[n] && far[n] <= reach {
+			look(n)
+			border(&pts[n])
+			reach = sq(centre+2*edge) * (1 + 1e-9)
+		}
+	}
+	return cell{centre: centre, edge: edge, id: ids[best] * 0x9e3779b97f4a7c15, off: [3]float64{-a[0], -a[1], -a[2]}}
 }
+
+// sq is v squared.
+func sq(v float64) float64 { return v * v }
 
 // clamp01 is v held to [0, 1].
 func clamp01(v float64) float64 { return min(1, max(0, v)) }

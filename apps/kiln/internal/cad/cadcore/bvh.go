@@ -750,3 +750,72 @@ func (m *PolyMesh) edgesClosed() bool {
 	}
 	return len(edges) > 0
 }
+
+// FacingIndex finds the triangles of a TriBVH that lie near a box, face much the same way as a given normal and belong to another part. Nodes none of whose triangles qualify are left out whole, which a model of a few materials, whose triangles mostly have neighbours of their own part turned another way, gains most of its time by.
+type FacingIndex struct {
+	*TriBVH
+	part  []int32
+	nodes []facingNode
+}
+
+// facingNode is what the triangles under a node have in common: the box of their normals, the highest of their indices and their part, or -1 when they are of several.
+type facingNode struct {
+	normals BBox
+	last    int
+	part    int32
+}
+
+// NewFacingIndex indexes b, part being the part of each of its triangles, none of them negative.
+func NewFacingIndex(b *TriBVH, part []int32) *FacingIndex {
+	f := &FacingIndex{TriBVH: b, part: part, nodes: make([]facingNode, len(b.nodes))}
+	// A node's halves follow it.
+	for i := len(b.nodes) - 1; i >= 0; i-- {
+		nd, to := &b.nodes[i], &f.nodes[i]
+		if nd.left >= 0 {
+			l, r := &f.nodes[nd.left], &f.nodes[nd.right]
+			*to = *l
+			to.normals.ExpandBox(r.normals)
+			to.last = max(l.last, r.last)
+			if l.part != r.part {
+				to.part = -1
+			}
+			continue
+		}
+		*to = facingNode{normals: EmptyBBox(), last: -1, part: part[b.order[nd.start]]}
+		for _, t := range b.order[nd.start : nd.start+nd.count] {
+			to.normals.Expand(b.tris[t].Normal)
+			to.last = max(to.last, t)
+			if part[t] != to.part {
+				to.part = -1
+			}
+		}
+	}
+	return f
+}
+
+// After appends, in QueryBox's order, those of its triangles that come after triangle i, are of another part than i and have a normal within turn of i's along every axis; the box is i's own, grown by eps.
+func (f *FacingIndex) After(i int, eps, turn float64, out []int) []int {
+	b := f.TriBVH
+	q, n, part := b.tris[i].Bounds, b.tris[i].Normal, f.part[i]
+	facing := BBox{Min: n, Max: n}
+	var scratch [64]int
+	stack := append(scratch[:0], 0)
+	for len(stack) > 0 {
+		ni := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		nd, of := &b.nodes[ni], &f.nodes[ni]
+		if of.last <= i || of.part == part || !BoxesOverlap(nd.bounds, q, eps) || !BoxesOverlap(of.normals, facing, turn) {
+			continue
+		}
+		if nd.left >= 0 {
+			stack = append(stack, nd.right, nd.left)
+			continue
+		}
+		for _, t := range b.order[nd.start : nd.start+nd.count] {
+			if t > i && f.part[t] != part && BoxesOverlap(b.tris[t].Bounds, q, eps) && boxContainsPoint(facing, b.tris[t].Normal, turn) {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}

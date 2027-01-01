@@ -94,8 +94,9 @@ func (p *Spot) noise(size float64, octaves int, salt uint64) float64 {
 		all += amp
 		if k := p.see(size); k > 0 {
 			sum += amp * k * noise2(x, z, p.Seed+salt+uint64(o)*7919)
+			x, z = 1.63*x+float64(1.18*z)+3.1, -1.18*x+float64(1.63*z)-7.7
 		}
-		x, z, size, amp = 1.63*x+1.18*z+3.1, -1.18*x+1.63*z-7.7, size/2, amp/2
+		size, amp = size/2, amp/2
 	}
 	return sum / all
 }

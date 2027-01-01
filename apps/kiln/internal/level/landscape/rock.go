@@ -129,25 +129,24 @@ func Rock(style RockStyle) (Object, error) {
 	}
 	shape := rockShape(style)
 	s := &surface{mat: plain(style.Name, white, 1)}
-	const (
-		inner = rockTile - 2*rockPad
-		wide  = rockTile + 2*rockBend
-	)
+	tile, bent := rockTile/Coarse, max(rockBend/Coarse, 1)
+	wide := tile + 2*bent
+	inner := float64(tile - 2*rockPad)
 	// The surface at every texel of the six tiles and a margin around each, so that slopes and bends are read off its neighbours.
 	grid := make([]Vec, 6*wide*wide)
 	rows(6*wide, func(row int) {
-		b := 1 - 2*(float64(row%wide-rockBend-rockPad)+0.5)/inner
+		b := 1 - 2*(float64(row%wide-bent-rockPad)+0.5)/inner
 		for x := range wide {
-			grid[row*wide+x] = shape(cubeDir(row/wide, 2*(float64(x-rockBend-rockPad)+0.5)/inner-1, b))
+			grid[row*wide+x] = shape(cubeDir(row/wide, 2*(float64(x-bent-rockPad)+0.5)/inner-1, b))
 		}
 	})
 	for side := range 6 {
-		x0, y0 := float64(side%3*rockTile+rockPad), float64(side/3*rockTile+rockPad)
+		x0, y0 := float64(side%3*tile+rockPad), float64(side/3*tile+rockPad)
 		for j := range rockCells + 1 {
 			for i := range rockCells + 1 {
 				u, v := float64(i)/rockCells, float64(j)/rockCells
 				a, b := 2*u-1, 1-2*v
-				s.add(shape(cubeDir(side, a, b)), shapeNormal(shape, side, a, b, 0.03), (x0+u*inner)/(3*rockTile), (y0+v*inner)/(2*rockTile))
+				s.add(shape(cubeDir(side, a, b)), shapeNormal(shape, side, a, b, 0.03), (x0+u*inner)/float64(3*tile), (y0+v*inner)/float64(2*tile))
 			}
 		}
 		base := side * (rockCells + 1) * (rockCells + 1)
@@ -163,26 +162,27 @@ func Rock(style RockStyle) (Object, error) {
 		return Object{}, err
 	}
 
+	frames := framesOf(&m)
 	kind := "cracked-stone"
 	if style.Kind == "pebble" || style.Kind == "shard" {
 		kind = "stone"
 	}
 	look := scenelook.NewLook(scenelook.Named(kind), 1, 0, style.Coats, style.Seed)
 	look.Fit(2.4*style.Size, 1.4*style.Size)
-	color, bumps := image.NewNRGBA(image.Rect(0, 0, 3*rockTile, 2*rockTile)), image.NewNRGBA(image.Rect(0, 0, 3*rockTile, 2*rockTile))
+	color, bumps := image.NewNRGBA(image.Rect(0, 0, 3*tile, 2*tile)), image.NewNRGBA(image.Rect(0, 0, 3*tile, 2*tile))
 	texel := 2.2 * style.Size / inner
 	stone := RGB(style.Color)
 	tall := RockHeight(style.Kind) * style.Size
-	rows(6*rockTile, func(row int) {
-		side, y := row/rockTile, row%rockTile
+	rows(6*tile, func(row int) {
+		side, y := row/tile, row%tile
 		v := (float64(y) + 0.5 - rockPad) / inner
-		for x := range rockTile {
+		for x := range tile {
 			u := (float64(x) + 0.5 - rockPad) / inner
 			// The slope over two texels, and how far the surface bends away over a wider span.
-			at := (side*wide+y+rockBend)*wide + x + rockBend
+			at := (side*wide+y+bent)*wide + x + bent
 			p := grid[at]
 			n := Unit(Cross(Sub(grid[at+1], grid[at-1]), Sub(grid[at-wide], grid[at+wide])))
-			around := Scale(Add(Add(grid[at+rockBend], grid[at-rockBend]), Add(grid[at+rockBend*wide], grid[at-rockBend*wide])), 0.25)
+			around := Scale(Add(Add(grid[at+bent], grid[at-bent]), Add(grid[at+bent*wide], grid[at-bent*wide])), 0.25)
 			bend := Clamp(Dot(Sub(p, around), n)/(style.Size*0.012), -1, 1)
 			smp, slope := look.At(&scenelook.Point{
 				P: p, Up: n[1], Open: Clamp(0.75+0.5*bend, 0, 1) * Smooth(-0.05, 0.3, p[1]/tall+0.12), Curv: 0.6 * bend, Side: n, Along: -1, Low: -1,
@@ -194,14 +194,14 @@ func Rock(style RockStyle) (Object, error) {
 				c = Scale(c, 1+0.22*bed)
 			}
 			shade := (1 - 0.35*smp.Shade) * (1 - 0.5*Clamp(-bend, 0, 1)) * Mix(0.55, 1, Smooth(0, 0.25, p[1]/tall))
-			px, py := side%3*rockTile+x, side/3*rockTile+y
+			px, py := side%3*tile+x, side/3*tile+y
 			setColor(color, px, py, Scale(c, shade))
 			// Shallow enough that a low sun does not pick the edges of the cracks out of a side in shade.
 			n = Unit(Sub(n, Scale(Vec(slope), min(0.5, 0.6/(math.Sqrt(Dot(Vec(slope), Vec(slope)))+1e-9)))))
 			cu, cv := Clamp(u, 0, 1)*rockCells, Clamp(v, 0, 1)*rockCells
 			ci, cj := min(int(cu), rockCells-1), min(int(cv), rockCells-1)
 			at = side*(rockCells+1)*(rockCells+1) + cj*(rockCells+1) + ci
-			setNormal(bumps, px, py, into([4]frame{frameOf(&m, at), frameOf(&m, at+1), frameOf(&m, at+rockCells+1), frameOf(&m, at+rockCells+2)}, cu-float64(ci), cv-float64(cj), n))
+			setNormal(bumps, px, py, into(&frames[at], &frames[at+1], &frames[at+rockCells+1], &frames[at+rockCells+2], cu-float64(ci), cv-float64(cj), n))
 		}
 	})
 	var err error
