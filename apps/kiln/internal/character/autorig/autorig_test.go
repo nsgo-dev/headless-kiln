@@ -334,8 +334,8 @@ func TestHumanoidOpenAndLoose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !r.Open || r.FallbackVertices != len(hat.Positions) {
-		t.Errorf("open = %v, fallback = %d; want an open surface and the hat's %d vertices", r.Open, r.FallbackVertices, len(hat.Positions))
+	if !r.Open || r.FallbackVertices != 0 {
+		t.Errorf("open = %v, fallback = %d; want an open surface and the hat's vertices taken from the head", r.Open, r.FallbackVertices)
 	}
 	lm := landmarks(r)
 	if y := lm["crotch"].Pos[1]; y < 0.82 || y > 0.92 {

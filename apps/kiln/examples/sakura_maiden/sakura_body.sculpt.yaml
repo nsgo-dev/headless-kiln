@@ -581,8 +581,8 @@ primitives:
   # =========================================================================
   # 7. STRAPPY PLATFORM STILETTO SANDALS (group: sandals, sole flush at Y=0)
   # =========================================================================
-  - {name: shoe_platform, shape: ellipsoid, group: sandals, material: shoe_indigo, pos: [0.030, 0.017, 0.072], radii: [0.027, 0.017, 0.044], k: 0.003}
-  - {name: shoe_platform_gold, shape: torus, group: sandals, material: gold_trim, pos: [0.030, 0.009, 0.072], radius: 0.028, tubeRadius: 0.0035}
+  - {name: shoe_platform, shape: ellipsoid, group: sandals, material: shoe_indigo, pos: [0.030, 0.017, 0.072], radii: [0.026, 0.017, 0.044], k: 0.003}
+  - {name: shoe_platform_gold, shape: torus, group: sandals, material: gold_trim, pos: [0.030, 0.009, 0.072], radius: 0.0245, tubeRadius: 0.0035}
   - {name: shoe_shank, shape: capsule, group: sandals, material: shoe_indigo, a: [0.030, 0.024, 0.055], b: [0.030, 0.105, -0.015], radius: 0.017, radiusB: 0.019, k: 0.008}
   - {name: shoe_heel_cup, shape: ellipsoid, group: sandals, material: shoe_indigo, pos: [0.030, 0.115, -0.022], radii: [0.021, 0.028, 0.018], k: 0.006}
   - {name: shoe_stiletto, shape: capsule, group: sandals, material: gold_trim, a: [0.030, 0.100, -0.020], b: [0.030, 0.005, -0.022], radius: 0.0068, radiusB: 0.0045, k: 0.002}

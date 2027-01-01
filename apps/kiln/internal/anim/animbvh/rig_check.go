@@ -552,6 +552,7 @@ func rigchkAnalyze(parsed *rigchkParsed, rawData []byte, opts RigCheckOptions) R
 	}
 
 	rigchkPieces(parsed, &rep, addIssue)
+	rigchkShells(parsed, addIssue)
 
 	// Humanoid readiness detection.
 	if rep.Joints > 0 {

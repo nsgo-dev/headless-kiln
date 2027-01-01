@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
@@ -273,4 +274,354 @@ func eachSkinVertex(t *testing.T, data []byte, f func(pos [3]float32, joints []b
 			}
 		}
 	}
+}
+
+// gnomeSculpt is a stout figure whose clothes and gear are separate groups, each a closed solid.
+const gnomeSculpt = `version: 1
+name: gnome
+resolution: 96
+triangles: 9000
+mirror: x
+groups:
+- {name: skin, surface: separate, resolution: 72}
+- {name: cap, surface: separate, resolution: 64}
+- {name: beard, surface: separate, resolution: 64}
+- {name: belt, surface: separate, resolution: 96}
+- {name: bag, surface: separate, resolution: 64}
+- {name: hands, surface: separate, resolution: 96}
+- {name: trousers, surface: separate, resolution: 72}
+- {name: boots, surface: separate, resolution: 96}
+primitives:
+- {name: tunic, shape: capsule, mirror: false, a: [0,.27,0], b: [0,.46,0], radius: .125, radiusB: .085}
+- {name: hem, shape: box, op: subtract, mirror: false, pos: [0,.09,0], size: [.6,.2,.6]}
+- {name: sleeve, shape: tube, points: [{pos: [.06,.47,0], radius: .045}, {pos: [.17,.4,0], radius: .042}, {pos: [.218,.29,0], radius: .036}], k: .02}
+- {name: head, shape: ellipsoid, group: skin, mirror: false, pos: [0,.67,0], radii: [.13,.14,.12]}
+- {name: dome, shape: ellipsoid, group: cap, mirror: false, pos: [0,.86,0], radii: [.27,.14,.27]}
+- {name: beard, shape: ellipsoid, group: beard, mirror: false, pos: [0,.58,.08], radii: [.09,.1,.05]}
+- {name: belt, shape: torus, group: belt, mirror: false, pos: [0,.32,0], radius: .115, tubeRadius: .02}
+- {name: pouch, shape: box, group: bag, mirror: false, pos: [.1,.27,.11], size: [.09,.09,.05]}
+- {name: hand, shape: ellipsoid, group: hands, pos: [.24,.24,0], radii: [.038,.052,.042]}
+- {name: thigh, shape: capsule, group: trousers, a: [.055,.26,0], b: [.057,.11,0], radius: .042}
+- {name: bootLeg, shape: capsule, group: boots, a: [.062,.13,-.01], b: [.062,.05,-.01], radius: .052}
+- {name: foot, shape: ellipsoid, group: boots, pos: [.07,.04,.05], radii: [.055,.04,.1], k: .02}
+- {name: sole, shape: box, group: boots, op: subtract, mirror: false, pos: [0,-.1,0], size: [.6,.2,.6]}
+`
+
+// TestRigShells sculpts a figure of separate groups and rigs it with no landmark or binding: the .glb keeps the groups' names, every part follows what it is, and rigcheck finds none that leaves the body or crumples, before and after a walk. With its hands on the hips instead, it finds them.
+func TestRigShells(t *testing.T) {
+	dir := t.TempDir()
+	src, model, rigged := filepath.Join(dir, "gnome.sculpt.yaml"), filepath.Join(dir, "gnome.glb"), filepath.Join(dir, "rigged.glb")
+	if err := os.WriteFile(src, []byte(gnomeSculpt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", strings.Join(args, " "), code, stdout, stderr)
+		}
+		return stdout
+	}
+	run("sculpt", src, "-o", model)
+	data, err := os.ReadFile(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := sceneautorig.ReadPartNames(data)
+	if names == nil {
+		t.Fatal("the sculpt keeps no names")
+	}
+	for _, want := range []string{"cap/dome", "belt", "hands/hand", "boots/bootLeg/foot"} {
+		n := 0
+		for _, s := range names.Solids {
+			if s.Name == want || want == "boots/bootLeg/foot" && s.Name == "boots/foot/bootLeg" {
+				n++
+			}
+		}
+		if two := strings.HasPrefix(want, "hands") || strings.HasPrefix(want, "boots"); n != 1 && !two || two && n != 2 {
+			t.Errorf("%d solids are named %s: %+v", n, want, names.Solids)
+		}
+	}
+	var rep sceneautorig.AutoRigReport
+	if err := json.Unmarshal([]byte(run("rig", model, "-o", rigged, "-json")), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Jointed {
+		t.Error("taken for a jointed figure")
+	}
+	for _, l := range rep.Landmarks {
+		if l.Source == autorig.Estimated {
+			t.Errorf("landmark %s is a guess", l.Name)
+		}
+	}
+	hands := []string{}
+	for _, p := range rep.Pieces {
+		side := "Left"
+		if p.Min[0]+p.Max[0] < 0 {
+			side = "Right"
+		}
+		if p.Name == "hands" {
+			hands = append(hands, itoa(p.Piece))
+		}
+		want := map[string]string{"cap": "Head", "beard": "Head", "skin": "Head", "bag": "Hips", "hands": side + "Hand", "boots": side + "Foot"}[p.Name]
+		if want != "" && !slices.Equal(p.Bones, []string{want}) {
+			t.Errorf("the %s follow %v, want %s", p.Name, p.Bones, want)
+		}
+	}
+	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+		t.Errorf("rigcheck: errors %v", codes)
+	}
+	run("clip", "walk", rigged, "-o", rigged)
+	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+		t.Errorf("rigcheck after the walk: errors %v", codes)
+	}
+	if len(hands) != 2 {
+		t.Fatalf("hands %v, want two", hands)
+	}
+	run("rig", model, "-o", rigged, "-bind", hands[0]+"=Hips", "-bind", hands[1]+"=Hips")
+	if _, codes := rigCheckIssues(t, rigged); !slices.Contains(codes, "piece_leaves_body") {
+		t.Errorf("hands bound to the hips: errors %v", codes)
+	}
+}
+
+// squireSculpt is a body in one solid with a belt, a fauld round the hips, a tasset before each thigh and a tabard tail in front and behind.
+const squireSculpt = `version: 1
+name: squire
+resolution: 80
+triangles: 12000
+mirror: x
+groups:
+- {name: plate, surface: separate, shells: member, resolution: 64}
+- {name: cloth, surface: separate, shells: member, resolution: 80}
+primitives:
+- {name: head, shape: sphere, pos: [0,1.4,0], radius: .12}
+- {name: neck, shape: capsule, a: [0,1.3,-.01], b: [0,.8,0], radius: .06}
+- {name: chest, shape: ellipsoid, pos: [0,1.06,0], radii: [.165,.135,.11]}
+- {name: belly, shape: ellipsoid, pos: [0,.9,0], radii: [.14,.12,.105]}
+- {name: arm, shape: tube, points: [{pos: [.175,1.115,0], radius: .055}, {pos: [.33,.95,0], radius: .046}, {pos: [.48,.8,0], radius: .038}]}
+- {name: hand, shape: ellipsoid, pos: [.51,.765,0], radii: [.045,.05,.03], rot: [0,0,.8]}
+- {name: leg, shape: tube, points: [{pos: [.08,.79,0], radius: .08}, {pos: [.095,.46,.005], radius: .058}, {pos: [.1,.1,-.008], radius: .048}]}
+- {name: foot, shape: ellipsoid, pos: [.105,.05,.04], radii: [.055,.05,.11]}
+- {name: fauld, group: plate, shape: panel, thickness: .02, wrap: [[.16,.925],[.19,.79]], aspect: .82, outline: [[-.65,0],[.65,0],[.65,.14],[-.65,.14]]}
+- {name: tasset, group: plate, shape: panel, thickness: .02, rot: [0,.95,0], wrap: [[.214,.785],[.236,.6]], outline: [[-.075,0],[.075,0],[.07,.13],[0,.18],[-.07,.13]]}
+- {name: tail, group: cloth, shape: panel, mirror: false, thickness: .016, aspect: .82, wrap: [[.17,.9],[.215,.78],[.235,.55]], outline: [[-.085,0],[.085,0],[.1,.3],[-.1,.3]]}
+- {name: back, group: cloth, shape: panel, mirror: false, thickness: .016, aspect: .82, rot: [0,3.1416,0], wrap: [[.17,.9],[.215,.78],[.235,.55]], outline: [[-.085,0],[.085,0],[.1,.3],[-.1,.3]]}
+- {name: belt, group: cloth, shape: panel, thickness: .022, aspect: .82, wrap: [[.172,.95],[.172,.9]], outline: [[-.6,0],[.6,0],[.6,.045],[-.6,.045]]}
+`
+
+// pageSculpt is a body in a coat to the knee with a cord round its hem.
+const pageSculpt = `version: 1
+name: page
+resolution: 80
+triangles: 12000
+mirror: x
+groups:
+- {name: coat, surface: separate, resolution: 80}
+- {name: trim, surface: separate, shells: member, resolution: 80}
+frames:
+- {name: arm, pos: [.13,1.13,-.005], rot: [0,0,-.85]}
+primitives:
+- {name: head, shape: ellipsoid, pos: [0,1.44,0], radii: [.125,.135,.135]}
+- {name: neck, shape: capsule, a: [0,1.3,-.01], b: [0,1.17,-.01], radius: .042}
+- {name: spine, shape: capsule, a: [0,.84,0], b: [0,1.12,0], radius: .06, radiusB: .04}
+- {name: collarbone, shape: capsule, a: [0,1.12,0], b: [.13,1.13,0], radius: .035}
+- {name: armInside, frame: arm, shape: capsule, a: [0,0,0], b: [.48,0,0], radius: .032, radiusB: .028}
+- {name: palm, frame: arm, shape: ellipsoid, pos: [.5,0,.004], radii: [.06,.026,.046]}
+- {name: hips, shape: ellipsoid, pos: [0,.82,0], radii: [.1,.085,.08], k: .03}
+- {name: leg, shape: tube, points: [{pos: [.07,.8,0], radius: .082}, {pos: [.085,.47,.005], radius: .052}, {pos: [.09,.1,-.01], radius: .046}]}
+- {name: foot, shape: ellipsoid, pos: [.095,.055,.045], radii: [.056,.055,.11], k: .03}
+- {name: coatChest, group: coat, shape: ellipsoid, pos: [0,1.07,0], radii: [.145,.14,.11]}
+- {name: coatWaist, group: coat, shape: ellipsoid, pos: [0,.93,0], radii: [.125,.13,.105], k: .05}
+- {name: coatSkirt, group: coat, shape: capsule, a: [0,.84,0], b: [0,.4,0], radius: .168, radiusB: .215, k: .05}
+- {name: hollow, group: coat, op: subtract, k: 0, shape: capsule, a: [0,.76,0], b: [0,.4,0], radius: .15, radiusB: .19}
+- {name: hemCut, group: coat, op: subtract, k: .004, shape: box, pos: [0,.2,0], size: [.8,.5,.8]}
+- {name: shoulder, group: coat, shape: sphere, pos: [.125,1.13,-.005], radius: .062, k: .04}
+- {name: sleeve, group: coat, frame: arm, shape: capsule, a: [.02,0,0], b: [.42,0,0], radius: .058, radiusB: .052, k: .02}
+- {name: hem, group: trim, mirror: false, shape: torus, pos: [0,.45,0], radius: .206, tubeRadius: .012}
+`
+
+// TestRigSkirtPlates rigs a figure whose tabard swings on chains: the belt and the fauld that go round the hips and touch it do not swing with it, and each tasset swings on a chain of its own side.
+func TestRigSkirtPlates(t *testing.T) {
+	rep, rigged := sculptAndRig(t, squireSculpt)
+	rings, tassets := 0, map[string]bool{}
+	for _, p := range rep.Pieces {
+		switch {
+		case p.Max[0] < 0 || p.Min[0] > 0:
+			if len(p.Bones) != 1 || !strings.HasPrefix(p.Bones[0], "Skirt") || strings.HasPrefix(p.Bones[0], "Skirt0") {
+				t.Errorf("the tasset at %v..%v follows %v, want a chain at its side", p.Min, p.Max, p.Bones)
+			}
+			tassets[strings.Join(p.Bones, " ")] = true
+			continue
+		case p.Name == "plate" || p.Name == "cloth" && p.Min[1] > 0.85:
+			rings++
+			if len(p.Bones) == 1 && p.Bones[0] != "Hips" {
+				t.Errorf("the %s at %v..%v follows %v as one, want the hips or what goes round them", p.Name, p.Min, p.Max, p.Bones)
+			}
+		}
+	}
+	if rings != 2 || len(tassets) != 2 {
+		t.Errorf("%d rings and tassets on %v, want two of each", rings, tassets)
+	}
+	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+		t.Errorf("rigcheck: errors %v", codes)
+	}
+}
+
+// TestRigHemTrim rigs a coat that swings on chains with a cord round its hem: the cord swings with the coat and does not hang from the hips as a hoop.
+func TestRigHemTrim(t *testing.T) {
+	rep, rigged := sculptAndRig(t, pageSculpt)
+	found := false
+	for _, p := range rep.Pieces {
+		if p.Name == "trim" {
+			found = true
+			if len(p.Bones) > 0 {
+				t.Errorf("the cord follows %v as one, want the coat's weights", p.Bones)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no cord among %+v", rep.Pieces)
+	}
+	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+		t.Errorf("rigcheck: errors %v", codes)
+	}
+}
+
+// sculptAndRig sculpts the source and rigs it with no landmark or binding, and returns the report and the rigged file.
+func sculptAndRig(t *testing.T, source string) (sceneautorig.AutoRigReport, string) {
+	t.Helper()
+	dir := t.TempDir()
+	src, model, rigged := filepath.Join(dir, "figure.sculpt.yaml"), filepath.Join(dir, "figure.glb"), filepath.Join(dir, "rigged.glb")
+	if err := os.WriteFile(src, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "sculpt", src, "-o", model); code != clicore.ExitOK {
+		t.Fatalf("sculpt: exit %d, %s", code, stderr)
+	}
+	code, stdout, stderr := clitest1.RunCapture(t, "rig", model, "-o", rigged, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("rig: exit %d, %s", code, stderr)
+	}
+	var rep sceneautorig.AutoRigReport
+	if err := json.Unmarshal([]byte(stdout), &rep); err != nil {
+		t.Fatal(err)
+	}
+	return rep, rigged
+}
+
+// astronautSculpt is a barrel of a suit in one solid with its arms and legs, with a helmet, boots, a pack and a panel on its chest.
+const astronautSculpt = `version: 1
+name: astronaut
+resolution: 112
+triangles: 14000
+mirror: x
+groups:
+- {name: suit, surface: separate, resolution: 112}
+- {name: boots, surface: separate, resolution: 80}
+- {name: helmet, surface: separate, resolution: 72}
+- {name: pack, surface: separate, shells: member, resolution: 72}
+- {name: panel, surface: separate, shells: member, resolution: 80}
+frames:
+- {name: arm, pos: [.195,.825,-.01], rot: [0,0,-.85]}
+primitives:
+- {name: chest, group: suit, shape: ellipsoid, mirror: false, pos: [0,.745,0], radii: [.232,.2,.19]}
+- {name: belly, group: suit, shape: ellipsoid, mirror: false, pos: [0,.54,.005], radii: [.248,.2,.212], k: .06}
+- {name: leg, group: suit, shape: tube, k: .02, points: [{pos: [.125,.44,0], radius: .112}, {pos: [.132,.28,0], radius: .1}, {pos: [.137,.12,-.005], radius: .092}]}
+- {name: sleeve, group: suit, shape: tube, frame: arm, k: .03, points: [{pos: [0,0,0], radius: .096}, {pos: [.1,0,0], radius: .092}, {pos: [.2,0,0], radius: .08}, {pos: [.33,0,0], radius: .076}]}
+- {name: palm, group: suit, frame: arm, shape: ellipsoid, k: .006, pos: [.405,0,0], radii: [.1,.05,.08]}
+- {name: shaft, group: boots, shape: capsule, a: [.137,.15,-.008], b: [.137,.09,-.005], radius: .108}
+- {name: foot, group: boots, shape: ellipsoid, pos: [.142,.03,.055], radii: [.118,.112,.18], k: .03}
+- {name: sole, group: boots, shape: box, op: subtract, k: .004, mirror: false, pos: [0,-.1,0], size: [.8,.2,.8]}
+- {name: top, group: boots, shape: box, op: subtract, k: .004, mirror: false, pos: [0,.3,0], size: [.8,.2,.8]}
+- {name: shell, group: helmet, shape: sphere, mirror: false, pos: [0,1.2,0], radius: .28}
+- {name: pack, group: pack, shape: box, mirror: false, pos: [0,.7,-.265], size: [.3,.36,.2], round: .05}
+- {name: tank, group: pack, shape: capsule, k: 0, a: [.205,.64,-.275], b: [.205,.82,-.275], radius: .046}
+- {name: port, group: pack, shape: capsule, k: 0, a: [.13,.88,-.25], b: [.135,.925,-.25], radius: .034}
+- {name: box, group: panel, shape: box, mirror: false, pos: [0,.7,.2], size: [.2,.13,.05], round: .018}
+- {name: button, group: panel, shape: sphere, k: 0, pos: [.05,.67,.235], radius: .018}
+`
+
+// TestRigBarrelSuit rigs a stout astronaut with no flags: its shoulders are up where the arms go in, the panel and its buttons turn with one bone of the trunk, the pack with its tanks with the chest, and a raised arm does not pull at the suit's waist.
+func TestRigBarrelSuit(t *testing.T) {
+	dir := t.TempDir()
+	src, model, rigged := clitest1.WriteTestFile(t, filepath.Join(dir, "astronaut.sculpt.yaml"), astronautSculpt), filepath.Join(dir, "astronaut.glb"), filepath.Join(dir, "rigged.glb")
+	run := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", strings.Join(args, " "), code, stdout, stderr)
+		}
+		return stdout
+	}
+	run("sculpt", src, "-o", model)
+	var rep sceneautorig.AutoRigReport
+	if err := json.Unmarshal([]byte(run("rig", model, "-o", rigged, "-json")), &rep); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range rep.Landmarks {
+		if strings.HasPrefix(l.Name, "shoulder") && (l.Pos[1] < 0.79 || math.Abs(l.Pos[0]) < 0.12) {
+			t.Errorf("%s is at %.3f, want it near 0.2, 0.82", l.Name, l.Pos)
+		}
+	}
+	panel := ""
+	for _, p := range rep.Pieces {
+		switch p.Name {
+		case "pack":
+			if !slices.Equal(p.Bones, []string{"Chest"}) {
+				t.Errorf("a part of the pack follows %v", p.Bones)
+			}
+		case "panel":
+			if len(p.Bones) != 1 || p.Bones[0] != "Spine" && p.Bones[0] != "Chest" || panel != "" && panel != p.Bones[0] {
+				t.Errorf("a part of the panel follows %v, another %s", p.Bones, panel)
+				continue
+			}
+			panel = p.Bones[0]
+		}
+	}
+	check, codes := rigCheckIssues(t, rigged)
+	if len(codes) > 0 {
+		t.Errorf("rigcheck: errors %v: %+v", codes, check.Issues)
+	}
+	data, err := os.ReadFile(rigged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arms := map[byte]bool{}
+	for k, name := range skinJoints(t, data) {
+		if strings.Contains(name, "Arm") || strings.Contains(name, "Shoulder") {
+			arms[byte(k)] = true
+		}
+	}
+	waist := 0
+	eachSkinVertex(t, data, func(pos [3]float32, joints []byte, weights [4]float32) {
+		if pos[1] < 0.5 || pos[1] > 0.58 || math.Abs(float64(pos[0])) > 0.25 {
+			return
+		}
+		waist++
+		for k, j := range joints {
+			if arms[j] && weights[k] > 0.05 {
+				t.Fatalf("the waist at %.3f follows an arm by %.2f", pos, weights[k])
+			}
+		}
+	})
+	if len(arms) != 6 || waist < 50 {
+		t.Errorf("%d arm bones and %d vertices of the waist", len(arms), waist)
+	}
+}
+
+// skinJoints names the joints of a .glb's first skin.
+func skinJoints(t *testing.T, data []byte) []string {
+	t.Helper()
+	var doc struct {
+		Nodes []struct{ Name string }
+		Skins []struct{ Joints []int }
+	}
+	if err := json.Unmarshal(data[20:20+int(binary.LittleEndian.Uint32(data[12:]))], &doc); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, n := range doc.Skins[0].Joints {
+		out = append(out, doc.Nodes[n].Name)
+	}
+	return out
 }

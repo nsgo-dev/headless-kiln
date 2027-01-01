@@ -34,6 +34,7 @@
 - Mirrored halves of a shell that almost touch share one grid, at the voxel one half alone would get.
 - A `blend` shell's fold is the fused sculpt's, cut to where its group's field is within the group's `k`, so it carries the fused fillet and meets the main solid tangentially where the fillet ends.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
+  - `SculptOwnership.PartNames` names each connected solid by its group and primitives into `asset.extras.kilnParts` (`autorig.PartNames`), with its box in shares of the model's, so the names outlive edits that renumber vertices; `kiln rig` reads them.
 - `-device gpu|auto` hands each field a `SculptGPU` (`sculpt_gpu.go`): one compute shader samples the requested corners of 8³ pages in float32, another runs a cell's two Newton steps and gradient normal, and the CPU still sweeps bricks, builds the topology and places the vertices of sharp cells by QEF.
   - The shaders fold every primitive kind, tube section, group, mirror, clip and detail layer; a brick whose kept primitives include a `conform` panel, custom `sdf`, `pairs` blend or deformed group, or a field with a deform, samples on the CPU, which stays the bit-exact `-device cpu` reference.
   - Detail noise hashes its lattice with the CPU's 64-bit SplitMix64 on pairs of `u32`, so both devices draw the same pattern.

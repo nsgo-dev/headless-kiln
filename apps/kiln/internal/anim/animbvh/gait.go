@@ -143,7 +143,8 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		animclipedit.FootPivots(doc, rp, &legs[i], S)
 	}
 	var act *action
-	p := animcore.GaitDefaults(o.Kind, S)
+	step := stepLeg(S, legs)
+	p := animcore.GaitDefaults(o.Kind, step)
 	if p == nil && isAction(o.Kind) {
 		act, p, err = newAction(o, S, arms, legs)
 		if err != nil {
@@ -229,8 +230,8 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 				if lift == 0 {
 					lift = animcore.MaxRollLift
 				}
-				p.Foot.Toe = min(p.Foot.Toe, math.Asin(min(1, lift*S/toe)))
-				p.Foot.Heel = min(p.Foot.Heel, math.Asin(min(1, animcore.MaxRollLift*S/foot)))
+				p.Foot.Toe = min(p.Foot.Toe, math.Asin(min(1, lift*step/toe)))
+				p.Foot.Heel = min(p.Foot.Heel, math.Asin(min(1, animcore.MaxRollLift*step/foot)))
 			}
 			rep.HeelStrike = animcore.R6(p.Foot.Heel * 180 / math.Pi)
 			rep.Heel, rep.Toe = animcore.R6(legs[0].HeelZ()), animcore.R6(legs[0].ToeZ())

@@ -3,6 +3,8 @@ package autorig
 import (
 	"math"
 	"runtime"
+	"slices"
+	"strings"
 	"sync"
 )
 
@@ -114,6 +116,107 @@ func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, he
 		out[v] = in
 	}
 	return out, fallback
+}
+
+// flankFade is how far below the armpit, as a share of the height, what the arm holds of the trunk's side has faded out.
+const flankFade = 0.03
+
+// freeFlanks ends the arms' pull a little below the armpits, where they stand apart from the trunk: a vertex down there that is the trunk's by flanks[s], or no farther out than armpits[s], keeps none of what arm s has of it, which goes to the trunk's bones it is on. The binding gives the flank beside a stout arm a share of it, and settle would spread that down to keep the edges short, so a raised arm pinched the armpit and dragged up the waist. The higher the shoulder is above the armpit, the more of the flank an arm moves: a lean figure's, just above it, moves hardly any, and its weights stay as they are. It returns the vertices that are to take nothing of an arm again. A forearm or a hand keeps what it has all but alone, as it does before the belly; of an upper arm, which hangs beside the trunk, the binding may take the widest of a stout waist for a part.
+func freeFlanks(m Mesh, bones []Bone, infl []Influence, armpits [2][3]float64, flanks [2]func(p [3]float64) bool, height float64) []bool {
+	trunk := make([]bool, len(bones))
+	var arms, lower [2][]bool
+	for s := range 2 {
+		arms[s], lower[s] = make([]bool, len(bones)), make([]bool, len(bones))
+		for b, bn := range bones {
+			rest, ok := strings.CutPrefix(bn.Name, sidePrefix(s))
+			arms[s][b] = ok && slices.Contains([]string{"Shoulder", "UpperArm", "LowerArm", "Hand"}, rest)
+			lower[s][b] = arms[s][b] && (rest == "LowerArm" || rest == "Hand")
+			trunk[b] = trunk[b] || slices.Contains([]string{"Hips", "Spine", "Chest"}, bn.Name)
+		}
+	}
+	// spine is the trunk's bones at height y, those whose middles it lies between.
+	spine := func(y float64) weights {
+		last, at := -1, 0.0
+		for b := range bones {
+			if !trunk[b] {
+				continue
+			}
+			mid := (bones[b].Head[1] + bones[b].Tail[1]) / 2
+			if y <= mid && last >= 0 {
+				t := min(max((y-at)/max(mid-at, 1e-9), 0), 1)
+				return weights{uint16(last): 1 - t, uint16(b): t}
+			}
+			if last, at = b, mid; y <= mid {
+				break
+			}
+		}
+		return weights{uint16(last): 1}
+	}
+	below := make([]bool, len(m.Positions))
+	mid := (armpits[0][0] + armpits[1][0]) / 2
+	for s, pit := range armpits {
+		out := (pit[0] - mid) * sign(s)
+		if out <= 0 {
+			continue
+		}
+		free := 1.0
+		for _, b := range bones {
+			if b.Name == sidePrefix(s)+"UpperArm" {
+				free = smoothstep(0.03, 0.06, (b.Head[1]-pit[1])/height)
+			}
+		}
+		if free == 0 {
+			continue
+		}
+		for v, p := range m.Positions {
+			x := (p[0] - mid) * sign(s) / out
+			keep := smoothstep(pit[1]-float64(flankFade*height), pit[1]+float64(0.04*height), p[1])
+			own := keep < 1 && p[1] <= pit[1] && flanks[s] != nil && flanks[s](p)
+			if keep < 1 && !own {
+				keep = math.Max(keep, smoothstep(1.02, 1.2, x))
+			}
+			if keep = 1 - float64(free*(1-keep)); x <= 0 || keep == 1 {
+				continue
+			}
+			arm, fore, rest := 0.0, 0.0, 0.0
+			for k, j := range infl[v].Joints {
+				if arms[s][j] {
+					arm += float64(infl[v].Weights[k])
+					if lower[s][j] {
+						fore += float64(infl[v].Weights[k])
+					}
+				} else if trunk[j] {
+					rest += float64(infl[v].Weights[k])
+				}
+			}
+			if arm > 0.8 && (!own || fore > 0.5*arm) || arm == 0 && rest == 0 {
+				continue
+			}
+			below[v] = keep == 0
+			if arm == 0 {
+				continue
+			}
+			w := weights{}
+			for k, j := range infl[v].Joints {
+				switch y := float64(infl[v].Weights[k]); {
+				case y <= 0:
+				case arms[s][j]:
+					w[j] += y * keep
+				case trunk[j] && rest > 0.1:
+					w[j] += y * (1 + arm*(1-keep)/rest)
+				default:
+					w[j] += y
+				}
+			}
+			if rest <= 0.1 {
+				for b, y := range spine(p[1]) {
+					w[b] += y * arm * (1 - keep)
+				}
+			}
+			infl[v] = w.influence()
+		}
+	}
+	return below
 }
 
 // boneSeeds are the solid voxels the bone's segment passes through, each at its centre's distance from the segment, or the solid voxel nearest the segment's midpoint when it passes through none.

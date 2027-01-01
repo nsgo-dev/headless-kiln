@@ -187,6 +187,13 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			return rep, fmt.Errorf("auto-rig: no piece, node or material %q to bind to %s", name, o.Bind[name])
 		}
 	}
+	// What the sculpt calls its solids says more than the nodes and materials of a model from elsewhere do.
+	partNames := o.PartNames.In(mesh, func(p [3]float64) [3]float64 { return sceneautorig.Turn(r, p) })
+	for _, sp := range spans {
+		p := &sp.d.Parts[sp.pi]
+		to := sp.at + len(p.Mesh.Positions)
+		partNames = append(partNames, autorig.PartName{Name: sp.d.Node.Name, From: sp.at, To: to}, autorig.PartName{Name: p.SourceMaterialName(), From: sp.at, To: to})
+	}
 	// Chains nobody asked for give way to nodes that have their names.
 	autoSkirt := o.AutoSkirt
 	for n := range taken {
@@ -196,7 +203,7 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 			autoSkirt = false
 		}
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind})
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, AutoSkirt: autoSkirt, Fingers: o.Fingers, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin, Rigid: o.Rigid, Bind: bind, Names: partNames})
 	if err != nil {
 		return rep, err
 	}
@@ -273,6 +280,7 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	rep.Jointed = fit.Jointed
 	for i, pc := range fit.Pieces {
 		rp := sceneautorig.AutoRigPiece{Piece: i + 1, Vertices: len(pc.Vertices), Min: scenescatter.InternalVec(scenesculpt.Vec3f(pc.Min)), Max: scenescatter.InternalVec(scenesculpt.Vec3f(pc.Max))}
+		rp.Name = pc.Name
 		for _, sp := range spans {
 			if int(pc.Vertices[0]) >= sp.at {
 				rp.Node = sp.d.Node.Name

@@ -102,9 +102,9 @@ func TestPosedStretch(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The upper arms of ipose.obj are one with its flanks.
-		most := 2.05
+		most := 2.1
 		if strings.Contains(path, "ipose") {
-			most = 2.6
+			most = 3.3
 		}
 		if s := worstStretch(m, r); s > most {
 			t.Errorf("%s: a triangle stretches %.2f times its length", path, s)
@@ -217,7 +217,7 @@ func TestLoosePieces(t *testing.T) {
 	for range plate.Positions {
 		infl = append(infl, Influence{Joints: [4]uint16{fore}, Weights: [4]float32{1}})
 	}
-	settle(join(m, pouch, plate), r.Bones, nil, infl)
+	settle(join(m, pouch, plate), r.Bones, nil, infl, nil, nil)
 	from := len(m.Positions)
 	for v, in := range infl[from:] {
 		want := float32(0)

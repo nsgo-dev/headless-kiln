@@ -586,8 +586,12 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			if skirtChains && slices.Contains(pieces, garment.PieceSkirt) && !slices.Contains(pieces, scenegarments.PieceGenerated) {
 				chainKinds = slices.DeleteFunc(chainKinds, func(k string) bool { return k == autorig.ChainSkirt })
 			}
+			var partNames *autorig.PartNames
+			if raw, err := os.ReadFile(abs); err == nil && strings.EqualFold(filepath.Ext(abs), ".glb") {
+				partNames = sceneautorig.ReadPartNames(raw)
+			}
 			var err error
-			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, AutoSkirt: autoSkirt, Fingers: fingers, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind})
+			rep, err = sceneassembly.AutoRig(sc, id, sceneautorig.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, AutoSkirt: autoSkirt, Fingers: fingers, CompactSkirt: compactSkirt, CompactHair: compactHair, Rigid: rigid, Bind: bind, PartNames: partNames})
 			doc.AutoRigReport = rep
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"

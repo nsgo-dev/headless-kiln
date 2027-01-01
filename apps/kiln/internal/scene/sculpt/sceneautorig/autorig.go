@@ -38,6 +38,8 @@ type AutoRigOptions struct {
 	Rigid string
 	// Bind gives pieces of the model wholly to one bone each: a piece's number in AutoRigReport.Pieces, or the name of a node or material whose pieces it takes, to the bone.
 	Bind map[string]string
+	// PartNames are the names of the model's connected solids kiln sculpt left in the file (see ReadPartNames), nil for none.
+	PartNames *autorig.PartNames
 }
 
 // AutoRigChain is one secondary chain AutoRig added, for a spring track to swing from its root joint to its tip joint. Helper is a skirt chain's root's parent, a joint under Hips at the root's place that no spring turns, which kiln clip keys to make the skirt follow the thighs.
@@ -74,11 +76,13 @@ type AutoRigProp struct {
 	Max      scenecore2.Vec `json:"max"`
 }
 
-// AutoRigPiece is one connected solid of a jointed figure, such as a shin or a joint ball, in the output's frame.
+// AutoRigPiece is one connected solid of a jointed or a dressed figure, such as a shin, a joint ball or a belt, in the output's frame.
 type AutoRigPiece struct {
 	// Piece numbers it from 1, as AutoRigOptions.Bind takes it.
 	Piece int    `json:"piece"`
 	Node  string `json:"node,omitempty"`
+	// Name is what the sculpt calls it.
+	Name string `json:"name,omitempty"`
 	// Bones are the bones it follows: one when it moves rigidly, more when it bends between them, none when it blends as a figure of one piece does.
 	Bones    []string       `json:"bones,omitempty"`
 	Vertices int            `json:"vertices"`
@@ -104,7 +108,7 @@ type AutoRigReport struct {
 	Chains []AutoRigChain `json:"chains,omitempty"`
 	// Props are the rigid parts the hands hold.
 	Props []AutoRigProp `json:"props,omitempty"`
-	// Jointed reports a figure built of separate solid pieces, bound piece by piece; Pieces lists them.
+	// Jointed reports a figure built of separate solid pieces, bound piece by piece; Pieces lists them, and those of a figure dressed in solids of their own.
 	Jointed bool           `json:"jointed,omitempty"`
 	Pieces  []AutoRigPiece `json:"pieces,omitempty"`
 	// Warnings are what the fit guessed or doubted.

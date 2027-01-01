@@ -312,8 +312,8 @@ func rigchkTails(sm *rigchkSkinMesh) {
 	far := make([]float64, len(sm.bones))
 	dir := make([][3]float64, len(sm.bones))
 	sided := func(name string) bool {
-		slot := strings.ToLower(animcore.ClassifyTokens(animcore.TokenizeBoneName(name)))
-		return strings.Contains(slot, "left") || strings.Contains(slot, "right")
+		_, side := rigchkSlot(name)
+		return side
 	}
 	for b := range sm.bones {
 		bn := &sm.bones[b]
@@ -427,19 +427,25 @@ func rigchkBends(sm rigchkSkinMesh) []rigchkBend {
 	return out
 }
 
+// rigchkSlot is what animcore calls the bone name without its side, and whether it has one.
+func rigchkSlot(name string) (string, bool) {
+	slot := animcore.ClassifyTokens(animcore.TokenizeBoneName(name))
+	part := strings.TrimSuffix(strings.TrimSuffix(slot, "_l"), "_r")
+	return part, part != slot
+}
+
 // rigchkRange is how far a joint normally turns, in degrees.
 func rigchkRange(name string) float64 {
-	slot := strings.ToLower(animcore.ClassifyTokens(animcore.TokenizeBoneName(name)))
-	switch {
-	case strings.Contains(slot, "lowerarm"), strings.Contains(slot, "lowerleg"):
+	switch slot, _ := rigchkSlot(name); slot {
+	case "lower_arm", "lower_leg":
 		return 100
-	case strings.Contains(slot, "upperarm"), strings.Contains(slot, "upperleg"):
+	case "upper_arm", "upper_leg":
 		return 70
-	case strings.Contains(slot, "hand"):
+	case "hand":
 		return 50
-	case strings.Contains(slot, "head"), strings.Contains(slot, "neck"), strings.Contains(slot, "foot"):
+	case "head", "neck", "foot":
 		return 35
-	case strings.Contains(slot, "spine"), strings.Contains(slot, "chest"), strings.Contains(slot, "shoulder"):
+	case "spine", "chest", "upper_chest", "shoulder":
 		return 20
 	}
 	return 45
@@ -648,4 +654,83 @@ func rigchkReadIndexAccessor(parsed *rigchkParsed, accIdx int) ([]int32, bool) {
 		}
 	}
 	return out, true
+}
+
+// rigchkRoles are kiln rig's names for the bones every humanoid has, by what animcore calls them.
+var rigchkRoles = map[string]string{
+	"hips": "Hips", "spine": "Spine", "chest": "Chest", "neck": "Neck", "head": "Head",
+	"shoulder_l": "LeftShoulder", "upper_arm_l": "LeftUpperArm", "lower_arm_l": "LeftLowerArm", "hand_l": "LeftHand",
+	"shoulder_r": "RightShoulder", "upper_arm_r": "RightUpperArm", "lower_arm_r": "RightLowerArm", "hand_r": "RightHand",
+	"upper_leg_l": "LeftUpperLeg", "lower_leg_l": "LeftLowerLeg", "foot_l": "LeftFoot",
+	"upper_leg_r": "RightUpperLeg", "lower_leg_r": "RightLowerLeg", "foot_r": "RightFoot",
+}
+
+// rigchkShells poses each skinned humanoid as clips do and reports the solids that leave the body they lay on and those that crumple.
+func rigchkShells(parsed *rigchkParsed, addIssue func(sev RigCheckSeverity, code, msg string, count int)) {
+	left, folded := 0, 0
+	var gone, crumpled []string
+	for s := range parsed.doc.Skins {
+		sm, ok := rigchkGather(parsed, s)
+		if !ok {
+			continue
+		}
+		m, bones, ok := rigchkHumanoid(sm)
+		if !ok {
+			continue
+		}
+		loose, folds := autorig.Shells(m, bones, sm.infl)
+		pieces, _ := autorig.Pieces(sm.mesh, nil)
+		name := func(i int) string {
+			c := pieces[i].Center
+			return fmt.Sprintf("piece %d (%d vertices at %.2f,%.2f,%.2f)", i+1, len(pieces[i].Vertices), c[0], c[1], c[2])
+		}
+		for _, l := range loose {
+			if left++; len(gone) < 6 {
+				gone = append(gone, fmt.Sprintf("%s comes %.2g m off piece %d", name(l.Piece), l.Gap, l.From+1))
+			}
+		}
+		for _, f := range folds {
+			if f.Share <= autorig.FoldedShare {
+				continue
+			}
+			if folded++; len(crumpled) < 6 {
+				crumpled = append(crumpled, fmt.Sprintf("%s folds over %.0f%% of its surface", name(f.Piece), 100*f.Share))
+			}
+		}
+	}
+	addIssue(RigCheckError, "piece_leaves_body", fmt.Sprintf("%d solid(s) that lie on the body at rest leave it in a clip's poses: %s", left, strings.Join(gone, "; ")), left)
+	addIssue(RigCheckError, "piece_crumples", fmt.Sprintf("%d solid(s) crumple in a clip's poses, bent too sharply for how thick they are: %s", folded, strings.Join(crumpled, "; ")), folded)
+}
+
+// rigchkHumanoid is sm's mesh and bones as autorig has them, the bones by kiln rig's names and the figure facing +Z, or false when they are no humanoid's.
+func rigchkHumanoid(sm rigchkSkinMesh) (autorig.Mesh, []autorig.Bone, bool) {
+	bones := append([]autorig.Bone(nil), sm.bones...)
+	at := map[string]int{}
+	for b := range bones {
+		role, ok := rigchkRoles[animcore.ClassifyTokens(animcore.TokenizeBoneName(bones[b].Name))]
+		if _, twice := at[role]; ok && !twice {
+			bones[b].Name, at[role] = role, b
+		}
+	}
+	// A foot or a hand no vertex follows is not among the bones, and is just what leaves a boot behind.
+	for _, name := range []string{"Hips", "Head", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg"} {
+		if _, ok := at[name]; !ok {
+			return autorig.Mesh{}, nil, false
+		}
+	}
+	if up := bones[at["Head"]].Head[1] - bones[at["Hips"]].Head[1]; up <= 0 {
+		return autorig.Mesh{}, nil, false
+	}
+	m := sm.mesh
+	if bones[at["LeftUpperLeg"]].Head[0] < bones[at["RightUpperLeg"]].Head[0] {
+		turn := func(p [3]float64) [3]float64 { return [3]float64{-p[0], p[1], -p[2]} }
+		m.Positions = make([][3]float64, len(sm.mesh.Positions))
+		for v, p := range sm.mesh.Positions {
+			m.Positions[v] = turn(p)
+		}
+		for b := range bones {
+			bones[b].Head, bones[b].Tail = turn(bones[b].Head), turn(bones[b].Tail)
+		}
+	}
+	return m, bones, true
 }

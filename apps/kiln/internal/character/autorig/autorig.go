@@ -47,6 +47,8 @@ type Options struct {
 	LandmarksOnly bool
 	// Rigid is the rule for a figure built of separate solid pieces, one of RigidModes; empty means RigidAuto. In a jointed figure every piece moves rigidly with one bone, except one that runs across several joints, which blends among those bones alone.
 	Rigid string
+	// Names are what the mesh's maker calls its parts, the surest names first. A humanoid of several solids takes from them which are its limbs and which its clothes and gear, where the words are known and the shape does not say otherwise.
+	Names []PartName
 	// Bind gives pieces of the mesh wholly to a bone, whatever Rigid says.
 	Bind []Binding
 }
@@ -267,8 +269,13 @@ type fitted struct {
 	height   float64
 	// clothing is a humanoid's skirt and hair, nil for other templates.
 	clothing *clothing
+	// dressed is the grid of the figure with all it wears and its regions, where the body was fitted without; clothing is found on it then.
+	dressed        *grid
+	dressedRegions []int8
 	// armpit is the height of a humanoid's lower armpit, below which its shoulder bones reach little (see bindWeights).
 	armpit float64
+	// flanks tells a humanoid's trunk below the armpit from the arm on the left [0] and right [1] side (see flank), nil where the fit did not follow it.
+	flanks [2]func(p [3]float64) bool
 	// owners gives bones whose region the fit decides, a creature's limbs', their region, over their BoneSpec's.
 	owners map[string]int8
 }
@@ -341,10 +348,13 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	}
 	var pm *pieceMesh
 	var fromPieces map[string][3]float64
+	// drs is a humanoid of several solids, its clothes and gear among them.
+	var drs *dressed
 	if !o.LandmarksOnly {
 		pm = splitPieces(m)
 		if template == TemplateHumanoid && rigid != RigidOff {
 			fromPieces = pieceLandmarks(pm, m, res)
+			drs = dress(m, pm, o.Names)
 		}
 	}
 	g, open := newGridAlong(m, res, slices.Contains(CreatureTemplates, template))
@@ -359,6 +369,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	var held []int8
 	var cut []bool
 	var neck *neckCut
+	// bare is the body's solid when it was fitted without what it wears.
+	var bare *bareFit
+	all := g
 	switch template {
 	case TemplateQuadruped:
 		q := &quadFitter{fitter: f}
@@ -388,7 +401,17 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		fit = fitted{lm: c.lm, warnings: c.warnings, regions: c.regions(), height: c.span(), owners: c.owners}
 	default:
 		armTop := [2]int{}
-		if f, armTop, err = fitApart(f, o.Landmarks); err != nil {
+		f, armTop, err = fitApart(f, o.Landmarks)
+		body := m
+		if drs != nil {
+			// Without what is worn over it the body shows its joints better.
+			if bf := drs.fitBare(m, res, o.Landmarks); bf != nil && (err != nil || drs.clearer(bf.fitter, f, o.Landmarks)) {
+				f, armTop, body, err, bare = bf.fitter, bf.top, bf.mesh, nil, bf
+				g = f.g
+				f.tall = drs.height
+			}
+		}
+		if err != nil {
 			if fromPieces == nil {
 				return nil, err
 			}
@@ -397,7 +420,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			fit = fitted{lm: f.lm, regions: make([]int8, len(g.solid)), height: f.height()}
 			break
 		}
-		if held, cut = f.props(m); held != nil {
+		if held, cut = f.props(body); held != nil {
 			// Fit again without what the hands hold, which drew the arms' paths, and so the hands, out along it.
 			for v, c := range cut {
 				if c {
@@ -415,7 +438,16 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		f.mirrorArm()
 		neck = f.neck
 		regions := f.regions()
-		fit = fitted{lm: f.lm, warnings: f.warnings, regions: regions, height: f.height(), clothing: f.clothing(regions, m, o), armpit: math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
+		fit = fitted{lm: f.lm, warnings: f.warnings, regions: regions, height: f.height(), clothing: f.clothing(regions, m, o), armpit: math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1]), flanks: [2]func([3]float64) bool{f.flank(0), f.flank(1)}}
+		if bare != nil && drs.hides(bare.out) {
+			// The skirt or the hair hangs on what the bare body shows none of.
+			if w := f.dress(all); w != nil {
+				rs := w.regions()
+				if c := w.clothing(rs, m, o); c != nil {
+					fit.clothing, fit.dressed, fit.dressedRegions = c, all, rs
+				}
+			}
+		}
 	}
 	out := &Result{VoxelSize: g.h, Open: open, Warnings: unguessed(fit.warnings, o.Landmarks)}
 	for _, s := range g.solid {
@@ -486,12 +518,28 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 				if out.Bones, err = skeleton(); err != nil {
 					return nil, err
 				}
+				linked := fig.linked
 				fig = matchPieces(pm, out.Bones)
+				fig.linked = linked
 			}
 			out.Jointed = true
 		} else {
 			fig = nil
 		}
+	}
+	if fig != nil {
+		drs = nil
+	}
+	var spare []int
+	if drs != nil {
+		spare = pm.claim()
+		drs.match(out.Bones)
+		shown := drs.refine(fit.lm, o.Landmarks)
+		if out.Bones, err = skeleton(); err != nil {
+			return nil, err
+		}
+		// What the solids show is no guess any more.
+		out.Warnings = unguessed(out.Warnings, shown)
 	}
 	for _, name := range names {
 		out.Landmarks = append(out.Landmarks, fit.lm[name])
@@ -500,6 +548,26 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		return out, nil
 	}
 	var pinned []int
+	if drs != nil {
+		drs.match(out.Bones)
+		carried := drs.carried(out.Bones)
+		for i, b := range carried {
+			if b < 0 {
+				continue
+			}
+			if held == nil {
+				held = make([]int8, len(m.Positions))
+			}
+			for _, v := range pm.pieces[i].Vertices {
+				held[v] = 1
+				if b == index["RightHand"] {
+					held[v] = 2
+				}
+			}
+		}
+		drs.clothed = fit.clothing != nil && !o.AutoSkirt
+		drs.assign(carried)
+	}
 	if held != nil {
 		pinned = make([]int, len(m.Positions))
 		for v, s := range held {
@@ -515,7 +583,39 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			out.Influences[v].Weights[0] = 1
 		}
 	} else {
-		out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, pinned)
+		skip := pinned
+		if drs != nil {
+			// What rides on another solid, or hangs clear of the body, does not take its weights from the bones through it.
+			skip = make([]int, len(m.Positions))
+			for v, on := range drs.blended(fit.dressed == nil) {
+				if skip[v] = -1; !on || fit.dressed != nil && bare.out[pm.of[v]] || pinned != nil && pinned[v] >= 0 {
+					skip[v] = 0
+				}
+			}
+		}
+		out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, skip)
+		if drs != nil {
+			for v, b := range skip {
+				if b >= 0 {
+					out.Influences[v].Weights[0] = 1
+				}
+			}
+			if fit.dressed != nil {
+				// What the body was fitted without, a coat or a robe with sleeves, is bound in the figure with all it wears.
+				loose := make([]int, len(m.Positions))
+				for v, on := range drs.blended(true) {
+					if loose[v] = 0; on && skip[v] >= 0 && (pinned == nil || pinned[v] < 0) {
+						loose[v] = -1
+					}
+				}
+				infl, _ := bindWeights(fit.dressed, m, out.Bones, fit.dressedRegions, owners, fit.height, fit.armpit, loose)
+				for v, b := range loose {
+					if b < 0 {
+						out.Influences[v] = infl[v]
+					}
+				}
+			}
+		}
 	}
 	if template == TemplateHumanoid && fig == nil {
 		smoothShoulders(g, m, out.Bones, out.Influences)
@@ -539,14 +639,41 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		base := len(out.Bones)
 		out.Bones = append(out.Bones, chainBones...)
 		out.Chains = chains
-		c.apply(g, g.solid, m, out.Bones, base, out.Influences)
+		on := g
+		if fit.dressed != nil {
+			on = fit.dressed
+		}
+		c.apply(on, on.solid, m, out.Bones, base, out.Influences)
+	}
+	if drs != nil {
+		drs.restrict(out.Bones, out.Influences)
+	}
+	var below []bool
+	if template == TemplateHumanoid && fig == nil {
+		below = freeFlanks(m, out.Bones, out.Influences, [2][3]float64{fit.lm["armpit.L"].Pos, fit.lm["armpit.R"].Pos}, fit.flanks, fit.height)
 	}
 	if fig == nil {
-		settle(m, out.Bones, pinned, out.Influences)
+		settle(m, out.Bones, pinned, out.Influences, below, drs)
+	}
+	if drs != nil {
+		drs.restrict(out.Bones, out.Influences)
+		drs.flexBoots(out.Influences)
+		drs.tuck(out.Influences)
+		drs.ride(out.Bones, out.Influences)
+		drs.underPlates(out.Influences)
+		drs.report(out.Influences)
+		for _, v := range spare {
+			pm.of[v] = -1
+		}
+		pm.carryLoose(out.Influences)
 	}
 	if o.Fingers {
 		var ws []Warning
-		out.Bones, ws = fitFingers(m, out.Bones, pinned, out.Influences)
+		var cuff func(v, hand int) bool
+		if drs != nil {
+			cuff = drs.atWrist(out.Bones)
+		}
+		out.Bones, ws = fitFingers(m, out.Bones, pinned, out.Influences, cuff)
 		out.Warnings = append(out.Warnings, ws...)
 	}
 	out.Props = pin(m, pinned, out.Influences)
@@ -559,7 +686,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	if fig != nil {
 		pm.carryLoose(out.Influences)
 	}
-	if fig != nil || len(o.Bind) > 0 {
+	if fig != nil || drs != nil || len(o.Bind) > 0 {
 		out.Pieces = pm.pieces
 	}
 	return out, nil

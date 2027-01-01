@@ -176,7 +176,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		var sidecars []sceneexportmesh.MeshFile
 		switch format {
 		case "glb":
-			if outBytes, err = authorglb.EncodeSculptGLB(sc); err != nil {
+			if outBytes, err = authorglb.EncodeSculptGLB(sc, own.PartNames(sc, field)); err != nil {
 				return err
 			}
 		default:

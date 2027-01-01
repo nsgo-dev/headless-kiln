@@ -1,4 +1,4 @@
-# The gnome rigged and animated: the legs start at the tunic's hem, and the satchel (piece 12, its flap 13 and stud 14) hangs from the hips.
+# The gnome rigged and animated: the rig finds the short legs under the tunic, and hangs the satchel from the hips.
 kiln sculpt gnome.sculpt.yaml -o gnome.glb -color-texture 2048 -device auto
-kiln rig gnome.glb -chains none -landmark crotch=0,.22,0 -landmark hip.L=.058,.21,0 -landmark hip.R=-.058,.21,0 -landmark knee.L=.058,.13,0 -landmark knee.R=-.058,.13,0 -landmark ankle.L=.058,.045,-.01 -landmark ankle.R=-.058,.045,-.01 -landmark shoulder.L=.115,.47,-.02 -landmark shoulder.R=-.115,.47,-.02 -landmark elbow.L=.175,.395,-.03 -landmark elbow.R=-.175,.395,-.03 -landmark wrist.L=.232,.27,-.036 -landmark wrist.R=-.232,.27,-.036 -landmark handTip.L=.27,.19,-.036 -landmark handTip.R=-.27,.19,-.036 -bind 12=Hips -bind 13=Hips -bind 14=Hips -o gnome-rig.glb -preview weights.png -view front
+kiln rig gnome.glb -o gnome-rig.glb -preview weights.png -view front
 for c in idle walk run; do kiln clip $c gnome-rig.glb -sheet $c.png -o gnome-rig.glb; done

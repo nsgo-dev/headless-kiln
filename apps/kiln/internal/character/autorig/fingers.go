@@ -37,14 +37,14 @@ type fingerTrack struct {
 }
 
 // fitFingers gives each hand of a humanoid finger bones, three a finger, named for NSGo Game's hand roles so kiln grip closes them, and shares the weight each hand vertex has on the hand bone among them. Cross-sections of the hand, followed from the finger tips down to the palm, tell the fingers apart; a hand modelled as one piece, a mitten or a paw, gets four fingers side by side whose weights blend across it, so it closes as a whole, and one that shows no thumb gets a thumb in the palm. It returns a warning for each hand without a shape to fit fingers to.
-func fitFingers(m Mesh, bones []Bone, pinned []int, infl []Influence) ([]Bone, []Warning) {
+func fitFingers(m Mesh, bones []Bone, pinned []int, infl []Influence, cuff func(v, hand int) bool) ([]Bone, []Warning) {
 	var warnings []Warning
 	for s, side := range []string{"Left", "Right"} {
 		hand := slices.IndexFunc(bones, func(b Bone) bool { return b.Name == side+"Hand" })
 		if hand < 0 {
 			continue
 		}
-		h := newHand(m, bones[hand], uint16(hand), pinned, infl)
+		h := newHand(m, bones[hand], uint16(hand), pinned, infl, cuff)
 		if h == nil || !h.find() {
 			warnings = append(warnings, Warning{Kind: Estimated, Message: fmt.Sprintf("the %s hand is too coarse to fit fingers to, so it got none; place its handTip landmark, or model the fingers", [2]string{"left", "right"}[s])})
 			continue
@@ -86,7 +86,7 @@ type hand struct {
 	owner []int
 }
 
-func newHand(m Mesh, b Bone, bone uint16, pinned []int, infl []Influence) *hand {
+func newHand(m Mesh, b Bone, bone uint16, pinned []int, infl []Influence, cuff func(v, hand int) bool) *hand {
 	along := sub(b.Tail, b.Head)
 	l := length(along)
 	if l <= 0 {
@@ -96,7 +96,7 @@ func newHand(m Mesh, b Bone, bone uint16, pinned []int, infl []Influence) *hand 
 	h.axes[1] = scale(along, 1/l)
 	index := map[int32]int32{}
 	for v, in := range infl {
-		if pinned != nil && pinned[v] >= 0 {
+		if pinned != nil && pinned[v] >= 0 || cuff != nil && cuff(v, int(bone)) {
 			continue
 		}
 		for k := range 4 {

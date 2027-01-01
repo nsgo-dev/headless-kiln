@@ -371,4 +371,6 @@ const (
 	grooveReach = 0.1
 	// grooveLeast is how high, as a share of the height, the thighs must meet to be thighs: under it are the wheels or feet of a body without legs.
 	grooveLeast = 0.12
+	// legsLeast is how high, as a share of the height, the crotch must be.
+	legsLeast = 0.08
 )
