@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -1219,8 +1220,7 @@ func pgdaBuildTeaPavilion(bs *pgdaBuilderSet, rng *pgdaRNG) {
 	}, 12)
 	// Teapot spout & arched handle
 	pgdaAddTube(&bs.bronze, [3]float64{0.04, potY + 0.10, 0.06}, [3]float64{0.16, potY + 0.17, 0.06}, 0.022, 0.012, 6, true)
-	pgdaAddTube(&bs.bronze, [3]float64{-0.18, potY + 0.12, 0.06}, [3]float64{-0.06, potY + 0.28, 0.06}, 0.012, 0.012, 6, true)
-	pgdaAddTube(&bs.bronze, [3]float64{-0.06, potY + 0.28, 0.06}, [3]float64{0.06, potY + 0.12, 0.06}, 0.012, 0.012, 6, true)
+	propkit.Handle([]propkit.Vec{{-0.18, potY + 0.12, 0.06}, {-0.06, potY + 0.28, 0.06}, {0.06, potY + 0.12, 0.06}}, 6, 8, 0.012, 0.012, 0.4).AppendTo(&bs.bronze.Pos, &bs.bronze.Nrm, &bs.bronze.Uv, &bs.bronze.Idx)
 
 	// Two small ceramic tea cups
 	for _, cx := range []float64{0.26, 0.38} {

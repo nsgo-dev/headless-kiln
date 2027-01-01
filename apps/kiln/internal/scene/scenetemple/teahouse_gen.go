@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -968,19 +969,18 @@ func teahAddTetsubin(bs *teahBuilderSet, center [3]float64, scale float64) {
 	handleSegs := 10
 	handleR := r * 0.92
 	handleY := center[1] + h*0.92
-	var prev [3]float64
+	// Both ends come down into the shoulder of the pot.
+	handle := []propkit.Vec{{center[0] + r*0.88, center[1] + h*0.76, center[2]}}
 	for i := 0; i <= handleSegs; i++ {
 		ang := math.Pi * float64(i) / float64(handleSegs)
-		cur := [3]float64{
+		handle = append(handle, propkit.Vec{
 			center[0] + math.Cos(ang)*handleR,
 			handleY + math.Sin(ang)*handleR*1.08,
 			center[2],
-		}
-		if i > 0 {
-			bs.iron.AddCylinder(prev, cur, r*0.075, r*0.075, 6, true, true)
-		}
-		prev = cur
+		})
 	}
+	handle = append(handle, propkit.Vec{center[0] - r*0.88, center[1] + h*0.76, center[2]})
+	propkit.Handle(handle, 1, 8, r*0.075, r*0.075, 0.4).AppendTo(&bs.iron.Pos, &bs.iron.Nrm, &bs.iron.Uv, &bs.iron.Idx)
 }
 
 // teahAddChawan adds a glazed raku ceramic tea bowl (chawan) resting at center.

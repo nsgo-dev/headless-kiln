@@ -24,8 +24,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 )
 
-// The side in texels of the atlas a worn model is baked to when Options.Size says none: the smallest that gives an edge's wear edgeTexels across, from leastAtlas to usualAtlas, and up to mostAtlas where even leastTexels would not fit.
+// The side in texels of the atlas a worn model is baked to when Options.Size says none: the smallest that gives an edge's wear edgeTexels across, from leastAtlas to usualAtlas, and up to mostAtlas where even leastTexels would not fit. One that holds only glazed parts may be as small as glazeAtlas.
 const (
+	glazeAtlas  = 256
 	leastAtlas  = 1024
 	usualAtlas  = 2048
 	mostAtlas   = 4096
@@ -185,7 +186,15 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 		return nil
 	}
 	reach := wearReach(e)
-	uv, size, err := unwrapWorn(tris, o.Size, reach)
+	need := detail{least: leastAtlas, fine: edgeTexels / reach, coarse: leastTexels / reach}
+	pots := findPots(tris, facets, o)
+	if o.Wear <= 0 && pots != nil {
+		// What a glaze does follows the size of its pot, not that of the furniture the pot stands on.
+		small, large := pots.spans()
+		need.least, need.small = glazeAtlas, leastTexels/wearReach(small)
+		reach = wearReach(large)
+	}
+	uv, size, err := unwrapWorn(tris, o.Size, need)
 	if err != nil {
 		if small, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {
 			what := "-wear"
@@ -204,7 +213,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, surface map[*
 	if o.Wear > 0 {
 		res.Texel = texel
 	}
-	pots := findPots(tris, facets, o, texel)
+	pots.measure(texel)
 	form := newShape(append(slices.Clone(tris), others...), reach, leastTexels*texel)
 	tiles := map[Surface]*tileMips{}
 	for i := range facets {
@@ -359,8 +368,24 @@ func uvAxes(t [3]vec, uv [3][2]float64) (u, v vec) {
 	return unit(u), unit(v)
 }
 
-// unwrapWorn unfolds the triangles onto one atlas, of size texels a side or, for 0, of the size their wear needs, and returns the place of each corner.
-func unwrapWorn(tris [][3]vec, size int, reach float64) ([]math3d.Vec2, int, error) {
+// detail is how fine an atlas is to be, in texels to the metre: as fine as fine up to usualAtlas texels a side and as small up to leastAtlas, and never coarser than coarse. least is the smallest side to try.
+type detail struct {
+	least               int
+	fine, small, coarse float64
+}
+
+// side is the side in texels of the atlas on which to lay out an area of square metres.
+func (d detail) side(area float64) int {
+	// Charts fill about six tenths of an atlas.
+	size, wide := d.least, math.Sqrt(area/0.6)
+	for size < usualAtlas && float64(size) < d.fine*wide || size < leastAtlas && float64(size) < d.small*wide {
+		size *= 2
+	}
+	return size
+}
+
+// unwrapWorn unfolds the triangles onto one atlas, of size texels a side or, for 0, of the size need calls for, and returns the place of each corner.
+func unwrapWorn(tris [][3]vec, size int, need detail) ([]math3d.Vec2, int, error) {
 	m := render3d.Mesh{Indices: make([]uint32, 0, 3*len(tris))}
 	at := map[vec]uint32{}
 	area := 0.0
@@ -379,11 +404,7 @@ func unwrapWorn(tris [][3]vec, size int, reach float64) ([]math3d.Vec2, int, err
 	}
 	most, dense := size, 0.0
 	if size == 0 {
-		// Charts fill about six tenths of an atlas.
-		size, most, dense = leastAtlas, mostAtlas, leastTexels/reach
-		for size < usualAtlas && float64(size) < edgeTexels/reach*math.Sqrt(area/0.6) {
-			size *= 2
-		}
+		size, most, dense = need.side(area), mostAtlas, need.coarse
 	}
 	r, got, err := scenemesh.UnwrapForAtlas(m, math3d.Mat4Identity(), size, most, dense, true)
 	if err != nil {
@@ -452,7 +473,7 @@ func texelSize(tris [][3]vec, uv []math3d.Vec2, size int) float64 {
 // wornAtlas is the bake of one atlas.
 type wornAtlas struct {
 	worn   bool
-	pots   *bends
+	pots   *pottery
 	size   int
 	texel  float64
 	tris   [][3]vec

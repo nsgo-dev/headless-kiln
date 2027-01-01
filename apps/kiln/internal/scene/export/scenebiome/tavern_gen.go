@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -994,9 +995,7 @@ func tavAddTankard(tb *tavBuilders, cx, yBase, cz, scale, yaw float64) {
 	pBotOut := [3]float64{cx + dx*(rBot+0.034*scale), yBase + h*0.24, cz + dz*(rBot+0.034*scale)}
 	pBotIn := [3]float64{cx + dx*rBot*0.9, yBase + h*0.20, cz + dz*rBot*0.9}
 	hr := 0.008 * scale
-	tb.pewterMetal.AddStrut(pTopIn, pTopOut, hr, 6)
-	tb.pewterMetal.AddStrut(pTopOut, pBotOut, hr, 6)
-	tb.pewterMetal.AddStrut(pBotOut, pBotIn, hr, 6)
+	propkit.Handle([]propkit.Vec{pTopIn, pTopOut, pBotOut, pBotIn}, 4, 8, hr, hr, 0.4).AppendTo(&tb.pewterMetal.Pos, &tb.pewterMetal.Nrm, &tb.pewterMetal.Uv, &tb.pewterMetal.Idx)
 }
 
 // tavAddBottle places an upright glass wine/ale bottle resting on yBase.

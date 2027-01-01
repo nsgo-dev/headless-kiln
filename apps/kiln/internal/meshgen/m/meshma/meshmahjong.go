@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
@@ -1215,16 +1216,11 @@ func mmhjgAddTeapot(mats *mmhjgMaterialSet, cx, baseY, cz, r float64) {
 		r*0.24, r*0.12, 10, true, true,
 	)
 	// Arched handle opposite the spout (-X, -Z)
-	mats.display.addCylinder(
-		mmhjgVec3{cx - r*0.78, baseY + h*0.74, cz - r*0.26},
-		mmhjgVec3{cx - r*1.36, baseY + h*0.54, cz - r*0.44},
-		r*0.11, r*0.11, 8, true, true,
-	)
-	mats.display.addCylinder(
-		mmhjgVec3{cx - r*1.36, baseY + h*0.54, cz - r*0.44},
-		mmhjgVec3{cx - r*0.80, baseY + h*0.26, cz - r*0.26},
-		r*0.11, r*0.11, 8, true, true,
-	)
+	propkit.Handle([]propkit.Vec{
+		{cx - r*0.78, baseY + h*0.74, cz - r*0.26},
+		{cx - r*1.36, baseY + h*0.54, cz - r*0.44},
+		{cx - r*0.80, baseY + h*0.26, cz - r*0.26},
+	}, 6, 8, r*0.11, r*0.11, 0.4).AppendTo(&mats.display.positions, &mats.display.normals, &mats.display.uvs, &mats.display.indices)
 }
 
 // ============================================================================

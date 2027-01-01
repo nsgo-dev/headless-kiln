@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit/teaware"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
@@ -275,6 +276,7 @@ type mcfftMaterials struct {
 	ceramic    *mcfftSubmesh
 	book       *mcfftSubmesh
 	pages      *mcfftSubmesh
+	drink      *mcfftSubmesh
 }
 
 type mcfftPalette struct {
@@ -340,6 +342,7 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 		ceramic:    &mcfftSubmesh{},
 		book:       &mcfftSubmesh{},
 		pages:      &mcfftSubmesh{},
+		drink:      &mcfftSubmesh{},
 	}
 	rng := mcfftNewRNG(cfg.seed)
 
@@ -360,6 +363,7 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 	allSubs := []*mcfftSubmesh{
 		mats.wood, mats.woodAccent, mats.glass, mats.metal,
 		mats.brass, mats.fabric, mats.ceramic, mats.book, mats.pages,
+		mats.drink,
 	}
 
 	// Ground cleanly onto Y = 0 and center horizontally on X/Z.
@@ -400,6 +404,8 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 	pagesColor := [3]float64{0.92, 0.89, 0.81}
 	pagesRough, pagesMetal := float32(0.85), float32(0.01)
 
+	drinkColor := [3]float64{0.032, 0.013, 0.006} // black coffee
+
 	switch cfg.style {
 	case "rustic":
 		metalColor = [3]float64{0.12, 0.12, 0.13} // forged blackened iron
@@ -416,7 +422,8 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 		fabricRough = 0.90
 		ceramicColor = [3]float64{0.82, 0.84, 0.78} // celadon ceramic tea ware
 		ceramicRough = 0.18
-		bookColor = [3]float64{0.24, 0.34, 0.26} // moss cloth-bound book
+		bookColor = [3]float64{0.24, 0.34, 0.26}  // moss cloth-bound book
+		drinkColor = [3]float64{0.26, 0.25, 0.06} // green tea
 	}
 
 	type mcfftMatSpec struct {
@@ -438,6 +445,7 @@ func mcfftBuild(opts mcfftOptions) (*scenemodel.Built, mcfftReport, error) {
 		{name: "coffeetable_ceramic", mesh: mats.ceramic, color: ceramicColor, alpha: 1.0, rough: ceramicRough, metal: ceramicMetal},
 		{name: "coffeetable_book", mesh: mats.book, color: bookColor, alpha: 1.0, rough: bookRough, metal: bookMetal},
 		{name: "coffeetable_pages", mesh: mats.pages, color: pagesColor, alpha: 1.0, rough: pagesRough, metal: pagesMetal},
+		{name: "coffeetable_liquid", mesh: mats.drink, color: drinkColor, alpha: 1.0, rough: 0.06},
 	}
 
 	parts := make([]scenemodel.Part, 0, len(specs))
@@ -1145,37 +1153,10 @@ func mcfftAddTabletopProps(cfg mcfftNormalizedOpts, topY float64, rng *mcfftRNG,
 		mugH = 0.072 * propScale
 	}
 
-	// Mug outer body & rounded rim lip.
-	m.ceramic.addCylinder(
-		[3]float64{mugX, trayInnerY, mugZ},
-		[3]float64{mugX, trayInnerY + mugH, mugZ},
-		mugR*0.88, mugR, 14, true, false,
-	)
-	m.ceramic.addTorus(
-		[3]float64{mugX, trayInnerY + mugH, mugZ},
-		[3]float64{0, 1, 0},
-		mugR*0.96, 0.0045*propScale, 14, 6,
-	)
-	// Dark coffee/tea surface disk recessed slightly below rim.
-	m.woodAccent.addCylinder(
-		[3]float64{mugX, trayInnerY + mugH*0.80, mugZ},
-		[3]float64{mugX, trayInnerY + mugH*0.86, mugZ},
-		mugR*0.88, mugR*0.88, 12, false, true,
-	)
-
-	// Curved mug handle loop (omitted for traditional handleless yunomi teacup on kotatsu).
-	if cfg.style != "kotatsu" {
-		handleR := mugH * 0.30
-		handleCenter := [3]float64{mugX + mugR*0.95, trayInnerY + mugH*0.52, mugZ}
-		segs := 8
-		for i := 0; i < segs; i++ {
-			a0 := -math.Pi*0.48 + (float64(i)/float64(segs))*math.Pi*0.96
-			a1 := -math.Pi*0.48 + (float64(i+1)/float64(segs))*math.Pi*0.96
-			p0 := [3]float64{handleCenter[0] + math.Cos(a0)*handleR, handleCenter[1] + math.Sin(a0)*handleR, mugZ}
-			p1 := [3]float64{handleCenter[0] + math.Cos(a1)*handleR, handleCenter[1] + math.Sin(a1)*handleR, mugZ}
-			m.ceramic.addCylinder(p0, p1, 0.0055*propScale, 0.0055*propScale, 6, true, true)
-		}
-	}
+	// The traditional yunomi teacup on a kotatsu has no handle.
+	mug, drink := teaware.PlainMug(mugR, mugH, cfg.style != "kotatsu")
+	mug.Move(mugX, trayInnerY, mugZ).AppendTo(&m.ceramic.positions, &m.ceramic.normals, &m.ceramic.uvs, &m.ceramic.indices)
+	drink.Move(mugX, trayInnerY, mugZ).AppendTo(&m.drink.positions, &m.drink.normals, &m.drink.uvs, &m.drink.indices)
 
 	// 4. Small coaster resting beside the mug on the tray.
 	coasterX := trayX + trayW*0.20

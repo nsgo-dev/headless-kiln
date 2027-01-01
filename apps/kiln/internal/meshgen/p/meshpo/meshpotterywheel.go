@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 )
@@ -850,7 +851,7 @@ func mptwAddVessel(m *mptwMesh, cx, y0, cz float64, kind string, scale float64, 
 		m.addLathe(cx, y0, cz, prof, 24)
 		// Twin arched amphora loop handles on -X and +X.
 		for _, side := range []float64{-1, 1} {
-			mptwAddCurvedHandle(m, cx, y0, cz, side, 0.092*sR, 0.195*sH, 0.045*sR, 0.295*sH, 0.125*sR, 0.265*sH, 0.010*sR)
+			mptwAddCurvedHandle(m, cx, y0, cz, side, 0.092*sR, 0.195*sH, 0.0365*sR, 0.295*sH, 0.125*sR, 0.265*sH, 0.010*sR)
 		}
 
 	case "teapot":
@@ -870,23 +871,22 @@ func mptwAddVessel(m *mptwMesh, cx, y0, cz float64, kind string, scale float64, 
 		// Pouring spout on +X side.
 		mptwAddStrut(m, cx+0.088*sR, y0+0.085*sH, cz, cx+0.155*sR, y0+0.152*sH, cz, 0.015*sR, 10)
 		// Loop handle on -X side.
-		mptwAddCurvedHandle(m, cx, y0, cz, -1, 0.092*sR, 0.065*sH, 0.075*sR, 0.142*sH, 0.148*sR, 0.112*sH, 0.011*sR)
+		mptwAddCurvedHandle(m, cx, y0, cz, -1, 0.092*sR, 0.065*sH, 0.066*sR, 0.128*sH, 0.148*sR, 0.112*sH, 0.011*sR)
 	}
 }
 
-// mptwAddCurvedHandle builds a smooth 3-segment curved ceramic handle using quadratic Bezier points.
+// mptwAddCurvedHandle builds a curved ceramic handle along a quadratic Bezier curve.
 func mptwAddCurvedHandle(m *mptwMesh, cx, y0, cz, side, r0, h0, r1, h1, rMid, hMid, tubeR float64) {
 	const steps = 6
-	prevX := cx + side*r0
-	prevY := y0 + h0
-	for i := 1; i <= steps; i++ {
+	pts := make([]propkit.Vec, 0, steps+1)
+	for i := 0; i <= steps; i++ {
 		t := float64(i) / float64(steps)
 		u := 1.0 - t
 		px := cx + side*(u*u*r0+2*u*t*rMid+t*t*r1)
 		py := y0 + (u*u*h0 + 2*u*t*hMid + t*t*h1)
-		mptwAddStrut(m, prevX, prevY, cz, px, py, cz, tubeR, 8)
-		prevX, prevY = px, py
+		pts = append(pts, propkit.Vec{px, py, cz})
 	}
+	propkit.Handle(pts, 2, 8, tubeR, tubeR, 0.4).AppendTo(&m.positions, &m.normals, &m.uvs, &m.indices)
 }
 
 // mptwAddPotterStool builds a classic 3-legged round wooden potter's stool at (cx, 0, cz).

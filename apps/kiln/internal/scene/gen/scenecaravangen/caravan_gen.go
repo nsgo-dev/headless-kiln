@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1105,21 +1106,12 @@ func crvnAddBrassTeapot(bs *crvnBuilderSet, cx, y0, cz, scale, yaw float64) {
 		0.011*scale, 0.008*scale, 8, true, true,
 	)
 	// Arched handle (-X).
-	tmp.brass.AddCylinderBetween(
-		[3]float64{-0.072 * scale, 0.168 * scale, 0},
-		[3]float64{-0.140 * scale, 0.150 * scale, 0},
-		0.010*scale, 0.010*scale, 6, true, true,
-	)
-	tmp.brass.AddCylinderBetween(
-		[3]float64{-0.140 * scale, 0.150 * scale, 0},
-		[3]float64{-0.132 * scale, 0.082 * scale, 0},
-		0.010*scale, 0.010*scale, 6, true, true,
-	)
-	tmp.brass.AddCylinderBetween(
-		[3]float64{-0.132 * scale, 0.082 * scale, 0},
-		[3]float64{-0.078 * scale, 0.072 * scale, 0},
-		0.010*scale, 0.010*scale, 6, true, true,
-	)
+	propkit.Handle([]propkit.Vec{
+		{-0.058 * scale, 0.168 * scale, 0},
+		{-0.140 * scale, 0.150 * scale, 0},
+		{-0.132 * scale, 0.082 * scale, 0},
+		{-0.078 * scale, 0.072 * scale, 0},
+	}, 4, 8, 0.010*scale, 0.010*scale, 0.4).AppendTo(&tmp.brass.Pos, &tmp.brass.Nrm, &tmp.brass.Uv, &tmp.brass.Idx)
 	crvnAppendSet(bs, &tmp, [3]float64{cx, y0, cz}, 0, yaw, 0, 1.0)
 }
 

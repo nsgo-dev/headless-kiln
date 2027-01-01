@@ -29,8 +29,14 @@ func (k *skin) white() bool {
 	return slices.Contains(nameWords(k.name), "porcelain") || min(k.base[0], k.base[1], k.base[2]) > 0.5
 }
 
-// findPots sets the pot of every glazed facet of tris and returns the edges that show how each bends, or nil without any.
-func findPots(tris [][3]vec, facets []facet, o Options, texel float64) *bends {
+// pottery is every glazed thing of a bake.
+type pottery struct {
+	pots  []*pot
+	bends *bends
+}
+
+// findPots sets the pot of every glazed facet of tris and returns them all, or nil without any.
+func findPots(tris [][3]vec, facets []facet, o Options) *pottery {
 	var pos []vec
 	var of []int
 	for t := range facets {
@@ -66,13 +72,14 @@ func findPots(tris [][3]vec, facets []facet, o Options, texel float64) *bends {
 			}
 		}
 	}
+	all := &pottery{bends: newBends(pos)}
 	kind := scenelook.Named(string(Glaze))
 	for i, p := range pots {
 		if p.look != nil {
 			continue
 		}
-		span := max(p.hi[0]-p.lo[0], p.hi[1]-p.lo[1], p.hi[2]-p.lo[2])
-		p.reach = max(wearReach(span), 2*texel)
+		all.pots = append(all.pots, p)
+		span := p.span()
 		// A pot of several glazes stands on one clay, that of the lowest.
 		low := -1
 		for c, q := range pos {
@@ -99,8 +106,29 @@ func findPots(tris [][3]vec, facets []facet, o Options, texel float64) *bends {
 	for i, t := range of {
 		facets[t].pot = pots[piece[i]]
 	}
-	return newBends(pos)
+	return all
 }
+
+// spans are the longest sides of the smallest and of the largest pot.
+func (a *pottery) spans() (small, large float64) {
+	small = math.Inf(1)
+	for _, p := range a.pots {
+		small, large = min(small, p.span()), max(large, p.span())
+	}
+	return small, large
+}
+
+// measure sets how far from its rim each pot's glaze lies thin, on maps whose texels are texel metres wide.
+func (a *pottery) measure(texel float64) {
+	if a == nil {
+		return
+	}
+	for _, p := range a.pots {
+		p.reach = max(wearReach(p.span()), 2*texel)
+	}
+}
+
+func (p *pot) span() float64 { return max(p.hi[0]-p.lo[0], p.hi[1]-p.lo[1], p.hi[2]-p.lo[2]) }
 
 func (p *pot) add(lo, hi vec) {
 	for a := range 3 {
@@ -121,8 +149,13 @@ func (p *pot) grownInto(o *pot) bool {
 func (w *wornAtlas) glazedAt(t int32, p, n, tint vec) (scenelook.Sample, vec) {
 	f := &w.facets[t]
 	k := f.skin
-	use := w.form.at(t, p)
-	in := scenelook.Point{P: p, Side: n, Up: n[1], Open: 1 - use.crevice, Curv: w.pots.at(p, n, f.pot.reach), Along: -1, Low: -1, Foot: f.pot.lo[1], Top: f.pot.hi[1], Rough: k.rough, Metal: k.metal, Texel: w.texel}
+	var use form
+	if w.worn {
+		use = w.form.at(t, p)
+	} else {
+		use.crevice = w.form.creviceAt(t, p)
+	}
+	in := scenelook.Point{P: p, Side: n, Up: n[1], Open: 1 - use.crevice, Curv: w.pots.bends.at(p, n, f.pot.reach), Along: -1, Low: -1, Foot: f.pot.lo[1], Top: f.pot.hi[1], Rough: k.rough, Metal: k.metal, Texel: w.texel}
 	for a := range 3 {
 		in.Base[a] = k.base[a] * tint[a]
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/propkit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -1441,15 +1442,13 @@ func ptryAddAmphora(b *ptryMeshBuilder, cx, y0, cz, scale, yaw float64, segs int
 			{side * 0.118 * scale, 0.410 * scale, 0},
 			{side * 0.174 * scale, 0.465 * scale, 0},
 			{side * 0.168 * scale, 0.545 * scale, 0},
-			{side * 0.066 * scale, 0.585 * scale, 0},
+			{side * 0.058 * scale, 0.585 * scale, 0},
 		}
 		for i := range pts {
 			rot := ptryRotEuler(pts[i], 0, yaw, 0)
 			pts[i] = [3]float64{cx + rot[0], y0 + rot[1], cz + rot[2]}
 		}
-		for i := 0; i < len(pts)-1; i++ {
-			b.AddCylinderBetween(pts[i], pts[i+1], 0.014*scale, 0.013*scale, 8, true, true)
-		}
+		propkit.Handle(pts, 4, 8, 0.0135*scale, 0.0135*scale, 0.4).AppendTo(&b.Pos, &b.Nrm, &b.Uv, &b.Idx)
 	}
 }
 
@@ -1478,9 +1477,7 @@ func ptryAddPitcher(b *ptryMeshBuilder, cx, y0, cz, scale, yaw float64, segs int
 		rot := ptryRotEuler(hPts[i], 0, yaw, 0)
 		hPts[i] = [3]float64{cx + rot[0], y0 + rot[1], cz + rot[2]}
 	}
-	for i := 0; i < len(hPts)-1; i++ {
-		b.AddCylinderBetween(hPts[i], hPts[i+1], 0.011*scale, 0.010*scale, 8, true, true)
-	}
+	propkit.Handle(hPts, 4, 8, 0.0105*scale, 0.0105*scale, 0.4).AppendTo(&b.Pos, &b.Nrm, &b.Uv, &b.Idx)
 	// Pouring spout lip on -X side.
 	s0 := ptryRotEuler([3]float64{-0.052 * scale, 0.255 * scale, 0}, 0, yaw, 0)
 	s1 := ptryRotEuler([3]float64{-0.086 * scale, 0.280 * scale, 0}, 0, yaw, 0)
