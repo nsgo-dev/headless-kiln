@@ -19,9 +19,13 @@ var (
 	faceSelectorKinds = []string{"all", "top", "bottom", "sides", "rim", "cap", "planar", "front", "back", "left", "right", "inner", "outer"}
 	axisNames         = []string{"x", "y", "z"}
 	anchorNames       = []string{"min", "center", "max"}
-	patternKinds      = []string{"linear", "radial", "grid", "points"}
+	patternKinds      = []string{"linear", "radial", "grid", "points", "along", "mirror"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
 	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi", "glaze"}
+	// coverForms, coverFaces and coverBonds are what a cover lays, where and how (package cadlay).
+	coverForms = []string{"brick", "stone", "shingle", "scale", "plank", "plate", "rivet"}
+	coverFaces = []string{"sides", "top", "bottom", "front", "back", "left", "right", "all"}
+	coverBonds = []string{"running", "stack", "third", "random"}
 	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
 	exprFuncs  = expr.Funcs
 	exprConsts = expr.Consts
@@ -44,8 +48,8 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                                                                                          *formspec.Format
+	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                                                                                     *formspec.Format
 )
 
 func init() {
@@ -114,19 +118,6 @@ func init() {
 		key("target", s()).Alias("part").Note("for x, y, z"),
 		key("x", axisAlign), key("y", axisAlign), key("z", axisAlign),
 	}}
-	cadPatternObj = &formspec.Object{Name: "Pattern", Fields: []formspec.Field{
-		key("kind", formspec.Enum(patternKinds...)).Alias("type").Req(),
-		key("count", formspec.AnyOf(e(), v3)).Note("grid: per axis"),
-		key("points", formspec.List(v3)).Note("offsets"),
-		key("step", v3).Alias("offset").Def("[0,0,0]"),
-		key("center", formspec.AnyOf(formspec.Bool(), v3)).Note("true centres; radial: pivot"),
-		key("axis", formspec.Enum(axisNames...)),
-		key("radius", e()).Def("0").Note("radial"),
-		key("startAngle", e()), key("startAngleDeg", e()),
-		key("angle", e()).Def("2pi").Note("<2pi: both ends"),
-		key("angleDeg", e()),
-		key("rotate", formspec.Bool()).Def("true"),
-	}}
 	cadCurveObj = &formspec.Object{Name: "Curve", Doc: "One of smooth|arc|ellipse|helix. Turns from the plane's +1st axis toward +2nd; a helix climbs its normal.", Fields: []formspec.Field{
 		key("smooth", formspec.List(v3)).Note("through points"),
 		key("helix", e()).Note("r"), key("turns", e()), key("height", e()),
@@ -136,6 +127,44 @@ func init() {
 		key("start", e()), key("startDeg", e()),
 		key("angle", e()).Def("2pi").Note("2pi closes"), key("angleDeg", e()),
 		key("segments", e()).Def("32"),
+	}}
+	cadJitterObj = &formspec.Object{Name: "Jitter", Doc: "Each copy's own, +- up to.", Fields: []formspec.Field{
+		key("offset", v3), key("rot", v3), key("rotDeg", v3),
+		key("scale", formspec.AnyOf(e(), v3)).Note("fraction"),
+		key("seed", formspec.Int()).Def("0"),
+	}}
+	cadPatternObj = &formspec.Object{Name: "Pattern", Doc: "A list nests.", Fields: []formspec.Field{
+		key("kind", formspec.Enum(patternKinds...)).Alias("type").Note("mirror keeps both"),
+		key("count", formspec.AnyOf(e(), v3)).Note("grid: per axis"),
+		key("points", formspec.List(formspec.AnyOf(v3, formspec.Vec(e(), 4)).Labeled("v3|[x,y,z,scale]"))).Note("offsets"),
+		key("along", formspec.AnyOf(formspec.List(v3), formspec.Ref(cadCurveObj))).Note("+X ahead"),
+		key("step", v3).Alias("offset").Def("[0,0,0]"),
+		key("center", formspec.AnyOf(formspec.Bool(), v3)).Note("true centres; radial: pivot"),
+		key("axis", formspec.Enum(axisNames...)),
+		key("radius", e()).Def("0").Note("radial"),
+		key("startAngle", e()), key("startAngleDeg", e()),
+		key("angle", e()).Def("2pi").Note("<2pi: both ends"),
+		key("angleDeg", e()),
+		key("rotate", formspec.Bool()).Def("true"),
+		key("scale", e()).Def("1").Note("last's"),
+		key("jitter", formspec.Ref(cadJitterObj)),
+		key("materials", formspec.List(s())).Note("drawn"),
+		key("skip", formspec.List(formspec.AnyOf(e(), v3))).Note("from 0; grid: [i,j,k]"),
+		key("with", formspec.Map(formspec.AnyOf(e(), formspec.List(e())))).Note("params per copy: a list, or e over i, n, t, rand(a,b)"),
+	}}
+	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses of pieces over a part, cut at its edges and openings. Lengths follow from it.", Fields: []formspec.Field{
+		key("on", s()).Req().Note("earlier sibling"),
+		key("form", formspec.Enum(coverForms...)).Def("brick").Note("rivet follows outlines"),
+		key("face", formspec.Enum(coverFaces...)).Note("default: walls or slopes"),
+		key("size", formspec.AnyOf(e(), v2)).Note("[length,height]"),
+		key("gap", e()), key("thickness", e()),
+		key("bond", formspec.Enum(coverBonds...)),
+		key("jitter", e()).Note("0..1"),
+		key("materials", formspec.List(s())).Note("drawn"),
+		key("except", formspec.List(s())).Note("siblings to leave room for"),
+		key("from", e()).Def("0").Note("share of the way up"), key("to", e()).Def("1"),
+		key("along", s()).Def("up").Note("x|-x|y.. rows climb"),
+		key("seed", formspec.Int()).Def("0"),
 	}}
 	cadSegObj = &formspec.Object{Name: "Seg", Doc: "Arc from, or fillet of, the previous point, or a curve.", Fields: []formspec.Field{
 		key("arc", v2).Note("end"), key("radius", e()), key("through", v2), key("cw", formspec.Bool()),
@@ -206,6 +235,7 @@ func init() {
 		key("use", s()),
 		key("with", formspec.Map(e())),
 		key("parts", formspec.List(formspec.Ref(CadPartObj))).Alias("children").Note("group"),
+		key("cover", formspec.Ref(cadCoverObj)).Note("instead of a primitive"),
 		key("size", formspec.AnyOf(e(), v3)),
 		key("width", e()), key("height", e()), key("depth", e()),
 		key("radius", e()), key("radiusBottom", e()), key("radiusTop", e()),
@@ -230,11 +260,12 @@ func init() {
 		key("move", v3).Alias("pos"),
 		key("rot", v3).Note("Rz·Ry·Rx"),
 		key("rotDeg", v3),
+		key("from", v3).Note("low end, with to or dir"), key("to", v3).Note("high end"), key("dir", v3).Note("where up points"),
 		key("scale", formspec.AnyOf(e(), v3)),
 		key("mirror", formspec.AnyOf(formspec.Enum(axisNames...), formspec.List(formspec.Enum(axisNames...)), formspec.Vec(formspec.Bool(), 3)).Labeled("x|y|z|[axes]|[b,b,b]")).Note("about origin"),
 		key("on", formspec.AnyOf(s(), formspec.Ref(cadOnObj)).Labeled("s|On")),
 		key("align", formspec.Ref(cadAlignObj)),
-		key("pattern", formspec.Ref(cadPatternObj)),
+		key("pattern", formspec.AnyOf(formspec.Ref(cadPatternObj), formspec.List(formspec.Ref(cadPatternObj)))),
 		key("ops", formspec.List(formspec.Ref(cadOpObj))).Alias("modifiers"),
 		key("edges", edgesVal).Note("else file's"),
 	}
@@ -272,7 +303,7 @@ func init() {
 		Notes: []string{
 			"+Y up (up:z +Z), +Z front, +X right; RH rot. revolve/loft/sweep/mesh keep coords; others centre. 1 mesh/root.",
 			"Types: s str, b bool, i int, n num, e expr over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + exprFuncText() + "), v2 [e,e], v3 [e,e,e]; variant keys: e. rad/*Deg. ! req, =def, a|b choice.",
-			"Order: local ops, scale, mirror, rot, move, on, align, world ops, pattern. on/align: earlier siblings; booleans union tools.",
+			"Order: local ops, scale, mirror, rot, from/dir, move, on, align, world ops, pattern. on/align: earlier siblings; booleans union tools.",
 			"Selectors: name, list(OR), map(AND). top/bottom ±up, sides vertical, *_rim borders, cut walls inner.",
 		},
 		Root: cadDocObj,

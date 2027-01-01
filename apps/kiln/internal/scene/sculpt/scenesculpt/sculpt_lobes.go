@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/coverlay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenemotif"
@@ -522,11 +523,11 @@ func (cp *CompiledPrim) meridian(a, lo, hi float64) ([][3]float64, [3]float64) {
 			h := ClampF64((want-at[j-1])/max(at[j]-at[j-1], 1e-12), 0, 1)
 			p, q := &sts[j-1], &sts[j]
 			tan := Unit3(scenecore3.Sub3(q.Pos, p.Pos))
-			side := Unit3(lerp3(p.Side, q.Side, h))
+			side := Unit3(coverlay.Lerp(p.Side, q.Side, h))
 			bin := scenecore3.Cross3(side, tan)
 			r, w := p.R+(q.R-p.R)*h, p.W+(q.W-p.W)*h
 			out[k] = scenecore1.Add3(Scale3(side, s), Scale3(bin, c))
-			mid = lerp3(p.Pos, q.Pos, h)
+			mid = coverlay.Lerp(p.Pos, q.Pos, h)
 			pts[k] = scenecore1.Add3(mid, scenecore1.Add3(Scale3(side, s*(r+w)), Scale3(bin, c*r)))
 		} else {
 			rad := cp.Radii
@@ -557,7 +558,7 @@ func (cp *CompiledPrim) meridian(a, lo, hi float64) ([][3]float64, [3]float64) {
 	}
 	line := make([][3]float64, ribPoints)
 	for k := range line {
-		line[k] = alongLine(pts, cum, cum[fine]*(lo+(hi-lo)*float64(k)/(ribPoints-1)))
+		line[k] = coverlay.AlongLine(pts, cum, cum[fine]*(lo+(hi-lo)*float64(k)/(ribPoints-1)))
 	}
 	return line, out[min(int(lo*fine), fine)]
 }

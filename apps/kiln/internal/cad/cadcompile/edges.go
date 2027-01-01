@@ -62,7 +62,7 @@ func (c *compiler) fileEdges(doc *cadcore.Doc) finishSpec {
 	}
 	rough := &compiler{doc: c.doc, templates: c.templates, matMap: c.matMap, vars: c.vars, zUp: c.zUp, opts: c.opts, rough: true}
 	bb := cadcore.EmptyBBox()
-	for _, p := range rough.buildPartList(doc.Parts, c.vars, map[string]cadcore.BBox{}, "", DefaultMaterialName, 0) {
+	for _, p := range rough.buildPartList(doc.Parts, c.vars, map[string]placed{}, "", DefaultMaterialName, 0) {
 		bb.ExpandBox(p.Mesh.Bounds())
 	}
 	if d := bb.Max.Sub(bb.Min).Len(); d > 0 && !math.IsInf(d, 0) {
@@ -149,7 +149,8 @@ func (c *compiler) finish(parts []CompiledPart, all finishSpec, metres float64) 
 	close(jobs)
 	wg.Wait()
 	for i, r := range results {
-		if len(r.Skipped) == 0 {
+		// What an edge or an opening leaves of a cover's piece is its own.
+		if len(r.Skipped) == 0 || parts[i].piece {
 			continue
 		}
 		n := 0

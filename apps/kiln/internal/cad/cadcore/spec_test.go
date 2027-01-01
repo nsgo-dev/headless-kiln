@@ -17,7 +17,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		obj *formspec.Object
 	}{
 		{"Parse", cadDocObj}, {"parseEdges", cadEdgesObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", CadPartObj},
-		{"parseOn", cadOnObj}, {"parseSheen", cadSheenObj}, {"parseSubsurface", cadSubsurfaceObj}, {"parseTexture", cadTextureObj}, {"parseAlign", cadAlignObj}, {"parseAxisAlign", cadAxisAlignObj}, {"parsePattern", cadPatternObj}, {"parseCurve", cadCurveObj},
+		{"parseOn", cadOnObj}, {"parseSheen", cadSheenObj}, {"parseSubsurface", cadSubsurfaceObj}, {"parseTexture", cadTextureObj}, {"parseAlign", cadAlignObj}, {"parseAxisAlign", cadAxisAlignObj}, {"parsePattern", cadPatternObj}, {"parseJitter", cadJitterObj}, {"parseCover", cadCoverObj}, {"parseCurve", cadCurveObj},
 		{"parseOp", cadOpObj}, {"parseRegion", cadRegionObj}, {"parseEdgeSelector", cadEdgeSelObj}, {"parseFaceSelector", cadFaceSelObj},
 		{"parseProfileEntry", cadSegObj}, {"parseProfileShape", cadShapeObj},
 	}
@@ -39,7 +39,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		{"../cadcompile/compile.go", "applyOps", "op.Op", cadOpObj.VariantNames()},
 		{"../cadcompile/compile.go", "applyOn", "strings.ToLower(strings.TrimSpace(on.Face))", faceNames},
 		{"../../expr/expr.go", "parseFuncCall", "name", exprFuncs},
-		{"../cadcompile/compile.go", "applyPattern", "pat.Kind", patternKinds},
+		{"../cadcompile/pattern.go", "places", "pat.Kind", patternKinds},
 	}
 	for _, e := range enums {
 		got, err := formspectest.SwitchCases(e.file, e.fn, e.tag)

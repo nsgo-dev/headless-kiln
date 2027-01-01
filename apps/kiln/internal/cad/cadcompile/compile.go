@@ -42,6 +42,8 @@ type CompiledPart struct {
 	edges finishSpec
 	// asIs says the part is a thread or a model from a file, whose edges only its own edges entry finishes.
 	asIs bool
+	// piece is whether a cover laid the part, so another laid on it takes its outer side.
+	piece bool
 }
 
 // CompiledAssembly is the complete compiled output of a *.cad.yaml document.
@@ -176,7 +178,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	}
 
 	// Build parts in document units.
-	scope := make(map[string]cadcore.BBox)
+	scope := make(map[string]placed)
 	var all finishSpec
 	if !doc.BareEdges {
 		all = c.fileEdges(doc)
@@ -246,6 +248,12 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	}
 
 	return asm, c.sortedDiags()
+}
+
+// placed is where a named part already stands, and what it is made of.
+type placed struct {
+	cadcore.BBox
+	parts []CompiledPart
 }
 
 type compiler struct {
@@ -368,7 +376,7 @@ func (c *compiler) evalVec3Slice(es []cadcore.Vec3Expr, vars map[string]float64,
 	return out, okAll
 }
 
-func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float64, scope map[string]cadcore.BBox, namePrefix, inheritedMat string, depth int) []CompiledPart {
+func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float64, scope map[string]placed, namePrefix, inheritedMat string, depth int) []CompiledPart {
 	var out []CompiledPart
 	for _, pd := range decls {
 		parts := c.buildPart(pd, vars, scope, namePrefix, inheritedMat, depth)
@@ -381,9 +389,9 @@ func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float
 			for _, p := range parts {
 				bb.ExpandBox(p.Mesh.Bounds())
 			}
-			scope[pd.Name] = bb
+			scope[pd.Name] = placed{bb, parts}
 			if namePrefix != "" {
-				scope[namePrefix+"."+pd.Name] = bb
+				scope[namePrefix+"."+pd.Name] = placed{bb, parts}
 			}
 		}
 		out = append(out, parts...)
@@ -391,7 +399,7 @@ func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float
 	return out
 }
 
-func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope map[string]cadcore.BBox, namePrefix, inheritedMat string, depth int) []CompiledPart {
+func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope map[string]placed, namePrefix, inheritedMat string, depth int) []CompiledPart {
 	if c.cancelled() {
 		return nil
 	}
@@ -401,6 +409,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		if base == "" {
 			base = pd.Use
 		}
+		if pd.Cover.Set {
+			base = "cover"
+		}
 		if base == "" {
 			base = "group"
 		}
@@ -409,6 +420,10 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	fullName := localName
 	if namePrefix != "" {
 		fullName = namePrefix + "." + localName
+	}
+
+	if slices.ContainsFunc(pd.Patterns, func(p cadcore.PatternSpec) bool { return len(p.With) > 0 }) {
+		return c.buildCopies(pd, localName, vars, scope, namePrefix, inheritedMat, depth)
 	}
 
 	matName := inheritedMat
@@ -423,6 +438,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	bare := c.bareGears
 	defer func() { c.bareGears = bare }()
 	c.bareGears = bare || bevels(pd.Ops)
+	if !c.stand(&pd, vars, fullName) {
+		return nil
+	}
 	var items []CompiledPart
 	switch {
 	case pd.Primitive != "":
@@ -484,12 +502,15 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 			}
 			childVars[w.Name] = v
 		}
-		childScope := make(map[string]cadcore.BBox)
+		childScope := make(map[string]placed)
 		items = c.buildPartList(tmpl.Parts, childVars, childScope, fullName, matName, depth+1)
 
 	case len(pd.Parts) > 0:
-		childScope := make(map[string]cadcore.BBox)
+		childScope := make(map[string]placed)
 		items = c.buildPartList(pd.Parts, vars, childScope, fullName, matName, depth+1)
+
+	case pd.Cover.Set:
+		items = c.buildCover(pd, vars, scope, matName, fullName)
 	}
 
 	if len(items) == 0 {
@@ -543,14 +564,11 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 
 	// 4. Apply pattern expansion.
-	if pd.Pattern.Set {
-		expanded, ok := c.applyPattern(items, pd.Pattern, vars, fullName)
-		if !ok {
+	for k := range pd.Patterns {
+		if items = c.applyPattern(items, nil, &pd.Patterns[k], k, vars, matName, fullName); items == nil {
 			return nil
 		}
-		items = expanded
 	}
-
 	return items
 }
 
@@ -1008,6 +1026,17 @@ func (c *compiler) applyTransforms(items []CompiledPart, pd cadcore.PartDecl, va
 		changed = true
 	}
 
+	if pd.From.Set || pd.Dir.Set {
+		if changed {
+			for i := range items {
+				items[i].Mesh.Transform(mat)
+			}
+		}
+		if mat, changed = c.standing(items, pd, vars, obj); !changed {
+			return false
+		}
+	}
+
 	if pd.Move.Set {
 		mv, ok := c.evalVec3(pd.Move, vars, "move", obj)
 		if !ok {
@@ -1033,7 +1062,7 @@ func combinedBounds(items []CompiledPart) cadcore.BBox {
 	return bb
 }
 
-func (c *compiler) applyOn(items []CompiledPart, on cadcore.OnSpec, vars map[string]float64, scope map[string]cadcore.BBox, obj string) bool {
+func (c *compiler) applyOn(items []CompiledPart, on cadcore.OnSpec, vars map[string]float64, scope map[string]placed, obj string) bool {
 	targetBB, ok := scope[on.Target]
 	if !ok {
 		c.err(diag.CodeCADRef, on.Span, "on", obj, fmt.Sprintf("on target part %q not found (must be declared earlier in the same scope)", on.Target), "")
@@ -1066,7 +1095,7 @@ func (c *compiler) applyOn(items []CompiledPart, on cadcore.OnSpec, vars map[str
 	return true
 }
 
-func (c *compiler) applyAlign(items []CompiledPart, al cadcore.AlignSpec, vars map[string]float64, scope map[string]cadcore.BBox, obj string) bool {
+func (c *compiler) applyAlign(items []CompiledPart, al cadcore.AlignSpec, vars map[string]float64, scope map[string]placed, obj string) bool {
 	cur := combinedBounds(items)
 	var delta cadcore.Vec3
 
@@ -1120,7 +1149,7 @@ func (c *compiler) applyAlign(items []CompiledPart, al cadcore.AlignSpec, vars m
 					fmt.Sprintf("align target part %q not found (must be declared earlier in the same scope)", tName), "")
 				return false
 			}
-			targetVal = bboxAnchor(tBB, k, flip(ax.spec.ToKeyword))
+			targetVal = bboxAnchor(tBB.BBox, k, flip(ax.spec.ToKeyword))
 		} else {
 			v, ok := c.eval(ax.spec.ToValue, vars, "align."+ax.name, obj)
 			if !ok {
@@ -1146,171 +1175,6 @@ func bboxAnchor(b cadcore.BBox, axis int, anchor string) float64 {
 	default:
 		return 0.5 * (b.Min.Axis(axis) + b.Max.Axis(axis))
 	}
-}
-
-func (c *compiler) applyPattern(items []CompiledPart, pat cadcore.PatternSpec, vars map[string]float64, obj string) ([]CompiledPart, bool) {
-	// copyAt appends a copy of every item moved by delta.
-	var out []CompiledPart
-	copyAt := func(i int, delta cadcore.Vec3) {
-		for _, it := range items {
-			cp := it
-			cp.Name = fmt.Sprintf("%s_%d", it.Name, i)
-			cp.Mesh = it.Mesh.Clone()
-			cp.Mesh.Translate(delta)
-			out = append(out, cp)
-		}
-	}
-	checkCount := func(n int, sp cadcore.Span) bool {
-		if n < 1 {
-			c.err(diag.CodeCADGeometry, sp, "pattern.count", obj, fmt.Sprintf("pattern count must be >= 1, got %d", n), "")
-			return false
-		}
-		if n > 4096 {
-			c.err(diag.CodeCADGeometry, sp, "pattern.count", obj, fmt.Sprintf("pattern count %d exceeds limit 4096", n), "")
-			return false
-		}
-		return true
-	}
-	var step cadcore.Vec3
-	if pat.Step.Set {
-		v, ok := c.evalVec3(pat.Step, vars, "pattern.step", obj)
-		if !ok {
-			return nil, false
-		}
-		step = c.pt(v)
-	}
-
-	switch pat.Kind {
-	case "points":
-		if !checkCount(len(pat.Points), pat.Span) {
-			return nil, false
-		}
-		pts, ok := c.evalVec3Slice(pat.Points, vars, "pattern.points", obj)
-		if !ok {
-			return nil, false
-		}
-		for i, p := range pts {
-			copyAt(i, c.pt(p))
-		}
-		return out, true
-
-	case "grid":
-		cv, ok := c.evalVec3(pat.Counts, vars, "pattern.count", obj)
-		if !ok {
-			return nil, false
-		}
-		cv = c.extent(cv)
-		var n [3]int
-		for a := range 3 {
-			f := cv.Axis(a)
-			if f != math.Trunc(f) {
-				c.err(diag.CodeCADGeometry, pat.Counts.Span, "pattern.count", obj, fmt.Sprintf("grid counts must be whole numbers, got %g", f), "")
-				return nil, false
-			}
-			n[a] = int(f)
-			if !checkCount(n[a], pat.Counts.Span) {
-				return nil, false
-			}
-		}
-		if !checkCount(n[0]*n[1]*n[2], pat.Counts.Span) {
-			return nil, false
-		}
-		var startOff cadcore.Vec3
-		if pat.CenterLinear {
-			for a := range 3 {
-				startOff.SetAxis(a, -0.5*float64(n[a]-1)*step.Axis(a))
-			}
-		}
-		i := 0
-		for ix := range n[0] {
-			for iy := range n[1] {
-				for iz := range n[2] {
-					copyAt(i, startOff.Add(cadcore.Vec3{X: float64(ix) * step.X, Y: float64(iy) * step.Y, Z: float64(iz) * step.Z}))
-					i++
-				}
-			}
-		}
-		return out, true
-	}
-
-	count, ok := c.evalIntOpt(pat.Count, 1, vars, "pattern.count", obj)
-	if !ok || !checkCount(count, pat.Count.Span) {
-		return nil, false
-	}
-	switch pat.Kind {
-	case "linear":
-		startOff := cadcore.Vec3{}
-		if pat.CenterLinear && count > 1 {
-			startOff = step.Scale(-0.5 * float64(count-1))
-		}
-		for i := range count {
-			copyAt(i, startOff.Add(step.Scale(float64(i))))
-		}
-
-	case "radial":
-		var center cadcore.Vec3
-		if pat.CenterPoint.Set {
-			v, ok := c.evalVec3(pat.CenterPoint, vars, "pattern.center", obj)
-			if !ok {
-				return nil, false
-			}
-			center = c.pt(v)
-		}
-		rad, okR := c.evalOpt(pat.Radius, 0, vars, "pattern.radius", obj)
-		if !okR {
-			return nil, false
-		}
-		startAng, ok := c.evalAngle(pat.StartAngle, pat.StartAngleDeg, 0, vars, "pattern.startAngle", obj)
-		if !ok {
-			return nil, false
-		}
-		sweepAng, ok := c.evalAngle(pat.Angle, pat.AngleDeg, 2*math.Pi, vars, "pattern.angle", obj)
-		if !ok {
-			return nil, false
-		}
-		fullCircle := math.Abs(sweepAng-2*math.Pi) < 1e-9
-		rotate := true
-		if pat.Rotate != nil {
-			rotate = *pat.Rotate
-		}
-		// The first copy sits along +X, or along the up axis when turning about X.
-		axisName := pat.Axis
-		if axisName == "" {
-			axisName = c.upAxis()
-		}
-		axisVec, radDir := c.axisDir(axisName), cadcore.Vec3{X: 1, Y: 0, Z: 0}
-		if axisName == "x" {
-			radDir = c.axisDir(c.upAxis())
-		}
-
-		denom := float64(count)
-		if !fullCircle && count > 1 {
-			denom = float64(count - 1)
-		}
-		for i := range count {
-			th := startAng + sweepAng*float64(i)/denom
-			rotM := cadcore.Mat4RotateAxisAngle(axisVec, th)
-			radOff := rotM.TransformPoint(radDir.Scale(rad))
-			for _, it := range items {
-				cp := it
-				cp.Name = fmt.Sprintf("%s_%d", it.Name, i)
-				cp.Mesh = it.Mesh.Clone()
-				if rotate {
-					// Rotate around center, then apply radial offset.
-					tMat := cadcore.Mat4Translate(center.Add(radOff)).Mul(rotM).Mul(cadcore.Mat4Translate(center.Neg()))
-					cp.Mesh.Transform(tMat)
-				} else {
-					// Translate copy around center without changing part orientation.
-					curC := it.Mesh.Bounds().Center()
-					rel := curC.Sub(center)
-					newC := center.Add(rotM.TransformPoint(rel)).Add(radOff)
-					cp.Mesh.Translate(newC.Sub(curC))
-				}
-				out = append(out, cp)
-			}
-		}
-	}
-	return out, true
 }
 
 func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, bool) {
@@ -1662,7 +1526,7 @@ func (c *compiler) evalFaceSelector(d cadcore.FaceSelectorDecl, defaultKind stri
 }
 
 // applyOps runs ops in order; first is the index of ops[0] in the part's ops list and world whether the part is placed already, for diagnostics.
-func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first int, world bool, vars map[string]float64, scope map[string]cadcore.BBox, inheritedMat, obj string, depth int) bool {
+func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first int, world bool, vars map[string]float64, scope map[string]placed, inheritedMat, obj string, depth int) bool {
 	bare := c.bareGears
 	defer func() { c.bareGears = bare }()
 	for oi, op := range ops {
@@ -2168,12 +2032,12 @@ func toolFrameFix(world bool, local, placed string) string {
 }
 
 // buildTools builds an op's tool parts in item's local space, where self is the item's current bounds.
-func (c *compiler) buildTools(op cadcore.OpDecl, item CompiledPart, vars map[string]float64, scope map[string]cadcore.BBox, inheritedMat string, depth int) ([]CompiledPart, bool) {
-	toolScope := make(map[string]cadcore.BBox, len(scope)+1)
+func (c *compiler) buildTools(op cadcore.OpDecl, item CompiledPart, vars map[string]float64, scope map[string]placed, inheritedMat string, depth int) ([]CompiledPart, bool) {
+	toolScope := make(map[string]placed, len(scope)+1)
 	for k, v := range scope {
 		toolScope[k] = v
 	}
-	toolScope["self"] = item.Mesh.Bounds()
+	toolScope["self"] = placed{item.Mesh.Bounds(), []CompiledPart{item}}
 	toolParts := c.buildPartList(op.Parts, vars, toolScope, item.Name+"."+op.Op, inheritedMat, depth+1)
 	c.warnToolEdges(toolParts, op.Op)
 	return toolParts, !diag.HasErrors(c.diags)

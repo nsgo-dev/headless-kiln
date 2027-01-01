@@ -18,6 +18,8 @@ const (
 	finishRoom = 0.25
 	// bevelTag marks faces a bevel made, ownBevelTag those the part already had before Finish and finishTag those Finish made.
 	bevelTag, ownBevelTag, finishTag = "bevel", "own-bevel", "edge"
+	// FinishTag is finishTag for what builds its edges as Finish would.
+	FinishTag = finishTag
 	// chamferTag marks the chamfers a primitive was built with, which a later bevel leaves as they are.
 	chamferTag = "chamfer"
 )

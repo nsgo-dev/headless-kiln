@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/coverlay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -324,105 +325,9 @@ type coverStation struct {
 	lower bool
 }
 
-// coverMeridian is one line over the body's surface from its lower end to its top, with the length along it.
-type coverMeridian struct {
-	p   [][3]float64
-	cum []float64
-}
-
-func (m *coverMeridian) length() float64 { return m.cum[len(m.cum)-1] }
-
-// at is the point at fraction w of the meridian's length, run on straight before its start.
-func (m *coverMeridian) at(w float64) [3]float64 {
-	s := w * m.length()
-	if s <= 0 {
-		// The first steps may round the rim's corner, so the line before the start follows the first twentieth.
-		k := 1
-		for k < len(m.cum)-1 && m.cum[k] < m.length()/20 {
-			k++
-		}
-		return scenecore1.Add3(m.p[0], Scale3(Unit3(scenecore3.Sub3(m.p[k], m.p[0])), s))
-	}
-	return alongLine(m.p, m.cum, s)
-}
-
-// alongLine is the point at length s along the polyline p, whose lengths are cum.
-func alongLine(p [][3]float64, cum []float64, s float64) [3]float64 {
-	k, _ := slices.BinarySearch(cum, s)
-	k = min(max(k, 1), len(cum)-1)
-	u := 0.0
-	if d := cum[k] - cum[k-1]; d > 0 {
-		u = ClampF64((s-cum[k-1])/d, 0, 1)
-	}
-	return lerp3(p[k-1], p[k], u)
-}
-
-func lerp3(a, b [3]float64, t float64) [3]float64 {
-	return [3]float64{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t, a[2] + (b[2]-a[2])*t}
-}
-
-// coverMap is a body's surface by azimuth and fraction of the way over it, and the mean length of that way.
-type coverMap struct {
-	ms   []coverMeridian
-	mean float64
-}
-
-// at is the surface at azimuth phi and fraction w. Beyond the top the way goes on down the other side.
-func (cm *coverMap) at(phi, w float64) [3]float64 {
-	if w > 1 {
-		phi, w = phi+math.Pi, 2-w
-	}
-	f := phi / (2 * math.Pi)
-	f = (f - math.Floor(f)) * float64(len(cm.ms))
-	i := int(f)
-	return lerp3(cm.ms[i%len(cm.ms)].at(w), cm.ms[(i+1)%len(cm.ms)].at(w), f-float64(i))
-}
-
-// coverRing is the line of a row: the azimuth of each of its samples and the length to it.
-type coverRing struct {
-	az, cum []float64
-	closed  bool
-}
-
-func (r *coverRing) length() float64 { return r.cum[len(r.cum)-1] }
-
 // ring is the line at fraction w, at most 1, across the cover's stretch of azimuth.
-func (cv *compiledCover) ring(cm *coverMap, w float64) coverRing {
-	const n = 2 * coverMeridians
-	w = math.Min(w, 1)
-	r := coverRing{make([]float64, n+1), make([]float64, n+1), cv.full}
-	var last [3]float64
-	for k := range n + 1 {
-		r.az[k] = cv.around[0] + (cv.around[1]-cv.around[0])*float64(k)/n
-		p := cm.at(r.az[k], w)
-		if k > 0 {
-			r.cum[k] = r.cum[k-1] + Dist3(p, last)
-		}
-		last = p
-	}
-	return r
-}
-
-// azimuth is the azimuth at length s along the ring, going round when it closes and run on at its ends when not.
-func (r *coverRing) azimuth(s float64) float64 {
-	n := len(r.cum) - 1
-	total := r.length()
-	if !(total > 0) {
-		return r.az[0]
-	}
-	turn := 0.0
-	if r.closed {
-		k := math.Floor(s / total)
-		s -= k * total
-		turn = k * 2 * math.Pi
-	}
-	k, _ := slices.BinarySearch(r.cum, s)
-	k = min(max(k, 1), n)
-	d := r.cum[k] - r.cum[k-1]
-	if d <= 0 {
-		return r.az[k] + turn
-	}
-	return r.az[k-1] + (r.az[k]-r.az[k-1])*(s-r.cum[k-1])/d + turn
+func (cv *compiledCover) ring(cm *coverlay.Map, w float64) coverlay.Ring {
+	return cm.Ring(cv.around[0], cv.around[1], w, cv.full)
 }
 
 // coverFan appends the n stations over a rounded end at c, the lower one from its pole on or the upper one up to it.
@@ -464,7 +369,7 @@ func (cv *compiledCover) stations(b *CoverBody) []coverStation {
 	st := coverFan(nil, from, a, cv.up, cv.side, coverEndSteps, true)
 	n := min(int(math.Ceil((hi-lo-2*end)/(end*math.Pi/2/coverEndSteps))), coverMaxSteps)
 	for k := range n + 1 {
-		st = append(st, coverStation{lerp3(from, to, float64(k)/float64(max(n, 1))), a, cv.up, cv.side, 1, 0, false})
+		st = append(st, coverStation{coverlay.Lerp(from, to, float64(k)/float64(max(n, 1))), a, cv.up, cv.side, 1, 0, false})
 	}
 	st = coverFan(st, to, a, cv.up, cv.side, coverEndSteps, false)
 	for k := range coverEndSteps {
@@ -548,7 +453,7 @@ func (cv *compiledCover) lineStations(b *CoverBody) []coverStation {
 		n = min(max(int(math.Ceil(total/(r*.12))), 24), coverMaxSteps)
 	}
 	step := total / float64(n)
-	at := func(k int) [3]float64 { return alongLine(line, cum, ClampF64(float64(k)*step, 0, total)) }
+	at := func(k int) [3]float64 { return coverlay.AlongLine(line, cum, ClampF64(float64(k)*step, 0, total)) }
 	tan := func(k int) [3]float64 { return Unit3(scenecore3.Sub3(at(k+1), at(k-1))) }
 	up, side := [3]float64{0, 1, 0}, [3]float64{1, 0, 0}
 	c, t := at(0), tan(0)
@@ -599,39 +504,39 @@ func coverTrace(dist func([3]float64) float64, p, d [3]float64, reach float64) (
 }
 
 // mapBody reads body b's surface into a map, nil when a meridian meets none of it.
-func (cv *compiledCover) mapBody(b *CoverBody) *coverMap {
+func (cv *compiledCover) mapBody(b *CoverBody) *coverlay.Map {
 	st := cv.stations(b)
 	reach := Dist3(b.Lo, b.Hi)
-	cm := &coverMap{ms: make([]coverMeridian, coverMeridians)}
+	cm := &coverlay.Map{Ms: make([]coverlay.Meridian, coverMeridians)}
 	var wg sync.WaitGroup
-	for a := range cm.ms {
+	for a := range cm.Ms {
 		// Each meridian is its own goroutine's, so the map is the same however they are scheduled.
-		wg.Go(func() { cm.ms[a] = traceMeridian(b, st, 2*math.Pi*float64(a)/coverMeridians, reach) })
+		wg.Go(func() { cm.Ms[a] = traceMeridian(b, st, 2*math.Pi*float64(a)/coverMeridians, reach) })
 	}
 	wg.Wait()
 	sum, n := 0.0, 0
-	for a := range cm.ms {
-		if len(cm.ms[a].p) < 2 {
+	for a := range cm.Ms {
+		if len(cm.Ms[a].P) < 2 {
 			return nil
 		}
 		off := 2*math.Pi*float64(a)/coverMeridians - cv.around[0]
 		off -= 2 * math.Pi * math.Floor(off/(2*math.Pi))
 		if cv.full || off <= cv.around[1]-cv.around[0] {
-			sum += cm.ms[a].length()
+			sum += cm.Ms[a].Length()
 			n++
 		}
 	}
 	if n == 0 {
 		// A stretch narrower than the meridians lie apart.
-		return &coverMap{cm.ms, Dist3(b.Lo, b.Hi)}
+		return &coverlay.Map{Ms: cm.Ms, Mean: Dist3(b.Lo, b.Hi)}
 	}
-	cm.mean = sum / float64(n)
+	cm.Mean = sum / float64(n)
 	return cm
 }
 
 // traceMeridian is the line of points the stations' rays at azimuth phi meet. A tube's rays run from its centre line out, so that they stop at its own wall and not at its next bend; any other body's run in from outside, so that they meet its outer surface.
-func traceMeridian(b *CoverBody, st []coverStation, phi, reach float64) coverMeridian {
-	var m coverMeridian
+func traceMeridian(b *CoverBody, st []coverStation, phi, reach float64) coverlay.Meridian {
+	var m coverlay.Meridian
 	h := 1e-5 * reach
 	flat := true
 	for k := range st {
@@ -660,20 +565,20 @@ func traceMeridian(b *CoverBody, st []coverStation, phi, reach float64) coverMer
 			}
 			if scenecore3.Dot3(Unit3(g), s.t) < -coverFlat {
 				// Still on the flat underside of a cut: the rows start at its edge.
-				m.p, m.cum = append(m.p[:0], p), append(m.cum[:0], 0)
+				m.P, m.Cum = append(m.P[:0], p), append(m.Cum[:0], 0)
 				continue
 			}
 			flat = false
 		}
 		l := 0.0
-		if n := len(m.p); n > 0 {
-			step := Dist3(p, m.p[n-1])
+		if n := len(m.P); n > 0 {
+			step := Dist3(p, m.P[n-1])
 			if step < 1e-9*reach {
 				continue
 			}
-			l = m.cum[n-1] + step
+			l = m.Cum[n-1] + step
 		}
-		m.p, m.cum = append(m.p, p), append(m.cum, l)
+		m.P, m.Cum = append(m.P, p), append(m.Cum, l)
 	}
 	return m
 }
@@ -756,9 +661,9 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 	if cm == nil {
 		return nil, nil, SculptFieldErrFix(cv.field("on"), "cover a primitive or a group with a solid middle", "the rays from the middle of %q miss its surface, so there is nothing to lay plates on", cv.c.On)
 	}
-	rows := cv.rows(cm.mean, plan)
+	rows := cv.rows(cm.Mean, plan)
 	used := &CoverPlan{Cap: rows.cap}
-	frac := func(s float64) float64 { return (rows.start + s) / cm.mean }
+	frac := func(s float64) float64 { return (rows.start + s) / cm.Mean }
 	jt := cv.c.Jitter
 	sink := .15
 	if cv.shape == "ellipsoid" || cv.shape == "sphere" {
@@ -773,7 +678,7 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 		girth := 0.0
 		for _, f := range []float64{.1, .5, 1} {
 			ring := cv.ring(cm, frac(s0+f*rows.pitch))
-			girth = math.Max(girth, ring.length())
+			girth = math.Max(girth, ring.Length())
 		}
 		pitch := rows.width * .9
 		if cv.overlap < 0 {
@@ -796,7 +701,7 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 			return nil, nil, cv.tooMany()
 		}
 		ring := cv.ring(cm, frac(s0+.5*rows.pitch))
-		step := ring.length() / float64(n)
+		step := ring.Length() / float64(n)
 		w := rows.width
 		if cv.overlap >= 0 {
 			w = girth / float64(n) * 1.08
@@ -814,14 +719,14 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 		}
 		half := w / 2
 		if cv.full {
-			half = math.Min(half, ring.length()/4)
+			half = math.Min(half, ring.Length()/4)
 		}
 		row = make([]coverPlate, n)
 		for j := range row {
 			pl := &row[j]
 			*pl = coverPlate{w: w, h: h, ring: r, j: j}
 			at := (float64(j) + shift + .15*jt*cv.rnd(bi, pl, 0)) * step
-			pl.place(cm, b, ring.azimuth(at), ring.azimuth(at-half), ring.azimuth(at+half), frac(s0), frac(s0+rows.length))
+			pl.place(cm, b, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), frac(s0+rows.length))
 			if cv.overlap < 0 {
 				pl.l = rows.length
 			}
@@ -857,7 +762,7 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 		pl.place(cm, b, 0, -math.Pi/2, math.Pi/2, w0, 2-w0)
 		lift, off := 0.0, 0.0
 		if cv.overlap >= 0 {
-			pl.w, pl.l = Dist3(cm.at(math.Pi/2, w0), cm.at(-math.Pi/2, w0))*1.12, pl.l*1.12
+			pl.w, pl.l = Dist3(cm.At(math.Pi/2, w0), cm.At(-math.Pi/2, w0))*1.12, pl.l*1.12
 			// It lies on the plates it hides the ends of, sunk into the highest by most of its thickness so that it meets the others too, and hides the body's own top.
 			off = pl.bulge() - .35*pl.h
 			for k := range row {
@@ -890,7 +795,7 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 }
 
 // turning is how far the body's surface turns over a whole row between the fractions w0 and w1: a full turn round a tube or a wall, next to nothing round a flat top.
-func (cv *compiledCover) turning(cm *coverMap, b *CoverBody, w0, w1 float64) float64 {
+func (cv *compiledCover) turning(cm *coverlay.Map, b *CoverBody, w0, w1 float64) float64 {
 	const n = 12
 	var normals [n][3]float64
 	for k := range normals {
@@ -931,16 +836,16 @@ func (cv *compiledCover) rnd(bi int, pl *coverPlate, comp int) float64 {
 }
 
 // place sets a plate's length, axes and centre from the surface under it: Y runs from the point at fraction w0 to the one at w1 on the meridian of azimuth phi, X across from azimuth a0 to a1, and pos is the middle of that chord.
-func (pl *coverPlate) place(cm *coverMap, b *CoverBody, phi, a0, a1, w0, w1 float64) {
-	low, top := cm.at(phi, w0), cm.at(phi, w1)
+func (pl *coverPlate) place(cm *coverlay.Map, b *CoverBody, phi, a0, a1, w0, w1 float64) {
+	low, top := cm.At(phi, w0), cm.At(phi, w1)
 	mid := (w0 + w1) / 2
-	pl.centre = cm.at(phi, mid)
+	pl.centre = cm.At(phi, mid)
 	y := Unit3(scenecore3.Sub3(top, low))
 	// Every meridian ends at the top, so across it X is read where the plate starts.
 	if mid > .999 {
 		mid = w0
 	}
-	z := Unit3(scenecore3.Cross3(scenecore3.Sub3(cm.at(a1, mid), cm.at(a0, mid)), y))
+	z := Unit3(scenecore3.Cross3(scenecore3.Sub3(cm.At(a1, mid), cm.At(a0, mid)), y))
 	// The outward side is the one the distance grows to.
 	h := 1e-3 * Dist3(b.Lo, b.Hi)
 	if b.Dist(scenecore1.Add3(pl.centre, Scale3(z, h))) < b.Dist(scenecore3.Sub3(pl.centre, Scale3(z, h))) {
@@ -949,7 +854,7 @@ func (pl *coverPlate) place(cm *coverMap, b *CoverBody, phi, a0, a1, w0, w1 floa
 	pl.setAxes(scenecore3.Cross3(y, z), y, z)
 	pl.normal = z
 	pl.l = Dist3(low, top)
-	pl.pos = lerp3(low, top, .5)
+	pl.pos = coverlay.Lerp(low, top, .5)
 }
 
 func (pl *coverPlate) setAxes(x, y, z [3]float64) {
