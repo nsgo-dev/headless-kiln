@@ -181,6 +181,9 @@ type expandedPrim struct {
 	J     int          `json:"-" yaml:"-" xml:"-"`
 	Xf    *RepeatXform `json:"-" yaml:"-" xml:"-"`
 	frame *RepeatXform
+	// Plate is whether a cover laid the primitive (LayCover), and Ride the bones of the chain it then follows, nil for none.
+	Plate bool       `json:"-" yaml:"-" xml:"-"`
+	Ride  *PlateRide `json:"-" yaml:"-" xml:"-"`
 }
 
 // frameDir turns a snap's dir, written in the primitive's frame, into sculpt space; its gap and reach stay sculpt metres.
@@ -249,7 +252,7 @@ func repeatPivot(p *SculptPrimitive) [3]float64 {
 	return p.Pos
 }
 
-// expandSculptPrimitives validates every repeat and every tube written with from, and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. frameOf gives primitive i's frame transform, which applies after the repeat: a repeat steps in frame coordinates. A tube's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot.
+// expandSculptPrimitives validates every repeat and every tube written with from, and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. frameOf gives primitive i's frame transform, which applies after the repeat: a repeat steps in frame coordinates. A tube's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot. A primitive with cover stays one entry here, since its plates lie on the solid the entries before it build: the compile puts them in its place when it gets there (LayCover).
 func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimitive) (*RepeatXform, error), frameByName func(field, name string) (*RepeatXform, error)) ([]expandedPrim, error) {
 	total := 0
 	lastRepeat := -1
@@ -319,7 +322,7 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			return nil, err
 		}
 		r := p.Repeat
-		if r == nil {
+		if r == nil || p.Cover != nil {
 			e := expandedPrim{P: p, Path: path, Src: i, Xf: frame, frame: frame}
 			e.scalePoints()
 			out = append(out, e)
@@ -434,7 +437,7 @@ func SculptPrimitiveTags(doc *SculptDoc, names []string) []string {
 // sculptLabelRE matches the name labelSculptPath adds to a path.
 var sculptLabelRE = regexp.MustCompile(`\([A-Za-z0-9_.#-]*\)`)
 
-// sculptFindField places a sculpt field path in data, also one labelSculptPath has named: a repeated copy's path, "primitives[i]#j" and what follows it, is placed on the authored primitive's key, and the copy itself on its repeat.
+// sculptFindField places a sculpt field path in data, also one labelSculptPath has named: a repeated copy's path, "primitives[i]#j" and what follows it, is placed on the authored primitive's key, and the copy itself on its repeat or cover.
 func SculptFindField(data []byte, field string) (line, col int) {
 	field = sculptLabelRE.ReplaceAllString(field, "")
 	head, rest, ok := strings.Cut(field, "#")
@@ -443,6 +446,11 @@ func SculptFindField(data []byte, field string) (line, col int) {
 	}
 	k := strings.IndexAny(rest, ".[")
 	if k < 0 {
+		// A key the primitive does not have is placed on the primitive itself.
+		at, atCol := diag.FindField(data, head)
+		if line, col = diag.FindField(data, head+".cover"); line != at || col != atCol {
+			return line, col
+		}
 		return diag.FindField(data, head+".repeat")
 	}
 	return diag.FindField(data, head+rest[k:])

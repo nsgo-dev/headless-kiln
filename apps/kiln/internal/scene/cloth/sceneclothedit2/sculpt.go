@@ -70,6 +70,8 @@ type SculptField struct {
 	noDetail bool
 	// normalLayers adds the `layer: normal` detail layers to the field and its bounds: the field BakeSculptNormals reads, on a copy of the meshed one.
 	NormalLayers bool `json:"-" yaml:"-" xml:"-"`
+	// CoverPlans are how each cover, by its authored index, laid its plates, for the shapes of the sculpt to lay the same ones.
+	CoverPlans map[int][]scenesculpt.CoverPlan `json:"-" yaml:"-" xml:"-"`
 	// lays is how each paint, by its index, was laid on the surface (layPaints).
 	lays map[int]paintLay
 	// aoRadius and aoStrength are the document's AO bake settings (0 and 1 when unset), and hasAOSettings / hasORMSettings record whether the file opted into automatic AO or ORM baking.
@@ -228,6 +230,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	tubeSegs := 0
 	var snaps []scenesculpt.SculptSnapUse
 	var notes []scenesculpt.SculptNote
+	coverPlans := map[int][]scenesculpt.CoverPlan{}
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -240,9 +243,27 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 	}
 
-	for i := range expanded {
+	for i := 0; i < len(expanded); i++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if expanded[i].P.Cover != nil {
+			// A cover's plates lie on the solid built so far, so they take its place in the list only now.
+			src := expanded[i].Src
+			on, g, err := scenesculpt.CoverTarget(doc, &expanded[i], srcs, groupByName)
+			if err != nil {
+				return nil, err
+			}
+			bodies, err := coverBodies(prims, groups, bones, on, g, expanded[i].Sub("cover", "on"))
+			if err != nil {
+				return nil, err
+			}
+			plates, plans, err := scenesculpt.LayCover(doc, &expanded[i], bodies, doc.CoverPlans[src], scenesculpt.SculptMaxExpandedPrimitives-len(expanded)+1)
+			if err != nil {
+				return nil, err
+			}
+			coverPlans[src] = plans
+			expanded = slices.Replace(expanded, i, i+1, plates...)
 		}
 		e := &expanded[i]
 		p := e.P
@@ -322,7 +343,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 
 		// A paint's colour band defaults to the document's colorBlend, then 0, a hard edge where its shape crosses the surface; every other primitive's falls back to its k.
-		cp := scenesculpt.CompiledPrim{Shape: sh, Op: op, K: kVal, Cb: kVal, Pos: p.Pos, MirrorAxis: mAxis, Bone: -1, MirrorBone: -1, Group: -1, Sharp: p.Sharp || len(p.SharpWith) > 0, SeamOnly: !p.Sharp && len(p.SharpWith) > 0}
+		cp := scenesculpt.CompiledPrim{Shape: sh, Op: op, K: kVal, Cb: kVal, Pos: p.Pos, MirrorAxis: mAxis, Bone: -1, MirrorBone: -1, Group: -1, Sharp: p.Sharp || len(p.SharpWith) > 0, SeamOnly: !p.Sharp && len(p.SharpWith) > 0, Plate: e.Plate, Ride: e.Ride}
 		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
 		groupOp := op
 		if name := strings.TrimSpace(p.Group); name != "" {
@@ -704,7 +725,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{Prims: prims, Groups: groups, order: order, Materials: surfaces, MirAx: mirAx, Res: res, Bones: bones, SkinBlend: skinBlend, snaps: snaps, notes: notes, frames: frames.List, Paths: paths, Srcs: srcs, Names: names, tags: scenesculpt.SculptPrimitiveTags(doc, names), NoMain: noMain, Detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
+	f := &SculptField{Prims: prims, Groups: groups, order: order, Materials: surfaces, MirAx: mirAx, Res: res, Bones: bones, SkinBlend: skinBlend, snaps: snaps, notes: notes, frames: frames.List, Paths: paths, Srcs: srcs, Names: names, tags: scenesculpt.SculptPrimitiveTags(doc, names), NoMain: noMain, Detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings, CoverPlans: coverPlans}
 	for k := range f.snaps {
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
@@ -747,6 +768,8 @@ func SculptThinDiagnosticsCtx(ctx context.Context, file string, data []byte, f *
 	var out []diag.Diagnostic
 	// tipped marks the authored primitives whose tube tip is reported already, so the copies of a repeated tube report their rounded tips once.
 	tipped := map[int]bool{}
+	// plates counts, by authored primitive, the plates of a cover that are thin, all reported on the first, and first is that one's place in out.
+	plates, first := map[int]int{}, map[int]int{}
 	for i := range f.Prims {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -770,6 +793,13 @@ func SculptThinDiagnosticsCtx(ctx context.Context, file string, data []byte, f *
 			}
 			continue
 		}
+		if cp.Plate {
+			src := f.Srcs[i]
+			if plates[src]++; plates[src] > 1 {
+				continue
+			}
+			first[src] = len(out)
+		}
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeSculptThinFeature,
@@ -781,6 +811,11 @@ func SculptThinDiagnosticsCtx(ctx context.Context, file string, data []byte, f *
 			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", f.Tag(field), cp.Op, cp.Shape, t, sf.InternalVoxel, sf.Res),
 			Fix:      sf.thinFix(setRes, cp, t),
 		})
+	}
+	for src, k := range first {
+		if n := plates[src] - 1; n > 0 {
+			out[k].Message += fmt.Sprintf(" (and so for %d more of its plates)", n)
+		}
 	}
 	return out, nil
 }

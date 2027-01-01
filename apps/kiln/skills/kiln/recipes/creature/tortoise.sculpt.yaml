@@ -1,0 +1,67 @@
+version: 1
+name: tortoise
+resolution: 256
+triangles: 45000
+smoothness: .03
+colorBlend: .01
+mirror: x
+color: '#7d6f4c'
+surface: scaly-hide
+surfaceScale: .7
+surfaceRelief: .7
+materials:
+- {name: stone, surface: stone, surfaceRelief: .5, coats: [{name: moss, amount: .5}]}
+- {name: bed, surface: moss, color: '#4a5a26'}
+- {name: belly, surface: hide, color: '#b3a27a'}
+- {name: horn, surface: horn, color: '#4a4032'}
+- {name: beak, color: '#6a5a3e', roughness: .45}
+- {name: socket, color: '#1f1812', roughness: .8}
+- {name: eye, color: '#ff9a10', emissive: '#ff6200', emissiveStrength: 1.2, roughness: .2}
+groups:
+- {name: shell, surface: separate, resolution: 288, k: .003}
+- {name: hard, surface: separate, shells: member, resolution: 96}
+frames:
+- {name: head, pos: [0,.37,.6], rot: [.08,0,0]}
+primitives:
+- {name: barrel, bone: Spine, shape: ellipsoid, pos: [0,.25,-.02], radii: [.29,.12,.4]}
+- {name: neck, shape: tube, bones: [[0,Spine],[.55,Neck],[1,Head]], points: [{pos: [0,.25,.2], radius: .12},{pos: [0,.29,.38], radius: .092},{pos: [0,.35,.52], radius: .078}], detail: [{type: stripes, amplitude: .004, scale: .035, dir: [0,.3,1]}]}
+- {name: tail, shape: tube, bones: [[.2,Hips],[.6,Tail]], points: [{pos: [0,.24,-.34], radius: .07},{pos: [0,.17,-.47], radius: .035},{pos: [0,.12,-.54], radius: .008}]}
+- {name: plastron, shape: ellipsoid, op: paint, material: belly, colorBlend: .03, pos: [0,.12,0], radii: [.24,.09,.42]}
+- {name: throat, shape: tube, op: paint, material: belly, colorBlend: .03, points: [{pos: [0,.16,.25], radius: .08},{pos: [0,.26,.5], radius: .06}]}
+# head: skull, beak, heavy brow, glowing eye half out of a dark socket
+- {name: skull, frame: head, bone: Head, shape: ellipsoid, pos: [0,.01,.01], radii: [.09,.078,.105]}
+- {name: beak, frame: head, bone: Head, shape: ellipsoid, material: beak, colorBlend: .006, pos: [0,-.004,.098], radii: [.056,.05,.066], k: .02}
+- {name: beakTip, frame: head, bone: Head, shape: ellipsoid, material: beak, pos: [0,-.028,.152], radii: [.016,.034,.014], rot: [.25,0,0], k: .016}
+- {name: nostril, frame: head, shape: sphere, op: paint, material: socket, colorBlend: .002, pos: [.02,.024,.152], radius: .006}
+- {name: jaw, frame: head, bone: Head, shape: ellipsoid, pos: [0,-.058,.06], radii: [.056,.022,.078], k: .012}
+- {name: mouth, frame: head, bone: Head, shape: tube, op: subtract, k: .004, material: socket, points: [{pos: [.09,-.036,.03], radius: .008},{pos: [.058,-.042,.1], radius: .008},{pos: [.02,-.042,.15], radius: .008},{pos: [-.01,-.042,.158], radius: .008}]}
+- {name: brow, frame: head, bone: Head, shape: capsule, a: [.035,.066,.09], b: [.092,.05,.03], radius: .02, radiusB: .022, k: .012}
+- {name: hollow, frame: head, shape: sphere, op: paint, material: socket, colorBlend: .006, pos: [.068,.022,.076], radius: .031}
+- {name: eye, frame: head, bone: Head, shape: sphere, group: hard, material: eye, pos: [.062,.021,.07], radius: .025}
+- {name: pupil, frame: head, bone: Head, shape: ellipsoid, group: hard, material: socket, pos: [.0765,.021,.088], radii: [.005,.019,.006], rot: [0,.68,0]}
+# legs: columns with three claws; front ones a little forward
+- {name: foreleg, shape: tube, bones: [[.1,Chest],[.4,FrontLeftUpperLeg],[.75,FrontLeftLowerLeg]], points: [{pos: [.19,.24,.21], radius: .105},{pos: [.285,.19,.27], radius: .09},{pos: [.3,.1,.29], radius: .076},{pos: [.3,.05,.295], radius: .078}]}
+- {name: hindleg, shape: tube, bones: [[.1,Hips],[.4,HindLeftUpperLeg],[.75,HindLeftLowerLeg]], points: [{pos: [.19,.24,-.24], radius: .11},{pos: [.28,.19,-.28], radius: .094},{pos: [.295,.1,-.3], radius: .076},{pos: [.295,.05,-.295], radius: .08}]}
+- {name: forefoot, bone: FrontLeftFoot, shape: ellipsoid, pos: [.3,.032,.31], radii: [.088,.036,.092], k: .02}
+- {name: hindfoot, bone: HindLeftFoot, shape: ellipsoid, pos: [.295,.032,-.28], radii: [.09,.036,.094], k: .02}
+- {name: claw, bone: FrontLeftFoot, shape: tube, group: hard, material: horn, points: [{pos: [.25,.03,.375], radius: .02},{pos: [.247,.024,.408], radius: .016},{pos: [.246,.01,.432], radius: .005}], repeat: {count: 3, offset: [.1,0,0], jitter: {rot: [0,.1,0]}}}
+- {name: hindclaw, bone: HindLeftFoot, shape: tube, group: hard, material: horn, points: [{pos: [.245,.03,-.215], radius: .02},{pos: [.242,.024,-.182], radius: .016},{pos: [.241,.01,-.158], radius: .005}], repeat: {count: 3, offset: [.1,0,0]}}
+- {name: ground, shape: box, op: subtract, mirror: false, pos: [0,-.1,0], size: [2,.2,2], k: .006}
+# shell: a mossy dome cut at the rim, and stone plates laid over it in rows, which follow its bone
+- {name: dome, group: shell, bone: Spine, shape: ellipsoid, material: bed, mirror: false, pos: [0,.25,-.03], radii: [.36,.33,.45]}
+- {name: rim, group: shell, shape: box, op: subtract, mirror: false, pos: [0,.05,0], size: [2,.42,2], k: .01}
+- {name: plates, group: shell, shape: panel, material: stone, thickness: .05, k: .003, colorBlend: .003, detail: [{type: ridged, amplitude: .004, scale: .06}], cover: {on: dome, size: .19, jitter: .2, colors: ['#85877c','#7a7d74','#93938a','#6f746b','#8c8674']}}
+skinBlend: .05
+bones:
+- {name: Hips, head: [0,.27,-.3], tail: [0,.28,-.12]}
+- {name: Spine, parent: Hips, head: [0,.28,-.12], tail: [0,.28,.08]}
+- {name: Chest, parent: Spine, head: [0,.28,.08], tail: [0,.28,.26]}
+- {name: Neck, parent: Chest, head: [0,.28,.32], tail: [0,.35,.52]}
+- {name: Head, parent: Neck, head: [0,.35,.52], tail: [0,.37,.76]}
+- {name: Tail, parent: Hips, head: [0,.2,-.42], tail: [0,.12,-.54]}
+- {name: FrontLeftUpperLeg, mirror: true, parent: Chest, head: [.2,.24,.21], tail: [.295,.16,.275]}
+- {name: FrontLeftLowerLeg, mirror: true, parent: FrontLeftUpperLeg, head: [.295,.16,.275], tail: [.3,.055,.29]}
+- {name: FrontLeftFoot, mirror: true, parent: FrontLeftLowerLeg, head: [.3,.055,.29], tail: [.3,.02,.38]}
+- {name: HindLeftUpperLeg, mirror: true, parent: Hips, head: [.2,.24,-.24], tail: [.29,.16,-.285]}
+- {name: HindLeftLowerLeg, mirror: true, parent: HindLeftUpperLeg, head: [.29,.16,-.285], tail: [.295,.055,-.3]}
+- {name: HindLeftFoot, mirror: true, parent: HindLeftLowerLeg, head: [.295,.055,-.3], tail: [.295,.02,-.21]}

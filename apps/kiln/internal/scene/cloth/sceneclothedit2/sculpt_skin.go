@@ -33,6 +33,15 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 			continue
 		}
 		cp := &f.Prims[i]
+		if r := cp.Ride; r != nil {
+			b0, b1 := r.B0, r.B1
+			if s.Mirrored[i] {
+				b0, b1 = r.M0, r.M1
+			}
+			s.Bone[b0] += wi * (1 - r.W)
+			s.Bone[b1] += wi * r.W
+			continue
+		}
 		b := cp.Bone
 		if cp.MirrorBone >= 0 && (s.Mirrored[i] || cutsAcross(cp, [3]float64{x, y, z})) {
 			b = cp.MirrorBone

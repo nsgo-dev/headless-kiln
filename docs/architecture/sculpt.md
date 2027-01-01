@@ -10,8 +10,11 @@
 2. `repeat` directives expand in place inside their primitive's frame, then compose with the frame transform; `strands` and `locks` expand the same way, one tube per strand or lock. Diagnostics identify copies as `primitives[i]#j`.
    - `jitter` perturbs each copy by a hash of the seeds and copy index rather than a random stream, so editing one copy never shifts another's.
 3. `snap` anchors resolve in file order against the field built by prior primitives (ignoring surface detail layers via `noDetail`), so each snapped primitive becomes part of the target for later ones.
-4. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
-5. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
+4. A `cover` lays its plates over a solid only the prims before it make, so it stays one entry of the expanded list until the compile loop reaches it: `coverBodies` reads its bodies there and `LayCover` splices the plates in its place, checking the primitive limit then.
+   - Rays map each body's surface to azimuth and fraction of the way over it (a tube's from its centre line), rows are lines of equal fraction, and a plate is a primitive of its own with a `RepeatXform`, so everything after sees it as a copy.
+   - A plate without a `bone` takes its body's, or rides a tube's bone chain as one rigid piece (`PlateRide`). A body across the mirror plane is covered whole, unmirrored; one of a mirrored pair is covered once and reflected.
+5. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
+6. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
 
 ## Sparse extraction and shells
 
@@ -55,7 +58,7 @@
 
 ## Shape keys
 
-- `CompileSculptShapes` compiles one field per shape from a copy of the document with the shape's primitive edits applied and its frame entries laid over the pose, so snaps, repeats and mirrors follow the change.
+- `CompileSculptShapes` compiles one field per shape from a copy of the document with the shape's primitive edits applied and its frame entries laid over the pose, so snaps, repeats and mirrors follow the change. A cover there lays its plates by the base field's `CoverPlans`, since both fields need the same primitives.
 - `MorphSculpt` runs after every mesh modifier, paint split and skin, on the vertices the file will hold, so targets stay aligned whatever smoothing, decimation, shells or material splits did.
   - Each vertex follows the moved primitives' rigid motions, blended by shape weight, then is projected onto the shape's surface; the target is exactly zero where the shape does not reach.
 - `MorphSculpt` attaches the targets to the drawable with `Drawable.SetMorphTargets`, so NSGo Game's exporter writes them and the in-engine drawable poses through `morph.<name>` like an imported model.

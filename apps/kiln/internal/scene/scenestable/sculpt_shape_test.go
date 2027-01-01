@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -54,5 +55,31 @@ func TestMorphSculptPosesDrawable(t *testing.T) {
 	}
 	if moved == 0 {
 		t.Fatal("the puff shape at weight 1 moves no vertex")
+	}
+}
+
+// TestCoverSculptShape checks a shape that swells a covered body carries the same plates out with it, though the body it makes would take more of them.
+func TestCoverSculptShape(t *testing.T) {
+	doc, ds := sceneparams.ParseSculpt("scales.sculpt.yaml", []byte("version: 1\nresolution: 48\nprimitives:\n  - {name: body, shape: sphere, radius: 0.1}\n  - {name: scales, shape: panel, thickness: 0.01, k: 0, cover: {on: body, size: 0.06}}\nshapes:\n  - {name: puff, primitives: {body: {radius: 0.16}}}\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := sceneclothedit2.CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shapes, err := CompileSculptShapes(doc, 0, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := shapes[0].Field
+	if len(g.Prims) != len(f.Prims) || len(f.Prims) < 10 {
+		t.Fatalf("the shape has %d primitives, the sculpt %d", len(g.Prims), len(f.Prims))
+	}
+	for i := 1; i < len(f.Prims); i++ {
+		a, b := f.Prims[i].Pos, g.Prims[i].Pos
+		if scale := scenesculpt.Norm3(b) / scenesculpt.Norm3(a); scale < 1.4 || scale > 1.65 {
+			t.Errorf("%s goes from %v to %v, want about 1.6 times as far out", f.Paths[i], a, b)
+		}
 	}
 }

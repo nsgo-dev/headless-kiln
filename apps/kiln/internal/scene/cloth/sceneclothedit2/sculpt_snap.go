@@ -242,3 +242,230 @@ func (t *snapTarget) trace(p [3]float64, g0 float64, s *scenesculpt.ResolvedSnap
 	}
 	return [3]float64{p[0] + tp*s.Dir[0], p[1] + tp*s.Dir[1], p[2] + tp*s.Dir[2]}, 0, true
 }
+
+// coverTerm is one step of a body's fold: primitives joined by their own ops, then into the body by op over k.
+type coverTerm struct {
+	members []int32
+	op      string
+	k       float64
+}
+
+// coverSolid is a solid a cover reads (scenesculpt.LayCover), folded from its terms without detail, sharpWith's seams and deforms, and, when half is set, without its primitives' reflections. lo and hi bound its unions.
+type coverSolid struct {
+	f      *SculptField
+	terms  []coverTerm
+	half   bool
+	lo, hi [3]float64
+}
+
+func (c *coverSolid) prim(m int32, p [3]float64) float64 {
+	if c.half {
+		return scenesculpt.EvalPrim(&c.f.Prims[m], p[0], p[1], p[2])
+	}
+	return c.f.PrimDistanceOf(int(m), nil, p[0], p[1], p[2])
+}
+
+func (c *coverSolid) dist(p [3]float64) float64 {
+	d := 0.0
+	for n, t := range c.terms {
+		dt := 0.0
+		for k, m := range t.members {
+			if dp := c.prim(m, p); k == 0 {
+				dt = dp
+			} else {
+				dt = scenesculpt.SculptCombine(dt, dp, c.f.Prims[m].Op, c.f.Prims[m].K)
+			}
+		}
+		if n == 0 {
+			d = dt
+		} else {
+			d = scenesculpt.SculptCombine(d, dt, t.op, t.k)
+		}
+	}
+	return d
+}
+
+// contains reports whether p lies inside the solid.
+func (c *coverSolid) contains(p [3]float64) bool {
+	for k := range 3 {
+		if p[k] < c.lo[k] || p[k] > c.hi[k] {
+			return false
+		}
+	}
+	return c.dist(p) < 0
+}
+
+// bound sets lo and hi from the unions of the first term, the solid the others cut.
+func (c *coverSolid) bound() {
+	c.lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	c.hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, m := range c.terms[0].members {
+		cp := &c.f.Prims[m]
+		if cp.Op != "union" {
+			continue
+		}
+		lo, hi := scenesculpt.PrimBounds(cp)
+		for k := range 3 {
+			c.lo[k], c.hi[k] = math.Min(c.lo[k], lo[k]), math.Max(c.hi[k], hi[k])
+		}
+		if !c.half && cp.MirrorAxis != "" {
+			ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+			c.lo[ax], c.hi[ax] = math.Min(c.lo[ax], -hi[ax]), math.Max(c.hi[ax], -lo[ax])
+		}
+	}
+}
+
+// coverSolidOf is the solid of members, primitives of group g (-1 for none), with the cuts the primitives after them make in it: those of their own group unless the members are all of it, and those of the main solid's fold unless the group is a surface of its own.
+func coverSolidOf(f *SculptField, members []int32, g int32, whole bool) *coverSolid {
+	c := &coverSolid{f: f, terms: []coverTerm{{members: members}}}
+	cuts := func(op string) bool { return op == "subtract" || op == "intersect" }
+	done := map[int32]bool{}
+	for i := int(members[0]) + 1; i < len(f.Prims); i++ {
+		cp := &f.Prims[i]
+		switch {
+		case cp.Op == "paint":
+		case cp.Group == g:
+			if !whole && cuts(cp.Op) {
+				c.terms = append(c.terms, coverTerm{[]int32{int32(i)}, cp.Op, cp.K})
+			}
+		case g >= 0 && f.Groups[g].Separate:
+		case cp.Group < 0:
+			if cuts(cp.Op) {
+				c.terms = append(c.terms, coverTerm{[]int32{int32(i)}, cp.Op, cp.K})
+			}
+		case !done[cp.Group]:
+			done[cp.Group] = true
+			if o := &f.Groups[cp.Group]; !o.Separate && cuts(o.Op) && o.Members[0] == int32(i) {
+				c.terms = append(c.terms, coverTerm{o.Members, o.Op, o.K})
+			}
+		}
+	}
+	c.bound()
+	return c
+}
+
+// coverBodies are the bodies a cover lies on, read from prims, the primitives built before it: each of the primitives on lists, the copies of the one it names, or group g when that is not negative. A body that is one of a mirrored pair is covered as the file writes it and its plates are mirrored with it, while one that spans the mirror plane is covered whole. field is the cover's on.
+func coverBodies(prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, bones []scenesculpt.InternalSculptBone, on []int32, g int, field string) ([]scenesculpt.CoverBody, error) {
+	f := &SculptField{Prims: prims[:len(prims):len(prims)], Groups: slices.Clone(groups), noDetail: true}
+	var solids []*coverSolid
+	inBody := make([]bool, len(prims))
+	if g >= 0 {
+		members := slices.Clone(groups[g].Members)
+		if len(members) == 0 {
+			return nil, scenesculpt.SculptFieldErrFix(field, "move the cover after the group's members", "group %q has no members before this cover, so there is nothing to lie on yet", groups[g].Name)
+		}
+		if groups[g].Op != "union" {
+			return nil, scenesculpt.SculptFieldErrFix(field, "name the solid it changes", "group %q is a %s, not a solid", groups[g].Name, groups[g].Op)
+		}
+		on = members
+		solids = append(solids, coverSolidOf(f, members, int32(g), true))
+	} else {
+		for _, m := range on {
+			solids = append(solids, coverSolidOf(f, []int32{m}, prims[m].Group, false))
+		}
+	}
+	for _, m := range on {
+		inBody[m] = true
+	}
+	var others []*coverSolid
+	for i := range prims {
+		cp := &prims[i]
+		if inBody[i] || cp.Plate || cp.Op != "union" || cp.Group >= 0 && groups[cp.Group].Op != "union" {
+			continue
+		}
+		others = append(others, coverSolidOf(f, []int32{int32(i)}, cp.Group, false))
+	}
+	out := make([]scenesculpt.CoverBody, 0, len(solids))
+	for n, s := range solids {
+		b := scenesculpt.CoverBody{Side: -1}
+		first := &prims[s.terms[0].members[0]]
+		if len(s.terms[0].members) == 1 && first.Tube != nil {
+			if first.Tube.Closed {
+				return nil, scenesculpt.SculptFieldErrFix(field, "drop closed from the tube, or cover part of the ring with a tube of its own", "a closed tube has no end for the rows to start at")
+			}
+			segs := first.Tube.Segs
+			b.Line = append(b.Line, segs[0].A)
+			for k := range segs {
+				b.Line = append(b.Line, segs[k].B)
+			}
+		}
+		if ax := pairAxis(prims, s.terms[0].members); ax >= 0 {
+			s.half = true
+			s.bound()
+			b.Side, b.Sign = ax, math.Copysign(1, s.lo[ax]+s.hi[ax])
+		}
+		b.Dist, b.Lo, b.Hi = s.dist, s.lo, s.hi
+		b.Blocked = func(p [3]float64) bool {
+			for k, o := range solids {
+				// Plates of one copy stop where another copy of the body begins.
+				if k != n && o.contains(p) {
+					return true
+				}
+			}
+			return slices.ContainsFunc(others, func(o *coverSolid) bool { return o.contains(p) })
+		}
+		b.Bind = func(p [3]float64) scenesculpt.CoverBind { return s.bind(bones, p) }
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+// pairAxis is the mirror axis of members that are one half of a mirrored pair, which lie all but whole on one side of the plane, or -1.
+func pairAxis(prims []scenesculpt.CompiledPrim, members []int32) int {
+	ax, lo, hi := -1, math.Inf(1), math.Inf(-1)
+	for _, m := range members {
+		cp := &prims[m]
+		if cp.Op != "union" {
+			continue
+		}
+		if cp.MirrorAxis == "" {
+			return -1
+		}
+		ax = scenesculpt.AxisIdx(cp.MirrorAxis)
+		plo, phi := scenesculpt.PrimBounds(cp)
+		lo, hi = math.Min(lo, plo[ax]), math.Max(hi, phi[ax])
+	}
+	if ax >= 0 && lo < 0 && hi > 0 && math.Min(-lo, hi) > .25*math.Max(-lo, hi) {
+		return -1
+	}
+	return ax
+}
+
+// bind is what the member of the solid nearest p moves with there.
+func (c *coverSolid) bind(bones []scenesculpt.InternalSculptBone, p [3]float64) scenesculpt.CoverBind {
+	best, at := math.Inf(1), int32(-1)
+	for _, m := range c.terms[0].members {
+		if cp := &c.f.Prims[m]; cp.Op == "union" {
+			if d := c.prim(m, p); d < best {
+				best, at = d, m
+			}
+		}
+	}
+	if at < 0 {
+		return scenesculpt.CoverBind{}
+	}
+	cp := &c.f.Prims[at]
+	if cp.Tube != nil && cp.Tube.Chain != nil {
+		t := c.f.tubeParam(int(at), p[0], p[1], p[2])
+		r := scenesculpt.PlateRide{}
+		r.B0, r.B1, r.W = cp.Tube.Chain.Weights(t, false)
+		r.M0, r.M1, _ = cp.Tube.Chain.Weights(t, true)
+		return scenesculpt.CoverBind{Ride: &r}
+	}
+	name := func(b int) string {
+		if b < 0 {
+			return ""
+		}
+		return bones[b].Name
+	}
+	b := scenesculpt.CoverBind{Bone: name(cp.Bone), MirrorBone: name(cp.MirrorBone)}
+	if !c.half && cp.MirrorAxis != "" && cp.MirrorBone >= 0 {
+		q := p
+		ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+		q[ax] = -q[ax]
+		if scenesculpt.EvalPrim(cp, q[0], q[1], q[2]) < scenesculpt.EvalPrim(cp, p[0], p[1], p[2]) {
+			b.Bone = b.MirrorBone
+		}
+	}
+	return b
+}

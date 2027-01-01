@@ -436,6 +436,7 @@ func TestSkillExamplesBuild(t *testing.T) {
 	}
 	runSkill(t, "clip", "quadruped", "-gait", "gallop", "-travel-speed", "4", "drake.glb", "-o", "drake.glb")
 	runSkill(t, "clip", "creature", "-gait", "flap", "drake.glb", "-o", "drake.glb")
+	runSkill(t, "clip", "quadruped", "-gait", "walk", "tortoise.glb", "-o", "tortoise.glb")
 	runSkill(t, "clip", "layer", "drake.glb", "-clip", "gallop", "-overlay", "flap", "-mask", "LeftWingUpper,RightWingUpper", "-name", "takeoff", "-repeat", "0", "-o", "drake.glb")
 
 	// limbs.py adds the octopus' joints and writes its clip.
