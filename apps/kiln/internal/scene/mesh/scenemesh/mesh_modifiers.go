@@ -225,17 +225,24 @@ func ModifierTriIndices(m render3d.Mesh) []uint32 {
 	return idx
 }
 
-// applyInRigidWorld transforms a rigid part's mesh into world space when wm is non-identity and invertible, runs fn, and maps the result back into local space.
+// ApplyInRigidWorld transforms a rigid part's mesh into world space when wm is non-identity and invertible, runs fn, and maps the result back into local space.
 func ApplyInRigidWorld(m render3d.Mesh, vc []math3d.Vec4, wm math3d.Mat4, fn func(render3d.Mesh, []math3d.Vec4) (render3d.Mesh, []math3d.Vec4)) (render3d.Mesh, []math3d.Vec4) {
+	in, inVC, back := ToRigidWorld(m, vc, wm)
+	return back(fn(in, inVC))
+}
+
+// ToRigidWorld is the first half of ApplyInRigidWorld: a rigid part's mesh and vertex colours in world space, and back, which maps what an edit makes of them into local space again.
+func ToRigidWorld(m render3d.Mesh, vc []math3d.Vec4, wm math3d.Mat4) (in render3d.Mesh, inVC []math3d.Vec4, back func(render3d.Mesh, []math3d.Vec4) (render3d.Mesh, []math3d.Vec4)) {
+	same := func(out render3d.Mesh, outVC []math3d.Vec4) (render3d.Mesh, []math3d.Vec4) { return out, outVC }
 	if wm == math3d.Mat4Identity() {
-		return fn(m, vc)
+		return m, vc, same
 	}
 	inv, ok := wm.Inverse()
 	if !ok {
-		return fn(m, vc)
+		return m, vc, same
 	}
 	flip := scenecore1.Mat3Det(wm) < 0
-	in := scenecore2.CloneMesh(m)
+	in = scenecore2.CloneMesh(m)
 	nMat := scenecore1.NormalMatrix3(wm)
 	for i, p := range in.Positions {
 		in.Positions[i] = wm.TransformPoint(p)
@@ -247,26 +254,27 @@ func ApplyInRigidWorld(m render3d.Mesh, vc []math3d.Vec4, wm math3d.Mat4, fn fun
 		}
 		in.Normals[i] = wn
 	}
-	inVC := vc
+	inVC = vc
 	if flip {
 		inVC = scenecore2.FlipMeshWinding(&in, inVC)
 	}
-	out, outVC := fn(in, inVC)
-	invNMat := scenecore1.NormalMatrix3(inv)
-	for i, p := range out.Positions {
-		out.Positions[i] = inv.TransformPoint(p)
-	}
-	for i, n := range out.Normals {
-		ln := scenecore1.MulMat3Vec3(invNMat, n)
-		if ln.LenSq() > 1e-12 {
-			ln = ln.Norm()
+	return in, inVC, func(out render3d.Mesh, outVC []math3d.Vec4) (render3d.Mesh, []math3d.Vec4) {
+		invNMat := scenecore1.NormalMatrix3(inv)
+		for i, p := range out.Positions {
+			out.Positions[i] = inv.TransformPoint(p)
 		}
-		out.Normals[i] = ln
+		for i, n := range out.Normals {
+			ln := scenecore1.MulMat3Vec3(invNMat, n)
+			if ln.LenSq() > 1e-12 {
+				ln = ln.Norm()
+			}
+			out.Normals[i] = ln
+		}
+		if flip {
+			outVC = scenecore2.FlipMeshWinding(&out, outVC)
+		}
+		return out, outVC
 	}
-	if flip {
-		outVC = scenecore2.FlipMeshWinding(&out, outVC)
-	}
-	return out, outVC
 }
 
 // applyWeldModifier welds vertices within opts.WeldDistance on every visible part.

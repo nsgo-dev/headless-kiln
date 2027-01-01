@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshparts"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshmodifiers"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -122,28 +123,8 @@ func ApplyDeformAndTopologyModifiers(ctx context.Context, b *scenemodel.Built, o
 			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 				continue
 			}
-			wm := d.Node.WorldMatrix()
-			for pi := range d.Parts {
-				if err := ctx.Err(); err != nil {
-					return err
-				}
-				p := &d.Parts[pi]
-				var (
-					out  render3d.Mesh
-					vc   []math3d.Vec4
-					skin *scenemodel.PartSkin
-				)
-				if scenecore2.PartSkinned(d, p) {
-					out, vc, skin = scenemeshmodifiers.SolidifyMesh(p.Mesh, opts.SolidifyThickness, opts.SolidifyOffset, scenemesh.VertexExtras{Colors: p.VertexColors}, p.Skin)
-				} else {
-					out, vc = scenemesh.ApplyInRigidWorld(p.Mesh, p.VertexColors, wm, func(m render3d.Mesh, c []math3d.Vec4) (render3d.Mesh, []math3d.Vec4) {
-						sm, svc, _ := scenemeshmodifiers.SolidifyMesh(m, opts.SolidifyThickness, opts.SolidifyOffset, scenemesh.VertexExtras{Colors: c}, nil)
-						return sm, svc
-					})
-				}
-				if err := mm.Set(d, pi, out, vc, skin, "-solidify"); err != nil {
-					return err
-				}
+			if err := solidifyParts(ctx, d, opts, mm); err != nil {
+				return err
 			}
 		}
 	}
@@ -181,5 +162,55 @@ func ApplyDeformAndTopologyModifiers(ctx context.Context, b *scenemodel.Built, o
 		}
 	}
 
+	return nil
+}
+
+// solidifyParts gives the parts of d shell thickness, those that make up one surface as that surface, so there is no rim where two materials meet.
+func solidifyParts(ctx context.Context, d *scenemodel.Drawable, opts scenemesh.MeshModifiersOptions, mm *scenemesh.MeshMutator) error {
+	wm := d.Node.WorldMatrix()
+	n := len(d.Parts)
+	meshes, colors := make([]render3d.Mesh, n), make([][]math3d.Vec4, n)
+	back := make([]func(render3d.Mesh, []math3d.Vec4) (render3d.Mesh, []math3d.Vec4), n)
+	// Skinned parts are measured where they are bound and rigid ones where they stand, so the two never meet.
+	var rigid, skinned []int
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		if scenecore2.PartSkinned(d, p) {
+			meshes[pi], colors[pi] = p.Mesh, p.VertexColors
+			skinned = append(skinned, pi)
+		} else {
+			meshes[pi], colors[pi], back[pi] = scenemesh.ToRigidWorld(p.Mesh, p.VertexColors, wm)
+			rigid = append(rigid, pi)
+		}
+	}
+	surfaces, at := make([]*scenemeshmodifiers.Surface, n), make([]int, n)
+	for _, pis := range [][]int{rigid, skinned} {
+		for _, group := range meshparts.Groups(pis, func(pi int) *render3d.Mesh { return &meshes[pi] }) {
+			parts := make([]render3d.Mesh, len(group))
+			for i, pi := range group {
+				parts[i] = meshes[pi]
+			}
+			surface := scenemeshmodifiers.NewSurface(parts...)
+			for i, pi := range group {
+				surfaces[pi], at[pi] = surface, i
+			}
+		}
+	}
+	for pi := range d.Parts {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var skin *scenemodel.PartSkin
+		if back[pi] == nil {
+			skin = d.Parts[pi].Skin
+		}
+		out, vc, skin := surfaces[pi].Solidify(at[pi], meshes[pi], opts.SolidifyThickness, opts.SolidifyOffset, scenemesh.VertexExtras{Colors: colors[pi]}, skin)
+		if back[pi] != nil {
+			out, vc = back[pi](out, vc)
+		}
+		if err := mm.Set(d, pi, out, vc, skin, "-solidify"); err != nil {
+			return err
+		}
+	}
 	return nil
 }

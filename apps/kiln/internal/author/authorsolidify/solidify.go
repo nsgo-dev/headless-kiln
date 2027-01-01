@@ -166,13 +166,8 @@ func SolidifyBuilt(b *scenemodel.Built, opts SolidifyOptions) (SolidifyReport, e
 		if total.RimQuads == 0 {
 			return SolidifyReport{}, errors.New("solidify: the surface is closed, so there is no rim to keep alone")
 		}
-		// A material that reaches no open border has no rim, and a part without triangles cannot be written.
-		for _, d := range b.Drawables {
-			if d != nil {
-				d.Parts = slices.DeleteFunc(d.Parts, func(p scenemodel.Part) bool { return len(p.Mesh.Positions) == 0 })
-			}
-		}
-		b.Drawables = slices.DeleteFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return d != nil && len(d.Parts) == 0 })
+		// A material that reaches no open border has no rim.
+		dropEmptyParts(b)
 	}
 
 	if hasBounds {
@@ -187,6 +182,16 @@ func SolidifyBuilt(b *scenemodel.Built, opts SolidifyOptions) (SolidifyReport, e
 		}
 	}
 	return total, nil
+}
+
+// dropEmptyParts removes the parts of b an edit left without triangles, which cannot be written, and the drawables without parts.
+func dropEmptyParts(b *scenemodel.Built) {
+	for _, d := range b.Drawables {
+		if d != nil {
+			d.Parts = slices.DeleteFunc(d.Parts, func(p scenemodel.Part) bool { return len(p.Mesh.Positions) == 0 })
+		}
+	}
+	b.Drawables = slices.DeleteFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return d != nil && len(d.Parts) == 0 })
 }
 
 type solidBoundaryEdge struct {

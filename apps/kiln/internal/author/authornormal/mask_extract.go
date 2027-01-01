@@ -6,7 +6,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorpartjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
@@ -89,33 +89,50 @@ func MaskExtractBuilt(b *scenemodel.Built, opts MaskExtractOptions) (MaskExtract
 			continue
 		}
 		wm := d.Node.WorldMatrix()
+		var pis []int
 		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			if len(p.Mesh.Positions) == 0 {
-				continue
+			if len(d.Parts[pi].Mesh.Positions) > 0 {
+				pis = append(pis, pi)
 			}
-			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
+		}
+		for _, group := range authorpartjoin.Groups(d, pis) {
+			// The parts of an object are its materials, and where they meet the surface goes on, so the extract has no border there.
+			j := authorpartjoin.Join(d, group)
+			sm := &j.Mesh
 			rep.TrianglesBefore += len(sm.Tris)
-			mextSelect(&sm, opts.Weights[p], opts.Threshold, opts.Invert)
+			w := make([]float64, 0, len(sm.Positions))
+			for _, pi := range group {
+				p := &d.Parts[pi]
+				of := make([]float64, len(p.Mesh.Positions))
+				copy(of, opts.Weights[p])
+				w = append(w, of...)
+			}
+			mextSelect(sm, w, opts.Threshold, opts.Invert)
 			rep.TrianglesExtracted += len(sm.Tris)
-			if len(d.MorphTargets(pi)) > 0 {
-				// The extracted piece has its own vertex set, so the source's shape keys no longer apply to it.
-				_ = d.SetMorphTargets(pi, nil)
+			for _, pi := range group {
+				if len(d.MorphTargets(pi)) > 0 {
+					// The extracted piece has its own vertex set, so the source's shape keys no longer apply to it.
+					_ = d.SetMorphTargets(pi, nil)
+				}
 			}
 			if len(sm.Tris) == 0 {
-				p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+				j.Write(d)
 				continue
 			}
-			mextSmoothBorder(&sm, opts.Smooth)
+			mextSmoothBorder(sm, opts.Smooth)
 			if opts.Thickness > 0 {
-				sr := authorsolidify.SolidApplySeamMesh(&sm, authorsolidify.SolidifyOptions{Thickness: opts.Thickness, Offset: opts.Offset, Even: true, Rim: true})
+				sr := authorsolidify.SolidApplySeamMesh(sm, authorsolidify.SolidifyOptions{Thickness: opts.Thickness, Offset: opts.Offset, Even: true, Rim: true})
 				rep.BorderEdges += sr.BoundaryEdges
 				rep.RimQuads += sr.RimQuads
 			} else {
 				rep.BorderEdges += len(authorsolidify.SolidFindBoundaryEdges(sm.Tris, authormeshchair.BuildPositionIDs(sm.Positions)))
 			}
-			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
-			rep.Parts++
+			j.Write(d)
+			for _, pi := range group {
+				if len(d.Parts[pi].Mesh.Positions) > 0 {
+					rep.Parts++
+				}
+			}
 			rep.TrianglesAfter += len(sm.Tris)
 			rep.VerticesAfter += len(sm.Positions)
 			pb := authorsolidify.SolidMeasureBounds(sm.Positions, wm)

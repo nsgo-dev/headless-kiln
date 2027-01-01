@@ -217,3 +217,82 @@ func TestMaskExtractDropsUnmaskedParts(t *testing.T) {
 		t.Fatal("want an error when nothing is masked")
 	}
 }
+
+// twoMaterialGrid is the grid of mextGrid as two parts: its left half, red and moved by joint 1, and its right half, without vertex colours, its UVs 10 along and moved by joint 2.
+func twoMaterialGrid(n int, masked func(x, z float32) bool) (*scenemodel.Built, MaskExtractOptions) {
+	whole, opts := mextGrid(n, masked)
+	src := whole.Drawables[0].Parts[0].Mesh
+	var parts [2]scenemodel.Part
+	for side := range parts {
+		p := &parts[side]
+		p.MaterialID = uint32(7 + 2*side)
+		p.Mesh.Positions, p.Mesh.Normals, p.Skin = slices.Clone(src.Positions), slices.Clone(src.Normals), &scenemodel.PartSkin{}
+		for _, v := range src.Positions {
+			p.Mesh.UVs = append(p.Mesh.UVs, math3d.Vec2{X: float32(10*side) + v.X/float32(n), Y: v.Z / float32(n)})
+			p.Skin.Joints = append(p.Skin.Joints, [4]uint16{uint16(1 + side)})
+			p.Skin.Weights = append(p.Skin.Weights, math3d.Vec4{X: 1})
+			if side == 0 {
+				p.VertexColors = append(p.VertexColors, math3d.Vec4{X: 1, W: 1})
+			}
+		}
+		for i := 0; i < len(src.Indices); i += 3 {
+			t := src.Indices[i : i+3]
+			if mid := (src.Positions[t[0]].X + src.Positions[t[1]].X + src.Positions[t[2]].X) / 3; (mid > float32(n)/2) == (side == 1) {
+				p.Mesh.Indices = append(p.Mesh.Indices, t...)
+			}
+		}
+	}
+	b := makeBuiltFromParts(parts[0], parts[1])
+	w := opts.Weights[&whole.Drawables[0].Parts[0]]
+	opts.Weights = map[*scenemodel.Part][]float64{&b.Drawables[0].Parts[0]: w, &b.Drawables[0].Parts[1]: w}
+	return b, opts
+}
+
+// TestMaskExtractTwoMaterialsAsOne extracts a disc that lies over two materials: its shell has a rim round the disc and none between the materials, and each side keeps its own attributes.
+func TestMaskExtractTwoMaterialsAsOne(t *testing.T) {
+	const n = 12
+	disc := func(x, z float32) bool { return (x-n/2)*(x-n/2)+(z-n/2)*(z-n/2) < 16.5 }
+	for _, thickness := range []float64{0.5, 0} {
+		one, o := mextGrid(n, disc)
+		o.Smooth, o.Thickness, o.Offset = 4, thickness, 1
+		want, err := MaskExtractBuilt(one, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		two, o := twoMaterialGrid(n, disc)
+		o.Smooth, o.Thickness, o.Offset = 4, thickness, 1
+		got, err := MaskExtractBuilt(two, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Parts != 2 || got.TrianglesExtracted != want.TrianglesExtracted || got.TrianglesAfter != want.TrianglesAfter || got.BorderEdges != want.BorderEdges || got.RimQuads != want.RimQuads || got.Bounds != want.Bounds {
+			t.Errorf("thickness %v: two materials give %+v, one gives %+v", thickness, got, want)
+		}
+		var all render3d.Mesh
+		for side, p := range two.Drawables[0].Parts {
+			at := uint32(len(all.Positions))
+			all.Positions = append(all.Positions, p.Mesh.Positions...)
+			for _, v := range p.Mesh.Indices {
+				all.Indices = append(all.Indices, at+v)
+			}
+			count := len(p.Mesh.Positions)
+			if p.MaterialID != uint32(7+2*side) || len(p.Mesh.UVs) != count || len(p.Mesh.Normals) != count || p.Skin == nil || len(p.Skin.Joints) != count || len(p.VertexColors) != count*(1-side) {
+				t.Fatalf("thickness %v: part %d has %d vertices, %d UVs, %d normals, %d colours", thickness, side, count, len(p.Mesh.UVs), len(p.Mesh.Normals), len(p.VertexColors))
+			}
+			for i := range count {
+				// A rim runs up to the thickness, no more than a quarter, off its edge of the texture.
+				if u := p.Mesh.UVs[i].X - float32(10*side); u < -0.26 || u > 1.26 || p.Skin.Joints[i][0] != uint16(1+side) || p.Skin.Weights[i].X != 1 {
+					t.Fatalf("thickness %v: part %d has UV %v and joint %v at %v", thickness, side, p.Mesh.UVs[i], p.Skin.Joints[i], p.Mesh.Positions[i])
+				}
+				if side == 0 && (p.VertexColors[i] != math3d.Vec4{X: 1, W: 1}) {
+					t.Fatalf("thickness %v: colour %v at %v", thickness, p.VertexColors[i], p.Mesh.Positions[i])
+				}
+			}
+		}
+		boundary, nonManifold := meshPosManifoldStats(all)
+		wantBoundary, _ := meshPosManifoldStats(one.Drawables[0].Parts[0].Mesh)
+		if boundary != wantBoundary || nonManifold != 0 {
+			t.Errorf("thickness %v: %d open edges, want %d, and %d with more than two faces", thickness, boundary, wantBoundary, nonManifold)
+		}
+	}
+}

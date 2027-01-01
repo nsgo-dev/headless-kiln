@@ -11,8 +11,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorpartjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -200,12 +202,13 @@ func WireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, Wiref
 	if _, err := opts.Normalize(); err != nil {
 		return render3d.Mesh{}, WireframeReport{}, err
 	}
-	out, rep := buildWireframeMesh(m, opts)
+	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
+	out, rep := buildWireframeMesh(&sm, []*authormeshchair.SeamMesh{&sm}, opts)
 	rep.Parts = 1
 	return out, rep, nil
 }
 
-// WireframeBuilt applies the 3D wireframe modifier to every visible drawable part of b in place.
+// WireframeBuilt applies the 3D wireframe modifier to every visible drawable part of b in place. The parts of an object get one wireframe, which takes the place of them all with opts.Replace.
 func WireframeBuilt(b *scenemodel.Built, opts WireframeOptions) (WireframeReport, error) {
 	if b == nil {
 		return WireframeReport{}, errors.New("wire: nil built scene")
@@ -269,44 +272,63 @@ func WireframeBuilt(b *scenemodel.Built, opts WireframeOptions) (WireframeReport
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
 			continue
 		}
-		origCount := len(d.Parts)
-		for pi := range origCount {
-			p := &d.Parts[pi]
-			if len(p.Mesh.Positions) == 0 {
-				continue
-			}
-			wireMesh, rep := buildWireframeMesh(p.Mesh, opts)
-			total.Parts++
-			addBefore(rep.Before)
-			total.SourceEdges += rep.SourceEdges
-			total.SkippedDiagonals += rep.SkippedDiagonals
-			total.FilteredEdges += rep.FilteredEdges
-			total.Struts += rep.Struts
-			total.Joints += rep.Joints
-
-			if opts.Replace {
-				p.Mesh = wireMesh
-				p.VertexColors = nil
-				p.Skin = nil
-				p.Material = wireMat
-				p.MaterialID = wireMatID
-				addedMat = true
-				addAfter(rep.After)
-			} else {
-				addAfter(rep.Before)
-				if len(wireMesh.Positions) > 0 {
-					maxMeshID++
-					d.Parts = append(d.Parts, scenemodel.Part{
-						Mesh:       wireMesh,
-						MeshID:     maxMeshID,
-						Material:   wireMat,
-						MaterialID: wireMatID,
-					})
-					addedMat = true
-					addAfter(rep.After)
-				}
+		var pis []int
+		for pi := range d.Parts {
+			if len(d.Parts[pi].Mesh.Positions) > 0 {
+				pis = append(pis, pi)
 			}
 		}
+		if len(pis) == 0 {
+			continue
+		}
+		// The parts of an object are its materials, and an edge where two meet is one edge, so they get one wireframe together.
+		sm, surfaces := wireSurfaces(d, pis)
+		wireMesh, rep := buildWireframeMesh(sm, surfaces, opts)
+		total.Parts += len(pis)
+		addBefore(rep.Before)
+		total.SourceEdges += rep.SourceEdges
+		total.SkippedDiagonals += rep.SkippedDiagonals
+		total.FilteredEdges += rep.FilteredEdges
+		total.Struts += rep.Struts
+		total.Joints += rep.Joints
+
+		if opts.Replace {
+			p := &d.Parts[pis[0]]
+			p.Mesh = wireMesh
+			p.VertexColors = nil
+			p.Skin = nil
+			p.Material = wireMat
+			p.MaterialID = wireMatID
+			addedMat = true
+			addAfter(rep.After)
+			for _, pi := range slices.Backward(pis[1:]) {
+				d.Parts = slices.Delete(d.Parts, pi, pi+1)
+			}
+		} else {
+			addAfter(rep.Before)
+			if len(wireMesh.Positions) > 0 {
+				maxMeshID++
+				d.Parts = append(d.Parts, scenemodel.Part{
+					Mesh:       wireMesh,
+					MeshID:     maxMeshID,
+					Material:   wireMat,
+					MaterialID: wireMatID,
+				})
+				addedMat = true
+				addAfter(rep.After)
+			}
+		}
+	}
+
+	if opts.Replace {
+		if total.Struts == 0 {
+			if opts.BoundaryOnly {
+				return WireframeReport{}, errors.New("wire: the surface is closed, so it has no boundary edge to turn into a strut")
+			}
+			return WireframeReport{}, errors.New("wire: no edge is left to turn into a strut")
+		}
+		// An object whose edges are all left out has no wireframe.
+		dropEmptyParts(b)
 	}
 
 	if addedMat {
@@ -320,11 +342,38 @@ func WireframeBuilt(b *scenemodel.Built, opts WireframeOptions) (WireframeReport
 	return total, nil
 }
 
-func buildWireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, WireframeReport) {
-	var rep WireframeReport
-	rep.Before = measureWireframeMesh(m)
+// wireSurfaces joins the parts pis of d into one mesh and gives the surfaces they make up, each with the vertices of the whole and its own triangles.
+func wireSurfaces(d *scenemodel.Drawable, pis []int) (*authormeshchair.SeamMesh, []*authormeshchair.SeamMesh) {
+	groups := authorpartjoin.Groups(d, pis)
+	j := authorpartjoin.Join(d, pis)
+	parts := j.TriangleParts()
+	sm := &j.Mesh
+	sm.Parts = nil
+	if len(groups) == 1 {
+		return sm, []*authormeshchair.SeamMesh{sm}
+	}
+	surfaces := make([]*authormeshchair.SeamMesh, len(groups))
+	for g, group := range groups {
+		sub := *sm
+		sub.Tris = nil
+		var picked []int
+		for ti, t := range sm.Tris {
+			if slices.Contains(group, pis[parts[ti]]) {
+				sub.Tris = append(sub.Tris, t)
+				picked = append(picked, ti)
+			}
+		}
+		sub.Faces = meshfaces.Pick(sm.Faces, len(sm.Tris), picked)
+		surfaces[g] = &sub
+	}
+	return sm, surfaces
+}
 
-	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
+// buildWireframeMesh makes the struts of sm's edges, each once, leaving out the diagonals of the flat faces of each of surfaces: the faces of two solids that stand on each other share their diagonals, which would pass for edges between them if the two were read as one.
+func buildWireframeMesh(sm *authormeshchair.SeamMesh, surfaces []*authormeshchair.SeamMesh, opts WireframeOptions) (render3d.Mesh, WireframeReport) {
+	var rep WireframeReport
+	rep.Before = WireframeMetrics(measureBevelMetrics(sm))
+
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
 		return render3d.Mesh{}, rep
 	}
@@ -365,16 +414,18 @@ func buildWireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, 
 	// Extract candidate edges and their adjacent face normals.
 	edgeNormals := make(map[[2]uint32][][3]float64, len(rawEdges))
 	if opts.SkipDiagonals {
-		faces := reconstructPolygons(&sm, posID, posP, nil, nil, false)
-		for _, f := range faces {
-			n := len(f.pids)
-			for k := range n {
-				pa, pb := f.pids[k], f.pids[(k+1)%n]
-				if pa == pb {
-					continue
+		for _, surface := range surfaces {
+			faces := reconstructPolygons(surface, posID, posP, nil, nil, false)
+			for _, f := range faces {
+				n := len(f.pids)
+				for k := range n {
+					pa, pb := f.pids[k], f.pids[(k+1)%n]
+					if pa == pb {
+						continue
+					}
+					e := authormeshchair.U32EdgeKey(pa, pb)
+					edgeNormals[e] = append(edgeNormals[e], f.normal)
 				}
-				e := authormeshchair.U32EdgeKey(pa, pb)
-				edgeNormals[e] = append(edgeNormals[e], f.normal)
 			}
 		}
 		if len(rawEdges) > len(edgeNormals) {
