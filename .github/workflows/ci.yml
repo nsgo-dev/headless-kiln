@@ -190,11 +190,12 @@ jobs:
         run: |
           ../../.github/scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }} ./... > "$RUNNER_TEMP/all-packages"
           xargs go vet < "$RUNNER_TEMP/all-packages"
+      # Compiles what the tests of a pull request's changed packages do not. go build leaves out a package with nothing but tests when it matches ./..., but fails on one named by its path, so those are dropped first. It runs with every package under test too, where it adds little, as a pull request that changes this file tests every package and would otherwise never run it.
       - name: Build
-        if: matrix.os == 'windows-latest' && matrix.packages != './...'
+        if: matrix.os == 'windows-latest'
         timeout-minutes: 30
         shell: bash
-        run: xargs go build < "$RUNNER_TEMP/all-packages"
+        run: xargs go list -f '{{if or .GoFiles .CgoFiles}}{{.ImportPath}}{{end}}' < "$RUNNER_TEMP/all-packages" | xargs go build
       - name: Test
         id: test
         timeout-minutes: ${{ runner.os == 'macOS' && 75 || 40 }}
