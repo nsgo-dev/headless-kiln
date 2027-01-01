@@ -59,7 +59,7 @@ func shadeAt(t *testing.T, f *sceneclothedit2.SculptField, sh *sceneclothedit2.S
 	if ground[3] != 0 {
 		t.Fatal("the paint is part of its own ground")
 	}
-	return sh.Shade(w, ground, q, n, 1, 0)
+	return sh.Shade(w, ground, q, n, 1, 0, nil)
 }
 
 // TestSurfaceShader checks that a horn's rings mirror with it, that a paint naming only a colour tints the rock under it without covering its cracks, and that a material without a surface keeps the plain bake.
@@ -112,7 +112,7 @@ func TestSurfaceShaderPieces(t *testing.T) {
 	shade := func(i int, p, n [3]float64) sceneclothedit2.ShadedTexel {
 		clear(w)
 		w[i] = 1
-		s, ok := sh.Shade(w, w, p, n, 1, 0)
+		s, ok := sh.Shade(w, w, p, n, 1, 0, nil)
 		if !ok {
 			t.Fatalf("%s has no surface", f.Paths[i])
 		}

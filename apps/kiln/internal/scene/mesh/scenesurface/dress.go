@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 )
 
 // The maps are painted in near-white tones that multiply a material's own colour, so materials of one surface share them.
@@ -51,6 +52,9 @@ type Options struct {
 	Strength float64
 	// Glazes are the settings of glazed materials that differ from what suits them, by name.
 	Glazes map[string]Glazing
+	// coats are those of Coat by material, and part names a part for them.
+	coats map[string][]scenelook.Coat
+	part  func(*scenemodel.Part) string
 }
 
 // Glazing is how a pot is glazed.

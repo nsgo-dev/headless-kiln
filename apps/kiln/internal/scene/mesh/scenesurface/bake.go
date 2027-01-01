@@ -140,7 +140,7 @@ func newSkin(p *scenemodel.Part, name string, s Surface) (*skin, error) {
 	return k, nil
 }
 
-// bakeWear draws the parts of b that surface names a surface for on one atlas, with the wear their shape and o.Wear call for, and gives them its maps. Without wear it draws only the glazed parts. The parts keep their materials' names and get UVs of their own; the maps already hold their colours.
+// bakeWear draws the parts of b that surface names a surface for on one atlas, with the wear their shape and o.Wear call for, and gives them its maps. Without wear it draws only the glazed and the coated parts. The parts keep their materials' names and get UVs of their own; the maps already hold their colours.
 func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker, surface map[*scenemodel.Part]Surface, name func(*scenemodel.Part) string, res *Result) error {
 	e := extent(b)
 	if e <= 0 {
@@ -152,6 +152,8 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		worlds [][][3]vec
 		others [][3]vec
 		facets []facet
+		// wearing and bare are the parts that tris and others belong to.
+		wearing, bare []dressing
 	)
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
@@ -167,8 +169,9 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 			q := &baked{d: d, p: p, first: len(tris), place: at.World, perVtx: at.PerVtx}
 			world := q.triangles()
 			s := surface[p]
-			if s == Plain || s == Kept || o.Wear <= 0 && s != Glaze {
+			if s == Plain || s == Kept || o.Wear <= 0 && s != Glaze && o.coats == nil {
 				if p.Material.AlphaMode == render3d.AlphaOpaque && p.Material.Transmission == 0 {
+					bare = append(bare, o.dressing(p, name, len(others)))
 					others = append(others, world...)
 				}
 				continue
@@ -178,6 +181,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 				return err
 			}
 			worlds = append(worlds, world)
+			wearing = append(wearing, o.dressing(p, name, len(tris)))
 			tris = append(tris, world...)
 			q.corners = 3 * len(world)
 			parts = append(parts, q)
@@ -212,6 +216,9 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 			if o.Wear <= 0 {
 				what = "glaze"
 			}
+			if len(o.coats) > 0 {
+				what = "coats"
+			}
 			return fmt.Errorf("%s: the model's %d UV charts do not fit an atlas of %d texels a side; give a larger -size, or do its parts one after another with -only", what, small.Charts, small.Size)
 		}
 		return err
@@ -225,7 +232,15 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		res.Texel = texel
 	}
 	pots.measure(texel)
-	form := newShape(append(slices.Clone(tris), others...), reach, leastTexels*texel)
+	all := append(slices.Clone(tris), others...)
+	form := newShape(all, reach, leastTexels*texel)
+	for i := range bare {
+		bare[i].first += len(tris)
+	}
+	coats, err := newCoating(ctx, all, append(wearing, bare...), e, &o)
+	if err != nil {
+		return err
+	}
 	tiles := map[tileKey]*tileMips{}
 	for i := range facets {
 		s := facets[i].tile
@@ -243,12 +258,12 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		tiles[key] = newTileMips(t, facets[i].skin.base)
 	}
 	for _, f := range facets {
-		if f.skin.bodies[f.tile] == nil {
+		if coats == nil && f.skin.bodies[f.tile] == nil {
 			body, rusts := f.skin.body(f.tile)
 			f.skin.bodies[f.tile] = scenelook.NewWorn(body, o.Wear, reach, rusts, o.Seed)
 		}
 	}
-	w := &wornAtlas{worn: o.Wear > 0, pots: pots, size: size, texel: texel, tris: tris, facets: facets, tiles: tiles, form: form}
+	w := &wornAtlas{worn: o.Wear > 0, pots: pots, size: size, texel: texel, tris: tris, facets: facets, tiles: tiles, form: form, coats: coats}
 	maps, err := w.draw(ctx, parts)
 	if err != nil {
 		return err
@@ -263,6 +278,15 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		q.p.VertexColors, q.p.Mesh.Colors, q.p.Mesh.LinearColors = nil, nil, nil
 	}
 	return nil
+}
+
+// dressing is the part p, whose triangles start at first.
+func (o *Options) dressing(p *scenemodel.Part, name func(*scenemodel.Part) string, first int) dressing {
+	d := dressing{first: first, material: name(p)}
+	if o.part != nil {
+		d.part = o.part(p)
+	}
+	return d
 }
 
 // triangles are the part's in the world, wound anticlockwise seen from outside, for a skinned part as its joints hold it at rest.
@@ -376,8 +400,8 @@ func (q *baked) facets(world [][3]vec, c *pieced, o Options, turn Grain, e float
 			}
 			continue
 		}
-		if q.skin.surface == Glaze {
-			// The pot draws it (findPots).
+		if q.skin.surface == Glaze || q.skin.surface == coated {
+			// The pot draws it (findPots), or it has one colour below its coats.
 			continue
 		}
 		f.tile = c.suits[tri[t]]
@@ -526,6 +550,7 @@ type wornAtlas struct {
 	facets []facet
 	tiles  map[tileKey]*tileMips
 	form   *shape
+	coats  *coating
 }
 
 // draw paints the atlas and returns its base colour, normal and occlusion-roughness-metallic maps.
@@ -677,7 +702,7 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 		if s := k.maps[3]; s != nil {
 			open = 1 - k.occlusion*(1-s.Sample(uv[0], uv[1], false)[0])
 		}
-	} else {
+	} else if f.tile != "" {
 		c := w.tiles[k.key(f.tile)].sample(uv[0], uv[1], w.texel/f.repeat)
 		base = scenelook.RGB{base[0] * c[0], base[1] * c[1], base[2] * c[2]}
 		relief, open = vec{c[3], c[4], c[5]}, c[6]
@@ -690,6 +715,11 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 		n[2]*relief[2] + f.u[2]*relief[0] - f.v[2]*relief[1],
 	})
 	use := w.form.at(t, p)
+	if w.coats != nil {
+		s, slope := w.coats.lay(k.name, &scenelook.Point{P: p, Up: n[1], Side: n, Open: open * (1 - use.crevice), Curv: use.edge - use.crevice, Along: -1, Low: -1, Base: base, Rough: rough, Metal: metal, Texel: w.texel})
+		s.Shade = 1 - open*(1-s.Shade)
+		return s, unit(sub(bump, slope))
+	}
 	ax := &f.shell.axes
 	along := func(v vec) vec { return vec{dot(v, ax[0]), dot(v, ax[1]), dot(v, ax[2])} }
 	in := scenelook.Point{P: along(p), Side: unit(along(n)), Base: base, Rough: rough, Metal: metal, Texel: w.texel}

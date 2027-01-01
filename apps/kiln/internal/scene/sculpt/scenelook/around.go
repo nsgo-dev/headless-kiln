@@ -9,8 +9,11 @@ type Around struct {
 
 // looksAround reports whether where the coat settles depends on what lies round a point.
 func (c *Coat) looksAround() bool {
-	return c.kind.on == "cavity" || c.kind.on == "edge" || c.kind.on == "up" && c.kind.cavity != 0
+	return c.kind.process != nil && c.From == "" || c.kind.on == "cavity" || c.kind.on == "edge" || c.kind.on == "up" && c.kind.cavity != 0
 }
+
+// Grows reports whether a coat of c's name and mask grows by water.
+func Grows(c Coat) bool { return c.filled().kind.process != nil }
 
 // LooksAround reports whether a coat of c's name and mask takes a Reach.
 func LooksAround(c Coat) bool {

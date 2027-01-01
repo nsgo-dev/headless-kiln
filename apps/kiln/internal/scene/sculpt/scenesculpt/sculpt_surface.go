@@ -19,9 +19,11 @@ type SculptCoat struct {
 	Color     string   `yaml:"color"`     // sRGB #rrggbb; a coat without a name needs it
 	Roughness *float64 `yaml:"roughness"` // 0..1
 	Metallic  *float64 `yaml:"metallic"`  // 0..1
-	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high or noise
+	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high, noise, patina or rust
 	Amount    *float64 `yaml:"amount"`    // 0..1, how much of the surface it covers (0.5 when nil)
 	Reach     *float64 `yaml:"reach"`     // metres, how wide a hollow or an edge it sees (the document's aoRadius when nil)
+	Film      string   `yaml:"film"`      // sRGB #rrggbb of the dark film that patina and rust start with
+	From      coatFrom `yaml:"from"`      // the materials whose patina or rust runs down on this one
 }
 
 // UnmarshalYAML reads a coat's name or its mapping, whose unknown keys the strict decode reports from yamlKeys.
@@ -35,11 +37,39 @@ func (c *SculptCoat) UnmarshalYAML(n *yaml.Node) error {
 		type plain SculptCoat
 		return n.Decode((*plain)(c))
 	}
-	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: a coat is a name such as moss, or a mapping of name, color, roughness, metallic, where, amount and reach", n.Line)}}
+	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: a coat is a name such as moss, or a mapping of name, color, roughness, metallic, where, amount, reach, film and from", n.Line)}}
+}
+
+// coatFrom is one material's name or a list of them.
+type coatFrom []string
+
+// UnmarshalYAML reads a name or a list of names.
+func (f *coatFrom) UnmarshalYAML(n *yaml.Node) error {
+	n = yamlDeref(n)
+	if n.Kind == yaml.ScalarNode {
+		*f = coatFrom{n.Value}
+		return nil
+	}
+	return n.Decode((*[]string)(f))
+}
+
+// checkFrom checks that the coats of a material, whose keys are at field, take their water from materials that exist.
+func (s *SculptSurface) checkFrom(field func(key string) string, known map[string]int) error {
+	if s.Look == nil {
+		return nil
+	}
+	for _, from := range s.Look.Waters() {
+		for name := range strings.SplitSeq(from, scenelook.FromSep) {
+			if _, ok := known[name]; !ok && from != "" {
+				return SculptFieldErrFix(field("coats"), "name one of the file's materials", "from names the material %q, which the file has not", name)
+			}
+		}
+	}
+	return nil
 }
 
 // SculptCoatKeys are the keys a coat's mapping takes.
-var SculptCoatKeys = []string{"name", "color", "roughness", "metallic", "where", "amount", "reach"}
+var SculptCoatKeys = []string{"name", "color", "roughness", "metallic", "where", "amount", "reach", "film", "from"}
 
 func (*SculptCoat) yamlKeys() []string { return SculptCoatKeys }
 
@@ -92,13 +122,27 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 		}
 		vals[i] = *kv.v
 	}
-	coats := make([]scenelook.Coat, 0, len(k.coats))
-	for i := range k.coats {
-		c := &k.coats[i]
+	coats, err := CompileCoats(field, k.coats)
+	if err != nil {
+		return nil, err
+	}
+	look := scenelook.NewLook(kind, vals[1], vals[2], coats, seed)
+	look.Times = vals[0]
+	return look, nil
+}
+
+// CompileCoats reads the coats of a material, whose keys are at field.
+func CompileCoats(field func(key string) string, in []SculptCoat) ([]scenelook.Coat, error) {
+	coats := make([]scenelook.Coat, 0, len(in))
+	for i := range in {
+		c := &in[i]
 		at := func(key string) string { return loaderr.Join(loaderr.Join(field("coats"), i), key) }
 		out := scenelook.Coat{Name: strings.ToLower(strings.TrimSpace(c.Name)), On: strings.ToLower(strings.TrimSpace(c.Where)), Amount: 0.5}
 		if out.Name != "" && !scenelook.KnownCoat(out.Name) {
 			return nil, SculptFieldErrFix(at("name"), "use one of "+strings.Join(scenelook.CoatNames(), ", ")+", or drop name and give the coat a color", "unknown coat %q", c.Name)
+		}
+		if out.On != "" && !slices.Contains(scenelook.Masks, out.On) {
+			return nil, SculptFieldErrFix(at("where"), "use one of "+strings.Join(scenelook.Masks, ", "), "unknown place %q", c.Where)
 		}
 		if strings.TrimSpace(c.Color) != "" {
 			v, err := ParseSculptColor(at("color"), c.Color)
@@ -106,11 +150,29 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 				return nil, err
 			}
 			out.Color, out.HasColor = scenelook.RGB{float64(v.X), float64(v.Y), float64(v.Z)}, true
-		} else if out.Name == "" {
-			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenelook.CoatNames(), ", ")+") or a color", "a coat needs a name or a color")
+		} else if out.Name == "" && !scenelook.IsProcess(out.On) {
+			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenelook.CoatNames(), ", ")+"), a color, or where: patina or rust", "a coat needs a name or a color")
 		}
-		if out.On != "" && !slices.Contains(scenelook.Masks, out.On) {
-			return nil, SculptFieldErrFix(at("where"), "use one of "+strings.Join(scenelook.Masks, ", "), "unknown place %q", c.Where)
+		if film := strings.TrimSpace(c.Film); film != "" {
+			v, err := ParseSculptColor(at("film"), film)
+			if err != nil {
+				return nil, err
+			}
+			out.Film, out.HasFilm = scenelook.RGB{float64(v.X), float64(v.Y), float64(v.Z)}, true
+		}
+		for _, name := range c.From {
+			if out.From != "" {
+				out.From += scenelook.FromSep
+			}
+			out.From += strings.TrimSpace(name)
+		}
+		for _, kv := range []struct {
+			key string
+			set bool
+		}{{"film", out.HasFilm}, {"from", len(c.From) > 0}} {
+			if kv.set && !scenelook.Grows(out) {
+				return nil, SculptFieldErrFix(at(kv.key), "add where: patina or where: rust", "%s is for a coat that grows by water", kv.key)
+			}
 		}
 		for _, kv := range []struct {
 			key string
@@ -141,9 +203,7 @@ func compileSurface(field func(key string) string, k surfaceKeys, seed int64) (*
 		}
 		coats = append(coats, out)
 	}
-	look := scenelook.NewLook(kind, vals[1], vals[2], coats, seed)
-	look.Times = vals[0]
-	return look, nil
+	return coats, nil
 }
 
 // wear gives the material the surface its keys name and, for the values it leaves out, the surface's own; hasColor to hasDarken say which it sets itself.

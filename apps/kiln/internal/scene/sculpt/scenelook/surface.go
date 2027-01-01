@@ -38,6 +38,8 @@ type Point struct {
 	Up, Open, Curv float64
 	// Around is what the coats see of the whole model, one entry for each of Look.Reaches, or empty where the surface alone says it.
 	Around []Around
+	// Waters are how wet the point is, one entry for each of Look.Waters.
+	Waters []Water
 	// Side is the unit normal in P's axes, for patterns that lie on the surface such as a weave.
 	Side [3]float64
 	// Along is the fraction of the primitive's length P lies at, from its first point, or -1 when it has none.
@@ -86,6 +88,8 @@ type Look struct {
 	Clay RGB
 	// calm is how the pattern is drawn on a light colour.
 	calm calm
+	// grain is the width in metres of the streaks of a coat that is a process.
+	grain float64
 }
 
 // Plain is the surface of a material that has only coats: its own flat colour.
@@ -150,7 +154,15 @@ func NewLook(k *Kind, relief, vary float64, coats []Coat, seed int64) *Look {
 }
 
 // Fit sets the pattern's length scale for a sculpt whose longest side is span, whose parts of this material are about part thick, times the material's own multiplier.
-func (l *Look) Fit(span, part float64) { l.Scale = max(l.Kind.size(span, part)*l.Times, span*1e-4) }
+func (l *Look) Fit(span, part float64) {
+	l.Scale = max(l.Kind.size(span, part)*l.Times, span*1e-4)
+	l.grain = span * processGrain
+	for i := range l.Coats {
+		if c := &l.Coats[i]; c.kind.process != nil && c.Reach == 0 {
+			c.Reach = ProcessReach(span)
+		}
+	}
+}
 
 // ReadsRelief reports whether a coat settles by the relief of the sculpt's detail layers (Point.Low).
 func (l *Look) ReadsRelief() bool {

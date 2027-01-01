@@ -2,7 +2,7 @@
 
 One `*.cad.yaml` holds the whole object. `kiln review -glb` builds it in a second, gives every material its grain, metal or paint, and draws the picture that tells you what to change. 3 to 6 calls.
 
-**Stock object with no exact demands** (barrel, chest, desk, rifle, door)? Take a generator and stop after its picture: `kiln gen -search "wooden chest"`, then `kiln gen mesh chest -hd -textured -o x.glb`. A wrong `-style` value answers with the list of right ones. Model it yourself when sizes, layout or design are given.
+**Stock object, no exact demands** (barrel, chest, desk, rifle, door)? Take a generator, stop after its picture: `kiln gen -search "wooden chest"`, then `kiln gen mesh chest -hd -textured -o x.glb`. A wrong `-style` lists the right ones. Model it yourself when sizes, layout or design are given.
 
 ## Files
 
@@ -44,7 +44,7 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - **Edit a cage of quads** (`.obj`, `.fbx`, `.blend`, `.ply`, or a `.glb` of kiln's): chain `kiln inset`, `meshextrude`, `boolean`, `bevel` and `subdiv -scheme catmull`; quads and n-gons survive every step. `kiln render c.glb -wireframe -wireframe-quads` shows them; hand on an `.fbx` or `.obj`.
 - **Crooked house, leaning tower**: `ops: [{op: bend, axis: y, dir: x, angleDeg: 10}]` on the group bends the whole, its foot fixed.
 - **On a face**: `on: {target: body, face: left}` sets only the axis of that face; `move` gives the other two.
-- **Used, not new**: `-wear 0.4` on the `review` line bares metal or wood along the edges of the paint and puts dirt in the crevices; colours stay. 0.2 is handled, 0.7 neglected.
+- **Used, not new**: `-wear 0.4` on the `review` line bares metal or wood along the edges of the paint and puts dirt in the crevices. 0.2 is handled, 0.7 old. `coats: [rust]` streaks down from bolts and seams.
 
 **Materials**: the texturing reads the last known word of the name: wood (`walnut_wood`, `oak`), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `concrete`, `cloth`, `canvas`, `leather`, `rope`, `paint`, `plastic`, `rubber`. `brick`, `masonry` or `stone` draws level courses on a wall, `bark` runs up a trunk, and sawn ends show rings, all without a flag; close to the camera lay bricks with `cover`. To turn one: `-grain door=up` (`level`, `along`, `across`). An emissive `dusk_sky` is drawn as a sky, its `emissive` below and `color` above; other glow, lamps and glass stay plain. Brushed brass or steel, finer than the polished default: `-as brass=brushed`. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose their shape.
 

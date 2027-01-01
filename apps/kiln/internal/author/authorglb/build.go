@@ -132,7 +132,7 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 		if err == nil && quality != authorbuild.QualityDraft && rawSc != nil && !diag.HasErrors(ds) {
 			err = authorbuild.UnwrapCAD(rawSc)
 		} else if err == nil && rawSc != nil && !diag.HasErrors(ds) {
-			err = authorbuild.GlazeCAD(rawSc.Built, authorbuild.DraftMaxProcTexSize)
+			err = authorbuild.SurfaceCAD(rawSc, authorbuild.DraftMaxProcTexSize)
 		}
 	case authorbuild.KindAssembly:
 		rawSc, ds, err = loadAssemblyWithEnv(env, entryPath, entryBytes, scenecore3.Vars{Params: opts.Params, Seed: opts.Seed}, quality)

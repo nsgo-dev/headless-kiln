@@ -1,0 +1,96 @@
+package authorbuild
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+)
+
+// coatMark is how a compiled material carries its coats from the CAD file to SurfaceCAD, in its extras behind coatPrefix: where they settle follows the whole built model.
+type coatMark struct {
+	Size  int
+	Coats []scenelook.Coat
+}
+
+const coatPrefix = `{"kilnCoats":`
+
+// markCoats marks the material called name, drawn by texture when it has one, for SurfaceCAD.
+func markCoats(ctx context.Context, name string, base scenemodel.Material, spec cadcompile.TextureSpec, texture cadcompile.TextureSynthesizer) (scenemodel.Material, error) {
+	if spec.Preset == string(scenesurface.Glaze) {
+		return base, errors.New("a glaze takes no coats; give the part another texture, or drop its coats")
+	}
+	in := make([]scenesculpt.SculptCoat, len(spec.Coats))
+	for i, c := range spec.Coats {
+		switch where := strings.ToLower(strings.TrimSpace(c.Where)); where {
+		case "low", "high":
+			return base, errors.New("coats: where: " + where + " follows the detail of a sculpt, which a cad part has not; use where: cavity or where: edge")
+		}
+		in[i] = scenesculpt.SculptCoat{Name: c.Name, Color: c.Color, Roughness: c.Roughness, Metallic: c.Metallic, Where: c.Where, Amount: c.Amount, Reach: c.Reach, Film: c.Film, From: c.From}
+	}
+	m := coatMark{Size: spec.Size}
+	var err error
+	if m.Coats, err = scenesculpt.CompileCoats(func(key string) string { return loaderr.Join(loaderr.Join("materials", name), key) }, in); err != nil {
+		return base, err
+	}
+	if spec.Preset != "" {
+		spec.Coats = nil
+		if base, err = texture(ctx, name, base, spec); err != nil {
+			return base, err
+		}
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return base, err
+	}
+	base.Extras = coatPrefix + string(raw) + "}"
+	return base, nil
+}
+
+// SurfaceCAD draws on the built CAD model sc what follows from its whole form: its glazes (GlazeCAD) and its materials' coats. most is the maps' side in texels, 0 for the largest the materials ask for or, where they do not, one that suits the model.
+func SurfaceCAD(sc *sceneclothedit1.Scene, most int) error {
+	if err := GlazeCAD(sc.Built, most); err != nil {
+		return err
+	}
+	coats := map[string][]scenelook.Coat{}
+	names, parts := map[*scenemodel.Part]string{}, map[*scenemodel.Part]string{}
+	size := most
+	for _, d := range sc.Built.Drawables {
+		if d == nil {
+			continue
+		}
+		for i := range d.Parts {
+			p := &d.Parts[i]
+			names[p], parts[p] = sc.MaterialNames[p.MaterialID], d.Object
+			raw, ok := strings.CutPrefix(strings.TrimSuffix(p.Material.Extras, "}"), coatPrefix)
+			if !ok {
+				continue
+			}
+			p.Material.Extras = ""
+			if coats[names[p]] != nil {
+				continue
+			}
+			var m coatMark
+			if err := json.Unmarshal([]byte(raw), &m); err != nil {
+				return err
+			}
+			coats[names[p]] = m.Coats
+			if most == 0 {
+				size = max(size, m.Size)
+			}
+		}
+	}
+	if len(coats) == 0 {
+		return nil
+	}
+	return scenesurface.Coat(context.Background(), sc.Built, coats, size, func(p *scenemodel.Part) string { return names[p] }, func(p *scenemodel.Part) string { return parts[p] })
+}

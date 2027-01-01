@@ -3,6 +3,7 @@ package sceneclothedit2
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
@@ -104,6 +105,39 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 // Reaches are how far in metres the coats look round on the whole sculpt, each once and a first 0 for AORadius, or none when what each surface knows of itself is enough.
 func (sh *SurfaceShader) Reaches() []float64 { return sh.reaches }
 
+// Waters are the materials from which coats take the water they grow by, as Look.Waters names them, each once.
+func (sh *SurfaceShader) Waters() []string {
+	var out []string
+	for _, m := range sh.f.UsedMaterials() {
+		if l := sh.f.Materials[m].Look; l != nil {
+			for _, from := range l.Waters() {
+				if !slices.Contains(out, from) {
+					out = append(out, from)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Wets tells on which materials the water of from gathers: on those it names or, for "", on all that wear a coat grown by their own water.
+func (sh *SurfaceShader) Wets(from string) func(mat int32) bool {
+	wets := make([]bool, len(sh.f.Materials))
+	names := strings.Split(from, scenelook.FromSep)
+	for m := range wets {
+		s := &sh.f.Materials[m]
+		if from != "" {
+			wets[m] = slices.Contains(names, s.Name)
+		} else if s.Look != nil {
+			wets[m] = slices.Contains(s.Look.Waters(), "")
+		}
+	}
+	return func(mat int32) bool { return wets[mat] }
+}
+
+// Span is the longest side of the sculpt in metres.
+func (f *SculptField) Span() float64 { return f.span }
+
 // ShadedTexel is a texel with its surface drawn: the linear base colour, roughness and metalness, the light its own creases let through, from 0 to 1, and the unit normal of its relief.
 type ShadedTexel struct {
 	Color        [3]float64
@@ -135,10 +169,10 @@ func (sh *SurfaceShader) Tinted(w []float64) bool {
 	return false
 }
 
-// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv; around is what its coats see of the whole sculpt, by Reaches. It reports false where no primitive with a surface paints.
+// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv; wets is how wet it is, by Waters, and around what its coats see of the whole sculpt, by Reaches. It reports false where no primitive with a surface paints.
 //
 // A pattern in sculpt space is drawn once for all the primitives of its material, so it runs on across their blends, and one that follows the grain, or lies on a piece of a cover, once per primitive. A paint that names only a colour tints what lies under it instead of covering its pattern.
-func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv float64, around ...scenelook.Around) (ShadedTexel, bool) {
+func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv float64, wets []scenelook.Water, around ...scenelook.Around) (ShadedTexel, bool) {
 	f := sh.f
 	var looks [maxLooks]lookShare
 	count := 0
@@ -225,7 +259,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 	for k := range count {
 		l := &looks[k]
 		surf := &f.Materials[l.mat]
-		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
+		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Waters: wets, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}

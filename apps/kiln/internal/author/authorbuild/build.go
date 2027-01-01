@@ -310,12 +310,12 @@ func LoadCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[strin
 	return sc, ds, err
 }
 
-// unwrapCAD gives a full-quality CAD build the UVs kiln cad writes into its .glb, so a library build takes a texture or material remap the same way, and its glazed parts their glaze.
+// unwrapCAD gives a full-quality CAD build the UVs kiln cad writes into its .glb, so a library build takes a texture or material remap the same way, and its glazes and coats their maps.
 func UnwrapCAD(sc *sceneclothedit1.Scene) error {
 	if _, err := scenemeshops.UnwrapCADUVs(sc.Built); err != nil {
 		return fmt.Errorf("unwrap UVs: %w", err)
 	}
-	return GlazeCAD(sc.Built, 0)
+	return SurfaceCAD(sc, 0)
 }
 
 // BakeCADAO bakes per-part raytraced geometric crevice ambient occlusion onto an unwrapped CAD scene,
@@ -331,6 +331,9 @@ func BakeCADAO(ctx context.Context, sc *sceneclothedit1.Scene, opts sceneproject
 // When maxSize > 0, synthesized map dimensions are capped to maxSize (e.g. for Draft builds).
 func SynthesizeCADTexture(maxSize int) cadcompile.TextureSynthesizer {
 	return func(ctx context.Context, name string, base scenemodel.Material, spec cadcompile.TextureSpec) (scenemodel.Material, error) {
+		if len(spec.Coats) > 0 {
+			return markCoats(ctx, name, base, spec, SynthesizeCADTexture(maxSize))
+		}
 		if spec.Preset == string(scenesurface.Glaze) {
 			return markGlaze(name, base, spec)
 		}
