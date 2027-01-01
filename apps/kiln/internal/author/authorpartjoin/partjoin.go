@@ -5,6 +5,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshparts"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -26,82 +27,9 @@ type Joined struct {
 	Layouts []Layout
 }
 
-// Groups splits the parts pis of d into those that make up one surface, each group and the groups themselves in the order of pis: two parts do when an open edge of one runs along an open edge of the other. Parts that only touch, such as a closed box standing on another, stay apart.
+// Groups splits the parts pis of d into those that make up one surface (meshparts.Groups).
 func Groups(d *scenemodel.Drawable, pis []int) [][]int {
-	if len(pis) < 2 {
-		if len(pis) == 0 {
-			return nil
-		}
-		return [][]int{pis}
-	}
-	var positions []math3d.Vec3
-	starts := make([]int, len(pis))
-	for i, pi := range pis {
-		starts[i] = len(positions)
-		positions = append(positions, d.Parts[pi].Mesh.Positions...)
-	}
-	posID := authormeshchair.BuildPositionIDs(positions)
-
-	root := make([]int, len(pis))
-	for i := range root {
-		root[i] = i
-	}
-	find := func(i int) int {
-		for root[i] != i {
-			i = root[i]
-		}
-		return i
-	}
-	// side is an open edge of a part, up when the part's face runs it from the lower position.
-	type side struct {
-		part int
-		up   bool
-	}
-	open := make(map[[2]uint32][]side)
-	for i, pi := range pis {
-		ids := posID[starts[i]:]
-		m := &d.Parts[pi].Mesh
-		tris := authorseamrepair.NewSeamMesh(render3d.Mesh{Positions: m.Positions, Indices: m.Indices}, nil, nil).Tris
-		uses := make(map[[2]uint32]int, len(tris)*3/2)
-		each := func(f func(a, b uint32)) {
-			for _, t := range tris {
-				for k := range 3 {
-					if a, b := ids[t[k]], ids[t[(k+1)%3]]; a != b {
-						f(a, b)
-					}
-				}
-			}
-		}
-		each(func(a, b uint32) { uses[authormeshchair.U32EdgeKey(a, b)]++ })
-		each(func(a, b uint32) {
-			key := authormeshchair.U32EdgeKey(a, b)
-			if uses[key] != 1 {
-				return
-			}
-			for _, s := range open[key] {
-				if s.up != (a < b) {
-					// The lower index leads, so a group is known by its first part.
-					x, y := find(s.part), find(i)
-					root[max(x, y)] = min(x, y)
-				}
-			}
-			open[key] = append(open[key], side{part: i, up: a < b})
-		})
-	}
-
-	at := make(map[int]int, len(pis))
-	var groups [][]int
-	for i, pi := range pis {
-		r := find(i)
-		g, ok := at[r]
-		if !ok {
-			g = len(groups)
-			at[r] = g
-			groups = append(groups, nil)
-		}
-		groups[g] = append(groups[g], pi)
-	}
-	return groups
+	return meshparts.Groups(pis, func(pi int) *render3d.Mesh { return &d.Parts[pi].Mesh })
 }
 
 // Join joins the parts pis of d, giving those without an attribute another has zero values of it.

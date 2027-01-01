@@ -12,6 +12,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 )
 
@@ -189,6 +191,8 @@ func TestMeshToolsKeepPolygons(t *testing.T) {
 		{[]string{"meshinflate", "-amount", "0.05"}, 0, 54, 0},
 		// The two materials are one closed surface, so there is no rim where they meet.
 		{[]string{"solidify", "-thickness", "0.05"}, 0, 108, 0},
+		{[]string{"mesh", "-solidify", "0.05"}, 0, 108, 0},
+		{[]string{"maskextract", "-mask", "box:-2,-1,-2,2,3,2", "-thickness", "0.05"}, 0, 108, 0},
 		{[]string{"meshdouble"}, 0, 108, 0},
 		{[]string{"loopcut", "-axis", "y", "-at", "1"}, 0, 66, 0},
 		{[]string{"bisect", "-plane", "y", "-ratio", "0.5", "-fill=false"}, 0, 33, 0},
@@ -227,6 +231,10 @@ func TestEditsCloseWhereMaterialsMeet(t *testing.T) {
 		{"bevel", "-width", "0.05", "-segments", "3", "-affect", "vertices"},
 		{"bevel", "-width", "0.02", "-thickness", "0.2"},
 		{"solidify", "-thickness", "0.2", "-offset", "0"},
+		{"mesh", "-solidify", "0.2", "-solidify-offset", "0"},
+		{"stack", "-stack", solidifyStack(t, dir)},
+		{"maskextract", "-mask", "box:-2,1,-2,2,3,2", "-thickness", "0.1"},
+		{"maskextract", "-mask", "box:-2,-1,-2,2,3,2", "-thickness", "0.1"},
 		{"loopcut", "-near", "1,1.9,0"},
 		{"loopcut", "-offset-sharp", "0.1"},
 		{"inset", "-region", "-faces", "normal:0,1,0|normal:1,0,0", "-width", "0.05"},
@@ -246,5 +254,88 @@ func TestEditsCloseWhereMaterialsMeet(t *testing.T) {
 	code, _, stderr := clitest1.RunCapture(t, "bevel", "-o", filepath.Join(dir, "out.glb"), "-material", "gold", cage)
 	if code != clicore.ExitUsage || !strings.Contains(stderr, `"gold"`) || !strings.Contains(stderr, "paint, trim") {
 		t.Errorf("-material gold: exit %d: %s, want an error naming the model's materials", code, stderr)
+	}
+}
+
+// solidifyStack is a modifier stack that gives a model walls 0.1 m thick.
+func solidifyStack(t *testing.T, dir string) string {
+	t.Helper()
+	path := filepath.Join(dir, "shell.stack.yaml")
+	if err := os.WriteFile(path, []byte("modifiers:\n  - type: solidify\n    thickness: 0.1\n    offset: 0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// crowdedEdges counts the edges of a model file, all its parts together, that more than two triangles run along.
+func crowdedEdges(t *testing.T, path string) int {
+	t.Helper()
+	sc, ds, err := climesh.LoadMeshInput(path)
+	if err != nil || sc == nil {
+		t.Fatalf("load %s: %v %v", path, err, ds)
+	}
+	uses := map[[2]scenecore3.QuantVert]int{}
+	for _, d := range sc.Built.Drawables {
+		for pi := range d.Parts {
+			m := &d.Parts[pi].Mesh
+			for i := 0; i+2 < len(m.Indices); i += 3 {
+				for k := range 3 {
+					a, b := scenecore5.QuantizeWorld(m.Positions[m.Indices[i+k]]), scenecore5.QuantizeWorld(m.Positions[m.Indices[i+(k+1)%3]])
+					if a == b {
+						continue
+					}
+					if uses[[2]scenecore3.QuantVert{b, a}] > 0 {
+						a, b = b, a
+					}
+					uses[[2]scenecore3.QuantVert{a, b}]++
+				}
+			}
+		}
+	}
+	crowded := 0
+	for _, n := range uses {
+		if n > 2 {
+			crowded++
+		}
+	}
+	return crowded
+}
+
+// TestThickeningTwoMaterialsIsThickeningOne checks that the commands which give a surface thickness make of a box in two materials what they make of it in one, with no edge more than two faces share.
+func TestThickeningTwoMaterialsIsThickeningOne(t *testing.T) {
+	dir := t.TempDir()
+	two := polygonCage(t, dir)
+	text, err := os.ReadFile(two)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := filepath.Join(dir, "one.obj")
+	if err := os.WriteFile(one, []byte(strings.ReplaceAll(string(text), "usemtl paint", "usemtl trim")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"mesh", "-solidify", "0.1"},
+		{"stack", "-stack", solidifyStack(t, dir)},
+		{"wire", "-thickness", "0.02"},
+		{"wire", "-thickness", "0.02", "-skip-diagonals=false"},
+		{"wire", "-thickness", "0.02", "-min-angle", "30", "-replace=false"},
+		{"maskextract", "-mask", "box:-2,1,-2,2,3,2", "-thickness", "0.1"},
+		{"maskextract", "-mask", "box:-2,1,-2,0.5,3,0.5", "-thickness", "0.1"},
+		{"maskextract", "-mask", "box:-2,1,-2,0.5,3,0.5", "-thickness", "0"},
+	} {
+		var counts [2]faceCounts
+		for i, in := range []string{one, two} {
+			out := filepath.Join(dir, "out.glb")
+			if code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{args[0], "-o", out}, args[1:]...), in)...); code != clicore.ExitOK {
+				t.Fatalf("%v: exit %d: %s%s", args, code, stdout, stderr)
+			}
+			counts[i], _ = countFaces(t, out)
+			if n := crowdedEdges(t, out); n != 0 {
+				t.Errorf("%v of %s: %d edges have more than two faces", args, filepath.Base(in), n)
+			}
+		}
+		if counts[0] != counts[1] {
+			t.Errorf("%v leaves %+v of two materials and %+v of one", args, counts[1], counts[0])
+		}
 	}
 }

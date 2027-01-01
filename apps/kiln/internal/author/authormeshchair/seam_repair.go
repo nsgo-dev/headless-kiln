@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshparts"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -23,8 +24,7 @@ const (
 	// DefaultSeamWeightPower is the default exponent applied to face weights during weighted normal calculation.
 	DefaultSeamWeightPower = 1.0
 
-	SeamUVMatchEpsilon    = 1e-4
-	seamPosGroupTolerance = 1e-6
+	SeamUVMatchEpsilon = 1e-4
 )
 
 // SeamWeightMode selects how face normals are weighted at each vertex in ComputeWeightedNormals.
@@ -486,47 +486,8 @@ func SortedTriKey(t [3]uint32) [3]uint32 {
 	return [3]uint32{a, b, c}
 }
 
-// buildPositionIDs groups vertices that share the same 3D position within seamPosGroupTolerance.
-func BuildPositionIDs(positions []math3d.Vec3) []uint32 {
-	n := len(positions)
-	ids := make([]uint32, n)
-	tol := seamPosGroupTolerance
-	tolSq := tol * tol
-	grid := make(map[[3]int64][]uint32, n)
-	reps := make([]math3d.Vec3, 0, n)
-
-	for i, p := range positions {
-		c := [3]int64{
-			int64(math.Floor(float64(p.X) / tol)),
-			int64(math.Floor(float64(p.Y) / tol)),
-			int64(math.Floor(float64(p.Z) / tol)),
-		}
-		best := -1
-		for dx := int64(-1); dx <= 1; dx++ {
-			for dy := int64(-1); dy <= 1; dy++ {
-				for dz := int64(-1); dz <= 1; dz++ {
-					for _, pid := range grid[[3]int64{c[0] + dx, c[1] + dy, c[2] + dz}] {
-						if best >= 0 && int(pid) >= best {
-							continue
-						}
-						if Vec3DistSq64(reps[pid], p) <= tolSq {
-							best = int(pid)
-						}
-					}
-				}
-			}
-		}
-		if best >= 0 {
-			ids[i] = uint32(best)
-			continue
-		}
-		pid := uint32(len(reps))
-		ids[i] = pid
-		reps = append(reps, p)
-		grid[c] = append(grid[c], pid)
-	}
-	return ids
-}
+// BuildPositionIDs groups vertices that share the same 3D position (meshparts.PositionIDs).
+func BuildPositionIDs(positions []math3d.Vec3) []uint32 { return meshparts.PositionIDs(positions) }
 
 func TriHasDirectedPosEdge(t [3]uint32, posID []uint32, pa, pb uint32) bool {
 	for k := range 3 {

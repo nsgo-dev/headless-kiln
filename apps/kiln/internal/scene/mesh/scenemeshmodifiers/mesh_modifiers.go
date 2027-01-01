@@ -12,8 +12,55 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// solidifyMesh adds shell thickness along smoothed vertex normals with a reversed inner shell and stitched rim quads (2 triangles per boundary edge).
+// Surface is what solidifying one of the parts of a surface, split by material, needs to know of the others: the smoothed normal at each position and how many triangles run along each edge, so that an edge where two parts meet is no border and both move alike there.
+type Surface struct {
+	norms []math3d.Vec3
+	edges map[scenecore3.TopoEdge]int
+	// welds is, for each part, the position in norms of each vertex.
+	welds [][]int
+}
+
+// NewSurface reads the surface the parts make up together.
+func NewSurface(parts ...render3d.Mesh) *Surface {
+	s := &Surface{edges: map[scenecore3.TopoEdge]int{}}
+	var all render3d.Mesh
+	starts := make([]int, len(parts))
+	for i, m := range parts {
+		starts[i] = len(all.Positions)
+		all.Positions = append(all.Positions, m.Positions...)
+		idx := scenemesh.ModifierTriIndices(m)
+		for t := 0; t+2 < len(idx); t += 3 {
+			if int(max(idx[t], idx[t+1], idx[t+2])) < len(m.Positions) {
+				for _, v := range idx[t : t+3] {
+					all.Indices = append(all.Indices, uint32(starts[i])+v)
+				}
+			}
+		}
+	}
+	norms, weld := scenemesh.SmoothedPositionNormals(all)
+	s.norms = norms
+	for i, m := range parts {
+		s.welds = append(s.welds, weld[starts[i]:starts[i]+len(m.Positions)])
+	}
+	for t := 0; t+2 < len(all.Indices); t += 3 {
+		w0, w1, w2 := weld[all.Indices[t]], weld[all.Indices[t+1]], weld[all.Indices[t+2]]
+		if w0 == w1 || w1 == w2 || w2 == w0 {
+			continue
+		}
+		s.edges[scenecore5.MakeTopoEdge(w0, w1)]++
+		s.edges[scenecore5.MakeTopoEdge(w1, w2)]++
+		s.edges[scenecore5.MakeTopoEdge(w2, w0)]++
+	}
+	return s
+}
+
+// SolidifyMesh adds shell thickness to a mesh that is a surface by itself (Surface.Solidify).
 func SolidifyMesh(m render3d.Mesh, thickness, offset float64, ex scenemesh.VertexExtras, skin *scenemodel.PartSkin) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin) {
+	return NewSurface(m).Solidify(0, m, thickness, offset, ex, skin)
+}
+
+// Solidify adds shell thickness to m, part of the parts s was made from, along smoothed vertex normals with a reversed inner shell and stitched rim quads (2 triangles per boundary edge of the surface).
+func (s *Surface) Solidify(part int, m render3d.Mesh, thickness, offset float64, ex scenemesh.VertexExtras, skin *scenemodel.PartSkin) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin) {
 	nV := len(m.Positions)
 	if nV < 3 || thickness <= 0 {
 		return scenecore2.CloneMesh(m), ex.Colors, skin
@@ -28,15 +75,14 @@ func SolidifyMesh(m render3d.Mesh, thickness, offset float64, ex scenemesh.Verte
 		return scenecore2.CloneMesh(m), ex.Colors, skin
 	}
 
-	weldNorms, vertToWeld := scenemesh.SmoothedPositionNormals(m)
+	weldNorms, vertToWeld := s.norms, s.welds[part]
 	hasN := len(m.Normals) == nV
 	hasUV := len(m.UVs) == nV
 	hasUV2 := len(m.UV2s) == nV
 	hasC := len(m.Colors) == nV
 	hasVC := len(ex.Colors) == nV
 
-	// Count undirected geometric edges to identify boundary half-edges.
-	edgeCnt := make(map[scenecore3.TopoEdge]int, triCount*3)
+	// A half-edge no other triangle of the surface runs along is on its boundary.
 	type boundaryHalfEdge struct {
 		A, B int `json:"-" yaml:"-" xml:"-"`
 	}
@@ -50,14 +96,11 @@ func SolidifyMesh(m render3d.Mesh, thickness, offset float64, ex scenemesh.Verte
 		if w0 == w1 || w1 == w2 || w2 == w0 {
 			continue
 		}
-		edgeCnt[scenecore5.MakeTopoEdge(w0, w1)]++
-		edgeCnt[scenecore5.MakeTopoEdge(w1, w2)]++
-		edgeCnt[scenecore5.MakeTopoEdge(w2, w0)]++
 		allEdges = append(allEdges, boundaryHalfEdge{i0, i1}, boundaryHalfEdge{i1, i2}, boundaryHalfEdge{i2, i0})
 	}
 	var boundaryEdges []boundaryHalfEdge
 	for _, he := range allEdges {
-		if edgeCnt[scenecore5.MakeTopoEdge(vertToWeld[he.A], vertToWeld[he.B])] == 1 {
+		if s.edges[scenecore5.MakeTopoEdge(vertToWeld[he.A], vertToWeld[he.B])] == 1 {
 			boundaryEdges = append(boundaryEdges, he)
 		}
 	}

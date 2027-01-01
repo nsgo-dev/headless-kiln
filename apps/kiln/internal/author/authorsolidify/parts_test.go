@@ -221,6 +221,78 @@ func TestSolidifyHasNoRimBetweenMaterials(t *testing.T) {
 	}
 }
 
+func TestWireHasOneStrutWhereMaterialsMeet(t *testing.T) {
+	openFront := func(f cubeFace) bool { return f.n.Y >= 0 }
+	for _, opts := range []WireframeOptions{
+		{Thickness: 0.05, SkipDiagonals: true, Joints: true, Replace: true},
+		{Thickness: 0.05, MinAngleDeg: 30, Joints: true, Replace: true},
+		{Thickness: 0.05, SkipDiagonals: true},
+		{Thickness: 0.05, SkipDiagonals: true, BoundaryOnly: true, Replace: true},
+	} {
+		whole := cubeBuilt(scenemodel.Part{Mesh: profileTestCube(1, openFront)})
+		want, err := WireframeBuilt(whole, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := cubeBuilt(
+			scenemodel.Part{Mesh: profileTestCube(1, func(f cubeFace) bool { return openFront(f) && f.n.Z <= 0 }), MaterialID: 7},
+			scenemodel.Part{Mesh: profileTestCube(1, func(f cubeFace) bool { return f.n.Z > 0 }), MaterialID: 9},
+		)
+		got, err := WireframeBuilt(b, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Parts != 2 || want.Parts != 1 {
+			t.Errorf("%+v: reports %d and %d parts, want 2 and 1", opts, got.Parts, want.Parts)
+		}
+		got.Parts = want.Parts
+		// Which end of a strut comes first turns its cross-section, so the bounds may differ a little.
+		got.Before, got.After.BoundsMin, got.After.BoundsMax = want.Before, want.After.BoundsMin, want.After.BoundsMax
+		if got != want {
+			t.Errorf("%+v: two materials give %+v, one gives %+v", opts, got, want)
+		}
+		parts := b.Drawables[0].Parts
+		if extra := len(parts) - 1; opts.Replace && extra != 0 || !opts.Replace && (extra != 2 || parts[0].MaterialID != 7 || parts[1].MaterialID != 9) {
+			t.Errorf("%+v: leaves %d parts", opts, len(parts))
+		}
+		// Without hubs the ends of two struts can touch along an edge at a corner, in one material as in two.
+		_, nm := openEdges(builtMeshes(b)...)
+		if _, wantNM := openEdges(builtMeshes(whole)...); nm != wantNM || opts.Joints && nm != 0 {
+			t.Errorf("%+v: %d edges have more than two faces, want %d", opts, nm, wantNM)
+		}
+	}
+}
+
+func TestWireOfBoundariesSkipsClosedObjects(t *testing.T) {
+	opts := WireframeOptions{Thickness: 0.05, SkipDiagonals: true, BoundaryOnly: true, Replace: true}
+	b, _, _ := twoMaterialCube(1, false)
+	if _, err := WireframeBuilt(b, opts); err == nil {
+		t.Error("a closed box of two materials has boundary edges")
+	}
+	b, _, _ = twoMaterialCube(1, false)
+	open := cubeBuilt(scenemodel.Part{Mesh: profileTestCube(1, func(f cubeFace) bool { return f.n.Y >= 0 })}).Drawables[0]
+	b.Drawables = append(b.Drawables, open)
+	if rep, err := WireframeBuilt(b, opts); err != nil || rep.Struts != 4 || len(b.Drawables) != 1 || b.Drawables[0] != open {
+		t.Errorf("beside an open box: %v, %d struts on %d objects, want 4 on the open one", err, rep.Struts, len(b.Drawables))
+	}
+}
+
+// Solids of different materials that stand on each other are two surfaces, but the edges they share are still one edge each.
+func TestWireHasOneStrutWhereSolidsTouch(t *testing.T) {
+	upper := profileTestCube(1, nil)
+	for i := range upper.Positions {
+		upper.Positions[i].Z += 2
+	}
+	b := cubeBuilt(scenemodel.Part{Mesh: profileTestCube(1, nil)}, scenemodel.Part{Mesh: upper, MaterialID: 1})
+	rep, err := WireframeBuilt(b, WireframeOptions{Thickness: 0.05, SkipDiagonals: true, Joints: true, Replace: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Struts != 20 || rep.Joints != 12 || len(b.Drawables[0].Parts) != 1 {
+		t.Errorf("%d struts, %d joints and %d parts, want 20, 12 and 1", rep.Struts, rep.Joints, len(b.Drawables[0].Parts))
+	}
+}
+
 // leastFacing is the smallest cosine between a triangle and the normals at its corners.
 func leastFacing(meshes ...render3d.Mesh) float64 {
 	least := 1.0
