@@ -40,6 +40,8 @@ type AutoRigOptions struct {
 	Bind map[string]string
 	// PartNames are the names of the model's connected solids kiln sculpt left in the file (see ReadPartNames), nil for none.
 	PartNames *autorig.PartNames
+	// Store, when it is not nil, keeps the fit for later runs that change only Fingers and Bind.
+	Store autorig.Store
 }
 
 // AutoRigChain is one secondary chain AutoRig added, for a spring track to swing from its root joint to its tip joint. Helper is a skirt chain's root's parent, a joint under Hips at the root's place that no spring turns, which kiln clip keys to make the skirt follow the thighs.

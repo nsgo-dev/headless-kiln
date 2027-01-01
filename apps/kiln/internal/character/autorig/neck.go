@@ -160,7 +160,7 @@ func headShare(g *grid, m Mesh, bones []Bone, region []int8, n *neckCut, infl []
 			seeds = append(seeds, seed{v, 0})
 		}
 	}
-	far := g.geodesic(inHead, seeds, nil, nil)
+	far := g.geodesic(inHead, seeds, nil)
 	at := make([]int, len(m.Positions))
 	for v, p := range m.Positions {
 		at[v] = nearestVoxel(g, g.solid, p)

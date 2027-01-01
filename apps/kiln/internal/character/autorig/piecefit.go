@@ -454,7 +454,7 @@ func (j *jointed) limbPath(pieces []int, h float64, from [3]float64) ([][3]float
 		return nil, nil
 	}
 	farthest := func(from int) int {
-		d := g.geodesic(body, []seed{{from, 0}}, nil, nil)
+		d := g.geodesic(body, []seed{{from, 0}}, nil)
 		best, bd := from, 0.0
 		for v, x := range d {
 			if !math.IsInf(x, 1) && x > bd {

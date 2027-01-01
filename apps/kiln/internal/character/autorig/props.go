@@ -225,8 +225,8 @@ func (f *fitter) props(m Mesh) (held []int8, cut []bool) {
 			partSeeds = append(partSeeds, seed{v, 0})
 		}
 	}
-	dp := g.geodesic(g.solid, partSeeds, nil, nil)
-	db := g.geodesic(g.solid, bodySeeds, nil, nil)
+	dp := g.geodesic(g.solid, partSeeds, nil)
+	db := g.geodesic(g.solid, bodySeeds, nil)
 	cut = make([]bool, len(g.solid))
 	for v, on := range g.solid {
 		cut[v] = on && dp[v] < db[v]

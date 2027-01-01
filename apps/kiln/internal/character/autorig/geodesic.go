@@ -1,6 +1,9 @@
 package autorig
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 // seed is a voxel a geodesic search starts from, at distance d.
 type seed struct {
@@ -8,66 +11,148 @@ type seed struct {
 	d float64
 }
 
-// geodesic runs Dijkstra's algorithm over the voxels of mask from seeds, each 26-neighbour step costing its length in metres times the mean of its two voxels' cost (1 where cost is nil). It returns every voxel's distance, +Inf where the search did not reach, and fills pred, when given, with each voxel's predecessor (-1 for a seed or an unreached voxel). Ties settle the lower voxel index first, so the result is deterministic.
-func (g *grid) geodesic(mask []bool, seeds []seed, cost []float64, pred []int32) []float64 {
+// geodesic runs a shortest-path search over the voxels of mask from seeds, each 26-neighbour step costing its length in metres times the mean of its two voxels' cost (1 where cost is nil). It returns every voxel's distance, +Inf where the search did not reach.
+func (g *grid) geodesic(mask []bool, seeds []seed, cost []float64) []float64 {
+	return g.search(mask, seeds, cost, g.links(mask), -1)
+}
+
+// links marks the 26 neighbours of each voxel of mask that are in it too, a bit each in the order of steps26, for searches through the same mask to share.
+func (g *grid) links(mask []bool) []uint32 {
+	out := make([]uint32, len(mask))
+	off := g.offsets26()
+	for v, on := range mask {
+		if !on {
+			continue
+		}
+		i, j, k := g.coords(v)
+		inner := g.inner(i, j, k)
+		var near uint32
+		for n, o := range off {
+			if (inner || g.holds(i, j, k, steps26[n].d)) && mask[v+o] {
+				near |= 1 << n
+			}
+		}
+		out[v] = near
+	}
+	return out
+}
+
+// wheelMost is the most buckets a step of the search spans.
+const wheelMost = 1024
+
+// search is geodesic with the links of mask. With until at 0 or above it may stop once that voxel's distance is known, and the distances beyond it are then only upper bounds.
+//
+// The voxels wait in buckets of distance and not in a heap: a distance is the least over the ways to a voxel whatever order they are tried in, so within a bucket any order gives the same ones, to the last bit. A voxel whose distance falls again is queued again.
+func (g *grid) search(mask []bool, seeds []seed, cost []float64, links []uint32, until int) []float64 {
 	dist := make([]float64, len(mask))
 	for v := range dist {
 		dist[v] = math.Inf(1)
 	}
-	if pred != nil {
-		for v := range pred {
-			pred[v] = -1
+	least, most := 1.0, 1.0
+	if cost != nil {
+		least, most = math.Inf(1), 0
+		for v, on := range mask {
+			if on {
+				least, most = min(least, cost[v]), max(most, cost[v])
+			}
 		}
 	}
-	var h minHeap
+	from, to := math.Inf(1), math.Inf(-1)
 	for _, s := range seeds {
-		if !mask[s.v] || !(s.d < dist[s.v]) {
-			continue
+		if mask[s.v] {
+			from, to = min(from, s.d), max(to, s.d)
 		}
-		dist[s.v] = s.d
-		h.push(hitem{s.d, int32(s.v)})
+	}
+	if from > to || !(most > 0) {
+		return dist
+	}
+	longest := math.Sqrt(3) * g.h * most
+	width := max(least*g.h, max(longest, to-from)/wheelMost)
+	wheel := make([][]hitem, int(max(longest, to-from)/width)+3)
+	at := func(d float64) int { return int((d - from) / width) }
+	waiting := 0
+	push := func(d float64, v int) {
+		b := &wheel[at(d)%len(wheel)]
+		*b = append(*b, hitem{d, int32(v)})
+		waiting++
+	}
+	for _, s := range seeds {
+		if mask[s.v] && s.d < dist[s.v] {
+			dist[s.v] = s.d
+			push(s.d, s.v)
+		}
 	}
 	off := g.offsets26()
 	var steps [26]float64
 	for n := range steps {
 		steps[n] = float64(steps26[n].len * g.h)
 	}
-	for len(h) > 0 {
-		it := h.pop()
-		v := int(it.v)
-		// A voxel is pushed again only with a shorter distance, so each is settled once.
-		if it.d > dist[v] {
-			continue
-		}
-		cv := 1.0
-		if cost != nil {
-			cv = cost[v]
-		}
-		i, j, k := g.coords(v)
-		inner := g.inner(i, j, k)
-		for n, o := range off {
-			if !inner && !g.holds(i, j, k, steps26[n].d) {
+	for turn := 0; waiting > 0; turn++ {
+		slot := turn % len(wheel)
+		for n := 0; n < len(wheel[slot]); n++ {
+			it := wheel[slot][n]
+			v := int(it.v)
+			if it.d > dist[v] {
 				continue
 			}
-			u := v + o
-			if !mask[u] {
-				continue
-			}
-			step := steps[n]
+			cv := 1.0
 			if cost != nil {
-				step = float64(step * float64((cv+cost[u])*0.5))
+				cv = cost[v]
 			}
-			nd := it.d + step
-			if nd < dist[u] {
-				dist[u] = nd
-				if pred != nil {
-					pred[u] = int32(v)
+			for left := links[v]; left != 0; left &= left - 1 {
+				n := bits.TrailingZeros32(left)
+				u := v + off[n]
+				step := steps[n]
+				if cost != nil {
+					step = float64(step * float64((cv+cost[u])*0.5))
 				}
-				h.push(hitem{nd, int32(u)})
+				if nd := it.d + step; nd < dist[u] {
+					dist[u] = nd
+					push(nd, u)
+				}
 			}
+		}
+		waiting -= len(wheel[slot])
+		wheel[slot] = wheel[slot][:0]
+		if until >= 0 && at(dist[until]) <= turn && !math.IsInf(dist[until], 1) {
+			break
 		}
 	}
 	return dist
+}
+
+// cheapest returns the voxels of the cheapest way through mask from voxel from to voxel to, both with it, where a step costs as in geodesic; nil when there is none. Of the ways on that cost the same it takes the one whose next voxel is nearest to, and of those the lowest.
+func (g *grid) cheapest(mask []bool, from, to int, cost []float64) []int {
+	if !mask[from] || !mask[to] {
+		return nil
+	}
+	links := g.links(mask)
+	dist := g.search(mask, []seed{{to, 0}}, cost, links, from)
+	if math.IsInf(dist[from], 1) {
+		return nil
+	}
+	off := g.offsets26()
+	out := []int{from}
+	for v := from; v != to; {
+		next := -1
+		for left := links[v]; left != 0; left &= left - 1 {
+			n := bits.TrailingZeros32(left)
+			u := v + off[n]
+			step := float64(steps26[n].len * g.h)
+			if cost != nil {
+				step = float64(step * float64((cost[u]+cost[v])*0.5))
+			}
+			if dist[u]+step == dist[v] && (next < 0 || dist[u] < dist[next] || dist[u] == dist[next] && u < next) {
+				next = u
+			}
+		}
+		if next < 0 {
+			return nil
+		}
+		out = append(out, next)
+		v = next
+	}
+	return out
 }
 
 type hitem struct {

@@ -92,7 +92,7 @@ func (c *creatureFitter) fitLegged(legs int) error {
 	}
 	// The ends: the foremost and the rearmost voxels reached from the core at least a quarter as deep as it, so a spike, a fang or an antenna is not taken for one, the one nearest the core's middle among equals.
 	coreI, _, _ := g.coords(core)
-	geo := g.geodesic(off, []seed{{core, 0}}, nil, nil)
+	geo := g.geodesic(off, []seed{{core, 0}}, nil)
 	front, rear := -1, -1
 	better := func(v, than int, dir int) bool {
 		if than < 0 {
