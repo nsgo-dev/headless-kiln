@@ -41,11 +41,11 @@ It writes `anim.gif`, `anim.mp4`, the frames and `contact.png`; look at `contact
 
 ```sh
 kiln skill present/vase.cad.yaml > vase.cad.yaml
-kiln cad vase.cad.yaml -o plain.glb && kiln texture -auto plain.glb -o vase.glb
+kiln review vase.cad.yaml -glb vase.glb -o look.png
 kiln turntable vase.glb -renderer pathtrace -paper '#d8cdbd' -frames 48 -fps 16 -elevation 13 -size 600x600 -gif -o turn 2>/dev/null
 ```
 
-`texture -auto` goes by the names of the materials: `blue_glaze` or `porcelain` runs, thins to a pale lip and stops above a foot of bare clay, `oak_wood` gets grain. `-as name=glaze` says it for another name. Round things are a `revolve` whose profile is `{smooth: [[x, y], ...]}` through 8 to 20 points, not many short straight pieces.
+The texturing goes by the names of the materials: `blue_glaze` or `porcelain` runs, thins to a pale lip and stops above a foot of bare clay, `oak_wood` gets grain. `-as name=glaze` says it for another name. Round things are a `revolve` whose profile is `{smooth: [[x, y], ...]}` through 8 to 20 points, not many short straight pieces.
 
 ## Icon
 

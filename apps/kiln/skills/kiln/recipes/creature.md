@@ -1,6 +1,6 @@
 # Creature: animals and invented beings, any number of limbs, wings, shells, horns
 
-One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bodies, the joints. About 10 calls. Good for any organic shape: leave the animation out for a statue, a stump or food.
+One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bodies, the joints. About 6 calls. Good for any organic shape: leave the animation out for a statue, a stump or food.
 
 ## Files
 
@@ -18,13 +18,13 @@ kiln skill creature/drake.sculpt.yaml > drake.sculpt.yaml
 kiln views drake.sculpt.yaml -draft -o draft.png
 ```
 
-When the silhouette is right from all six sides, build it with its maps:
+When the silhouette is right from all six sides, build it with its maps and look, with an `-at` on the head, x,y,z,radius:
 
 ```sh
-kiln sculpt drake.sculpt.yaml -o drake.glb -color-texture 2048 -normal-map 2048 -device auto && kiln views drake.glb -o views.png -size 480x420 && kiln render drake.glb -orbit 35,8,1.1 -look-at 0,1.12,0.85 -o head.png -size 640x640
+kiln review drake.sculpt.yaml -glb drake.glb -device auto -o look.png -at 0,1.12,.85,.3
 ```
 
-Look at both pictures; aim `-look-at` at the head. For half the size and time while you still change things, `-color-texture 1024 -normal-map 1024`. The maps carry markings, scales and fur. Then animate; each clip is added to the same file.
+For half the time while you still change things, `-maps 1024`. The maps carry markings, scales and fur. A base, a cage or a rider is a file of its own in the same call. Then animate; each clip is added to the same file.
 
 **Mammal**; `-gait canter` exists too:
 

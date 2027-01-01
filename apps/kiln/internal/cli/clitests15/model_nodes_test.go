@@ -272,6 +272,7 @@ var otherOutputs = map[string]otherOutput{
 	"realize":     {why: "each instance of its input becomes a node", clips: "it copies the nodes in the bytes of the file"},
 	"remesh":      {why: "its output is one new mesh", runs: []clipRun{{args: "CRATE", drops: true}, {args: "HERO", drops: true}, {args: "HERO -mode isotropic"}}},
 	"retargetmap": {why: "it renames the bones to the convention", runs: []clipRun{{args: "HERO -to unreal"}}},
+	"review":      {why: "one model keeps its bytes, and several become one mesh a material, or the parts of each under a node named after it when one is rigged", runs: []clipRun{{args: "HERO -glb OUT/seen.glb -o OUT/look.png -size 40 -device cpu", out: "seen.glb"}, {args: "HERO DIR/box.glb -glb OUT/seen.glb -o OUT/look.png -size 40 -device cpu", out: "seen.glb", drops: true}}},
 	"rig":         {why: "it fits a new skeleton to an unskinned humanoid", runs: []clipRun{{args: "HERO -smooth-weights 1"}, {args: "CRATE -transfer-weights DIR/hero.glb", drops: true}}},
 	"rigik":       {why: "it needs a humanoid with a walk clip, and keys the input file without loading it as a scene", clips: "it edits the clip its flags name in the bytes of the file"},
 	"simbones":    {why: "its output is one skeleton for the motion of every part", clips: "its clip is the one its flags name, moved by the new skeleton"},

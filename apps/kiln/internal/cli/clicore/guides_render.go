@@ -99,6 +99,25 @@ var renderGuides = map[string]*clikit.Guide{
 			{Title: "Input", Flags: "param asset-root no-cache"},
 		},
 	},
+	"review": {
+		About: "Build a model and look at it in one go: one .glb of one or more files, textured and checked, and one sheet with a large picture, four sides, close-ups and clips, with what is measurably wrong and how to fix it",
+		Examples: []string{
+			"kiln review lamp.cad.yaml -glb lamp.glb -o look.png -at shade",
+			"kiln review tree.sculpt.yaml hut.cad.yaml -glb scene.glb -o look.png -at door -at 0,1.2,0.3,0.15",
+			"kiln review hero-rig.glb -o look.png                      # a row for each of its clips",
+		},
+		Common: []string{
+			"o", "glb: write the model here; a failed build leaves the older one",
+			"at: show this part, material, file or place x,y,z,radius from close by; repeat it",
+			"as: say what a material is, such as body=brushed", "wear: how used it looks, 0 to 1", "json",
+		},
+		Groups: []clikit.FlagGroup{
+			{Title: "Building", Flags: "texture skip maps ground param no-cache asset-root"},
+			{Title: "Comparing", Flags: "source"},
+			{Title: "Animation", Flags: "anim t frame fps loop"},
+			{Title: "Picture", Flags: "size camera ss msaa fxaa device shadow-res fog-shadow-samples"},
+		},
+	},
 	"turntable": {
 		Examples: []string{
 			"kiln turntable goblin.glb -gif -o out/goblin",

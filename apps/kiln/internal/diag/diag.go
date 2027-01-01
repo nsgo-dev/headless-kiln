@@ -240,6 +240,8 @@ const (
 	// kiln texture of a layer whose one value never fills its mask
 	CodeTextureLayerThin = "texture-layer-thin"
 	CodeTextureAsUnused  = "texture-as-unused"
+	// kiln review -at of a name the model does not have
+	CodeReviewAtUnknown = "review-at-unknown"
 	// -meshopt and -meshopt-khr on kiln glbopt and kiln export
 	CodeMeshoptUnused = "meshopt-unused"
 

@@ -389,7 +389,6 @@ func TestSkillExamplesBuild(t *testing.T) {
 		}
 	}
 	copyFile("shell.glb", "a/shell.glb")
-	copyFile("radio.glb", "radio_t.glb")
 	copyFile("a/rock.glb", "a/pine1.glb")
 	copyFile("a/rock.glb", "a/pine2.glb")
 	runSkill(t, "gen", "mesh", "grid", "-width", "60", "-depth", "60", "-o", "a/ground.glb")

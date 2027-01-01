@@ -1,6 +1,6 @@
 # Character: a stylised person, sculpted, coloured, rigged, animated
 
-One `*.sculpt.yaml` holds body, painted face, clothes and hair. About 10 calls. No human skeleton: `kiln skill creature`. A concept sheet to match: also `kiln skill concept`.
+One `*.sculpt.yaml` holds body, painted face, clothes and hair. About 7 calls. No human skeleton: `kiln skill creature`. A concept sheet to match: also `kiln skill concept`.
 
 ## Files
 
@@ -20,18 +20,18 @@ kiln views hero.sculpt.yaml -draft -o draft.png
 A draft shows the eyes but blurs other small paint: leave the mouth for the built file. When proportions, hair and clothes are right, build it with its colours:
 
 ```sh
-kiln sculpt hero.sculpt.yaml -o hero.glb -color-texture 2048 -device auto && kiln views hero.glb -o views.png -size 400x520 && kiln render hero.glb -orbit 30,6,0.85 -look-at 0,1.4,0 -o face.png -size 640x640
+kiln review hero.sculpt.yaml -glb hero.glb -device auto -o look.png -at 'orbit=15,4 look=0,1.4,0 zoom=5'
 ```
 
-Look at both pictures; aim `-look-at` at the middle of your head. When the shape is right:
+Aim `look` at the middle of your head. When the shape is right:
 
 ```sh
 kiln rig hero.glb -chains hair,skirt -o hero-rig.glb -preview weights.png -view front >/dev/null
-kiln clip idle,walk,run,attack,jump hero-rig.glb -sheet clips.png -o hero-rig.glb
-kiln check hero-rig.glb
+kiln clip run,attack,walk,idle,jump hero-rig.glb -o hero-rig.glb
+kiln check hero-rig.glb && kiln review hero-rig.glb -o look.png
 ```
 
-In `weights.png` upper arm, forearm and hand have a colour each, and none of a leg or the skirt. If one is off, or a landmark is reported as estimated, give it: `-landmark elbow.L=.31,.925,0 -landmark elbow.R=-.31,.925,0`, likewise neck, head, shoulder, wrist, handTip. A point t metres along the frame `arm` lies at x + .66 t, y - .75 t. Short legs walk hurriedly: `kiln clip walk -cadence 110 -stride .55`. Look at `clips-run.png` and `clips-attack.png`. A weapon: add `-equip sword.glb` to the call; more on it and other clips: `kiln skill rig-animate`.
+In `weights.png` upper arm, forearm and hand have a colour each, and none of a leg or the skirt. If one is off, or a landmark is reported as estimated, give it: `-landmark elbow.L=.31,.925,0 -landmark elbow.R=-.31,.925,0`, likewise neck, head, shoulder, wrist, handTip. A point t metres along the frame `arm` lies at x + .66 t, y - .75 t. Short legs walk hurriedly: `kiln clip walk -cadence 110 -stride .55`. `look.png` has a row for each of the first three clips. A weapon: add `-equip sword.glb` to the call; more on it and other clips: `kiln skill rig-animate`.
 
 ## Another character
 

@@ -401,33 +401,41 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 
 ## kiln review
 
-Look a finished model over before handing it in: one sheet with a large picture, the standard views and close-ups, and the faults that kiln can measure, worst first, each with the command or key that fixes it.
+Build and look at a model in one go: make one .glb of one or more files where they stand, textured, check it, and draw one sheet with a large picture, the standard views, close-ups of what you name and a row for each clip, with the faults that kiln can measure, worst first, each with the command or key that fixes it.
 
 ```sh
-kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
+kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm> [more...]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-as material=surface` |  | comma-separated material=surface pairs for materials whose name does not say what they are, as in kiln texture -auto -as; one list serves all files |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-at name` |  | show this from close by, up to 8 times: the name of a part, node, material or file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-glb file` |  | also write the model to this .glb file, built, with the materials of CAD files and assemblies textured as kiln texture -auto does, and several files joined with one draw call a material; it is checked as kiln check does, and the sheet shows it. A scene is written as kiln export does and shown in its own light. After a failed build the file of an earlier run stays |
+| `-ground` |  | stand the whole on y = 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
+| `-maps texels` |  | bake the colours and the fine relief of a sculpt to maps this many texels wide, a power of two from 64 to 4096, or auto for what kiln sculpt picks (default 2048 with -glb, else auto) |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing what an earlier run made of the same files with the same flags and kiln binary |
-| `-o file` |  | output sheet PNG file (default out/\<name>-review.png) |
+| `-o file` |  | output sheet PNG file (default out/\<name>-review.png); when the build fails, the sheet of an earlier run that this names is deleted |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size N\|WxH` | `320x320` | size N\|WxH of a small tile; the sheet is 4 by 3 of them, and the large picture takes 2 by 2. Without a GPU the default is 200x200 |
+| `-size N\|WxH` | `270x270` | size N\|WxH of a small tile; the sheet is 4 of them wide and 3 high, with more rows for more than four -at and for clips, and the large picture takes 2 by 2. The default is less on a sheet of more rows, and 200x200 at most without a GPU |
+| `-skip materials` |  | comma-separated materials to leave as they are, by name or glob; one list serves all files |
 | `-source model` |  | the finer model this one was reduced from, to name what the reduction lost; found by itself for a name\_lod1.glb with a name\_lod0.glb or name.glb beside it; none turns that off |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
+| `-texture string` |  | auto gives the flat-coloured materials of CAD files and assemblies wood grain, metal, cloth and the like, as their names say, and off leaves them plain (default auto with -glb or several files) |
+| `-wear amount` |  | how used the textured materials look, an amount in \[0, 1\] |
 
 ## kiln turntable
 
@@ -8668,7 +8676,7 @@ kiln tilemap3d [flags] <map.tmx | map.tmj | map.ldtk>
 
 ## kiln skill
 
-Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change, or several of them in one go, each under its name; -install writes the whole skill where Claude Code, Codex and other agents load skills from.
+Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change, or several of them in one go, each under its name; -start hard-surface/lamp prints all that a first model needs, the recipe, that example and the keys of its format; -install writes the whole skill where Claude Code, Codex and other agents load skills from.
 
 ```sh
 kiln skill [flags] [recipe | recipe/file]...
@@ -8677,6 +8685,7 @@ kiln skill [flags] [recipe | recipe/file]...
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-install dirs` |  | install the skill as a directory named kiln in each of the comma-separated skills dirs, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE\_CONFIG\_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX\_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln |
+| `-start` |  | print all that a first model needs in one go, for each recipe/example: the recipe, the example and the keys of the example's file format; for a recipe alone, the recipe and the keys of the format its examples have |
 
 ## kiln version
 

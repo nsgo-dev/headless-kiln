@@ -84,6 +84,9 @@ func joinSurfaces() string {
 	return strings.Join(s, ", ")
 }
 
+// Matches reports whether a name or glob of Options names the material called name.
+func Matches(pattern, name string) bool { return matches(pattern, name) }
+
 func matches(pattern, name string) bool {
 	ok, _ := path.Match(strings.ToLower(pattern), strings.ToLower(name))
 	return ok || strings.EqualFold(pattern, name)

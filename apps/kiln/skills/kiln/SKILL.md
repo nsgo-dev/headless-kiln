@@ -9,7 +9,7 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 
 ## The loop
 
-1. **Read the recipe that fits and its closest example in one call**, `kiln skill hard-surface hard-surface/lamp`, and follow them instead of help pages.
+1. **Read everything in one call**: `kiln skill -start hard-surface/lamp` prints the recipe, its closest example and all keys of the file format. Follow them instead of help pages.
 
 | Task | Recipe | Examples |
 |---|---|---|
@@ -23,11 +23,19 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 | tileable material, sprite sheet | `texture-2d` | wood, wall, plate, lava |
 | product shot, turntable, icon | `present` | vase |
 
-2. **Copy the example, never start from nothing**: `kiln skill character/hero > hero.sculpt.yaml`, with every edit you already know of in one go.
-3. **Shape it on drafts**: `kiln views thing.sculpt.yaml -draft -o draft.png`, also for a `.cad.yaml` or `.assembly.yaml`, shows six sides and the findings within seconds, without maps or a .glb; `-ref sheet.reference.yaml` puts the drawing beside it. Build the real file once the shape is right.
-4. **Build and render in one call**, joined with `&&`: after an error the old .glb is still there to mislead you. What did not change comes from a cache.
-5. **Look at every picture you make**, several at a time: `kiln texsheet a.png b.png -cols 2 -o sheet.png` puts them on one sheet, also for a before and after picture. Name what is wrong, fix all of it, build again. Two or three rounds are enough; done means seen from every side and like what was asked.
-6. **Before you hand it in**: `kiln review thing.glb -o review.png` puts a large picture, all sides and close-ups on one sheet and lists what still makes the model look unfinished, worst first, each with the command or key that fixes it. Then run `kiln check` on the file you deliver and fix its errors; its last line names what it did not check and the flags that do.
+2. **Write the file** from the example, never from nothing, with every edit you already know of in one go. Parts of different kinds are files of their own, each where it stands in the whole.
+3. **Build and look in one call**, and read the picture in the same step:
+
+```sh
+kiln review lamp.cad.yaml bird.sculpt.yaml -glb thing.glb -o look.png -at shade -at 0,1.2,.1,.15
+```
+
+It builds and textures the files, joins them into `thing.glb`, checks it and draws one sheet: large, four sides, close-ups of each `-at` (a part, material, file or place x,y,z,radius) and a row per clip. What did not change comes from a cache. An error names the line and the fix; `thing.glb` is then the older one.
+
+4. **List everything that is wrong**, in the picture and in the text, change all of it, and review again with `-at` on what you changed. Two or three rounds are enough; done means seen from every side and like what was asked.
+5. **Hand in `thing.glb`** once the review reports no error. Rig and clips (`rig-animate`) come after the shape; then `kiln review rigged.glb -o look.png`.
+
+A slow sculpt gets its first shape on drafts of seconds: `kiln views x.sculpt.yaml -draft -o draft.png`, with `-ref sheet.reference.yaml` beside the drawing.
 
 In an installed skill the recipes are `recipes/<recipe>.md` beside this file, their examples in `recipes/<recipe>/`. Over MCP they are the resources `kiln://skill/recipes/<recipe>.md`.
 
@@ -46,7 +54,7 @@ No recipe fits (smoke, fire `smokesim`, water `liquidsim`, sound, UI, film)? `ki
 ## Sculpts (`*.sculpt.yaml`)
 
 - Radians. `mirror: x` at the top makes the right side; a single part off the middle needs `mirror: false`.
-- The file you deliver is built with `kiln sculpt`, which bakes fine paint into a colour texture by itself; `-color-texture 4096` is for extreme close-ups. A draft has no texture, so its face is a smear.
+- `kiln review -glb` bakes colours and relief to maps of 2048 texels; `-maps 4096` is for extreme close-ups. A draft has no maps, so its face is a smear.
 - **No material stays one flat colour**: `surface:` names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth stone cracked-stone mossy-stone metal painted-metal rusty-metal glaze`) and kiln draws colour, roughness and relief; `color` still sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. It shows in the built file, not in a draft. Polished metal: only `metallic: 1, roughness: .3`.
 - Painted lines (`op: paint` tubes for mouth, brow, lash) are laid on the surface when written within about 1 cm of it on a person-sized figure. `sculpt-paint-unused` and `sculpt-paint-gap` name what does not show: move its points nearer. `snap: false` keeps a line where it is written, for a seam that runs under a belt.
 - `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts into the body: hair, cloth, wings, horns, eyes.
