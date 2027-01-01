@@ -19,8 +19,10 @@ type layerComp struct {
 
 // fitter finds the landmarks of a humanoid in a voxelised body.
 type fitter struct {
-	g   *grid
-	res int
+	// tall is the height of the figure with all it wears where the grid holds less, 0 otherwise.
+	tall float64
+	g    *grid
+	res  int
 	// body is the largest 26-connected component of the solid, which the landmarks are found on.
 	body []bool
 	// dt is each body voxel's distance in voxels to the outside.
@@ -260,7 +262,8 @@ func (f *fitter) fitLegs() {
 		left, right = l, r
 		legs[j] = [2][]int{l, r}
 	}
-	if crotch < 0 {
+	if crotch < 0 || crotch-f.j0 < f.frac(legsLeast) {
+		// What joins at once is no crotch but two shoes side by side under legs that touch.
 		tracked = false
 	}
 	if tracked {
@@ -537,6 +540,57 @@ func (f *fitter) torsoCenter(j int) [3]float64 {
 		zc = float64(sumK) / float64(n)
 	}
 	return [3]float64{f.x(f.cx), f.y(float64(j)), f.z(zc)}
+}
+
+// flank returns what tells whether the surface at p, below the armpit on side s, is the trunk's and not that of an arm beside it: the body voxel nearest to it in its layer is one of the trunk. Where the trunk's reach jumps on the way down from the armpit, as at a hand on the hip, the trunk goes only as far as it did above.
+func (f *fitter) flank(s int) func(p [3]float64) bool {
+	top := min(f.armpitJ[s]-1, f.topJ)
+	if top < f.crotchJ {
+		return nil
+	}
+	trunk := make([]map[int32]bool, top-f.crotchJ+1)
+	reach := make([]float64, len(trunk))
+	last := f.hw[s]
+	for j := top; j >= f.crotchJ; j-- {
+		r, of := math.Inf(-1), map[int32]bool{}
+		for _, c := range append([]int{f.trunk[j]}, f.wrap[j]...) {
+			if c < 0 {
+				continue
+			}
+			of[int32(c)] = true
+			if s == 0 {
+				r = math.Max(r, float64(f.comps[c].maxI)-f.cx)
+			} else {
+				r = math.Max(r, f.cx-float64(f.comps[c].minI))
+			}
+		}
+		if math.Abs(r-last) <= 0.025*float64(f.j1-f.j0+1) {
+			last, trunk[j-f.crotchJ] = r, of
+		}
+		reach[j-f.crotchJ] = last
+	}
+	const far = 6
+	return func(p [3]float64) bool {
+		i, j, k := f.g.cell(p)
+		j = min(max(j, f.crotchJ), top)
+		at := j - f.crotchJ
+		if trunk[at] == nil {
+			return (p[0]-f.x(f.cx))*sign(s) <= (reach[at]+0.5)*f.g.h
+		}
+		best, in := far*far+1, false
+		for dk := -far; dk <= far; dk++ {
+			for di := -far; di <= far; di++ {
+				d := di*di + dk*dk
+				if d >= best || i+di < 0 || k+dk < 0 || i+di >= f.g.nx || k+dk >= f.g.nz {
+					continue
+				}
+				if c := f.lab[f.g.idx(i+di, j, k+dk)]; c >= 0 {
+					best, in = d, trunk[at][c]
+				}
+			}
+		}
+		return in
+	}
 }
 
 // fitSpine places the crotch, armpits, hips, spine, chest, neck, head and head top.

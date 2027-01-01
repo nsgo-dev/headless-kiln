@@ -48,7 +48,7 @@ func (f *fitter) props(m Mesh) (held []int8, cut []bool) {
 	}
 	heldW := make([]int8, nw)
 	any := false
-	r := handReach * f.height()
+	r := handReach * math.Max(f.height(), f.tall)
 	for s := range 2 {
 		if f.lm["shoulder"+sideName(s)].Source == Estimated {
 			// The fit doubts this is an arm, so it cannot tell what the hand holds.

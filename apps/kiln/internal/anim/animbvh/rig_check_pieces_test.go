@@ -7,6 +7,8 @@ import (
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 )
 
 // boxFigureJoints are a humanoid's joints about the origin, name, parent and place.
@@ -174,6 +176,33 @@ func TestRigCheckPieces(t *testing.T) {
 	})
 	if !slices.Contains(codes, "crossed_limb_weight") {
 		t.Errorf("thighs that follow each other: errors %v", codes)
+	}
+}
+
+// TestRigCheckRange turns each joint as far as it goes on a body, whatever convention names it.
+func TestRigCheckRange(t *testing.T) {
+	for name, want := range map[string]float64{
+		"LeftUpperArm": 70, "RightLowerArm": 100, "LeftUpperLeg": 70, "RightLowerLeg": 100, "LeftHand": 50, "RightFoot": 35, "LeftShoulder": 20, "Spine": 20, "Chest": 20, "UpperChest": 20, "Neck": 35, "Head": 35,
+		"mixamorig:LeftForeArm": 100, "mixamorig:RightUpLeg": 70, "thigh_l": 70, "calf_r": 100, "upperarm_l": 70, "lowerarm_r": 100, "clavicle_l": 20,
+		"Tail1": 45, "Skirt_L_1": 45, "LeftIndexProximal": 45,
+	} {
+		if got := rigchkRange(name); got != want {
+			t.Errorf("%s turns %.0f degrees, want %.0f", name, got, want)
+		}
+	}
+}
+
+// TestRigCheckTails ends the hips at the spine and the chest at the neck, though a limb comes first among their children.
+func TestRigCheckTails(t *testing.T) {
+	sm := rigchkSkinMesh{bones: []autorig.Bone{
+		{Name: "Hips", Parent: -1, Head: [3]float64{0, 0.9, 0}}, {Name: "thigh_l", Parent: 0, Head: [3]float64{0.1, 0.85, 0}}, {Name: "thigh_r", Parent: 0, Head: [3]float64{-0.1, 0.85, 0}}, {Name: "Spine", Parent: 0, Head: [3]float64{0, 1, 0}},
+		{Name: "Chest", Parent: 3, Head: [3]float64{0, 1.2, 0}}, {Name: "LeftShoulder", Parent: 4, Head: [3]float64{0.02, 1.45, 0}}, {Name: "Neck", Parent: 4, Head: [3]float64{0, 1.45, 0.05}},
+	}}
+	rigchkTails(&sm)
+	for _, c := range [][2]int{{0, 3}, {4, 6}} {
+		if got, want := sm.bones[c[0]].Tail, sm.bones[c[1]].Head; got != want {
+			t.Errorf("%s ends at %v, want at %s, %v", sm.bones[c[0]].Name, got, sm.bones[c[1]].Name, want)
+		}
 	}
 }
 

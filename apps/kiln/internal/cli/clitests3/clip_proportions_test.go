@@ -145,6 +145,24 @@ func TestClipRunBentWarning(t *testing.T) {
 	}
 }
 
+// TestClipAttackBigFeet strikes with a figure whose feet are as long as its legs: the back foot stays on the ground with its heel up a little, where lifted as far as a person's its boot would stand up beside the body.
+func TestClipAttackBigFeet(t *testing.T) {
+	f := clipFigure{"gnome", 0.15, 0.3, 0.24, 0.07, 0.13, 0.045, 0.15, 0.2}
+	dir := clipFigureRig(t, f)
+	g := clitest3.ClipRun(t, dir, "attack").Gait
+	_, sc, c := clitest3.PlayClip(t, dir, "attack", time.Duration(g.Duration*float64(time.Second)))
+	c.Pose(0)
+	rest := clitest3.HeroJoints(sc)
+	most := 0.0
+	for n := 0; n < c.Frames; n++ {
+		c.Pose(c.Time(n))
+		most = max(most, float64(clitest3.HeroJoints(sc)["foot_r"].Y-rest["foot_r"].Y))
+	}
+	if most < 0.05*g.LegLength || most > 0.4*g.LegLength {
+		t.Errorf("the back ankle rises %.3g m on %.3g m legs, want a heel lifted by 0.05 to 0.4 of them", most, g.LegLength)
+	}
+}
+
 // TestClipAttackHeldWeapon attacks with a sword attached to the hand of figures of four builds, no flags and each style: the front foot steps, the arm is out at the hit, the blade stays clear of the body and off the ground with its edge leading, the hit event is on the reported moment, and the clip ends in the guard it began in.
 func TestClipAttackHeldWeapon(t *testing.T) {
 	for i, f := range clipFigures {

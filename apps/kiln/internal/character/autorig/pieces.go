@@ -17,6 +17,8 @@ type Piece struct {
 	Radius float64
 	// Bones are the bones the piece follows in a jointed figure, ascending: one for a piece that moves rigidly, several for one that runs across joints with no other piece taking over there. Nil while no bones were matched.
 	Bones []int
+	// Name is the first name Options.Names gives it by a box, as the groups of a sculpt are.
+	Name string
 
 	rim   []int32    // its welded vertices on open edges, where it is no closed solid
 	of    []int32    // its triangles, as indices into the mesh's
@@ -216,10 +218,41 @@ func splitPieces(m Mesh) *pieceMesh {
 	return pm
 }
 
+// claim counts the vertices no triangle uses to the piece that has one in the same place, as where each material of a file lists all of its vertices, and returns them.
+func (pm *pieceMesh) claim() []int {
+	used := make([]int32, len(pm.pos))
+	for w := range used {
+		used[w] = -1
+	}
+	for v, i := range pm.of {
+		if w := pm.weld[v]; i >= 0 && used[w] < 0 {
+			used[w] = i
+		}
+	}
+	var out []int
+	for v, i := range pm.of {
+		if at := used[pm.weld[v]]; i < 0 && at >= 0 {
+			pm.of[v] = at
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // carryLoose gives each vertex no triangle uses the weights of the nearest that one does. It is not drawn, but clips stand the whole mesh on the floor, and one left behind by a bent leg would hold the figure up in the air.
 func (pm *pieceMesh) carryLoose(infl []Influence) {
+	same := make([]int, len(pm.pos))
 	for v, id := range pm.of {
 		if id >= 0 {
+			same[pm.weld[v]] = v + 1
+		}
+	}
+	for v, id := range pm.of {
+		if id >= 0 {
+			continue
+		}
+		if u := same[pm.weld[v]]; u > 0 {
+			infl[v] = infl[u-1]
 			continue
 		}
 		near, d := -1, math.Inf(1)
@@ -384,42 +417,57 @@ func (pm *pieceMesh) inside(p *Piece, q [3]float64) bool {
 	// An irrational-looking nudge keeps the rays off the vertices and edges a symmetric model puts on its centre lines.
 	e := length(sub(p.Max, p.Min))
 	q = [3]float64{q[0] + e*1.2345e-5, q[1] + e*2.7183e-5, q[2] - e*1.6181e-5}
-	var net [3][2]int
+	var net crossings
 	for _, t := range p.tris {
-		a, b, c := pm.pos[t[0]], pm.pos[t[1]], pm.pos[t[2]]
 		for x := range 3 {
-			y, z := (x+1)%3, (x+2)%3
-			if min(a[y], b[y], c[y]) > q[y] || max(a[y], b[y], c[y]) < q[y] || min(a[z], b[z], c[z]) > q[z] || max(a[z], b[z], c[z]) < q[z] {
-				continue
-			}
-			u := float64((b[y]-a[y])*(q[z]-a[z])) - float64((b[z]-a[z])*(q[y]-a[y]))
-			v := float64((c[y]-b[y])*(q[z]-b[z])) - float64((c[z]-b[z])*(q[y]-b[y]))
-			w := float64((a[y]-c[y])*(q[z]-c[z])) - float64((a[z]-c[z])*(q[y]-c[y]))
-			var s int
-			switch {
-			case u > 0 && v > 0 && w > 0:
-				s = 1
-			case u < 0 && v < 0 && w < 0:
-				s = -1
-			default:
-				continue
-			}
-			area := u + v + w
-			at := (float64(v*a[x]) + float64(w*b[x]) + float64(u*c[x])) / area
-			if at > q[x] {
-				net[x][0] += s
-			} else {
-				net[x][1] -= s
-			}
+			at, s := pm.crossing(t, q, x)
+			net.add(x, at > q[x], s)
 		}
 	}
+	return net.inside()
+}
+
+// crossing is where along axis x the line through q along it crosses triangle t of pm's places, and 1 or -1 by which way t faces it there, 0 when it does not.
+func (pm *pieceMesh) crossing(t [3]int32, q [3]float64, x int) (float64, int) {
+	a, b, c := &pm.pos[t[0]], &pm.pos[t[1]], &pm.pos[t[2]]
+	y, z := (x+1)%3, (x+2)%3
+	if min(a[y], b[y], c[y]) > q[y] || max(a[y], b[y], c[y]) < q[y] || min(a[z], b[z], c[z]) > q[z] || max(a[z], b[z], c[z]) < q[z] {
+		return 0, 0
+	}
+	u := float64((b[y]-a[y])*(q[z]-a[z])) - float64((b[z]-a[z])*(q[y]-a[y]))
+	v := float64((c[y]-b[y])*(q[z]-b[z])) - float64((c[z]-b[z])*(q[y]-b[y]))
+	w := float64((a[y]-c[y])*(q[z]-c[z])) - float64((a[z]-c[z])*(q[y]-c[y]))
+	var s int
+	switch {
+	case u > 0 && v > 0 && w > 0:
+		s = 1
+	case u < 0 && v < 0 && w < 0:
+		s = -1
+	default:
+		return 0, 0
+	}
+	return (float64(v*a[x]) + float64(w*b[x]) + float64(u*c[x])) / (u + v + w), s
+}
+
+// crossings counts how much more often rays along each axis, ahead and back, leave a surface than enter it.
+type crossings [3][2]int
+
+func (n *crossings) add(x int, ahead bool, s int) {
+	if ahead {
+		n[x][0] += s
+	} else {
+		n[x][1] -= s
+	}
+}
+
+func (n *crossings) inside() bool {
 	in, out := 0, 0
 	for x := range 3 {
 		for s := range 2 {
 			switch {
-			case net[x][s] > 0:
+			case n[x][s] > 0:
 				in++
-			case net[x][s] < 0:
+			case n[x][s] < 0:
 				out++
 			}
 		}

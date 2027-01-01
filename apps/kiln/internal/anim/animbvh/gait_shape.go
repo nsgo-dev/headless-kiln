@@ -503,3 +503,12 @@ func (g *gaitPose) standTall(b animcore.BodyPose) float64 {
 	low := min(up[0], up[1])
 	return low - round*math.Log(math.Exp((low-up[0])/round)+math.Exp((low-up[1])/round))
 }
+
+// ankleHigh is how high over its soles, in leg lengths from hip to ankle, a figure's ankles are before the boots under them count as legs too.
+const ankleHigh = 0.25
+
+// stepLeg is the leg length a figure's steps are sized by: its own, S from hip to ankle, but for one whose feet are a good part of its legs, as a gnome's in boots, half of what they are too high more. Steps for the short legs alone would be a shuffle, too quick to see.
+func stepLeg(S float64, legs [2]animcore.GaitLeg) float64 {
+	ankle := float64(legs[0].Ankle.Y+legs[1].Ankle.Y) / 2
+	return S + min(max(ankle-ankleHigh*S, 0)/2, S)
+}

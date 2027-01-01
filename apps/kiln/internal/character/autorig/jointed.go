@@ -32,6 +32,8 @@ const (
 	contactReach = 0.004
 	// snapReach is how far a joint moves to the centre of a ball, as a share of the figure's height.
 	snapReach = 0.07
+	// plateReach is the same for a shoulder or an ankle whose ball or link the limb's line misses.
+	plateReach = 0.16
 )
 
 // Sides a bone may be on.
@@ -122,6 +124,8 @@ type jointed struct {
 	spans [][]bool
 	// cut reports that solid pieces part at most of the limbs' joints.
 	cut bool
+	// linked marks the shoulders snap put where the arm meets the link it hangs from.
+	linked map[int]bool
 	// reach is how close two pieces of a limb come where they meet.
 	reach float64
 }
@@ -418,7 +422,7 @@ func (j *jointed) ownerBut(b, but int) int {
 	return best
 }
 
-// isCut reports whether at least half of the limbs' joints are cut, and at least half of the elbows and knees among them: no piece runs across them, and one piece holds the bone above and another the bone below. Where only shoulders and hips are, as on a clothed body whose sleeves and trousers are shells of their own, the figure bends.
+// isCut reports whether at least half of the limbs' joints are cut, and more than half of the elbows and knees among them: no piece runs across them, and one piece holds the bone above and another the bone below. Where only shoulders and hips are, as on a clothed body whose sleeves and trousers are shells of their own, the figure bends.
 func (j *jointed) isCut() bool {
 	// The first of each is over all the joints, the second over those inside a limb.
 	var cut, known [2]int
@@ -448,7 +452,7 @@ func (j *jointed) isCut() bool {
 			count(b, true)
 		}
 	}
-	if slices.ContainsFunc(joints, func(b int) bool { return j.side[b] != sideNone }) && (known[1] == 0 || 2*cut[1] < known[1]) {
+	if slices.ContainsFunc(joints, func(b int) bool { return j.side[b] != sideNone }) && 2*cut[1] <= known[1] {
 		return false
 	}
 	return cut[0] >= 2 && 2*cut[0] >= known[0]
@@ -535,10 +539,37 @@ func (j *jointed) bind() {
 			continue
 		}
 		if b := j.jointIn(p); b >= 0 {
+			if d := sub(j.bones[b].Tail, j.bones[b].Head); j.linked[b] && dot(sub(p.Center, j.bones[b].Head), d) < -0.25*length(d)*length(sub(p.Max, p.Min))/math.Sqrt(3) {
+				// The link an arm hangs from, and the plate above it, stay with the trunk.
+				for b = j.bones[b].Parent; j.girdle[b]; {
+					b = j.bones[b].Parent
+				}
+				p.Bones = []int{b}
+				continue
+			}
+			// A rod that reaches past the joint at its end lies along the bone above it.
+			if up := j.bones[b].Parent; up >= 0 && !p.Ball && len(j.children[b]) > 0 && j.side[up] != sideNone && !j.girdle[up] {
+				b, _ = j.nearestBone(p, []int{b, up})
+			}
 			p.Bones = []int{b}
 		}
 	}
 	j.attach(core)
+	j.sole()
+}
+
+// sole gives the foot what the shin was given below the ankle, such as a heel or the block toes are set in.
+func (j *jointed) sole() {
+	for b, bn := range j.bones {
+		if !slices.Contains(nameWords(bn.Name), "foot") || bn.Parent < 0 {
+			continue
+		}
+		for i := range j.pieces {
+			if p := &j.pieces[i]; len(p.Bones) == 1 && p.Bones[0] == bn.Parent && p.Max[1] < bn.Head[1]+0.01*j.height {
+				p.Bones = []int{b}
+			}
+		}
+	}
 }
 
 // trunk marks the bones between the root and the limbs, and those of them limbs hang from, directly or by a collar bone.
@@ -630,7 +661,7 @@ func (j *jointed) jointIn(p *Piece) int {
 	return best
 }
 
-// attach binds the pieces that hold no bone and cover no joint to the bone of the piece they touch most, those on a bone's own piece first, then those on them, and one that touches a left limb and a right one about as much, such as the ground under both feet or a skirt, to the bone the two hang from, unless hands hold it; a piece that touches none, or lies along a bone nothing else holds, such as the rods of a robot's forearm, follows the nearest bone.
+// attach binds the pieces that hold no bone and cover no joint to the bone of the piece they touch most, those on a bone's own piece first, then those on them, and one that touches a left limb and a right one about as much, such as the ground under both feet or a skirt, to the bone the two hang from, unless hands hold it; a piece that touches none, or lies along a limb's bone nothing else holds, such as the rods of a robot's forearm, follows the nearest bone.
 func (j *jointed) attach(core []bool) {
 	limb, _ := limbOf(j.bones)
 	near := j.contacts(func(i int) bool { return j.pieces[i].Bones == nil })
@@ -676,7 +707,7 @@ func (j *jointed) attach(core []bool) {
 				b = both
 			case len(j.pieces[on].Bones) > 1:
 				b, _ = j.nearestBone(p, j.pieces[on].Bones)
-			case !toCore && along:
+			case !toCore && along && limb[nearest] > 0:
 				b = nearest
 			}
 			links = append(links, link{i, b})
@@ -797,6 +828,26 @@ func (j *jointed) touch(p, q *Piece, tol float64) float64 {
 	return math.Max(part(p, q), part(q, p))
 }
 
+// meeting is the middle of where p and q touch: of the vertices of each that lie in the other or within tol of it.
+func (j *jointed) meeting(p, q *Piece, tol float64) ([3]float64, bool) {
+	var mean [3]float64
+	for a := range 3 {
+		if p.Min[a] > q.Max[a]+tol || q.Min[a] > p.Max[a]+tol {
+			return mean, false
+		}
+	}
+	n := 0
+	for _, pq := range [2][2]*Piece{{p, q}, {q, p}} {
+		for _, w := range pq[0].verts {
+			if v := j.pos[w]; j.inside(pq[1], v) || j.onSurface(pq[1], v, tol) {
+				mean = add(mean, v)
+				n++
+			}
+		}
+	}
+	return scale(mean, 1/float64(max(n, 1))), n > 0
+}
+
 // onSurface reports whether v lies within tol of a triangle of q.
 func (j *jointed) onSurface(q *Piece, v [3]float64, tol float64) bool {
 	for a := range 3 {
@@ -861,6 +912,69 @@ func (j *jointed) snap() map[int][3]float64 {
 	for _, pr := range pairs {
 		if _, done := out[pr.b]; !done && !used[pr.p] {
 			out[pr.b], used[pr.p] = j.pieces[pr.p].Center, true
+		}
+	}
+	// A plate over the shoulder hides how high the arm hangs, and a heel where a pointed foot turns: the ball the limb's solid starts or ends on shows it, or the place where it meets a link about as wide every way.
+	for b, bn := range j.bones {
+		if _, done := out[b]; done || bn.Parent < 0 {
+			continue
+		}
+		limb, far := b, bn.Tail
+		if !j.girdle[bn.Parent] {
+			if limb, far = bn.Parent, j.bones[bn.Parent].Head; !slices.Contains(nameWords(bn.Name), "foot") {
+				continue
+			}
+		}
+		// The limb's solid is the one round its far half: a shoulder plate may hold more of the whole.
+		own, most := -1, 0
+		for i := range j.pieces {
+			if j.share[i][limb] == 0 {
+				continue
+			}
+			in := 0
+			for k := range 8 {
+				if j.inside(&j.pieces[i], lerp(far, bn.Head, (float64(k)+0.5)/16)) {
+					in++
+				}
+			}
+			if in > most {
+				own, most = i, in
+			}
+		}
+		if own < 0 {
+			continue
+		}
+		short := !j.inside(&j.pieces[own], bn.Head)
+		// The joint is where the limb's solid ends, not at the elbow or the knee nor halfway.
+		long := length(sub(j.pieces[own].Max, j.pieces[own].Min))
+		best, near := -1, plateReach*j.height
+		var at [3]float64
+		for i := range j.pieces {
+			p := &j.pieces[i]
+			ext := sub(p.Max, p.Min)
+			thin, wide := min(ext[0], ext[1], ext[2]), max(ext[0], ext[1], ext[2])
+			if i == own || used[i] || slices.Max(j.share[i]) >= containShare || thin < 0.04*j.height || !p.Ball && (!short || thin < 0.8*wide) {
+				continue
+			}
+			c, ok := j.meeting(p, &j.pieces[own], contactReach*j.height)
+			if !ok {
+				continue
+			}
+			if p.Ball {
+				c = p.Center
+			}
+			if d := length(sub(bn.Head, c)); d < near && length(sub(far, c)) > 0.6*long {
+				best, near, at = i, d, c
+			}
+		}
+		if best >= 0 {
+			out[b], used[best] = at, true
+			if j.girdle[bn.Parent] && !j.pieces[best].Ball {
+				if j.linked == nil {
+					j.linked = map[int]bool{}
+				}
+				j.linked[b] = true
+			}
 		}
 	}
 	return out

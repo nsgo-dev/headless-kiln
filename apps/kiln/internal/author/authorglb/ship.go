@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -28,17 +30,21 @@ func SetPartMaterialName(sc *sceneclothedit1.Scene, material string) {
 	}
 }
 
-// EncodeSculptGLB is the .glb kiln sculpt writes of a built sculpt: its materials named, through the full exporter when skins or PBR maps need it (scene.NeedsFullGLBExport).
-func EncodeSculptGLB(sc *sceneclothedit1.Scene) ([]byte, error) {
+// EncodeSculptGLB is the .glb kiln sculpt writes of a built sculpt: its materials named, through the full exporter when skins or PBR maps need it (scene.NeedsFullGLBExport), with the names of its connected solids for kiln rig, nil for none.
+func EncodeSculptGLB(sc *sceneclothedit1.Scene, names *autorig.PartNames) ([]byte, error) {
 	scenelod.NameMaterials(sc.Built, sc.MaterialNames)
 	if sceneexportglb.NeedsFullGLBExport(sc.Built) {
-		return sceneexportglb.EncodeGLBFull(sc.Built, nil)
+		data, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
+		if err != nil {
+			return nil, err
+		}
+		return sceneautorig.SetPartNames(data, names)
 	}
 	var buf bytes.Buffer
 	if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
 		return nil, err
 	}
-	return buf.Bytes(), nil
+	return sceneautorig.SetPartNames(buf.Bytes(), names)
 }
 
 // EncodeAssemblyGLB is the .glb kiln assemble writes of a merged assembly.
@@ -66,7 +72,7 @@ func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath s
 	if kind == authorbuild.KindAssembly {
 		glb, err = EncodeAssemblyGLB(sc)
 	} else {
-		glb, err = EncodeSculptGLB(sc)
+		glb, err = EncodeSculptGLB(sc, nil)
 	}
 	if err != nil {
 		return nil, ds, err

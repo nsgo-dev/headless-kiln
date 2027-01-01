@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -171,6 +172,32 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 		out[pi] = ids
 	}
 	return out, nil
+}
+
+// PartNames names the connected solids of sc, the mesh AnalyzeSculptOwners read, after the groups and primitives of f they were made from, nil when none has a name.
+func (o *SculptOwnership) PartNames(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField) *autorig.PartNames {
+	var m autorig.Mesh
+	var owner []int32
+	for pi, p := range sc.Built.Drawables[0].Parts {
+		at := int32(len(m.Positions))
+		for _, q := range p.Mesh.Positions {
+			m.Positions = append(m.Positions, [3]float64{float64(q.X), float64(q.Y), float64(q.Z)})
+		}
+		for t := 0; t+2 < len(p.Mesh.Indices); t += 3 {
+			m.Triangles = append(m.Triangles, [3]int32{at + int32(p.Mesh.Indices[t]), at + int32(p.Mesh.Indices[t+1]), at + int32(p.Mesh.Indices[t+2])})
+		}
+		owner = append(owner, o.owner[pi]...)
+	}
+	return autorig.NameParts(m, func(v int) (group, name string) {
+		i := owner[v]
+		if i < 0 {
+			return "", ""
+		}
+		if g := f.Prims[i].Group; g >= 0 {
+			group = f.Groups[g].Name
+		}
+		return group, f.Names[f.Srcs[i]]
+	})
 }
 
 // Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, a sculpt-cut-unused warning for every subtract or intersect, a primitive in all its copies or a whole group, that shapes no vertex or face (UseShapes tells of those a shape brings to the surface), and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.

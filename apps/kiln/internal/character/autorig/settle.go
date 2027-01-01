@@ -25,8 +25,8 @@ const (
 	settleApart = 1000
 )
 
-// settle gives the vertices of m at one place, as on the two sides of a seam or where two parts meet, the same weights, so that nothing cracks open there, and then bends the body as far as clips do (settlePoses) and moves the weights about every edge that stretches more than settleStretch times, until none does. The voxel binding decides each vertex by itself, and where a sleeve lies against a coat, or a skirt against a hand, two vertices an edge apart can hang on bones that move half a metre apart. Vertices pinned to a bone keep their weights.
-func settle(m Mesh, bones []Bone, pinned []int, infl []Influence) {
+// settle gives the vertices of m at one place, as on the two sides of a seam or where two parts meet, the same weights, so that nothing cracks open there, and then bends the body as far as clips do (settlePoses) and moves the weights about every edge that stretches more than settleStretch times, until none does. The voxel binding decides each vertex by itself, and where a sleeve lies against a coat, or a skirt against a hand, two vertices an edge apart can hang on bones that move half a metre apart. Vertices pinned to a bone keep their weights. Those below marks, nil for none, take nothing of an arm (see freeFlanks). The solids of a dressed figure d, nil for any other, slide over each other: each settles by itself among the bones it follows, and what lies on another is left for later.
+func settle(m Mesh, bones []Bone, pinned []int, infl []Influence, below []bool, d *dressed) {
 	reach := 0.0
 	low, high := math.Inf(1), math.Inf(-1)
 	for _, p := range m.Positions {
@@ -36,6 +36,11 @@ func settle(m Mesh, bones []Bone, pinned []int, infl []Influence) {
 		}
 	}
 	weld, n := weldVertices(m, math.Max(reach, 1e-9)*1e-6)
+	// of is each place's piece of a dressed figure.
+	var of []int32
+	if d != nil {
+		weld, n, of = d.apart(weld)
+	}
 	pos := make([][3]float64, n)
 	members := make([]int32, n)
 	sum := make([]weights, n)
@@ -69,11 +74,29 @@ func settle(m Mesh, bones []Bone, pinned []int, infl []Influence) {
 	tris := make([][3]int32, 0, len(m.Triangles))
 	for _, t := range m.Triangles {
 		q := [3]int32{weld[t[0]], weld[t[1]], weld[t[2]]}
-		if q[0] != q[1] && q[1] != q[2] && q[2] != q[0] {
+		if q[0] != q[1] && q[1] != q[2] && q[2] != q[0] && (d == nil || d.allow[of[q[0]]] != nil) {
 			tris = append(tris, q)
 		}
 	}
 	strayArms(pos, tris, cur, fixed, bones)
+	var may func(w int32, j uint16) bool
+	if d != nil {
+		may = func(w int32, j uint16) bool {
+			return of[w] >= 0 && d.allow[of[w]] != nil && d.may(bones, int(of[w]), int(j))
+		}
+	}
+	if below != nil {
+		arm, flank, worn := make([]bool, len(bones)), make([]bool, n), may
+		for j, b := range bones {
+			arm[j] = strings.HasSuffix(b.Name, "Shoulder") || strings.HasSuffix(b.Name, "UpperArm") || strings.HasSuffix(b.Name, "LowerArm") || strings.HasSuffix(b.Name, "Hand")
+		}
+		for v, w := range weld {
+			flank[w] = flank[w] || below[v]
+		}
+		may = func(w int32, j uint16) bool {
+			return !(flank[w] && arm[j]) && (worn == nil || worn(w, j))
+		}
+	}
 	// The skull and the feet are rigid: what they hold all but alone, they keep.
 	for w := range cur {
 		if name := bones[cur[w].joint[0]].Name; cur[w].weight[0] > 0.9 && (name == "Head" || name == "LeftFoot" || name == "RightFoot") {
@@ -93,7 +116,7 @@ func settle(m Mesh, bones []Bone, pinned []int, infl []Influence) {
 		}
 	}
 	if poses := settlePoses(bones); len(poses) > 0 {
-		relax(pos, tris, cur, fixed, poses, bones, dist, high-low)
+		relax(pos, tris, cur, fixed, poses, bones, dist, high-low, may)
 	}
 	// holds is how many vertices hang on each bone.
 	holds := make([]int, len(bones))
@@ -457,8 +480,8 @@ type span struct {
 	most float64
 }
 
-// relax moves the weights cur of the vertices at pos until no edge of tris gets, in any of poses, longer than settleStretch times the longest edge of a triangle it is on. Every step takes, for each edge too long in a pose, the least change of its two ends' weights that would bring them near enough, among the bones the two hang on, gives each vertex the mean of what its edges ask, and evens the weights out a little with the vertices around. All vertices move at once, from the step before, so the result does not depend on their order.
-func relax(pos [][3]float64, tris [][3]int32, cur []spread, fixed []bool, poses [][]turn, bones []Bone, dist [][]int, height float64) {
+// relax moves the weights cur of the vertices at pos until no edge of tris gets, in any of poses, longer than settleStretch times the longest edge of a triangle it is on. Every step takes, for each edge too long in a pose, the least change of its two ends' weights that would bring them near enough, among the bones the two hang on, gives each vertex the mean of what its edges ask, and evens the weights out a little with the vertices around. All vertices move at once, from the step before, so the result does not depend on their order. may, when it is not nil, says which bones a vertex may take weight on at all.
+func relax(pos [][3]float64, tris [][3]int32, cur []spread, fixed []bool, poses [][]turn, bones []Bone, dist [][]int, height float64, may func(v int32, j uint16) bool) {
 	spans := make([]span, 0, 3*len(tris))
 	for _, t := range tris {
 		most := settleStretch * longestEdge(pos[t[0]], pos[t[1]], pos[t[2]])
@@ -534,7 +557,7 @@ func relax(pos [][3]float64, tris [][3]int32, cur []spread, fixed []bool, poses 
 		widen(func(int32) bool { return true })
 	}
 	takes := func(v int32, j uint16) bool {
-		return !fixed[v] && (torn[v] >= 0 || near(own[v], j) || slices.Contains(before[v].joint[:before[v].n], j))
+		return !fixed[v] && (may == nil || may(v, j)) && (torn[v] >= 0 || near(own[v], j) || slices.Contains(before[v].joint[:before[v].n], j))
 	}
 
 	long := make([]bool, len(spans))

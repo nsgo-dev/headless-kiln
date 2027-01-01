@@ -410,6 +410,16 @@ func newStrike(a *action, o animcore.GaitOptions, doc *gltf.Document, rig strike
 			*f[0] = *f[1] + (*f[0]-*f[1])*a.intensity
 		}
 	}
+	// A foot long for its leg, as a gnome's boot, would lift its heel a leg's length and its shaft out of the clothes: the heel comes up no further than a run's.
+	for _, l := range rig.legs {
+		if l.Side != s.side {
+			continue
+		}
+		most := math.Asin(min(1, 0.24*stepLeg(S, rig.legs)/l.ToeZ())) * 180 / math.Pi
+		for i := range s.keys {
+			s.keys[i].heel = min(s.keys[i].heel, most)
+		}
+	}
 	for i := range s.steps {
 		s.steps[i].to = guardLead + (s.steps[i].to-guardLead)*a.intensity
 	}

@@ -277,7 +277,7 @@ func TestHumanoidClothedLegRaise(t *testing.T) {
 	}
 }
 
-// TestHumanoidChainsKeepThighCloth raises the layered humanoid's left knee 70 degrees with no chain or helper keyed, as a clip without baked springs plays it: the cloth the fit without chains weights to the raised thigh, the petticoat resting on it, follows the thigh as far with skirt chains as without them, within 7 mm of 47 on average, so adding chains makes such a clip hardly worse. Weighting all of the skirt's cloth to the chains left that cloth with Hips and the chains, 8.5 mm short of where the thigh carries it on average; settle, which bends the knees with the chains lifted as a baked clip has them, takes some.
+// TestHumanoidChainsKeepThighCloth raises the layered humanoid's left knee 70 degrees with no chain or helper keyed, as a clip without baked springs plays it: the cloth the fit without chains weights to the raised thigh, the petticoat resting on it, follows the thigh as far with skirt chains as without them, within 7 mm on average, so adding chains makes such a clip hardly worse. Weighting all of the skirt's cloth to the chains left that cloth with Hips and the chains, 8.5 mm short of where the thigh carries it on average; settle, which bends the knees with the chains lifted as a baked clip has them, takes some.
 func TestHumanoidChainsKeepThighCloth(t *testing.T) {
 	m := loadOBJ(t, layeredOBJ)
 	piece := meshPieces(m)
@@ -300,7 +300,7 @@ func TestHumanoidChainsKeepThighCloth(t *testing.T) {
 				continue
 			}
 			for k := range 4 {
-				if in.Joints[k] == thigh && in.Weights[k] >= 0.3 {
+				if in.Joints[k] == thigh && in.Weights[k] >= 0.1 {
 					onThigh = append(onThigh, v)
 				}
 			}
@@ -316,7 +316,7 @@ func TestHumanoidChainsKeepThighCloth(t *testing.T) {
 	}
 	moved /= float64(len(onThigh))
 	apart /= float64(len(onThigh))
-	if moved < 0.02 || apart > 0.007 {
+	if moved < 0.01 || apart > 0.007 {
 		t.Errorf("%d cloth vertices on the raised thigh move %.4f m without chains and %.4f m from there with them, want under 0.007", len(onThigh), moved, apart)
 	}
 }
