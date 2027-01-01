@@ -16,10 +16,10 @@ const (
 	hangKink = 22.0
 )
 
-// armPoint is a point of an arm's skin at rest, fore when it moves with the forearm or the hand.
+// armPoint is a point of an arm's skin at rest, fore when it moves with the forearm or the hand and hand when with the hand.
 type armPoint struct {
-	at   math3d.Vec3
-	fore bool
+	at         math3d.Vec3
+	fore, hand bool
 }
 
 // sideField is how far the body reaches out to one side, by height and depth: the farthest its triangles go out in each cell of a grid seen from that side.
@@ -104,27 +104,28 @@ func restParts(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 			}
 		}
 	}
-	// part is the arm joint j moves with, and whether it is past the elbow.
-	part := func(j int) (int, bool) {
+	// part is the arm joint j moves with, and whether it is past the elbow and past the wrist.
+	part := func(j int) (arm int, fore, hand bool) {
 		if soft[j] {
-			return partNone, false
+			return partNone, false, false
 		}
 		for i, a := range arms {
-			fore := false
+			fore, hand := false, false
 			for p := j; p >= 0; p = rp.Parents[p] {
+				hand = hand || p == a.Hand
 				if p == a.Lower || p == a.Hand {
 					fore = true
 				}
 				if p == a.Upper {
-					return i, fore
+					return i, fore, hand
 				}
 				if p == a.Shoulder {
 					// The collar and the shoulder's cap turn with neither.
-					return partNone, false
+					return partNone, false, false
 				}
 			}
 		}
-		return partBody, false
+		return partBody, false, false
 	}
 	add := func(prim *gltf.Primitive, at func(v int) (math3d.Vec3, int, bool)) {
 		if prim.Mode != gltf.ModeTriangles {
@@ -138,7 +139,7 @@ func restParts(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 			if !ok {
 				continue
 			}
-			i, fore := part(j)
+			i, fore, hand := part(j)
 			of[v] = i
 			if i < 0 {
 				continue
@@ -151,7 +152,7 @@ func restParts(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 					continue
 				}
 			}
-			points[i] = append(points[i], armPoint{p, fore})
+			points[i] = append(points[i], armPoint{p, fore, hand})
 		}
 		corner := func(k int) int {
 			if prim.Indices == nil {

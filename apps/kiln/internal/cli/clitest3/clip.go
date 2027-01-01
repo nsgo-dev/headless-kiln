@@ -78,6 +78,18 @@ func HeroJoints(sc *sceneclothedit1.Scene) map[string]math3d.Vec3 {
 	return out
 }
 
+// HeroPoint returns where p, a point of the hero model at rest that moves with joint, is in its current pose.
+func HeroPoint(sc *sceneclothedit1.Scene, joint string, p math3d.Vec3) math3d.Vec3 {
+	mdl := sc.Built.Models["hero"]
+	for i, n := range mdl.Doc.Nodes {
+		if n.Name == joint {
+			inv, _ := n.WorldMatrix.Inverse()
+			return mdl.Nodes[i].WorldMatrix().TransformPoint(inv.TransformPoint(p))
+		}
+	}
+	return p
+}
+
 // animContactCodes runs check -anim-contacts on the cutscene and returns the anim-* codes it reports.
 func AnimContactCodes(t *testing.T, dir, cut string) []string {
 	t.Helper()

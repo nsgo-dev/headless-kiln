@@ -75,10 +75,10 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 		s := a.side
 		a.keys = []actionKey{
 			{t: 0, elbow: restElbow, oelbow: restElbow},
-			{t: waveUp, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2 * s, lean: -2, bend: 2.5 * s, drop: 0.008, sway: -0.02 * s, headYaw: 3 * s, headPitch: 3, headRoll: 4 * s, hand: -0.38, jaw: 2},
+			{t: waveUp, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2.5 * s, lean: -2, bend: 5 * s, drop: 0.01, sway: -0.03 * s, headYaw: 3 * s, headPitch: 3, headRoll: 6 * s, hand: -0.45, jaw: 2},
 			// The hand is farthest out.
-			{t: waveUp - 0.03 + (waveDown-waveUp+0.03)/waveSwings, elbow: restElbow, oabd: 2, oelbow: 13, yaw: -3 * s, roll: -2.5 * s, lean: -2, bend: 3.5 * s, drop: 0.01, sway: -0.024 * s, headYaw: 3 * s, headPitch: 4, headRoll: 6 * s, hand: -0.4, jaw: 3, flow: true},
-			{t: waveDown - 0.04, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2 * s, lean: -2, bend: 2.5 * s, drop: 0.008, sway: -0.02 * s, headYaw: 3 * s, headPitch: 3, headRoll: 4 * s, hand: -0.38, jaw: 2},
+			{t: waveUp - 0.03 + (waveDown-waveUp+0.03)/waveSwings, elbow: restElbow, oabd: 2, oelbow: 13, yaw: -3 * s, roll: -3 * s, lean: -2, bend: 6 * s, drop: 0.012, sway: -0.034 * s, headYaw: 3 * s, headPitch: 4, headRoll: 8 * s, hand: -0.45, jaw: 3, flow: true},
+			{t: waveDown - 0.04, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2.5 * s, lean: -2, bend: 5 * s, drop: 0.01, sway: -0.03 * s, headYaw: 3 * s, headPitch: 3, headRoll: 6 * s, hand: -0.45, jaw: 2},
 			{t: 1, elbow: restElbow, oelbow: restElbow},
 		}
 		a.eventSpecs = []actionEvent{
@@ -95,10 +95,10 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 		a.keys = []actionKey{
 			{t: 0, elbow: restElbow},
 			{t: 0.14, flex: -16, abd: 14, elbow: 52, wrist: 12, lean: 12, drop: 0.10, shift: -0.02, headPitch: -4, hand: 0.45, jaw: 2},
-			{t: 0.34, flex: 148, abd: 28, elbow: 22, wrist: -10, lean: -10, drop: 0.0, shift: 0.03, headPitch: 12, hand: 0.5, jaw: 8, lookPitch: 6, easeIn: true},
-			{t: 0.48, flex: 122, abd: 22, elbow: 62, wrist: 4, lean: -3, drop: 0.065, shift: 0.01, headPitch: 6, hand: 0.5, jaw: 5, lookPitch: 3, flow: true},
-			{t: 0.62, flex: 144, abd: 30, elbow: 24, wrist: -8, lean: -8, drop: 0.008, shift: 0.025, headPitch: 10, hand: 0.5, jaw: 7, lookPitch: 5},
-			{t: 0.78, flex: 70, abd: 16, elbow: 42, wrist: 4, lean: 2, drop: 0.03, shift: 0.01, headPitch: 3, hand: 0.3, jaw: 2, flow: true},
+			{t: 0.34, elbow: restElbow, lean: -10, drop: 0.0, shift: 0.03, headPitch: 12, hand: 0.5, jaw: 8, lookPitch: 6, easeIn: true},
+			{t: 0.48, elbow: restElbow, lean: -3, drop: 0.065, shift: 0.01, headPitch: 6, hand: 0.5, jaw: 5, lookPitch: 3, flow: true},
+			{t: 0.62, elbow: restElbow, lean: -8, drop: 0.008, shift: 0.025, headPitch: 10, hand: 0.5, jaw: 7, lookPitch: 5},
+			{t: 0.78, elbow: restElbow, lean: 2, drop: 0.03, shift: 0.01, headPitch: 3, hand: 0.3, jaw: 2, flow: true},
 			{t: 1, elbow: restElbow},
 		}
 		a.eventSpecs = []actionEvent{
@@ -174,10 +174,10 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 		s := a.side
 		a.keys = []actionKey{
 			{t: 0, elbow: restElbow, oelbow: restElbow},
-			{t: 0.12, flex: 46, abd: 16, sweep: -6, elbow: 70, wrist: -4, oelbow: 6, lean: -1.5, drop: 0.005, headPitch: 1, hand: -0.30, ohand: 0.15, flow: true},
-			{t: 0.26, flex: 108, abd: 24, sweep: -18, elbow: 122, wrist: -10, oelbow: 6, yaw: -3 * s, lean: -3, drop: 0.004, headPitch: 2, hand: -0.38, ohand: 0.18, easeIn: true},
-			{t: 0.66, flex: 108, abd: 24, sweep: -18, elbow: 122, wrist: -10, oelbow: 6, yaw: -3 * s, lean: -3, drop: 0.004, headPitch: 2, hand: -0.38, ohand: 0.18},
-			{t: 0.84, flex: 36, abd: 12, sweep: -4, elbow: 52, wrist: -3, oelbow: 7, yaw: -1 * s, lean: -1, drop: 0.004, headPitch: 1, hand: -0.15, ohand: 0.10, flow: true},
+			{t: 0.12, elbow: restElbow, oelbow: 6, lean: -1.5, drop: 0.005, headPitch: 1, hand: -0.30, ohand: 0.15, flow: true},
+			{t: 0.26, elbow: restElbow, oelbow: 6, yaw: -3 * s, lean: -3, drop: 0.004, headPitch: 2, hand: -0.38, ohand: 0.18, easeIn: true},
+			{t: 0.66, elbow: restElbow, oelbow: 6, yaw: -3 * s, lean: -3, drop: 0.004, headPitch: 2, hand: -0.38, ohand: 0.18},
+			{t: 0.84, elbow: restElbow, oelbow: 7, yaw: -1 * s, lean: -1, drop: 0.004, headPitch: 1, hand: -0.15, ohand: 0.10, flow: true},
 			{t: 1, elbow: restElbow, oelbow: restElbow},
 		}
 		a.eventSpecs = []actionEvent{
