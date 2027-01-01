@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
@@ -24,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -100,7 +100,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&targetTris, "target-tris", 0, "optional post-remesh QEM decimation target triangle budget `N` (0 disables)")
 	fs.BoolVar(&projectDetails, "project-details", false, "re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate clean non-overlapping UV charts after remeshing")
-	fs.BoolVar(&quads, "quads", false, "write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda, .usdc or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv")
+	fs.BoolVar(&quads, "quads", true, "keep the quads the surface is made of; -quads=false makes it triangles. -mode isotropic and -target-tris leave none")
 	fs.Float64Var(&iso.TargetEdge, "target-edge", iso.TargetEdge, "-mode isotropic: target edge `length` in metres (0 uses half the input's mean edge length)")
 	fs.IntVar(&iso.Iterations, "iterations", iso.Iterations, "-mode isotropic: split, collapse, flip and relax `passes` (1-12)")
 	fs.Float64Var(&iso.Smooth, "relax", iso.Smooth, "-mode isotropic: tangential relaxation `weight` per pass (0-0.8)")
@@ -192,13 +192,8 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !ok {
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
-		if quads {
-			switch {
-			case isotropic || targetTris > 0 || unwrapUV:
-				return clicore.Usagef("-quads keeps the faces of the voxel grid or octree and excludes -mode isotropic, -target-tris and -unwrap-uv")
-			case !slices.Contains([]string{"obj", "fbx", "usda", "usdc", "usdz"}, format):
-				return clicore.Usagef("-quads needs an -o ending in .obj, .fbx, .usda, .usdc or .usdz, got %q", out)
-			}
+		if quads && clicore.FlagSet(fs, "quads") && (isotropic || targetTris > 0) {
+			return clicore.Usagef("-quads keeps the faces of the voxel grid or octree and excludes -mode isotropic and -target-tris")
 		}
 
 		doc := RemeshResult{
@@ -251,9 +246,10 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		solid := sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem}
-		if quads {
-			solid.Quads = map[*scenemodel.Part]int{&remeshed.Built.Drawables[0].Parts[0]: rep.Quads}
-			doc.Quads = rep.Quads
+		if mesh := &remeshed.Built.Drawables[0].Parts[0].Mesh; quads {
+			doc.Quads = meshfaces.Read(mesh).Polygons
+		} else {
+			mesh.Faces = nil
 		}
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

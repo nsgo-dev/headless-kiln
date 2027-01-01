@@ -93,7 +93,7 @@ func qrmTestTopology(t *testing.T, m render3d.Mesh) (boundary, nonManifold int, 
 func TestQuadRemeshSphereMostlyQuadsClosedNearTarget(t *testing.T) {
 	opts := DefaultQuadRemeshOptions()
 	opts.Faces = 500
-	out, quads, rep, err := QuadRemeshMesh(qrmTestIcosphere(3), opts)
+	out, rep, err := QuadRemeshMesh(qrmTestIcosphere(3), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,13 @@ func TestQuadRemeshSphereMostlyQuadsClosedNearTarget(t *testing.T) {
 	if rep.QuadRatio <= 0.9 {
 		t.Errorf("quad ratio %.3f, want > 0.9", rep.QuadRatio)
 	}
-	if quads != rep.Quads || len(out.Indices) != 3*(2*rep.Quads+rep.Triangles) {
+	quads := 0
+	for _, n := range out.Faces {
+		if n == 4 {
+			quads++
+		}
+	}
+	if quads != rep.Quads || len(out.Faces) != rep.Faces || len(out.Indices) != 3*(2*rep.Quads+rep.Triangles) {
 		t.Fatalf("quads %d report %d indices %d", quads, rep.Quads, len(out.Indices))
 	}
 	if b, nm, ok := qrmTestTopology(t, out); b != 0 || nm != 0 || !ok || rep.BoundaryEdges != 0 {
@@ -135,7 +141,7 @@ func TestQuadRemeshCubePreserveSharpKeepsEdges(t *testing.T) {
 	opts := DefaultQuadRemeshOptions()
 	opts.Faces = 150
 	opts.PreserveSharp = true
-	out, _, rep, err := QuadRemeshMesh(qrmTestCube(), opts)
+	out, rep, err := QuadRemeshMesh(qrmTestCube(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,11 +204,11 @@ func TestQuadRemeshDeterministicPerSeed(t *testing.T) {
 	opts := DefaultQuadRemeshOptions()
 	opts.Faces = 120
 	opts.Seed = 7
-	a, _, ra, err := QuadRemeshMesh(qrmTestIcosphere(2), opts)
+	a, ra, err := QuadRemeshMesh(qrmTestIcosphere(2), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _, rb, err := QuadRemeshMesh(qrmTestIcosphere(2), opts)
+	b, rb, err := QuadRemeshMesh(qrmTestIcosphere(2), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +235,7 @@ func TestQuadRemeshOpenPlaneKeepsBoundary(t *testing.T) {
 	}
 	opts := DefaultQuadRemeshOptions()
 	opts.Faces = 36
-	out, _, rep, err := QuadRemeshMesh(m, opts)
+	out, rep, err := QuadRemeshMesh(m, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +264,7 @@ func TestQuadRemeshOptionErrors(t *testing.T) {
 		{Faces: 100, Smooth: -1},
 		{Faces: 100, SharpAngleDeg: 180},
 	} {
-		if _, _, _, err := QuadRemeshMesh(cube, o); err == nil {
+		if _, _, err := QuadRemeshMesh(cube, o); err == nil {
 			t.Errorf("options %+v: want an error", o)
 		}
 	}

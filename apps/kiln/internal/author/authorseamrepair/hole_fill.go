@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair/holepaint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -565,6 +566,7 @@ func hfillDrawTogether(p *hfillPart, places []uint32, in map[uint32]bool, middle
 		return
 	}
 	tris := sm.Tris[:0]
+	kept := make([]int, 0, len(sm.Tris))
 	for i, t := range sm.Tris {
 		inside := 0
 		for k, v := range t {
@@ -575,11 +577,12 @@ func hfillDrawTogether(p *hfillPart, places []uint32, in map[uint32]bool, middle
 		}
 		if inside < 2 {
 			tris = append(tris, t)
+			kept = append(kept, i)
 		} else {
 			p.pinched = append(p.pinched, i)
 		}
 	}
-	sm.Tris = tris
+	sm.Tris, sm.Faces = tris, meshfaces.Pick(sm.Faces, len(sm.Tris), kept)
 }
 
 func distSq3(a, b [3]float64) float64 {
@@ -767,6 +770,11 @@ func hfillCapLoop(parts []*hfillPart, loop []hfillLoopVert, opts HoleFillOptions
 	for _, t := range capTris {
 		sm.Tris = append(sm.Tris, [3]uint32{capVerts[t[0]], capVerts[t[1]], capVerts[t[2]]})
 	}
+	added := []uint32{uint32(len(sm.Tris)-trisBefore) + 2}
+	if mode == HoleFillModeFan {
+		added = slices.Repeat([]uint32{3}, k)
+	}
+	sm.Faces = meshfaces.Extend(sm.Faces, trisBefore, added...)
 	if flip {
 		for i := trisBefore; i < len(sm.Tris); i++ {
 			sm.Tris[i][1], sm.Tris[i][2] = sm.Tris[i][2], sm.Tris[i][1]

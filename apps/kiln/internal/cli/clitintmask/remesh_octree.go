@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -97,19 +98,22 @@ func remeshOctreeBuilt(src *scenemodel.Built, opts remeshOctreeOptions) (*scenec
 		mesh.Positions[i] = math3d.Vec3{X: p[0], Y: p[2], Z: -p[1]}
 	}
 	quads := 0
-	var rest []uint32
+	var built meshfaces.Builder
+	corners := make([]uint32, 0, 4)
 	for f := range faces {
 		c := out.CornerVerts[out.FaceOffsets[f]:out.FaceOffsets[f+1]]
 		if len(c) == 4 {
 			quads++
-			mesh.Indices = append(mesh.Indices, uint32(c[0]), uint32(c[2]), uint32(c[3]), uint32(c[2]), uint32(c[0]), uint32(c[1]))
+			built.Quad(uint32(c[0]), uint32(c[1]), uint32(c[2]), uint32(c[3]))
 			continue
 		}
-		for k := 1; k+1 < len(c); k++ {
-			rest = append(rest, uint32(c[0]), uint32(c[k]), uint32(c[k+1]))
+		corners = corners[:0]
+		for _, v := range c {
+			corners = append(corners, uint32(v))
 		}
+		built.Face(corners, meshfaces.Positions(mesh.Positions))
 	}
-	mesh.Indices = append(mesh.Indices, rest...)
+	built.Into(&mesh)
 	triangles := len(mesh.Indices) / 3
 	boundary, nonManifold := scenemesh.CountWeldedOpenEdges(mesh)
 	bb := mesh.Bounds()

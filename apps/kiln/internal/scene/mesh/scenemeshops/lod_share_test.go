@@ -135,7 +135,7 @@ func TestLODGenSharesTrianglesByError(t *testing.T) {
 	}
 }
 
-// TestLODSharesOutOfReach asks for fewer triangles than the studs' pieces can come down to, which the ball beside them must not try to make up for: it keeps its share of the ratio, or what it has within an error no one sees. Just within reach it still keeps most of its share, where only a large error would free more.
+// TestLODSharesOutOfReach asks for fewer triangles than the studs' pieces can come down to, which the ball beside them must not try to make up for: it keeps its share of the ratio, or what it has within an error no one sees, and in any case its form. Just within reach it still keeps most of its share, where only a large error would free more.
 func TestLODSharesOutOfReach(t *testing.T) {
 	b := makeStudStand()
 	ball := makeTestUVSphereMesh(20, 32, 0.5)
@@ -159,7 +159,11 @@ func TestLODSharesOutOfReach(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, want := targets[&b.Drawables[0].Parts[2]], max(fewest[2], min(share, within[2])); got != want {
+		form, err := s.at(context.Background(), slices.IndexFunc(s.errors, func(e float64) bool { return e <= lodShareForm*s.diag }))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := targets[&b.Drawables[0].Parts[2]], max(form[2], min(share, within[2])); got != want {
 			t.Errorf("of %d triangles the ball keeps %d, want %d: its share is %d", budget, got, want, share)
 		}
 	}
@@ -183,6 +187,53 @@ func TestLODSharesOutOfReach(t *testing.T) {
 		if got := targets[&p.d.Parts[p.pi]]; got != p.tris {
 			t.Errorf("a budget of all triangles leaves %s part %d with %d of %d", p.d.Object, p.pi, got, p.tris)
 		}
+	}
+}
+
+// TestLODSharesKeepBox puts a box of few triangles among studs that cannot come down to the level's: the box, whose share is less than the twelve triangles it takes, stays a box. Taking a corner off it would leave the level over its triangles all the same.
+func TestLODSharesKeepBox(t *testing.T) {
+	const cells = 5
+	var box render3d.Mesh
+	for axis := range 3 {
+		for _, side := range []float32{-0.5, 0.5} {
+			at := func(u, v float32) math3d.Vec3 {
+				p := [3]float32{}
+				p[axis], p[(axis+1)%3], p[(axis+2)%3] = side, u, v
+				return math3d.Vec3{X: p[0], Y: p[1], Z: p[2]}
+			}
+			base := uint32(len(box.Positions))
+			for i := range cells + 1 {
+				for j := range cells + 1 {
+					box.Positions = append(box.Positions, at(float32(i)/cells-0.5, float32(j)/cells-0.5))
+					box.Normals = append(box.Normals, at(0, 0).Scale(2))
+				}
+			}
+			for i := range uint32(cells) {
+				for j := range uint32(cells) {
+					a, b, c, d := base+i*(cells+1)+j, base+(i+1)*(cells+1)+j, base+(i+1)*(cells+1)+j+1, base+i*(cells+1)+j+1
+					if side < 0 {
+						b, d = d, b
+					}
+					box.Indices = append(box.Indices, a, b, c, a, c, d)
+				}
+			}
+		}
+	}
+	b := makeStudStand()
+	b.Drawables[0].Parts = append(b.Drawables[0].Parts, scenemodel.Part{MeshID: 3, MaterialID: 3, Mesh: box, Material: scenemodel.Material{Name: "box"}})
+	chain, err := BuildLODChain(context.Background(), b, scenelod.LODGenOptions{Ratios: []float64{1, 0.02}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := chain.Levels[1].Parts[b.Drawables[0]][2].Mesh
+	corners := map[math3d.Vec3]bool{}
+	for _, i := range m.Indices {
+		if p := m.Positions[i]; p.X*p.X == 0.25 && p.Y*p.Y == 0.25 && p.Z*p.Z == 0.25 {
+			corners[p] = true
+		}
+	}
+	if n := len(m.Indices) / 3; n != 12 || len(corners) != 8 {
+		t.Errorf("the box has %d triangles and %d of its corners, want 12 and 8", n, len(corners))
 	}
 }
 

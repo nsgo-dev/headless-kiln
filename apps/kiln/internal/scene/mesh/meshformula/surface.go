@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -54,6 +55,8 @@ type surface struct {
 	// tris are the vertices of the triangles, and group the smooth group of each vertex.
 	tris  [][3]int
 	group []int
+	// faces are the corner counts of the quads and n-gons the triangles make, nil without any.
+	faces []uint32
 	// mats take each vertex to its rest place in the world, where pos and normal are.
 	mats        []math3d.Mat4
 	pos, normal []vec3
@@ -166,6 +169,7 @@ func newSurface(d *scenemodel.Drawable, pi, level, extra int, corners bool, jms 
 	}
 	n := len(view.Mesh.Positions)
 	s.tris = triangles(&view.Mesh)
+	s.faces = meshfaces.Read(&view.Mesh).Counts()
 	for t, tri := range s.tris {
 		if max(tri[0], tri[1], tri[2]) >= n {
 			return nil, fmt.Errorf("%s part %d: triangle %d names a vertex the part does not have", d.Object, pi, t)

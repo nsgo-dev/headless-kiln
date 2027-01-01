@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/toon/scenetoonmaterial"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -70,6 +71,7 @@ func ExportGLBWith(b *scenemodel.Built, opts scenemodel.ExportOptions) ([]byte, 
 		b, opts, finish = x.built, x.opts, x.finish
 	}
 	opts.Report = &report
+	soundFaces(b)
 	// The exporter writes no material extras, so EncodeGLBToon writes the looks the parts draw with into what it wrote.
 	out, err := scenetoonmaterial.EncodeGLBToon(b, nil, func() ([]byte, error) {
 		var buf bytes.Buffer
@@ -89,6 +91,29 @@ func ExportGLBWith(b *scenemodel.Built, opts scenemodel.ExportOptions) ([]byte, 
 		}
 	}
 	return out, report, nil
+}
+
+// soundFaces takes the polygons out of the meshes of b that an edit has moved triangles of without them, so the file names none that is not there, and names those the meshes of a scene made in memory, as a generator makes them, were written from.
+func soundFaces(b *scenemodel.Built) {
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			switch {
+			case len(p.Mesh.Faces) > 0:
+				p.Mesh.Faces = meshfaces.Read(&p.Mesh).Counts()
+			case len(b.Models) == 0:
+				p.Mesh.Faces = meshfaces.Written(&p.Mesh)
+			}
+			for li := range p.LODs {
+				if m := &p.LODs[li].Mesh; len(m.Faces) > 0 {
+					m.Faces = meshfaces.Read(m).Counts()
+				}
+			}
+		}
+	}
 }
 
 // ExportedSkips is skipped, what scenemodel.ExportGLB reported leaving out while EncodeGLBToon's encode ran, as the written file has it: each target under the name its material is exported under, without the toon shading and outline EncodeGLBToon writes into the extras of a material it marked.

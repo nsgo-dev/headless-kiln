@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -397,6 +398,7 @@ func WeldMeshByDistance(m render3d.Mesh, dist float64, ex VertexExtras, skin *sc
 	}
 
 	outIndices := make([]uint32, 0, len(srcIdx))
+	picked := make([]int, 0, len(srcIdx)/3)
 	for ti := 0; ti+2 < len(srcIdx); ti += 3 {
 		i0, i1, i2 := int(srcIdx[ti]), int(srcIdx[ti+1]), int(srcIdx[ti+2])
 		if i0 >= nV || i1 >= nV || i2 >= nV {
@@ -407,12 +409,14 @@ func WeldMeshByDistance(m render3d.Mesh, dist float64, ex VertexExtras, skin *sc
 			continue
 		}
 		outIndices = append(outIndices, getOut(r0), getOut(r1), getOut(r2))
+		picked = append(picked, ti/3)
 	}
 
 	nOut := len(outRoots)
 	out := render3d.Mesh{
 		Positions: make([]math3d.Vec3, nOut),
 		Indices:   outIndices,
+		Faces:     meshfaces.Pick(m.Faces, len(srcIdx)/3, picked),
 	}
 	if hasN {
 		out.Normals = make([]math3d.Vec3, nOut)
@@ -660,6 +664,7 @@ func ArrayMesh(m render3d.Mesh, ex VertexExtras, count int, offset math3d.Vec3, 
 	out := render3d.Mesh{
 		Positions: make([]math3d.Vec3, 0, totalV),
 		Indices:   make([]uint32, 0, len(srcIdx)*count),
+		Faces:     meshfaces.Repeat(m.Faces, count),
 	}
 	if hasN {
 		out.Normals = make([]math3d.Vec3, 0, totalV)
@@ -1066,6 +1071,7 @@ func EdgeSplitMesh(m render3d.Mesh, angleDeg float64, ex VertexExtras, skin *sce
 	if skin != nil && len(skin.Joints) == nV && len(skin.Weights) == nV {
 		outSkin = ExpandSkin(skin, srcVerts)
 	}
+	meshfaces.Carry(&out, &m)
 	return out, outVC, outSkin
 }
 

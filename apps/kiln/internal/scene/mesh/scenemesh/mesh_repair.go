@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -166,6 +167,7 @@ func rebuildRepairedPart(rp *repairPart, parts []repairPart, res meshrepair.Resu
 	// Keep this part's surviving triangles in the repaired winding, and add the fill triangles that border it.
 	keptUse, flippedUse := make([]int, n), make([]int, n)
 	var idx []uint32
+	var picked []int
 	var fills []meshrepair.Tri
 	for _, t := range res.Tris {
 		src := int(t.Src)
@@ -193,7 +195,9 @@ func rebuildRepairedPart(rp *repairPart, parts []repairPart, res meshrepair.Resu
 			}
 		}
 		idx = append(idx, uint32(c[0]), uint32(c[1]), uint32(c[2]))
+		picked = append(picked, src-rp.tri0)
 	}
+	m.Faces = meshfaces.Pick(m.Faces, rp.ntris, picked)
 	if len(m.Normals) == n {
 		for i := range n {
 			if flippedUse[i] > 0 && keptUse[i] == 0 {
@@ -230,6 +234,7 @@ func rebuildRepairedPart(rp *repairPart, parts []repairPart, res meshrepair.Resu
 		}
 		idx = append(idx, uint32(c[0]), uint32(c[1]), uint32(c[2]))
 	}
+	m.Faces = meshfaces.Append(m.Faces, len(picked), nil, len(fills))
 	m.Indices = idx
 	return m, vc
 }

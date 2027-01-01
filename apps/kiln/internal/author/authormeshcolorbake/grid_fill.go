@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -326,6 +328,9 @@ func gfillFillLoop(ref mbrgPartRef, verts []mbrgLoopVertex, span, rows int) int 
 	}
 	for _, tr := range tris {
 		out = append(out, base+uint32(tr[0]), base+uint32(tr[1]), base+uint32(tr[2]))
+	}
+	if len(origTris) == meshfaces.Triangles(m) {
+		m.Faces = meshfaces.Extend(m.Faces, len(origTris), slices.Repeat([]uint32{4}, len(tris)/2)...)
 	}
 	m.Indices = out
 	return span * rows

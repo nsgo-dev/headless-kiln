@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshselect"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvabf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -232,6 +233,7 @@ func joinParts(d *scenemodel.Drawable, pis []int) *joinedParts {
 			sm.Tris = append(sm.Tris, [3]uint32{t[0] + uint32(start), t[1] + uint32(start), t[2] + uint32(start)})
 			tags = append(tags, int32(j))
 		}
+		sm.Faces = meshfaces.Append(sm.Faces, len(sm.Tris)-len(ps.Tris), ps.Faces, len(ps.Tris))
 	}
 	return &joinedParts{sm: sm, tags: tags, starts: starts, pis: pis, layouts: layouts}
 }
@@ -288,14 +290,17 @@ func splitBevelPart(sm *authormeshchair.SeamMesh, tags []int32, tag int32) autho
 		sub.Skin = &scenemodel.PartSkin{Joints: sm.Skin.Joints, Weights: sm.Skin.Weights}
 	}
 	sub.Tris = nil
+	var picked []int
 	used := make([]bool, len(sm.Positions))
 	for ti, t := range sm.Tris {
 		if tags[ti] != tag {
 			continue
 		}
 		sub.Tris = append(sub.Tris, t)
+		picked = append(picked, ti)
 		used[t[0]], used[t[1]], used[t[2]] = true, true, true
 	}
+	sub.Faces = meshfaces.Pick(sm.Faces, len(sm.Tris), picked)
 	remap := make([]uint32, len(sm.Positions))
 	keep := make([]uint32, 0, len(sm.Positions))
 	for i, u := range used {

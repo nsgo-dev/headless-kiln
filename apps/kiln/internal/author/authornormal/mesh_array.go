@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -714,6 +715,7 @@ type arrayMeshBuilder struct {
 	vertexColors []math3d.Vec4
 	copyIDs      []int
 	tris         [][3]uint32
+	faces        []uint32
 
 	hasNormals      bool
 	hasUVs          bool
@@ -831,6 +833,7 @@ func (b *arrayMeshBuilder) appendCopy(m render3d.Mesh, vc []math3d.Vec4, copyIdx
 		}
 	}
 
+	b.faces = meshfaces.Append(b.faces, len(b.tris), m.Faces, meshfaces.Triangles(&m))
 	if len(m.Indices) >= 3 {
 		nt := len(m.Indices) / 3
 		for i := range nt {
@@ -944,12 +947,14 @@ func (b *arrayMeshBuilder) weldCrossCopySeams(eps float64) int {
 	}
 	sm.RemapVertices(keepOrder)
 	keptTris := make([][3]uint32, 0, len(sm.Tris))
-	for _, t := range sm.Tris {
+	picked := make([]int, 0, len(sm.Tris))
+	for ti, t := range sm.Tris {
 		a, bv, c := remap[t[0]], remap[t[1]], remap[t[2]]
 		if a == bv || bv == c || c == a {
 			continue
 		}
 		keptTris = append(keptTris, [3]uint32{a, bv, c})
+		picked = append(picked, ti)
 	}
 	b.positions = sm.Positions
 	b.normals = sm.Normals
@@ -959,7 +964,7 @@ func (b *arrayMeshBuilder) weldCrossCopySeams(eps float64) int {
 	b.linearColors = sm.LinearColors
 	b.tangents = sm.Tangents
 	b.vertexColors = sm.VertexColors
-	b.tris = keptTris
+	b.tris, b.faces = keptTris, meshfaces.Pick(b.faces, len(sm.Tris), picked)
 	return welded
 }
 
@@ -979,6 +984,7 @@ func (b *arrayMeshBuilder) ToMesh() (render3d.Mesh, []math3d.Vec4) {
 		LinearColors: b.linearColors,
 		Tangents:     b.tangents,
 		Indices:      indices,
+		Faces:        b.faces,
 	}, b.vertexColors
 }
 
@@ -1160,6 +1166,7 @@ func cloneArrayMesh(m render3d.Mesh) render3d.Mesh {
 		LinearColors: slices.Clone(m.LinearColors),
 		Tangents:     slices.Clone(m.Tangents),
 		Indices:      slices.Clone(m.Indices),
+		Faces:        slices.Clone(m.Faces),
 	}
 }
 

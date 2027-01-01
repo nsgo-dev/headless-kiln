@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -20,6 +21,9 @@ func NewSeamMesh(m render3d.Mesh, vertexColors []math3d.Vec4, skin *scenemodel.P
 	n := len(m.Positions)
 	sm := authormeshchair.SeamMesh{
 		Positions: slices.Clone(m.Positions),
+	}
+	if m.FacesValid() {
+		sm.Faces = meshfaces.Read(&m).Counts()
 	}
 	if len(m.Normals) == n {
 		sm.Normals = slices.Clone(m.Normals)
@@ -354,7 +358,8 @@ func weldSeamVertices(sm *authormeshchair.SeamMesh, eps float64, keepUVSeams boo
 
 	sm.RemapVertices(keepOrder)
 	keptTris := make([][3]uint32, 0, len(sm.Tris))
-	for _, t := range sm.Tris {
+	picked := make([]int, 0, len(sm.Tris))
+	for ti, t := range sm.Tris {
 		if int(t[0]) >= n || int(t[1]) >= n || int(t[2]) >= n {
 			collapsedTris++
 			continue
@@ -365,8 +370,9 @@ func weldSeamVertices(sm *authormeshchair.SeamMesh, eps float64, keepUVSeams boo
 			continue
 		}
 		keptTris = append(keptTris, [3]uint32{a, b, c})
+		picked = append(picked, ti)
 	}
-	sm.Tris = keptTris
+	sm.Tris, sm.Faces = keptTris, meshfaces.Pick(sm.Faces, len(sm.Tris), picked)
 	return welded, collapsedTris
 }
 
@@ -375,7 +381,8 @@ func cleanSeamMesh(sm *authormeshchair.SeamMesh, areaEps float64) (degen, dup, l
 	n := uint32(len(sm.Positions))
 	seen := make(map[[3]uint32]struct{}, len(sm.Tris))
 	kept := make([][3]uint32, 0, len(sm.Tris))
-	for _, t := range sm.Tris {
+	picked := make([]int, 0, len(sm.Tris))
+	for ti, t := range sm.Tris {
 		if t[0] >= n || t[1] >= n || t[2] >= n || t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
 			degen++
 			continue
@@ -392,8 +399,9 @@ func cleanSeamMesh(sm *authormeshchair.SeamMesh, areaEps float64) (degen, dup, l
 		}
 		seen[key] = struct{}{}
 		kept = append(kept, t)
+		picked = append(picked, ti)
 	}
-	sm.Tris = kept
+	sm.Tris, sm.Faces = kept, meshfaces.Pick(sm.Faces, len(sm.Tris), picked)
 
 	return degen, dup, dropLooseVertices(sm)
 }

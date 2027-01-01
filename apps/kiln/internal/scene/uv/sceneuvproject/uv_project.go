@@ -516,6 +516,9 @@ func ApplyProjectedUV(m render3d.Mesh, cornerUV [][2]float64, triChart []int) (o
 			out.Indices = append(out.Indices, uint32(len(out.Positions)-1))
 		}
 	}
+	if len(out.Indices) == 3*triCount {
+		out.Faces = m.Faces
+	}
 	if !hasNorm {
 		out.Normals = make([]math3d.Vec3, len(out.Positions))
 		for i := 0; i+2 < len(out.Positions); i += 3 {

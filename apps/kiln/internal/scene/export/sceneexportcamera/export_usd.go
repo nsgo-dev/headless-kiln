@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -757,40 +758,14 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 			groups = append(groups, key)
 		}
 		doubleSided = doubleSided && p.Material.DoubleSided
-		indexed := len(m.Indices) >= 3
-		triCount := n / 3
-		if indexed {
-			triCount = len(m.Indices) / 3
-		}
-		corner := func(ti, k int) int {
-			if indexed {
-				return int(m.Indices[ti*3+k])
-			}
-			return ti*3 + k
-		}
-		face := func(idx ...int) bool {
-			if slices.ContainsFunc(idx, func(i int) bool { return i >= n }) {
-				return false
-			}
-			counts = append(counts, len(idx))
-			for _, i := range idx {
-				indices = append(indices, base+i)
+		meshfaces.Each(&m, func(corners []uint32) {
+			counts = append(counts, len(corners))
+			for _, v := range corners {
+				indices = append(indices, base+int(v))
 			}
 			faceMat = append(faceMat, gi)
-			return true
-		}
-		quads := min(s.opts.Quads[p], triCount/2)
-		for qi := range quads {
-			t0, t1 := 2*qi, 2*qi+1
-			if face(corner(t0, 0), corner(t1, 2), corner(t0, 1), corner(t0, 2)) {
-				s.tris += 2
-			}
-		}
-		for ti := 2 * quads; ti < triCount; ti++ {
-			if face(corner(ti, 0), corner(ti, 1), corner(ti, 2)) {
-				s.tris++
-			}
-		}
+			s.tris += len(corners) - 2
+		})
 	}
 
 	schemas := `prepend apiSchemas = ["MaterialBindingAPI"]`

@@ -1250,7 +1250,7 @@ func (wm *mrmshMesh) writeToRenderMesh(m *render3d.Mesh, partVColors *[]math3d.V
 	}
 
 	m.Positions = positions
-	m.Indices = indices
+	m.Indices, m.Faces = indices, nil
 	m.Normals = normals
 	m.UVs = uvs
 	m.UV2s = uv2s

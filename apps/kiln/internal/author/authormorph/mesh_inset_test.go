@@ -283,7 +283,8 @@ func TestMeshInsetGLBRoundTripAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InsetGLB run 1: %v", err)
 	}
-	if rep1.TrianglesBefore != 12 || rep1.TrianglesAfter != 84 {
+	// The .glb names the six quads of the box, and each becomes a smaller one and four around it.
+	if rep1.TrianglesBefore != 12 || rep1.TrianglesAfter != 6*5*2 {
 		t.Fatalf("unexpected report: %+v", rep1)
 	}
 	if rep1.Input != inPath || rep1.Output != out1 {

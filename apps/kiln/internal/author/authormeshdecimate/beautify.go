@@ -347,7 +347,7 @@ func beautifyDrawable(d *scenemodel.Drawable, opts BeautifyOptions, rep *Beautif
 				idx = append(idx, t.v[0], t.v[1], t.v[2])
 			}
 		}
-		d.Parts[pi].Mesh.Indices = idx
+		d.Parts[pi].Mesh.Indices, d.Parts[pi].Mesh.Faces = idx, nil
 	}
 }
 

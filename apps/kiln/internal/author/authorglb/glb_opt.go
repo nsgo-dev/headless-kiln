@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -372,7 +373,7 @@ func weldGLBPlaces(b *scenemodel.Built, posEps float64, spaces func(d *scenemode
 // optimizeGLBPart runs opts' passes on one part's mesh, whose vertices stand in space.
 func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts GLBOptOptions, space authormeshchair.SliverSpace) {
 	if len(m.Positions) == 0 {
-		m.Indices = nil
+		m.Indices, m.Faces = nil, nil
 		return
 	}
 	// Materialize sequential indices for unindexed triangle soup so all passes operate uniformly.
@@ -398,7 +399,7 @@ func optimizeGLBPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, op
 
 	if opts.CacheOpt {
 		if len(m.Indices) >= 3 {
-			m.Indices = scenemesh.OptimizeVertexCache(m.Indices, len(m.Positions))
+			m.Indices, m.Faces = scenemesh.OptimizeVertexCache(m.Indices, len(m.Positions)), nil
 			scenemesh.OptimizeVertexFetch(m, att)
 		} else {
 			compactGLBLooseVertices(m, att)
@@ -516,6 +517,7 @@ func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
 
 	remapGLBVertices(m, att, keepOrder)
 	keptIdx := make([]uint32, 0, len(m.Indices))
+	kept := make([]int, 0, len(m.Indices)/3)
 	triCount := len(m.Indices) / 3
 	for t := range triCount {
 		i0, i1, i2 := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
@@ -527,8 +529,9 @@ func dedupGLBVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
 			continue
 		}
 		keptIdx = append(keptIdx, a, b, c)
+		kept = append(kept, t)
 	}
-	m.Indices = keptIdx
+	m.Indices, m.Faces = keptIdx, meshfaces.Pick(m.Faces, triCount, kept)
 }
 
 func compactGLBLooseVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {

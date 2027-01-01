@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/subdiv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -72,8 +73,6 @@ type SubdivOptions struct {
 	PinBoundaries bool
 	// Limit places the vertices of Catmull-Clark subdivision on the limit surface, the one endless subdivision reaches, so the surface has the same shape and size at every level.
 	Limit bool
-	// Polygons are the edges of the polygons the mesh was triangulated from, when its file had any: Catmull-Clark subdivides those polygons instead of the quads it finds in the triangles.
-	Polygons *PolygonEdges
 	// KeepNormals interpolates the input normals onto the new vertices instead of recomputing smooth and creased normals; parts without normals still get computed ones.
 	KeepNormals bool
 	// PokeOffset moves each centre the poke scheme adds along its face normal, in metres; other schemes take 0.
@@ -475,9 +474,17 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 			creases[e] = subdivEdge{crease: max(creases[e].crease, mk.Crease), mark: mk}
 		}
 	}
+	var kept []authormeshchair.SeamFace
+	if opts.Scheme != SubdivLoop {
+		kept = sm.Polygons(posID)
+		// The polygons have no edges where their triangles bend.
+		for _, f := range kept {
+			dropDiagonals(creases, sm, posID, f)
+		}
+	}
 	var faces polyFaces
 	if opts.Scheme == SubdivCatmull {
-		faces = subdivFaces(sm, posID, creases, opts.Polygons)
+		faces = subdivFaces(sm, posID, creases, kept)
 	}
 	for _, se := range creases {
 		if se.crease > 0 {
@@ -619,7 +626,25 @@ func detectCreaseEdges(positions []math3d.Vec3, tris [][3]uint32, posID []uint32
 	return creases
 }
 
-// subdivSimpleStep performs one 1-to-4 midpoint triangle subdivision preserving exact original planar geometry.
+// dropDiagonals takes the creases off the edges between the triangles of f.
+func dropDiagonals(creases subdivEdgeMarks, sm *authormeshchair.SeamMesh, posID []uint32, f authormeshchair.SeamFace) {
+	if f.Tris < 2 {
+		return
+	}
+	outline := make(map[[2]uint32]bool, len(f.Pids))
+	for k, a := range f.Pids {
+		outline[authormeshchair.U32EdgeKey(a, f.Pids[(k+1)%len(f.Pids)])] = true
+	}
+	for _, t := range sm.Tris[f.Tri : f.Tri+f.Tris] {
+		for k, v := range t {
+			if e := authormeshchair.U32EdgeKey(posID[v], posID[t[(k+1)%3]]); !outline[e] {
+				delete(creases, e)
+			}
+		}
+	}
+}
+
+// subdivSimpleStep splits every triangle into four at its edge midpoints, and every larger polygon the mesh keeps into quads around its middle, preserving exact original planar geometry.
 func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks) ([]uint32, subdivEdgeMarks) {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 
@@ -651,7 +676,8 @@ func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subd
 	}
 
 	newTris := make([][3]uint32, 0, len(sm.Tris)*4)
-	for _, t := range sm.Tris {
+	var faces []uint32
+	split := func(t [3]uint32) {
 		v0, v1, v2 := t[0], t[1], t[2]
 		m01 := getMid(v0, v1)
 		m12 := getMid(v1, v2)
@@ -663,39 +689,82 @@ func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subd
 			[3]uint32{m01, m12, m20},
 		)
 	}
-	sm.Tris = newTris
+	if kept := sm.Polygons(posID); kept != nil {
+		for _, f := range kept {
+			if f.Tris == 1 {
+				split(sm.Tris[f.Tri])
+				faces = append(faces, 3, 3, 3, 3)
+				continue
+			}
+			n := len(f.Verts)
+			mids := make([]uint32, n)
+			for k, v := range f.Verts {
+				mids[k] = getMid(v, f.Verts[(k+1)%n])
+			}
+			vc := sm.SubdivAppendInterpolatedVertex(polygonMiddle(posCoords, f.Pids), f.Verts)
+			posID = append(posID, nextPosID)
+			nextPosID++
+			for k, v := range f.Verts {
+				newTris = append(newTris, [3]uint32{v, mids[k], vc}, [3]uint32{v, vc, mids[(k+n-1)%n]})
+				faces = append(faces, 4)
+			}
+		}
+	} else {
+		for _, t := range sm.Tris {
+			split(t)
+		}
+	}
+	sm.Tris, sm.Faces = newTris, faces
 	return posID, nextCreases
 }
 
-// subdivPokeStep splits every triangle into three around a new vertex at its centroid, moved offset metres along the face normal, with its attributes averaged from the three corners.
+func polygonMiddle(posCoords [][3]float64, pids []uint32) (c [3]float64) {
+	for _, p := range pids {
+		for i := range 3 {
+			c[i] += posCoords[p][i] / float64(len(pids))
+		}
+	}
+	return c
+}
+
+// subdivPokeStep splits every face into triangles around a new vertex at the mean of its corners, moved offset metres along the face normal, with its attributes averaged from the corners.
 func subdivPokeStep(sm *authormeshchair.SeamMesh, posID []uint32, offset float64) []uint32 {
 	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
 	nextPosID := uint32(pCount)
 	newTris := make([][3]uint32, 0, len(sm.Tris)*3)
-	for _, t := range sm.Tris {
-		v0, v1, v2 := t[0], t[1], t[2]
-		a, b, c := posCoords[posID[v0]], posCoords[posID[v1]], posCoords[posID[v2]]
-		centre := [3]float64{(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3}
+	poke := func(verts []uint32) {
+		pids := make([]uint32, len(verts))
+		pts := make([][3]float64, len(verts))
+		for k, v := range verts {
+			pids[k] = posID[v]
+			pts[k] = posCoords[pids[k]]
+		}
+		centre := polygonMiddle(posCoords, pids)
 		if offset != 0 {
-			e1 := [3]float64{b[0] - a[0], b[1] - a[1], b[2] - a[2]}
-			e2 := [3]float64{c[0] - a[0], c[1] - a[1], c[2] - a[2]}
-			n := [3]float64{e1[1]*e2[2] - e1[2]*e2[1], e1[2]*e2[0] - e1[0]*e2[2], e1[0]*e2[1] - e1[1]*e2[0]}
+			n := meshfaces.Newell(pts)
 			if l := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]); l > 1e-12 {
 				for i := range 3 {
 					centre[i] += n[i] / l * offset
 				}
 			}
 		}
-		vc := sm.SubdivAppendInterpolatedVertex(centre, []uint32{v0, v1, v2})
+		vc := sm.SubdivAppendInterpolatedVertex(centre, verts)
 		posID = append(posID, nextPosID)
 		nextPosID++
-		newTris = append(newTris,
-			[3]uint32{v0, v1, vc},
-			[3]uint32{v1, v2, vc},
-			[3]uint32{v2, v0, vc},
-		)
+		for k, v := range verts {
+			newTris = append(newTris, [3]uint32{v, verts[(k+1)%len(verts)], vc})
+		}
 	}
-	sm.Tris = newTris
+	if kept := sm.Polygons(posID); kept != nil {
+		for _, f := range kept {
+			poke(f.Verts)
+		}
+	} else {
+		for _, t := range sm.Tris {
+			poke(slices.Clone(t[:]))
+		}
+	}
+	sm.Tris, sm.Faces = newTris, nil
 	return posID
 }
 
@@ -860,7 +929,7 @@ func subdivLoopStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subdiv
 			[3]uint32{m01, m12, m20},
 		)
 	}
-	sm.Tris = newTris
+	sm.Tris, sm.Faces = newTris, nil
 	return posID, nextCreases
 }
 
@@ -985,6 +1054,23 @@ func PairTrianglesIntoQuads(positions []math3d.Vec3, tris [][3]uint32, posID []u
 		pairs = append(pairs, c)
 	}
 	return pairs, paired
+}
+
+// QuadsOf returns the quads and triangles of a mesh that keeps its polygons as PairTrianglesIntoQuads returns those it guesses, with polygon true for the triangles of its larger faces.
+func QuadsOf(kept []authormeshchair.SeamFace, tris int) (quads []TriQuadPair, paired, polygon []bool) {
+	paired, polygon = make([]bool, tris), make([]bool, tris)
+	for _, f := range kept {
+		switch {
+		case len(f.Verts) == 4 && f.Tris == 2:
+			quads = append(quads, TriQuadPair{T0: f.Tri, T1: f.Tri + 1, Verts: [4]uint32(f.Verts), Pids: [4]uint32(f.Pids)})
+			paired[f.Tri], paired[f.Tri+1] = true, true
+		case f.Tris > 1:
+			for t := range f.Tris {
+				polygon[f.Tri+t] = true
+			}
+		}
+	}
+	return quads, paired, polygon
 }
 
 func IsConvexQuad(positions []math3d.Vec3, q [4]uint32, normal [3]float64) bool {

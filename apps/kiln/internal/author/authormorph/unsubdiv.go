@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -248,13 +249,32 @@ func unsubdivPosIDs(sm *authormeshchair.SeamMesh) []int {
 	return posID
 }
 
-// unsubdivPairQuads greedily pairs triangles sharing a seam-free manifold edge into convex quads, preferring
+// unsubdivPairQuads returns the quads sm keeps, or where it keeps no polygons greedily pairs triangles sharing a seam-free manifold edge into convex quads, preferring
 // pairs whose shared edge is the longest of both triangles (the diagonal of a split quad) and regular corners.
 func unsubdivPairQuads(sm *authormeshchair.SeamMesh, posID []int) ([]usQuad, []int) {
 	nt := len(sm.Tris)
 	triQuad := make([]int, nt)
 	for i := range triQuad {
 		triQuad[i] = -1
+	}
+	ids := make([]uint32, len(posID))
+	for i, id := range posID {
+		ids[i] = uint32(id)
+	}
+	if kept := sm.Polygons(ids); kept != nil {
+		var quads []usQuad
+		for _, f := range kept {
+			if len(f.Verts) != 4 || f.Tris != 2 {
+				continue
+			}
+			triQuad[f.Tri], triQuad[f.Tri+1] = len(quads), len(quads)
+			q := usQuad{v: [4]uint32(f.Verts), t0: f.Tri, t1: f.Tri + 1}
+			for k, id := range f.Pids {
+				q.p[k] = int(id)
+			}
+			quads = append(quads, q)
+		}
+		return quads, triQuad
 	}
 	normals := make([][3]float64, nt)
 	valid := make([]bool, nt)
@@ -744,6 +764,9 @@ func unsubdivStep(sm *authormeshchair.SeamMesh, pinned map[authormeshdecimate.Pd
 	}
 
 	out := make([][3]uint32, 0, len(sm.Tris))
+	of := meshfaces.Of(sm.Faces, len(sm.Tris))
+	last := int32(-1)
+	var faces []uint32
 	emitted := make([]bool, len(centers))
 	for ti, tri := range sm.Tris {
 		if q := triQuad[ti]; q >= 0 {
@@ -751,13 +774,25 @@ func unsubdivStep(sm *authormeshchair.SeamMesh, pinned map[authormeshdecimate.Pd
 				if !emitted[b] {
 					emitted[b] = true
 					out = append(out, blockTris[b]...)
+					faces, last = append(faces, uint32(len(blockTris[b])+2)), -1
 				}
 				continue
 			}
 		}
 		out = append(out, tri)
+		if of != nil && of[ti] == last {
+			faces[len(faces)-1]++
+			continue
+		}
+		faces = append(faces, 3)
+		if of != nil {
+			last = of[ti]
+		}
 	}
-	sm.Tris = out
+	if of == nil {
+		faces = nil
+	}
+	sm.Tris, sm.Faces = out, faces
 	return dissolved
 }
 

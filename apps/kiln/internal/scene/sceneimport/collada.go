@@ -101,6 +101,7 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 				}
 				for _, g := range m.Groups {
 					im.groups = append(im.groups, g.Indices)
+					im.faces = append(im.faces, g.Faces)
 				}
 				for _, t := range m.Targets {
 					im.targets = append(im.targets, ixTarget{pos: t.Positions, nrm: t.Normals})

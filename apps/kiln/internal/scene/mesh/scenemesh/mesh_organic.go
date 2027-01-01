@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -297,6 +298,8 @@ func mirrorMesh(m render3d.Mesh, axis string, ex VertexExtras) (render3d.Mesh, V
 	}
 
 	var kept []uint32
+	var pieces []meshfaces.Cut
+	faceOf := meshfaces.Of(m.Faces, len(srcIdx)/3)
 	for ti := 0; ti+2 < len(srcIdx); ti += 3 {
 		tri := [3]int{int(srcIdx[ti]), int(srcIdx[ti+1]), int(srcIdx[ti+2])}
 		if tri[0] >= nV || tri[1] >= nV || tri[2] >= nV {
@@ -334,7 +337,30 @@ func mirrorMesh(m render3d.Mesh, axis string, ex VertexExtras) (render3d.Mesh, V
 		}
 		for k := 1; k+1 < len(poly); k++ {
 			kept = append(kept, poly[0], poly[k], poly[k+1])
+			if faceOf != nil {
+				pieces = append(pieces, meshfaces.Cut{Tri: [3]uint32{poly[0], poly[k], poly[k+1]}, Face: faceOf[ti/3], Piece: ti})
+			}
 		}
+	}
+	if faceOf != nil {
+		tris := make([][3]uint32, len(srcIdx)/3)
+		for i := range tris {
+			tris[i] = [3]uint32(srcIdx[3*i:])
+		}
+		onDiagonal := map[uint32]bool{}
+		diagonals := meshfaces.Diagonals(m.Positions, tris, m.Faces)
+		for e, v := range cuts {
+			if diagonals[[2]uint32{uint32(min(e[0], e[1])), uint32(max(e[0], e[1]))}] {
+				onDiagonal[v] = true
+			}
+		}
+		var counts []uint32
+		tris, counts, _ = meshfaces.Rejoin(pieces, out.Positions, func(v uint32) bool { return onDiagonal[v] })
+		kept = kept[:0]
+		for _, t := range tris {
+			kept = append(kept, t[:]...)
+		}
+		out.Faces = meshfaces.Repeat(counts, 2)
 	}
 
 	// Reflect the kept half: vertices on the plane are shared, so their normals lose the axis component and match across the seam.

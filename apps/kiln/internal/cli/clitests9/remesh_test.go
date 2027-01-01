@@ -155,7 +155,6 @@ func TestRemeshCLIUsageErrors(t *testing.T) {
 		{"isotropic flag in octree mode", []string{"remesh", inPath, "-mode", "blocks", "-relax", "0.2"}},
 		{"octree depth too low", []string{"remesh", inPath, "-mode", "smooth", "-octree-depth", "0"}},
 		{"octree scale too high", []string{"remesh", inPath, "-mode", "smooth", "-octree-scale", "1"}},
-		{"quads in a GLB", []string{"remesh", inPath, "-quads"}},
 		{"quads of a decimated surface", []string{"remesh", inPath, "-quads", "-target-tris", "100", "-o", filepath.Join(dir, "out.obj")}},
 		{"remove-disconnected above 1", []string{"remesh", inPath, "-mode", "sharp", "-remove-disconnected", "1.5"}},
 	}

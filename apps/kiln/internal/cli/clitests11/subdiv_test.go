@@ -260,7 +260,7 @@ func TestSubdivCLIPoke(t *testing.T) {
 	}
 
 	flat := run("flat")
-	if flat.Scheme != "poke" || flat.Before.Triangles != 12 || flat.After.Triangles != 36 || flat.After.Vertices != flat.Before.Vertices+12 || flat.PokeOffset != 0 {
+	if flat.Scheme != "poke" || flat.Before.Triangles != 12 || flat.After.Triangles != 24 || flat.After.Vertices != flat.Before.Vertices+6 || flat.PokeOffset != 0 {
 		t.Fatalf("poke report %+v", flat.SubdivReport)
 	}
 	for axis := range 3 {
@@ -268,11 +268,11 @@ func TestSubdivCLIPoke(t *testing.T) {
 			t.Fatalf("poke without an offset moved the bounds: %+v", flat.Bounds)
 		}
 	}
-	if twice := run("twice", "-levels", "2"); twice.After.Triangles != 108 {
+	if twice := run("twice", "-levels", "2"); twice.After.Triangles != 72 {
 		t.Fatalf("poke -levels 2 report %+v", twice.SubdivReport)
 	}
 	out := run("out", "-poke-offset", "0.1")
-	if out.After.Triangles != 36 || out.PokeOffset != 0.1 {
+	if out.After.Triangles != 24 || out.PokeOffset != 0.1 {
 		t.Fatalf("poke -poke-offset report %+v", out.SubdivReport)
 	}
 	if math.Abs(out.Bounds.Max[0]-0.6) > 1e-4 {

@@ -1724,7 +1724,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	// corners holds a corner of each vertex, whose normal is the vertex's.
 	var corners []int32
 	nSlots := max(1, len(slots))
-	groups := make([][]uint32, nSlots)
+	groups, faces := make([][]uint32, nSlots), make([][]uint32, nSlots)
 	// tiles splits the faces of a slot whose material samples a tiled image by their UDIM tile: the slot's group takes the first tile met, each other tile a group appended for it, and the faces' UVs move by their tile into the UV square.
 	tiles := newBlendTiles(nSlots, func(slot int) bool { return slot < len(slots) && bi.udimSlot(slots[slot]) })
 	for f := range m.Faces() {
@@ -1738,9 +1738,13 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		}
 		g, tu, tv := tiles.group(m, f, slot)
 		for len(groups) <= g {
-			groups = append(groups, nil)
+			groups, faces = append(groups, nil), append(faces, nil)
 		}
-		for _, t := range m.Triangles(f) {
+		tris := m.Triangles(f)
+		if len(tris) > 0 {
+			faces[g] = append(faces[g], uint32(len(tris)+2))
+		}
+		for _, t := range tris {
 			for _, c := range t {
 				// Blender's exporter splits vertices on normals rounded to four decimals and on its own flipped UVs, so the same corners share a vertex.
 				kv := key{v: m.CornerVerts[c], n: roundNormal(normals[c])}
@@ -1804,7 +1808,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 			}
 		}
 	}
-	im := &ixMesh{name: m.Name, groups: groups}
+	im := &ixMesh{name: m.Name, groups: groups, faces: faces}
 	bi.evaluated[im] = blendSource{o: o, m: m}
 	off := 0
 	for _, a := range customs {

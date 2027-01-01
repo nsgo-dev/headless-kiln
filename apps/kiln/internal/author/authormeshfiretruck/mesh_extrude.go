@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -164,7 +165,7 @@ type mextPartStats struct {
 	facesUnchanged  int
 }
 
-// ExtrudeMeshBuilt extrudes selected triangles along their face normals across all
+// ExtrudeMeshBuilt extrudes selected faces, the polygons a mesh keeps or its triangles, along their face normals across all
 // visible drawable parts in b in place.
 func ExtrudeMeshBuilt(b *scenemodel.Built, opts MeshExtrudeOptions) (MeshExtrudeReport, error) {
 	if b == nil {
@@ -357,7 +358,6 @@ func mextExtrudePart(
 	}
 
 	outVertCap := len(tris) * 15
-	outIdxCap := len(tris) * 7 * 3
 
 	outPos := make([]math3d.Vec3, 0, outVertCap)
 	outNorm := make([]math3d.Vec3, 0, outVertCap)
@@ -385,7 +385,6 @@ func mextExtrudePart(
 		outJoints = make([][4]uint16, 0, outVertCap)
 		outWeights = make([]math3d.Vec4, 0, outVertCap)
 	}
-	outIndices := make([]uint32, 0, outIdxCap)
 
 	appendVert := func(v mextVertexData, n math3d.Vec3) uint32 {
 		idx := uint32(len(outPos))
@@ -423,18 +422,24 @@ func mextExtrudePart(
 	}
 
 	inset := opts.Inset
-	wSelf := 1.0 - (2.0/3.0)*inset
-	wOther := inset / 3.0
 
-	for _, tri := range tris {
-		p0 := mextVec3To64(m.Positions[tri[0]])
-		p1 := mextVec3To64(m.Positions[tri[1]])
-		p2 := mextVec3To64(m.Positions[tri[2]])
-
-		fn, area := mextTriangleNormalArea(p0, p1, p2)
+	var faces meshfaces.Builder
+	for _, face := range meshfaces.List(m) {
+		n := len(face)
+		pts := make([][3]float64, n)
+		for k, v := range face {
+			pts[k] = mextVec3To64(m.Positions[v])
+		}
+		fn, area := mextTriangleNormalArea(pts[0], pts[1], pts[2])
+		if n > 3 {
+			fn = meshfaces.Newell(pts)
+			if area = math.Sqrt(fn[0]*fn[0] + fn[1]*fn[1] + fn[2]*fn[2]); area > 0 {
+				fn = [3]float64{fn[0] / area, fn[1] / area, fn[2] / area}
+			}
+		}
 		if area <= 0 {
 			if flags.hasNorm {
-				n0 := mextNormalizeVec3(m.Normals[tri[0]])
+				n0 := mextNormalizeVec3(m.Normals[face[0]])
 				fn = [3]float64{float64(n0.X), float64(n0.Y), float64(n0.Z)}
 			} else {
 				fn = [3]float64{0, 1, 0}
@@ -451,14 +456,16 @@ func mextExtrudePart(
 
 		selected := mextSelectFace(worldNorm, opts, rng)
 		if !selected {
-			for k := range 3 {
-				v := mextReadVertex(m, srcVCol, srcSkin, tri[k], flags)
-				n := faceNorm
+			same := make([]uint32, n)
+			for k := range n {
+				v := mextReadVertex(m, srcVCol, srcSkin, face[k], flags)
+				nrm := faceNorm
 				if flags.hasNorm {
-					n = v.norm
+					nrm = v.norm
 				}
-				outIndices = append(outIndices, appendVert(v, n))
+				same[k] = appendVert(v, nrm)
 			}
+			faces.Face(same, meshfaces.Positions(outPos))
 			stats.facesUnchanged++
 			continue
 		}
@@ -481,50 +488,55 @@ func mextExtrudePart(
 			localOff = [3]float64{float64(lo.X), float64(lo.Y), float64(lo.Z)}
 		}
 
-		centroid := [3]float64{
-			(p0[0] + p1[0] + p2[0]) / 3.0,
-			(p0[1] + p1[1] + p2[1]) / 3.0,
-			(p0[2] + p1[2] + p2[2]) / 3.0,
+		var centroid [3]float64
+		for i := range 3 {
+			for _, q := range pts {
+				centroid[i] += q[i]
+			}
+			centroid[i] /= float64(n)
 		}
 
-		basePos := [3][3]float64{p0, p1, p2}
-		var baseV [3]mextVertexData
-		var capPos [3][3]float64
-		var capV [3]mextVertexData
+		basePos := pts
+		baseV := make([]mextVertexData, n)
+		capPos := make([][3]float64, n)
+		capV := make([]mextVertexData, n)
+		wSelf := 1.0 - (float64(n-1)/float64(n))*inset
+		wOther := inset / float64(n)
 
-		for k := range 3 {
-			baseV[k] = mextReadVertex(m, srcVCol, srcSkin, tri[k], flags)
+		for k := range n {
+			baseV[k] = mextReadVertex(m, srcVCol, srcSkin, face[k], flags)
 
 			cx := basePos[k][0]*(1.0-inset) + centroid[0]*inset + localOff[0]
 			cy := basePos[k][1]*(1.0-inset) + centroid[1]*inset + localOff[1]
 			cz := basePos[k][2]*(1.0-inset) + centroid[2]*inset + localOff[2]
 			capPos[k] = [3]float64{cx, cy, cz}
 
-			var bw [3]float64
-			for j := range 3 {
+			bw := make([]float64, n)
+			for j := range n {
 				if j == k {
 					bw[j] = wSelf
 				} else {
 					bw[j] = wOther
 				}
 			}
-			capV[k] = mextBlendVertex(m, srcVCol, srcSkin, tri, bw, math3d.Vec3{
+			capV[k] = mextBlendVertex(m, srcVCol, srcSkin, face, bw, math3d.Vec3{
 				X: mextCleanZero32(float32(cx)),
 				Y: mextCleanZero32(float32(cy)),
 				Z: mextCleanZero32(float32(cz)),
 			}, faceNorm, flags)
 		}
 
-		// Emit extruded cap triangle (c0, c1, c2).
-		c0Idx := appendVert(capV[0], faceNorm)
-		c1Idx := appendVert(capV[1], faceNorm)
-		c2Idx := appendVert(capV[2], faceNorm)
-		outIndices = append(outIndices, c0Idx, c1Idx, c2Idx)
+		// Emit the extruded cap.
+		top := make([]uint32, n)
+		for k := range n {
+			top[k] = appendVert(capV[k], faceNorm)
+		}
+		faces.Face(top, meshfaces.Positions(outPos))
 
-		// Emit 3 outward-facing side wall quads (6 triangles).
-		for e := range 3 {
+		// Emit the outward-facing side wall quads.
+		for e := range n {
 			a := e
-			b := (e + 1) % 3
+			b := (e + 1) % n
 
 			qn, qArea := mextTriangleNormalArea(basePos[a], basePos[b], capPos[b])
 			if qArea <= 0 {
@@ -542,10 +554,7 @@ func mextExtrudePart(
 			cbIdx := appendVert(capV[b], wallNorm)
 			caIdx := appendVert(capV[a], wallNorm)
 
-			outIndices = append(outIndices,
-				vaIdx, vbIdx, cbIdx,
-				vaIdx, cbIdx, caIdx,
-			)
+			faces.Quad(vaIdx, vbIdx, cbIdx, caIdx)
 		}
 
 		stats.facesExtruded++
@@ -558,7 +567,7 @@ func mextExtrudePart(
 	m.Colors = outCols
 	m.LinearColors = outLinCols
 	m.Tangents = nil
-	m.Indices = outIndices
+	m.Indices, m.Faces = faces.Indices, faces.KeptIf(m.Faces)
 	if flags.hasVCol {
 		*vertexColors = outVCols
 	}
@@ -630,8 +639,8 @@ func mextBlendVertex(
 	m *render3d.Mesh,
 	vcols []math3d.Vec4,
 	skin *scenemodel.PartSkin,
-	tri [3]uint32,
-	bw [3]float64,
+	face []uint32,
+	bw []float64,
 	pos math3d.Vec3,
 	fallbackNorm math3d.Vec3,
 	f mextAttrFlags,
@@ -643,24 +652,24 @@ func mextBlendVertex(
 
 	if f.hasUV {
 		var u, vv float64
-		for k := range 3 {
-			u += bw[k] * float64(m.UVs[tri[k]].X)
-			vv += bw[k] * float64(m.UVs[tri[k]].Y)
+		for k := range face {
+			u += bw[k] * float64(m.UVs[face[k]].X)
+			vv += bw[k] * float64(m.UVs[face[k]].Y)
 		}
 		v.uv = math3d.Vec2{X: float32(u), Y: float32(vv)}
 	}
 	if f.hasUV2 {
 		var u, vv float64
-		for k := range 3 {
-			u += bw[k] * float64(m.UV2s[tri[k]].X)
-			vv += bw[k] * float64(m.UV2s[tri[k]].Y)
+		for k := range face {
+			u += bw[k] * float64(m.UV2s[face[k]].X)
+			vv += bw[k] * float64(m.UV2s[face[k]].Y)
 		}
 		v.uv2 = math3d.Vec2{X: float32(u), Y: float32(vv)}
 	}
 	if f.hasCol {
 		var r, g, b, a float64
-		for k := range 3 {
-			c := uint32(m.Colors[tri[k]])
+		for k := range face {
+			c := uint32(m.Colors[face[k]])
 			r += bw[k] * float64((c>>24)&0xff)
 			g += bw[k] * float64((c>>16)&0xff)
 			b += bw[k] * float64((c>>8)&0xff)
@@ -674,8 +683,8 @@ func mextBlendVertex(
 	}
 	if f.hasLinCol {
 		var x, y, z, w float64
-		for k := range 3 {
-			c := m.LinearColors[tri[k]]
+		for k := range face {
+			c := m.LinearColors[face[k]]
 			x += bw[k] * float64(c.X)
 			y += bw[k] * float64(c.Y)
 			z += bw[k] * float64(c.Z)
@@ -685,8 +694,8 @@ func mextBlendVertex(
 	}
 	if f.hasVCol {
 		var x, y, z, w float64
-		for k := range 3 {
-			c := vcols[tri[k]]
+		for k := range face {
+			c := vcols[face[k]]
 			x += bw[k] * float64(c.X)
 			y += bw[k] * float64(c.Y)
 			z += bw[k] * float64(c.Z)
@@ -695,20 +704,20 @@ func mextBlendVertex(
 		v.vcol = math3d.Vec4{X: float32(x), Y: float32(y), Z: float32(z), W: float32(w)}
 	}
 	if f.hasSkin {
-		v.joints, v.weight = mextBlendSkinWeights(skin, tri, bw)
+		v.joints, v.weight = mextBlendSkinWeights(skin, face, bw)
 	}
 	return v
 }
 
-func mextBlendSkinWeights(skin *scenemodel.PartSkin, tri [3]uint32, bw [3]float64) ([4]uint16, math3d.Vec4) {
+func mextBlendSkinWeights(skin *scenemodel.PartSkin, face []uint32, bw []float64) ([4]uint16, math3d.Vec4) {
 	type mextJW struct {
 		joint  uint16
 		weight float64
 	}
 	acc := make(map[uint16]float64, 8)
-	for c := range 3 {
-		js := skin.Joints[tri[c]]
-		ws := skin.Weights[tri[c]]
+	for c := range face {
+		js := skin.Joints[face[c]]
+		ws := skin.Weights[face[c]]
 		wv := [4]float64{float64(ws.X), float64(ws.Y), float64(ws.Z), float64(ws.W)}
 		for k := range 4 {
 			if wv[k] > 0 && bw[c] > 0 {
@@ -717,7 +726,7 @@ func mextBlendSkinWeights(skin *scenemodel.PartSkin, tri [3]uint32, bw [3]float6
 		}
 	}
 	if len(acc) == 0 {
-		return skin.Joints[tri[0]], skin.Weights[tri[0]]
+		return skin.Joints[face[0]], skin.Weights[face[0]]
 	}
 
 	list := make([]mextJW, 0, len(acc))

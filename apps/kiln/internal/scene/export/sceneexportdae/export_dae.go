@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportfbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -21,7 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// EncodeDAE serializes b and the clips anims to a Collada 1.4.1 document in metres with Y up, as sceneimport.ReadCollada reads it back. Every scene node that carries a visible rigid mesh, is a joint of a visible skinned mesh or is animated by anims becomes a node under its parent with its local matrix, along with its ancestors; a rigid drawable's parts are one geometry in its node's space with one triangles element per part, bound to its material, with normals, both UV sets and vertex colours. Skinned parts are a geometry in their bind space under a node of their own at the root, drawn through a skin controller of each vertex's joints and weights; morph targets are a NORMALIZED morph controller at the drawable's default weights, the skin deforming it when both are present. Each material is a common-profile effect: its base colour, opacity, emission, roughness (as a Blinn-Phong shininess), unlit and double-sided flags, and its base colour, emissive and normal maps as the PNG files <MapPrefix>_<material>_<map>.png (with _2, _3 and so on after the map when two material names give the same file name), returned as the files to write beside the document, each read at its own UV set and transform (collada.Placement) unless all maps of a part are read at one place of the first set, which the texture coordinates then hold; metallic and the other maps have no common-profile slot and are left out, the mean of a roughness map scaling the roughness. Each clip of anims is an animation_clip keying the local matrices of the nodes its translation, rotation and scale tracks move and the weights of the morphs its weight tracks key, at its times; tracks on nodes the document has no node for are left out.
+// EncodeDAE serializes b and the clips anims to a Collada 1.4.1 document in metres with Y up, as sceneimport.ReadCollada reads it back. Every scene node that carries a visible rigid mesh, is a joint of a visible skinned mesh or is animated by anims becomes a node under its parent with its local matrix, along with its ancestors; a rigid drawable's parts are one geometry in its node's space with one triangles or polylist element per part, bound to its material, with normals, both UV sets and vertex colours. Skinned parts are a geometry in their bind space under a node of their own at the root, drawn through a skin controller of each vertex's joints and weights; morph targets are a NORMALIZED morph controller at the drawable's default weights, the skin deforming it when both are present. Each material is a common-profile effect: its base colour, opacity, emission, roughness (as a Blinn-Phong shininess), unlit and double-sided flags, and its base colour, emissive and normal maps as the PNG files <MapPrefix>_<material>_<map>.png (with _2, _3 and so on after the map when two material names give the same file name), returned as the files to write beside the document, each read at its own UV set and transform (collada.Placement) unless all maps of a part are read at one place of the first set, which the texture coordinates then hold; metallic and the other maps have no common-profile slot and are left out, the mean of a roughness map scaling the roughness. Each clip of anims is an animation_clip keying the local matrices of the nodes its translation, rotation and scale tracks move and the weights of the morphs its weight tracks key, at its times; tracks on nodes the document has no node for are left out.
 // Returns the document, those files and the exported triangle count.
 func EncodeDAE(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts sceneexportsolid.SolidOptions) ([]byte, []sceneexportmesh.MeshFile, int, error) {
 	if b == nil {
@@ -292,7 +293,9 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 				}
 			}
 		}
-		idx := triangleIndices(pm)
+		var polys meshfaces.Builder
+		meshfaces.Each(&pm, func(corners []uint32) { polys.Face(corners, meshfaces.Positions(pm.Positions)) })
+		idx := polys.Indices
 		for i := range idx {
 			idx[i] += uint32(base)
 		}
@@ -301,7 +304,7 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		m.Groups = append(m.Groups, collada.Group{Indices: idx})
+		m.Groups = append(m.Groups, collada.Group{Indices: idx, Faces: polys.Counts()})
 		in.Materials = append(in.Materials, mi)
 		if hasUV2 {
 			in.UVSets = append(in.UVSets, map[string]int{uvSets[0]: 0, uvSets[1]: 1})
@@ -331,15 +334,6 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 	cn := e.nodes[d.Node]
 	cn.Instances = append(cn.Instances, in)
 	return tris, nil
-}
-
-// triangleIndices returns m's triangles as vertex indices, dropping those that name a vertex past the mesh.
-func triangleIndices(m render3d.Mesh) []uint32 {
-	var out []uint32
-	for _, t := range sceneexportfbx.FbxPolygons(m, 0) {
-		out = append(out, uint32(t[0]), uint32(t[1]), uint32(t[2]))
-	}
-	return out
 }
 
 // material returns the index of p's material in the scene's, adding it and writing its maps the first time.

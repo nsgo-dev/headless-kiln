@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -148,6 +149,8 @@ type lcPart struct {
 	world     [][3]float64
 	quads     []authormeshdecimate.TriQuadPair
 	triQuad   []int
+	// kept are the faces of a mesh that keeps its polygons.
+	kept      []authormeshchair.SeamFace
 	edgeFaces map[[2]uint32][]lcFaceRef
 	// origins describes the vertices appended past the original count, in order.
 	origins []lcOrigin
@@ -170,7 +173,11 @@ func newLCPart(m render3d.Mesh, vcols []math3d.Vec4, skin *scenemodel.PartSkin, 
 		p.world[i] = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
 	}
 	var paired []bool
-	p.quads, paired = authormeshdecimate.PairTrianglesIntoQuads(sm.Positions, sm.Tris, p.posID, nil, loopCutQuadCos)
+	if p.kept = sm.Polygons(p.posID); p.kept != nil {
+		p.quads, paired, _ = authormeshdecimate.QuadsOf(p.kept, len(sm.Tris))
+	} else {
+		p.quads, paired = authormeshdecimate.PairTrianglesIntoQuads(sm.Positions, sm.Tris, p.posID, nil, loopCutQuadCos)
+	}
 	p.triQuad = make([]int, len(sm.Tris))
 	for i := range p.triQuad {
 		p.triQuad[i] = -1
@@ -609,7 +616,7 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				Z: float32((1-t)*float64(na.Z) + t*float64(nb.Z)),
 			})
 		}
-		vd := minsBlendVertex(&view, sm.VertexColors, sm.Skin, [3]uint32{u, v, u}, [3]float64{1 - t, t, 0}, pos, norm, flags)
+		vd := minsBlendVertex(&view, sm.VertexColors, sm.Skin, []uint32{u, v, u}, []float64{1 - t, t, 0}, pos, norm, flags)
 		idx := sm.CloneVertex(u)
 		sm.Positions[idx] = vd.pos
 		if flags.hasNorm {
@@ -696,19 +703,22 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 
 	tris := sm.Tris
 	out := make([][3]uint32, 0, 2*len(tris))
+	var faces []uint32
 	emitQuad := func(a, b, c, d uint32) {
 		if authormeshchair.Vec3DistSq64(sm.Positions[a], sm.Positions[c]) <= authormeshchair.Vec3DistSq64(sm.Positions[b], sm.Positions[d]) {
 			out = append(out, [3]uint32{a, b, c}, [3]uint32{a, c, d})
 		} else {
 			out = append(out, [3]uint32{a, b, d}, [3]uint32{b, c, d})
 		}
+		faces = append(faces, 4)
 	}
-	for ti, t := range tris {
+	// split writes triangle ti, or for the first triangle of a ring quad its strip or grid.
+	split := func(ti int, t [3]uint32) {
 		if qi := p.triQuad[ti]; qi >= 0 {
 			if side, ok := ringSide[qi]; ok {
 				q := p.quads[qi]
 				if ti != q.T0 {
-					continue
+					return
 				}
 				v := q.Verts
 				a0, a1 := v[side], v[(side+1)%4]
@@ -716,12 +726,12 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				for k := 0; k <= cutsOn(a0, a1); k++ {
 					emitQuad(point(a0, a1, k), point(a0, a1, k+1), point(b0, b1, k+1), point(b0, b1, k))
 				}
-				continue
+				return
 			}
 			if side, ok := gridSide[qi]; ok {
 				q := p.quads[qi]
 				if ti != q.T0 {
-					continue
+					return
 				}
 				v := q.Verts
 				s0, s1, s2, s3 := v[side], v[(side+1)%4], v[(side+2)%4], v[(side+3)%4]
@@ -753,7 +763,7 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 						emitQuad(g[i][j], g[i+1][j], g[i+1][j+1], g[i][j+1])
 					}
 				}
-				continue
+				return
 			}
 		}
 		var cutSides []int
@@ -762,6 +772,7 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				cutSides = append(cutSides, k)
 			}
 		}
+		before := len(out)
 		switch len(cutSides) {
 		case 0:
 			out = append(out, t)
@@ -789,6 +800,52 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				out = append(out, [3]uint32{poly[j], poly[(j+1)%len(poly)], c})
 			}
 		}
+		for range len(out) - before {
+			faces = append(faces, 3)
+		}
 	}
+	if p.kept == nil {
+		for ti, t := range tris {
+			split(ti, t)
+		}
+		sm.Tris = out
+		return
+	}
+	crossed := make(map[int]bool)
+	for _, rq := range ringQuads {
+		crossed[rq.quad] = true
+	}
+	for _, f := range p.kept {
+		if qi := p.triQuad[f.Tri]; f.Tris == 1 && f.Pids[0] == f.Pids[1] || qi >= 0 && crossed[qi] {
+			for t := f.Tri; t < f.Tri+f.Tris; t++ {
+				split(t, tris[t])
+			}
+			continue
+		}
+		// A face beside a ring gets the cut points of its edges as corners.
+		var loop []uint32
+		n := len(f.Verts)
+		for k, u := range f.Verts {
+			v := f.Verts[(k+1)%n]
+			loop = append(loop, u)
+			if p.posID[u] == p.posID[v] {
+				continue
+			}
+			for j := 1; j <= cutsOn(u, v); j++ {
+				loop = append(loop, point(u, v, j))
+			}
+		}
+		if len(loop) == n {
+			out = append(out, tris[f.Tri:f.Tri+f.Tris]...)
+			faces = append(faces, uint32(f.Tris+2))
+			continue
+		}
+		idx := meshfaces.AppendTriangles(nil, loop, meshfaces.Positions(sm.Positions))
+		for t := 0; t < len(idx); t += 3 {
+			out = append(out, [3]uint32(idx[t:t+3]))
+		}
+		faces = append(faces, uint32(len(loop)))
+	}
+	sm.Faces = faces
 	sm.Tris = out
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -591,6 +592,7 @@ func mqntFinishMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuantiz
 	dropped := 0
 	if opts.DropDegenerate && triBefore > 0 {
 		kept := make([]uint32, 0, triBefore*3)
+		picked := make([]int, 0, triBefore)
 		for t := range triBefore {
 			i0, i1, i2 := mqntTriIndices(m, t)
 			if int(i0) >= n || int(i1) >= n || int(i2) >= n {
@@ -611,8 +613,10 @@ func mqntFinishMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuantiz
 				continue
 			}
 			kept = append(kept, i0, i1, i2)
+			picked = append(picked, t)
 		}
 		if dropped > 0 {
+			m.Faces = meshfaces.Pick(m.Faces, triBefore, picked)
 			if len(kept) > 0 {
 				m.Indices = kept
 			} else {

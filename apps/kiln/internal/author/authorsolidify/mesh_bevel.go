@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -532,6 +533,7 @@ func solidifySeamMesh(sm *authormeshchair.SeamMesh, thickness, offset float64, f
 		sm.Tris = append(sm.Tris, t)
 		strengths = append(strengths, faceStrengthStrong)
 	}
+	sm.Faces = meshfaces.Repeat(sm.Faces, 2)
 	off := uint32(origN)
 	for _, t := range origTris {
 		sm.Tris = append(sm.Tris, [3]uint32{off + t[0], off + t[2], off + t[1]})
@@ -615,6 +617,9 @@ func solidifySeamMesh(sm *authormeshchair.SeamMesh, thickness, offset float64, f
 
 			sm.Tris = append(sm.Tris, [3]uint32{rb, ra, ria})
 			sm.Tris = append(sm.Tris, [3]uint32{rb, ria, rib})
+			if len(sm.Faces) > 0 {
+				sm.Faces = append(sm.Faces, 4)
+			}
 			strengths = append(strengths, faceStrengthMedium, faceStrengthMedium)
 			if tags != nil {
 				tags = append(tags, tags[be.T], tags[be.T])
@@ -824,11 +829,14 @@ type bevelBuilder struct {
 	// tags holds each emitted triangle's tag, the value of tag when it was added.
 	tags []int32
 	tag  int32
+	// open is the number of triangles there were when the polygon being emitted began, -1 between polygons.
+	open int
 }
 
 func newBevelBuilder(src *authormeshchair.SeamMesh) *bevelBuilder {
 	n := len(src.Positions)
 	b := &bevelBuilder{
+		open:      -1,
 		hasUV:     len(src.Uvs) == n && n > 0,
 		hasUV2:    len(src.Uv2s) == n && n > 0,
 		hasColor:  len(src.Colors) == n && n > 0,
@@ -899,6 +907,19 @@ func (b *bevelBuilder) AddTri(i0, i1, i2 uint32, strength bevelFaceStrength) {
 	b.sm.Tris = append(b.sm.Tris, [3]uint32{i0, i1, i2})
 	b.strengths = append(b.strengths, strength)
 	b.tags = append(b.tags, b.tag)
+	if b.open < 0 {
+		b.sm.Faces = append(b.sm.Faces, 3)
+	}
+}
+
+// polygon records the triangles emit adds as one face.
+func (b *bevelBuilder) polygon(emit func()) {
+	b.open = len(b.sm.Tris)
+	emit()
+	if n := len(b.sm.Tris) - b.open; n > 0 {
+		b.sm.Faces = append(b.sm.Faces, uint32(n+2))
+	}
+	b.open = -1
 }
 
 type polyFace struct {
@@ -924,6 +945,9 @@ func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3
 			return 0
 		}
 		return tags[ti]
+	}
+	if kept := sm.Polygons(posID); kept != nil {
+		return keptPolygons(sm, kept, posID, posP, tagOf)
 	}
 	nt := len(sm.Tris)
 	triN := make([][3]float64, nt)
@@ -2061,9 +2085,11 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 				// The face gained points on its edges: ear-clip it, or fan it from its centre when that fails, since a fan from a corner would drop the triangles along a split edge.
 				tris, ok := authormeshchair.EarClipLoop(builder.sm.Positions, vIdx, map[[3]uint32]struct{}{})
 				if ok {
-					for _, t := range tris {
-						builder.AddTri(t[0], t[1], t[2], faceStrengthStrong)
-					}
+					builder.polygon(func() {
+						for _, t := range tris {
+							builder.AddTri(t[0], t[1], t[2], faceStrengthStrong)
+						}
+					})
 					continue
 				}
 				var c [3]float64
@@ -2120,7 +2146,11 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			continue
 		}
 		if m == 4 {
-			builder.emitFaceTris(vIdx, [][3]int{{0, 1, 2}, {0, 2, 3}}, f.normal)
+			pts := make([][3]float64, m)
+			for i, v := range vIdx {
+				pts[i] = meshfaces.Positions(builder.sm.Positions)(v)
+			}
+			builder.polygon(func() { builder.emitFaceTris(vIdx, meshfaces.Split(pts), f.normal) })
 			continue
 		}
 		emitFaceLoop(builder, vIdx, f.normal)
@@ -2139,8 +2169,10 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 		// Left face has edge A->B, so bevel strip edge along left face must be B->A.
 		// Quad (rowB[s], rowA[s], rowA[s+1], rowB[s+1]) has outward winding!
 		for s := 0; s < segs; s++ {
-			builder.AddTri(rowB[s], rowA[s], rowA[s+1], faceStrengthMedium)
-			builder.AddTri(rowB[s], rowA[s+1], rowB[s+1], faceStrengthMedium)
+			builder.polygon(func() {
+				builder.AddTri(rowB[s], rowA[s], rowA[s+1], faceStrengthMedium)
+				builder.AddTri(rowB[s], rowA[s+1], rowB[s+1], faceStrengthMedium)
+			})
 		}
 	}
 
@@ -2256,9 +2288,11 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			for i, a := range loopAttrs {
 				idx[i] = builder.AddVertex(a)
 			}
-			for _, t := range tris {
-				builder.AddTri(idx[t[0]], idx[t[1]], idx[t[2]], faceStrengthWeak)
-			}
+			builder.polygon(func() {
+				for _, t := range tris {
+					builder.AddTri(idx[t[0]], idx[t[1]], idx[t[2]], faceStrengthWeak)
+				}
+			})
 			if pidSharpCount[pid] >= 3 {
 				beveledCorners++
 			}
@@ -2270,9 +2304,11 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			loopIdx[i] = builder.AddVertex(a)
 		}
 		if segs == 1 {
-			for i := 1; i < len(loopIdx)-1; i++ {
-				builder.AddTri(loopIdx[0], loopIdx[i], loopIdx[i+1], faceStrengthWeak)
-			}
+			builder.polygon(func() {
+				for i := 1; i < len(loopIdx)-1; i++ {
+					builder.AddTri(loopIdx[0], loopIdx[i], loopIdx[i+1], faceStrengthWeak)
+				}
+			})
 		} else {
 			// Centroid fan lifted smoothly toward the average arc midpoint.
 			var cx, cy, cz float64
@@ -2306,7 +2342,7 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 	sm.LinearColors = builder.sm.LinearColors
 	sm.VertexColors = builder.sm.VertexColors
 	sm.Skin = builder.sm.Skin
-	sm.Tris = builder.sm.Tris
+	sm.Tris, sm.Faces = builder.sm.Tris, builder.sm.Faces
 	if sel != nil && sel.tags != nil {
 		sel.tags = builder.tags
 	}
@@ -2369,12 +2405,14 @@ func emitFaceLoop(b *bevelBuilder, loop []uint32, normal [3]float64) {
 		for i, t := range tris {
 			local[i] = [3]int{at[t[0]], at[t[1]], at[t[2]]}
 		}
-		b.emitFaceTris(loop, local, normal)
+		b.polygon(func() { b.emitFaceTris(loop, local, normal) })
 		return
 	}
-	for k := 1; k < len(loop)-1; k++ {
-		b.AddTri(loop[0], loop[k], loop[k+1], faceStrengthStrong)
-	}
+	b.polygon(func() {
+		for k := 1; k < len(loop)-1; k++ {
+			b.AddTri(loop[0], loop[k], loop[k+1], faceStrengthStrong)
+		}
+	})
 }
 
 // faceAttribsAt interpolates face f's corner attributes at pos, a point in its plane, across the triangle of its corners spanning the most area.

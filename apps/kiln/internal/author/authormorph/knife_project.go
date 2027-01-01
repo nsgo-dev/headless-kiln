@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -377,7 +378,7 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 		}
 		pv := math3d.Vec3{X: float32(pos[0]), Y: float32(pos[1]), Z: float32(pos[2])}
 		nv := minsNormalizeVec3(math3d.Vec3{X: float32(nrm[0]), Y: float32(nrm[1]), Z: float32(nrm[2])})
-		vd := minsBlendVertex(&view, sm.VertexColors, sm.Skin, tri, w, pv, nv, flags)
+		vd := minsBlendVertex(&view, sm.VertexColors, sm.Skin, tri[:], w[:], pv, nv, flags)
 		idx := sm.CloneVertex(tri[0])
 		sm.Positions[idx] = vd.pos
 		if flags.hasNorm {
@@ -413,13 +414,28 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 	// Edge points are shared by faces that share both attribute vertices of the edge, so seams stay split and the rest stays welded.
 	edgeVerts := map[[3]uint32]uint32{}
 
+	of := meshfaces.Of(sm.Faces, len(sm.Tris))
+	diagonals := meshfaces.Diagonals(sm.Positions, sm.Tris, sm.Faces)
+	onDiagonal := make(map[uint32]bool)
+	// piece numbers the regions the cuts leave of every triangle.
+	piece := 0
+	var regions [][]int
+	var cuts []meshfaces.Cut
 	changed := false
 	var out [][3]uint32
 	var inside []bool
+	emit := func(ti int, t [3]uint32, region int, in bool) {
+		out = append(out, t)
+		inside = append(inside, in)
+		if of != nil {
+			cuts = append(cuts, meshfaces.Cut{Tri: t, Face: of[ti], Piece: piece + region})
+		}
+	}
 	for ti, t := range sm.Tris {
+		piece += max(len(regions), 1)
+		regions = nil
 		if !knpValidTri(p, t) {
-			out = append(out, t)
-			inside = append(inside, false)
+			emit(ti, t, 0, false)
 			continue
 		}
 		var pids [3]uint32
@@ -457,7 +473,7 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 			}
 		}
 
-		regions := [][]int{boundary}
+		regions = [][]int{boundary}
 		cut := false
 		ok := true
 		if cuttable[ti] {
@@ -471,14 +487,16 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 		}
 		coord := func(i int) [2]float64 { return [2]float64{pts[i].b[1], pts[i].b[2]} }
 		var tris [][3]int
+		var regionOf []int
 		if ok {
-			for _, r := range regions {
+			for ri, r := range regions {
 				rt, good := knpEarClip(r, coord, func(i int) [3]float64 { return knpBaryPos(sm, t, pts[i].b) })
 				if !good {
 					ok = false
 					break
 				}
 				tris = append(tris, rt...)
+				regionOf = append(regionOf, slices.Repeat([]int{ri}, len(rt))...)
 			}
 		}
 		if !ok {
@@ -488,6 +506,7 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 			if !ok {
 				return fmt.Errorf("knife: cannot retriangulate a face of part %d", p.pi)
 			}
+			regionOf = make([]int, len(tris))
 		}
 		insideOf := func(bw [3]float64) bool {
 			if !cuttable[ti] {
@@ -506,8 +525,7 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 				rep.FacesCut++
 				rep.InsideTriangles++
 			}
-			out = append(out, t)
-			inside = append(inside, in)
+			emit(ti, t, 0, in)
 			continue
 		}
 		changed = true
@@ -542,6 +560,9 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 					tt := sideEdges[k].ts[pt.canon]
 					v = appendBlend([3]uint32{u, w, u}, [3]float64{1 - tt, tt, 0})
 					edgeVerts[key] = v
+					if diagonals[[2]uint32{min(u, w), max(u, w)}] {
+						onDiagonal[v] = true
+					}
 				}
 			default:
 				v = appendBlend(t, pt.b)
@@ -549,38 +570,54 @@ func knpCutPart(p *knpPartRef, cuttable []bool, edges map[knpEdgeKey]*knpEdge, l
 			vidx[i] = int64(v)
 			return v
 		}
-		for _, tr := range tris {
+		for i, tr := range tris {
 			c := [3]float64{}
-			for _, i := range tr {
+			for _, at := range tr {
 				for k := range 3 {
-					c[k] += pts[i].b[k] / 3
+					c[k] += pts[at].b[k] / 3
 				}
 			}
 			in := wholeIn || (cut && insideOf(c))
 			if in {
 				rep.InsideTriangles++
 			}
-			out = append(out, [3]uint32{vert(tr[0]), vert(tr[1]), vert(tr[2])})
-			inside = append(inside, in)
+			emit(ti, [3]uint32{vert(tr[0]), vert(tr[1]), vert(tr[2])}, regionOf[i], in)
 		}
 	}
 
+	var faces []uint32
+	if of != nil && changed {
+		var from []int
+		out, faces, from = meshfaces.Rejoin(cuts, sm.Positions, func(v uint32) bool { return onDiagonal[v] })
+		was := inside
+		inside = make([]bool, len(from))
+		for i, at := range from {
+			inside[i] = was[at]
+		}
+		rep.InsideTriangles += knpCount(inside) - knpCount(was)
+	} else {
+		faces = sm.Faces
+	}
 	if keep != KnifeKeepAll {
+		var picked []int
+		all := len(out)
 		filtered := out[:0]
 		for i, tr := range out {
 			if inside[i] == (keep == KnifeKeepInside) {
 				filtered = append(filtered, tr)
+				picked = append(picked, i)
 			} else {
 				rep.Removed++
 				changed = true
 			}
 		}
 		out = filtered
+		faces = meshfaces.Pick(faces, all, picked)
 	}
 	if !changed {
 		return nil
 	}
-	sm.Tris = out
+	sm.Tris, sm.Faces = out, faces
 
 	part := &p.d.Parts[p.pi]
 	targets := p.d.MorphTargets(p.pi)
@@ -1199,4 +1236,14 @@ func knpSub3(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] -
 
 func knpCross3(a, b [3]float64) [3]float64 {
 	return [3]float64{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
+}
+
+func knpCount(in []bool) int {
+	n := 0
+	for _, x := range in {
+		if x {
+			n++
+		}
+	}
+	return n
 }

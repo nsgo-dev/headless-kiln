@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -450,6 +451,7 @@ func mskrSkirtMeshInPlace(
 	}
 
 	outIndices := make([]uint32, 0, len(tris)*3+len(skirtEdges)*6)
+	var added []uint32 // the corners of each face of the skirt
 	for _, tri := range tris {
 		outIndices = append(outIndices, uint32(tri[0]), uint32(tri[1]), uint32(tri[2]))
 	}
@@ -550,6 +552,7 @@ func mskrSkirtMeshInPlace(
 				base, base+1, base+2,
 				base, base+2, base+3,
 			)
+			added = append(added, 4)
 			stats.skirtTrisAdded += 2
 
 			if opts.CapBottom && opts.FlatBottom {
@@ -665,12 +668,14 @@ func mskrSkirtMeshInPlace(
 				// Downward-facing (-Y) triangle whose boundary edge botB -> botA
 				// matches the skirt bottom edge botA -> botB with opposite orientation.
 				outIndices = append(outIndices, centIdx, idxB, idxA)
+				added = append(added, 3)
 				stats.skirtTrisAdded++
 			}
 		}
 	}
 
 	m.Indices = outIndices
+	m.Faces = meshfaces.Extend(m.Faces, len(tris), added...)
 	if hasTangents && hasUVs {
 		_ = GenerateGLTFAwareTangents(m)
 	}

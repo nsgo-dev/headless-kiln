@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -1359,6 +1360,7 @@ func lmuvSplitVerticesForCharts(m *render3d.Mesh, tris [][3]int, triChart []int,
 			out.Indices = append(out.Indices, newIdx)
 		}
 	}
+	meshfaces.Carry(&out, m)
 	return out, srcIdx, vertChart, hadUV0
 }
 

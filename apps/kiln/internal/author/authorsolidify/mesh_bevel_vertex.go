@@ -317,7 +317,7 @@ func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (bevel
 	sm.LinearColors = builder.sm.LinearColors
 	sm.VertexColors = builder.sm.VertexColors
 	sm.Skin = builder.sm.Skin
-	sm.Tris = builder.sm.Tris
+	sm.Tris, sm.Faces = builder.sm.Tris, builder.sm.Faces
 	return beveledVertices, clampedWidth, builder.strengths
 }
 
@@ -342,15 +342,19 @@ func vbEmitLoop(b *bevelBuilder, loop []bevelVertexAttribs, strength bevelFaceSt
 	}
 	if len(idx) > 3 {
 		if tris, ok := authormeshchair.EarClipLoop(b.sm.Positions, idx, map[[3]uint32]struct{}{}); ok {
-			for _, t := range tris {
-				b.AddTri(t[0], t[1], t[2], strength)
-			}
+			b.polygon(func() {
+				for _, t := range tris {
+					b.AddTri(t[0], t[1], t[2], strength)
+				}
+			})
 			return
 		}
 	}
-	for k := 1; k < len(idx)-1; k++ {
-		b.AddTri(idx[0], idx[k], idx[k+1], strength)
-	}
+	b.polygon(func() {
+		for k := 1; k < len(idx)-1; k++ {
+			b.AddTri(idx[0], idx[k], idx[k+1], strength)
+		}
+	})
 }
 
 // vbEmitBezierTriangle fills a three-face corner cap with a rational quadratic Bezier triangle whose edges are the face arcs, all controlled by the original vertex.

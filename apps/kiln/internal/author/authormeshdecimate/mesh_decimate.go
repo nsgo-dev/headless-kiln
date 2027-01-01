@@ -1018,7 +1018,7 @@ func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenem
 	}
 
 	m.Positions = outPositions
-	m.Indices = outIndices
+	m.Indices, m.Faces = outIndices, nil
 	m.Normals = outNormals
 	m.UVs = outUVs
 	m.UV2s = outUV2s

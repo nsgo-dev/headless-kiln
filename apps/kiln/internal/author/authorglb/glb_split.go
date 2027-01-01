@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -55,6 +56,9 @@ func splitGLBParts(b *scenemodel.Built, maxVerts int) (int, error) {
 				if p.Skin != nil {
 					skin := *p.Skin
 					att.Skin = &skin
+				}
+				if len(p.Mesh.Faces) > 0 {
+					meshfaces.Carry(&q.Mesh, &p.Mesh)
 				}
 				compactGLBPiece(&q.Mesh, att)
 				q.VertexColors = att.VertexColors

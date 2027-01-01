@@ -33,6 +33,8 @@ type PolyMesh struct {
 	Name string
 	// Triangles indexes the vertices three to a triangle, counter-clockwise seen from the front.
 	Triangles []uint32
+	// Faces holds the corner count of each polygon Triangles was split from, in order: a polygon of n corners is the next n-2 triangles.
+	Faces []uint32
 	// P holds the vertex positions of each frame, or one constant set.
 	P [][][3]float32
 	// N holds the vertex normals of each frame, one constant set, or nothing.

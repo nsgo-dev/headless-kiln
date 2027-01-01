@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshformula"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -140,7 +141,7 @@ type joined struct {
 	notes   []Note
 }
 
-// corner is what the joined mesh keeps of one corner of a triangle.
+// corner is what the joined mesh keeps of one corner of a face.
 type corner struct {
 	normal math3d.Vec3
 	uvs    [][2]float32
@@ -286,21 +287,24 @@ func join(b *scenemodel.Built, part string, shell *blend.Mesh, lib *library) (*j
 					attrs = append(attrs, customs[at])
 				}
 			}
-			for t := range triangleCount(&p.Mesh) {
-				tri := triangle(&p.Mesh, t)
-				if max(tri[0], tri[1], tri[2]) >= n {
-					return nil, fmt.Errorf("%s: triangle %d names a vertex the mesh does not have", d.Node.Name, t)
+			for _, v := range p.Mesh.Indices {
+				if int(v) >= n {
+					return nil, fmt.Errorf("%s: a triangle names vertex %d, which the mesh does not have", d.Node.Name, v)
 				}
-				mat := mats(tri[0])
-				if mat.Mat3().Det() < 0 {
-					tri[1], tri[2] = tri[2], tri[1]
+			}
+			for _, face := range wholeFaces(&p.Mesh, to) {
+				if mats(int(face[0])).Mat3().Det() < 0 {
+					slices.Reverse(face[1:])
 				}
-				if to[tri[0]] == to[tri[1]] || to[tri[1]] == to[tri[2]] || to[tri[0]] == to[tri[2]] {
-					continue
+				at := make([][3]float64, len(face))
+				for i, v := range face {
+					q := yUp(m.Positions[to[v]])
+					at[i] = [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
 				}
-				a, b, c := m.Positions[to[tri[0]]], m.Positions[to[tri[1]]], m.Positions[to[tri[2]]]
-				flat := yUp(b).Sub(yUp(a)).Cross(yUp(c).Sub(yUp(a))).Norm()
-				for _, v := range tri {
+				nw := meshfaces.Newell(at)
+				flat := math3d.Vec3{X: float32(nw[0]), Y: float32(nw[1]), Z: float32(nw[2])}.Norm()
+				for _, fv := range face {
+					v := int(fv)
 					cn := corner{normal: flat}
 					if v < len(p.Mesh.Normals) {
 						if inv, ok := mats(v).Mat3().Inverse(); ok {
@@ -434,18 +438,32 @@ func sortedCustom(m *render3d.Mesh) []string {
 	return out
 }
 
-func triangleCount(m *render3d.Mesh) int {
-	if len(m.Indices) >= 3 {
-		return len(m.Indices) / 3
+// wholeFaces returns the vertices around each face of m: its quads and n-gons, and its triangles. A face that has one of the joined vertices to names twice, which no graph can work on, goes in as those of its triangles that do not.
+func wholeFaces(m *render3d.Mesh, to []int32) [][]uint32 {
+	once := func(face []uint32) bool {
+		for i, v := range face {
+			for _, w := range face[:i] {
+				if to[v] == to[w] {
+					return false
+				}
+			}
+		}
+		return true
 	}
-	return len(m.Positions) / 3
-}
-
-func triangle(m *render3d.Mesh, t int) [3]int {
-	if len(m.Indices) >= 3 {
-		return [3]int{int(m.Indices[3*t]), int(m.Indices[3*t+1]), int(m.Indices[3*t+2])}
+	faces := meshfaces.Read(m)
+	out := make([][]uint32, 0, faces.Len())
+	for i := range faces.Len() {
+		if face := faces.Corners(nil, i); once(face) {
+			out = append(out, face)
+			continue
+		}
+		for t, last := faces.Tris(i); t < last; t++ {
+			if tri := faces.Triangle(t); once(tri[:]) {
+				out = append(out, tri[:])
+			}
+		}
 	}
-	return [3]int{3 * t, 3*t + 1, 3*t + 2}
+	return out
 }
 
 func edgeKey(a, b int32) [2]int32 { return [2]int32{min(a, b), max(a, b)} }

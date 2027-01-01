@@ -4,6 +4,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -122,13 +123,34 @@ func SolidifyMesh(m render3d.Mesh, thickness, offset float64, ex scenemesh.Verte
 	}
 
 	// Outer shell triangles (original winding) and inner shell triangles (reversed winding).
-	for ti := range triCount {
-		i0, i1, i2 := srcIdx[ti*3], srcIdx[ti*3+1], srcIdx[ti*3+2]
-		if int(i0) >= nV || int(i1) >= nV || int(i2) >= nV {
-			continue
+	var faces []uint32
+	shell := func(from, to int) {
+		var picked []int
+		for ti := from; ti < to; ti++ {
+			i0, i1, i2 := srcIdx[ti*3], srcIdx[ti*3+1], srcIdx[ti*3+2]
+			if int(i0) >= nV || int(i1) >= nV || int(i2) >= nV {
+				continue
+			}
+			picked = append(picked, ti)
+			out.Indices = append(out.Indices, i0, i1, i2)
 		}
-		out.Indices = append(out.Indices, i0, i1, i2)
-		out.Indices = append(out.Indices, i0+uint32(nV), i2+uint32(nV), i1+uint32(nV))
+		for _, ti := range picked {
+			i0, i1, i2 := srcIdx[ti*3], srcIdx[ti*3+1], srcIdx[ti*3+2]
+			out.Indices = append(out.Indices, i0+uint32(nV), i2+uint32(nV), i1+uint32(nV))
+		}
+		if len(m.Faces) > 0 && len(picked) > 0 {
+			faces = append(faces, uint32(len(picked)+2), uint32(len(picked)+2))
+		}
+	}
+	if len(m.Faces) > 0 {
+		f := meshfaces.Read(&m)
+		for i := range f.Len() {
+			shell(f.Tris(i))
+		}
+	} else {
+		for ti := range triCount {
+			shell(ti, ti+1)
+		}
 	}
 
 	// Stitch rim quads along boundary half-edges (a -> b) with flat outward rim normals.
@@ -148,7 +170,11 @@ func SolidifyMesh(m render3d.Mesh, thickness, offset float64, ex scenemesh.Verte
 		vaIn := appendVert(he.A, paIn, rn)
 		vbIn := appendVert(he.B, pbIn, rn)
 		out.Indices = append(out.Indices, va, vaIn, vbIn, va, vbIn, vb)
+		if len(m.Faces) > 0 {
+			faces = append(faces, 4)
+		}
 	}
+	out.Faces = faces
 
 	var outSkin *scenemodel.PartSkin
 	if skin != nil && len(skin.Joints) == nV && len(skin.Weights) == nV {

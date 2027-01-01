@@ -164,7 +164,7 @@ func objName0(n *scenefbx.FbxNode) string {
 	return s
 }
 
-// fbxCubeScene is a unit cube centred on the origin of node "cube" under layer "main", four vertices per face with outward normals and UVs, its triangles in quad pairs as author.QuadLayout writes them, with a base colour map.
+// fbxCubeScene is a unit cube centred on the origin of node "cube" under layer "main", four vertices per face with outward normals and UVs, two triangles each, with a base colour map.
 func fbxCubeScene(t *testing.T) *scenemodel.Built {
 	t.Helper()
 	root := scene3d.NewNode("root")
@@ -194,7 +194,6 @@ func fbxCubeScene(t *testing.T) *scenemodel.Built {
 			m.Normals = append(m.Normals, f.n)
 			m.UVs = append(m.UVs, math3d.Vec2{X: (c[0] + 1) / 2, Y: (1 - c[1]) / 2})
 		}
-		// The pair's shared diagonal 0-2 starts triangle 2k and runs backwards in 2k+1.
 		m.Indices = append(m.Indices, b, b+2, b+3, b+2, b, b+1)
 	}
 	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.8, Y: 0.5, Z: 0.2, W: 1}, Roughness: 0.5, BaseColorTexture: solidTexture("albedo")}
@@ -214,7 +213,8 @@ func TestEncodeFBXCubeRoundTrip(t *testing.T) {
 		sides int
 	}{{"triangles", 0, 3}, {"quads", 6, 4}} {
 		t.Run(tc.name, func(t *testing.T) {
-			opts := sceneexportsolid.SolidOptions{MaterialNames: map[uint32]string{7: "clay"}, MapPrefix: "cube", Quads: map[*scenemodel.Part]int{part: tc.quads}}
+			opts := sceneexportsolid.SolidOptions{MaterialNames: map[uint32]string{7: "clay"}, MapPrefix: "cube"}
+			part.Mesh.Faces = slices.Repeat([]uint32{4}, tc.quads)
 			data, files, tris, err := EncodeFBX(b, nil, opts)
 			if err != nil {
 				t.Fatal(err)

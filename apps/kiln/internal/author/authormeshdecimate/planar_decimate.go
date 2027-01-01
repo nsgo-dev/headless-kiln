@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -278,6 +279,14 @@ func pdecSeamMesh(sm *authormeshchair.SeamMesh, opts PlanarDecimateOptions) Plan
 	// Flood-fill planar regions deterministically by ascending triangle index.
 	visited := make([]bool, numTris)
 	outTris := make([][3]uint32, 0, numTris)
+	of := meshfaces.Of(sm.Faces, numTris)
+	var cuts []meshfaces.Cut
+	keep := func(ti int) {
+		outTris = append(outTris, sm.Tris[ti])
+		if of != nil {
+			cuts = append(cuts, meshfaces.Cut{Tri: sm.Tris[ti], Face: of[ti], Piece: ti})
+		}
+	}
 	queue := make([]int, 0, 64)
 
 	for seed := range numTris {
@@ -286,7 +295,7 @@ func pdecSeamMesh(sm *authormeshchair.SeamMesh, opts PlanarDecimateOptions) Plan
 		}
 		visited[seed] = true
 		if !triValid[seed] {
-			outTris = append(outTris, sm.Tris[seed])
+			keep(seed)
 			continue
 		}
 
@@ -325,7 +334,7 @@ func pdecSeamMesh(sm *authormeshchair.SeamMesh, opts PlanarDecimateOptions) Plan
 		}
 
 		if len(region) < 2 {
-			outTris = append(outTris, sm.Tris[seed])
+			keep(seed)
 			continue
 		}
 
@@ -336,7 +345,7 @@ func pdecSeamMesh(sm *authormeshchair.SeamMesh, opts PlanarDecimateOptions) Plan
 		if !ok {
 			rep.RegionsSkipped++
 			for _, ti := range region {
-				outTris = append(outTris, sm.Tris[ti])
+				keep(ti)
 			}
 			continue
 		}
@@ -345,16 +354,22 @@ func pdecSeamMesh(sm *authormeshchair.SeamMesh, opts PlanarDecimateOptions) Plan
 		if !ok || len(simplified) >= len(region) {
 			rep.RegionsSkipped++
 			for _, ti := range region {
-				outTris = append(outTris, sm.Tris[ti])
+				keep(ti)
 			}
 			continue
 		}
 
 		rep.RegionsSimplified++
 		outTris = append(outTris, simplified...)
+		for _, t := range simplified {
+			cuts = append(cuts, meshfaces.Cut{Tri: t, Face: -1, Piece: region[0]})
+		}
 	}
 
 	sm.Tris = outTris
+	if of != nil {
+		sm.Tris, sm.Faces, _ = meshfaces.Rejoin(cuts, sm.Positions, nil)
+	}
 	authormeshchair.CompactLooseVertices(sm)
 	if opts.RecalcNormals {
 		authorseamrepair.RecomputeSmoothNormals(sm)

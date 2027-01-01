@@ -63,20 +63,19 @@ type QuadifyBlocked struct {
 
 // QuadifyReport summarizes a Tris to Quads pass.
 type QuadifyReport struct {
-	Parts          int            `json:"parts"`
-	FaceAngleDeg   float64        `json:"faceAngleDeg"`
-	ShapeAngleDeg  float64        `json:"shapeAngleDeg"`
-	TrianglesIn    int            `json:"trianglesIn"`
-	Quads          int            `json:"quads"`
-	TrianglesLeft  int            `json:"trianglesLeft"`
-	Faces          int            `json:"faces"`
+	Parts         int     `json:"parts"`
+	FaceAngleDeg  float64 `json:"faceAngleDeg"`
+	ShapeAngleDeg float64 `json:"shapeAngleDeg"`
+	TrianglesIn   int     `json:"trianglesIn"`
+	Quads         int     `json:"quads"`
+	TrianglesLeft int     `json:"trianglesLeft"`
+	Faces         int     `json:"faces"`
+	// Kept counts the quads and n-gons the model came with, which stay as they are.
+	Kept           int            `json:"kept,omitempty"`
 	CandidateEdges int            `json:"candidateEdges"`
 	CrossPartJoins int            `json:"crossPartJoins"`
 	Blocked        QuadifyBlocked `json:"blocked"`
 }
-
-// QuadLayout gives, for each part QuadifyBuilt changed, how many of its leading triangle pairs are quads. Pair k is triangles 2k and 2k+1: triangle 2k starts with the shared diagonal and 2k+1 runs it backwards, so the quad's corners in order are t[2k][0], t[2k+1][2], t[2k][1], t[2k][2], which fan-triangulates back to the same two triangles.
-type QuadLayout map[*scenemodel.Part]int
 
 func (o QuadifyOptions) Validate() error {
 	if math.IsNaN(o.FaceAngleDeg) || o.FaceAngleDeg < 0 || o.FaceAngleDeg > 180 {
@@ -88,32 +87,32 @@ func (o QuadifyOptions) Validate() error {
 	return nil
 }
 
-// QuadifyBuilt pairs adjacent triangles of every visible drawable of b into quads like Blender's Triangles to Quads: every shared edge between two triangles that passes the delimits and leaves a convex quad is scored by how far that quad is from a flat rectangle (qfQuadError), and edges are joined best first, each triangle at most once. Triangles of different parts of one drawable may join; the second triangle then moves into the first's part, taking its material. Geometry and per-corner attributes are unchanged: paired triangles are reordered to the front of their part as QuadLayout describes, and the rest keep their order after them.
-func QuadifyBuilt(b *scenemodel.Built, opts QuadifyOptions) (QuadifyReport, QuadLayout, error) {
+// QuadifyBuilt pairs adjacent triangles of every visible drawable of b into quads like Blender's Triangles to Quads: every shared edge between two triangles that passes the delimits and leaves a convex quad is scored by how far that quad is from a flat rectangle (qfQuadError), and edges are joined best first, each triangle at most once. Triangles of different parts of one drawable may join; the second triangle then moves into the first's part, taking its material. The quads and n-gons a mesh already keeps in its Faces are left alone. Geometry and per-corner attributes are unchanged: each part lists the polygons it had, then the new quads, then its other triangles in their old order, and its Faces say which is which.
+func QuadifyBuilt(b *scenemodel.Built, opts QuadifyOptions) (QuadifyReport, error) {
 	if b == nil {
-		return QuadifyReport{}, nil, errors.New("quadify: nil built scene")
+		return QuadifyReport{}, errors.New("quadify: nil built scene")
 	}
 	if err := opts.Validate(); err != nil {
-		return QuadifyReport{}, nil, err
+		return QuadifyReport{}, err
 	}
 	rep := QuadifyReport{FaceAngleDeg: opts.FaceAngleDeg, ShapeAngleDeg: opts.ShapeAngleDeg}
-	layout := QuadLayout{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
 			continue
 		}
-		quadifyDrawable(d, opts, &rep, layout)
+		quadifyDrawable(d, opts, &rep)
 	}
 	rep.TrianglesLeft = rep.TrianglesIn - 2*rep.Quads
-	rep.Faces = rep.Quads + rep.TrianglesLeft
-	return rep, layout, nil
+	rep.Faces = rep.Kept + rep.Quads + rep.TrianglesLeft
+	return rep, nil
 }
 
 // qfTri is one triangle of a drawable: its part, its corners in that part's vertex buffer and its unit normal.
 type qfTri struct {
-	part   int
-	v      [3]uint32
-	n      [3]float64
+	part int
+	v    [3]uint32
+	n    [3]float64
+	// paired is whether it is in a quad, or was in a polygon to begin with.
 	paired bool
 }
 
@@ -125,10 +124,14 @@ type qfCand struct {
 	order  int
 }
 
-func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyReport, layout QuadLayout) {
+func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyReport) {
 	meshes := make([]authormeshchair.SeamMesh, len(d.Parts))
 	active := make([]bool, len(d.Parts))
 	var tris []qfTri
+	// Each part is rebuilt from its kept polygons, its new quads and then its other triangles.
+	newTris := make([][][3]uint32, len(d.Parts))
+	faces := make([][]uint32, len(d.Parts))
+	triangles := 0
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
 		if len(p.Mesh.Positions) == 0 {
@@ -138,18 +141,37 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 		rep.Parts++
 		meshes[pi] = authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
 		sm := &meshes[pi]
-		for _, t := range sm.Tris {
+		inPolygon := make([]bool, len(sm.Tris))
+		at := 0
+		for _, n := range sm.Faces {
+			for range n - 2 {
+				inPolygon[at] = n > 3
+				at++
+			}
+			if n > 3 {
+				faces[pi] = append(faces[pi], n)
+				rep.Kept++
+			}
+		}
+		for ti, t := range sm.Tris {
+			kept := inPolygon[ti]
+			if kept {
+				newTris[pi] = append(newTris[pi], t)
+			}
 			if int(t[0]) >= len(sm.Positions) || int(t[1]) >= len(sm.Positions) || int(t[2]) >= len(sm.Positions) {
 				continue
 			}
+			if !kept {
+				triangles++
+			}
 			n, _ := authormeshchair.TriNormal64(sm.Positions[t[0]], sm.Positions[t[1]], sm.Positions[t[2]])
-			tris = append(tris, qfTri{part: pi, v: t, n: n})
+			tris = append(tris, qfTri{part: pi, v: t, n: n, paired: kept})
 		}
 	}
-	if len(tris) == 0 {
+	if triangles == 0 {
 		return
 	}
-	rep.TrianglesIn += len(tris)
+	rep.TrianglesIn += triangles
 
 	// Weld corners by quantized position across all parts so edges match across split vertices and part boundaries.
 	posMap := map[PdecPosKey]int{}
@@ -198,7 +220,7 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 			continue
 		}
 		t0, t1 := &tris[r0.tri], &tris[r1.tri]
-		if t0.n == ([3]float64{}) || t1.n == ([3]float64{}) {
+		if t0.paired || t1.paired || t0.n == ([3]float64{}) || t1.n == ([3]float64{}) {
 			continue
 		}
 		if triPos[r0.tri][(r0.k+2)%3] == triPos[r1.tri][(r1.k+2)%3] {
@@ -257,9 +279,6 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 		return x.order - y.order
 	})
 
-	// Rebuild each part: its quads first, as consecutive triangle pairs, then its unpaired triangles in their old order.
-	newTris := make([][][3]uint32, len(d.Parts))
-	quads := make([]int, len(d.Parts))
 	lost := make([]bool, len(d.Parts))
 	for _, c := range cands {
 		t0, t1 := &tris[c.t0], &tris[c.t1]
@@ -280,7 +299,7 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 			}
 		}
 		newTris[owner] = append(newTris[owner], q0, q1)
-		quads[owner]++
+		faces[owner] = append(faces[owner], 4)
 	}
 	for _, t := range tris {
 		if !t.paired {
@@ -289,15 +308,22 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 	}
 
 	parts := make([]scenemodel.Part, 0, len(d.Parts))
-	var counts []int
 	for pi := range d.Parts {
 		if !active[pi] {
 			parts = append(parts, d.Parts[pi])
-			counts = append(counts, 0)
 			continue
 		}
 		sm := &meshes[pi]
-		sm.Tris = newTris[pi]
+		sm.Tris, sm.Faces = newTris[pi], faces[pi]
+		if len(sm.Faces) > 0 {
+			covered := 0
+			for _, n := range sm.Faces {
+				covered += int(n) - 2
+			}
+			for range len(sm.Tris) - covered {
+				sm.Faces = append(sm.Faces, 3)
+			}
+		}
 		if lost[pi] {
 			if len(sm.Tris) == 0 {
 				// Every triangle of this part joined a quad in another part.
@@ -308,14 +334,8 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 		p := d.Parts[pi]
 		p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
 		parts = append(parts, p)
-		counts = append(counts, quads[pi])
 	}
 	d.Parts = parts
-	for pi := range d.Parts {
-		if counts[pi] > 0 {
-			layout[&d.Parts[pi]] = counts[pi]
-		}
-	}
 }
 
 // qfQuadError scores how far the quad loop v is from a flat rectangle, lower being better: the sum over its corners of each corner's deviation from a right angle, plus how far it folds along each diagonal, the angle between the normals of the two triangles that diagonal splits it into. The two terms in equal measure reproduce which triangles Blender's Triangles to Quads joins first (TestQuadifyMatchesBlender).

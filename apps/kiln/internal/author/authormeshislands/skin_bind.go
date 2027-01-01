@@ -1160,6 +1160,7 @@ func cloneRenderMesh(m render3d.Mesh) render3d.Mesh {
 	}
 	if m.Indices != nil {
 		out.Indices = slices.Clone(m.Indices)
+		out.Faces = slices.Clone(m.Faces)
 	}
 	return out
 }

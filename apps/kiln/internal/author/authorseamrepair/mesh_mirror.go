@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -302,6 +303,7 @@ func mirrorSeamMesh(sm *authormeshchair.SeamMesh, opts authormeshchair.MirrorOpt
 		}
 	}
 
+	picked := make([]int, 0, origTCount)
 	for ti := range origTCount {
 		t := sm.Tris[ti]
 		ma, mb, mc := mirrorMap[t[0]], mirrorMap[t[1]], mirrorMap[t[2]]
@@ -310,8 +312,10 @@ func mirrorSeamMesh(sm *authormeshchair.SeamMesh, opts authormeshchair.MirrorOpt
 		}
 		// Reverse winding on the mirrored copy so outward normals remain consistent.
 		sm.Tris = append(sm.Tris, [3]uint32{ma, mc, mb})
+		picked = append(picked, ti)
 		rep.MirroredTriangles++
 	}
+	sm.Faces = meshfaces.Extend(sm.Faces, origTCount, meshfaces.PickAll(sm.Faces, origTCount, picked)...)
 
 	if weldEnabled {
 		extraWelded := authormeshchair.WeldCenterlineVertices(sm, axisIdx, opts.PlaneOffset, weldEps)

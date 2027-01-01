@@ -1,6 +1,7 @@
 package scenelod
 
 import (
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -30,6 +31,7 @@ func ConcatParts(parts []scenemodel.Part) scenemodel.Part {
 	for i := range parts {
 		p := &parts[i]
 		base := uint32(len(m.Positions))
+		m.Faces = meshfaces.Append(m.Faces, len(m.Indices)/3, p.Mesh.Faces, len(p.Mesh.Indices)/3)
 		m.Positions = append(m.Positions, p.Mesh.Positions...)
 		m.Normals = append(m.Normals, p.Mesh.Normals...)
 		m.UVs = append(m.UVs, p.Mesh.UVs...)

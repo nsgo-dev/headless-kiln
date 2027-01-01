@@ -534,8 +534,8 @@ func TestRegionEditGLBKeepsDefaultMorphWeights(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.FacesSelected != 18 {
-		t.Fatalf("selected %d faces, want the 18 of the top patch", rep.FacesSelected)
+	if rep.FacesSelected != 9 {
+		t.Fatalf("selected %d faces, want the 9 quads of the top patch", rep.FacesSelected)
 	}
 	// The unselected bottom stays where the default weight put it, and the patch rises by the depth from there; applying the weight a second time would drop both by 0.5.
 	outMesh, outW := load(out)

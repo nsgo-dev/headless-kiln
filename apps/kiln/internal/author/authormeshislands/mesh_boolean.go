@@ -16,6 +16,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -228,8 +230,8 @@ type extractedMesh struct {
 	open      error
 	soup      booleanSoup
 	materials map[string]scenemodel.Material
-	// charts are the texture mappings the origins of the input's faces number from 1.
-	charts []uvChart
+	// colors are the vertex colours at the corners of soup's triangles, nil when the input has none.
+	colors [][3]math3d.Vec4
 	verts  int
 	tris   int
 }
@@ -247,7 +249,8 @@ func (e *extractedMesh) overlappingParts(tag string) ([]*cadcore.PolyMesh, [][2]
 	return parts, pairs
 }
 
-func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*extractedMesh, error) {
+// extractBooleanInput reads sc as one input of a boolean and numbers its triangles in from.
+func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool, from *booleanOrigins) (*extractedMesh, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, fmt.Errorf("boolean: %s scene is empty", tag)
 	}
@@ -256,6 +259,9 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 	var rawMats []string
 	var rawUVs [][3]math3d.Vec2
 	var hasUVs []bool
+	var rawFaces []int // the polygon of each triangle from 1 on, 0 in a mesh that keeps none
+	var rawColors [][3]math3d.Vec4
+	polygons, coloured := 0, false
 	mats := make(map[string]scenemodel.Material)
 
 	for _, d := range sc.Built.Drawables {
@@ -295,6 +301,12 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 				rawVerts = append(rawVerts, [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)})
 			}
 
+			var faceOf []int32
+			if kept := meshfaces.Read(&m); kept.Polygons > 0 {
+				faceOf = kept.Of
+			}
+			colors, hasColor := scenemesh.ReadPartLinearColors(&p, &m)
+			coloured = coloured || hasColor
 			triCount := len(m.Positions) / 3
 			if len(m.Indices) >= 3 {
 				triCount = len(m.Indices) / 3
@@ -319,6 +331,19 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 				}
 				rawUVs = append(rawUVs, uv)
 				hasUVs = append(hasUVs, hasUV)
+				face := 0
+				if faceOf != nil {
+					face = polygons + int(faceOf[t]) + 1
+				}
+				rawFaces = append(rawFaces, face)
+				col := [3]math3d.Vec4{booleanWhite, booleanWhite, booleanWhite}
+				if hasColor {
+					col = [3]math3d.Vec4{colors[i0], colors[i1], colors[i2]}
+				}
+				rawColors = append(rawColors, col)
+			}
+			if faceOf != nil {
+				polygons += int(faceOf[len(faceOf)-1]) + 1
 			}
 		}
 	}
@@ -343,8 +368,15 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 		}
 	}
 
-	charts, origins := uvCharts(rawVerts, rawTris, rawUVs, hasUVs, diagLen)
-	ext := &extractedMesh{materials: mats, charts: charts, soup: booleanSoup{verts: rawVerts, tris: rawTris, mats: rawMats, origins: origins, diag: diagLen}}
+	if polygons == 0 {
+		rawFaces = nil
+	}
+	charts, chartOf := uvCharts(rawVerts, rawTris, rawUVs, hasUVs, diagLen)
+	origins := from.number(charts, chartOf, rawFaces)
+	ext := &extractedMesh{materials: mats, soup: booleanSoup{verts: rawVerts, tris: rawTris, mats: rawMats, origins: origins, diag: diagLen}}
+	if coloured {
+		ext.colors = rawColors
+	}
 	solid := func(t cadcore.TopologyReport) bool {
 		return t.Watertight && t.NonManifoldEdges == 0 && t.OrientationErrors == 0 && t.Volume > 0
 	}
@@ -418,11 +450,14 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		hasCutColor = true
 	}
 
-	baseExt, err := extractBooleanInput(base, boolTagBase, opts.RepairInputs)
+	origins := &booleanOrigins{}
+	baseExt, err := extractBooleanInput(base, boolTagBase, opts.RepairInputs, origins)
 	if err != nil {
 		return nil, MeshBooleanReport{}, err
 	}
-	cutterExt, err := extractBooleanInput(cutter, boolTagCutter, opts.RepairInputs)
+	origins.base = len(origins.of)
+	baseCharts := len(origins.charts)
+	cutterExt, err := extractBooleanInput(cutter, boolTagCutter, opts.RepairInputs, origins)
 	if err != nil {
 		return nil, MeshBooleanReport{}, err
 	}
@@ -437,9 +472,10 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		Mul(cadcore.Mat4Scale(cadcore.Vec3{X: opts.Scale[0], Y: opts.Scale[1], Z: opts.Scale[2]}))
 
 	if cutterMat != cadcore.Mat4Identity() {
-		for i := range cutterExt.charts {
-			for k, p := range cutterExt.charts[i].p {
-				cutterExt.charts[i].p[k] = cutterMat.TransformPoint(p)
+		for i := baseCharts; i < len(origins.charts); i++ {
+			c := &origins.charts[i]
+			for k, p := range c.p {
+				c.p[k] = cutterMat.TransformPoint(p)
 			}
 		}
 	}
@@ -584,9 +620,17 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		resPoly.FlipWinding()
 		topo = resPoly.CheckTopology()
 	}
-	outScene, matNames, resVerts, resTris, cutTris, err := buildBooleanResultScene(
-		opts.Name, resPoly, matTable, baseExt.charts, cutterExt.charts, opts,
-	)
+	looks := booleanLooks{origins: origins}
+	if baseExt.colors != nil {
+		looks.colors[0] = newBooleanColors(baseExt.soup.verts, baseExt.soup.tris, baseExt.colors, cadcore.Mat4Identity())
+	}
+	if cutterExt.colors != nil {
+		looks.colors[1] = newBooleanColors(cutterExt.soup.verts, cutterExt.soup.tris, cutterExt.colors, cutterMat)
+	}
+	if origins.polygons {
+		looks.joined = joinPolygons(resPoly, origins, 1e-6*baseExt.soup.diag)
+	}
+	outScene, matNames, resVerts, resTris, cutTris, err := buildBooleanResultScene(opts.Name, resPoly, matTable, looks, opts)
 	if err != nil {
 		return nil, MeshBooleanReport{}, err
 	}
@@ -624,11 +668,20 @@ func roundSig6(v float64) float64 {
 	return math.Round(v*1e6) / 1e6
 }
 
+// booleanLooks is what the result takes from the inputs.
+type booleanLooks struct {
+	origins *booleanOrigins
+	// colors are those of the base, at 0, and the cutter, at 1.
+	colors [2]*booleanColors
+	// joined is what joinPolygons returned when an input kept its polygons, so the result names its faces.
+	joined []*joinedFace
+}
+
 func buildBooleanResultScene(
 	name string,
 	m *cadcore.PolyMesh,
 	matTable map[string]scenemodel.Material,
-	baseCharts, cutterCharts []uvChart,
+	looks booleanLooks,
 	opts MeshBooleanOptions,
 ) (*sceneclothedit1.Scene, []string, int, int, int, error) {
 	nFaces := len(m.Faces)
@@ -645,6 +698,7 @@ func buildBooleanResultScene(
 		u, v       int32
 		mat        int32
 		hasUV      bool
+		color      uint32
 	}
 	// Every distinct corner of a material becomes one vertex. slots has 1 + the corner last added for each hash of a key.
 	type cornerEntry struct {
@@ -657,7 +711,7 @@ func buildBooleanResultScene(
 		h := uint64(uint32(k.vi))<<32 | uint64(uint32(k.mat))
 		h = (h ^ h>>29 ^ uint64(uint32(k.nx))<<32 ^ uint64(uint32(k.ny))) * 0x9e3779b97f4a7c15
 		h = (h ^ h>>31 ^ uint64(uint32(k.nz))<<32 ^ uint64(uint32(k.u))) * 0xc2b2ae3d27d4eb4f
-		h = (h ^ h>>30 ^ uint64(uint32(k.v))) * 0x165667b19e3779f9
+		h = (h ^ h>>30 ^ uint64(uint32(k.v)) ^ uint64(^k.color)<<32) * 0x165667b19e3779f9
 		return (h ^ h>>32) & uint64(len(slots)-1)
 	}
 
@@ -668,7 +722,10 @@ func buildBooleanResultScene(
 		normals   []math3d.Vec3
 		uvs       []math3d.Vec2
 		hasUV     bool
+		colors    []math3d.Vec4
+		coloured  bool
 		indices   []uint32
+		faces     []uint32
 	}
 	var buckets []*matBucket
 	byMat := make(map[string]*matBucket)
@@ -693,17 +750,35 @@ func buildBooleanResultScene(
 		}
 
 		tris := one[:]
-		if len(f.Verts) == 3 {
+		var whole *joinedFace
+		if looks.joined != nil {
+			whole = looks.joined[fi]
+		}
+		switch {
+		case len(f.Verts) == 3:
 			one[0] = [3]int(f.Verts)
-		} else {
+		case whole != nil && whole.tris != nil:
+			tris = whole.tris
+		case looks.origins.polygons:
+			tris = splitPolyFace(m, f.Verts)
+		default:
 			tris = triangulatePolyFace(m, f.Verts)
 		}
-		isCut := isBooleanCutFaceTag(f.Tag)
+		if looks.origins.polygons {
+			b.faces = append(b.faces, uint32(len(tris)+2))
+		}
+		isCut := looks.origins.cut(&f)
 		if isCut {
 			cutTris += len(tris)
 		}
 
 		fn := faceUnitNorm[fi]
+		from := 0
+		if isCut {
+			from = 1
+		}
+		colors := looks.colors[from]
+		b.coloured = b.coloured || colors != nil
 		for _, t := range tris {
 			var triUV [3]math3d.Vec2
 			triHasUV := false
@@ -716,15 +791,18 @@ func buildBooleanResultScene(
 				triHasUV = true
 			} else {
 				// The face keeps the texture mapping of the input face it was cut from.
-				charts := baseCharts
-				if isCut {
-					charts = cutterCharts
-				}
-				if f.Origin > 0 {
-					for k := range 3 {
-						triUV[k] = charts[f.Origin-1].at(m.Verts[t[k]])
+				triHasUV = true
+				for k := range 3 {
+					origin := f.Origin
+					if whole != nil {
+						origin = whole.origins[slices.Index(f.Verts, t[k])]
 					}
-					triHasUV = true
+					chart := looks.origins.chart(origin)
+					if chart == nil {
+						triHasUV = false
+						break
+					}
+					triUV[k] = chart.at(m.Verts[t[k]])
 				}
 				if !triHasUV && opts.AutoUV {
 					for k := range 3 {
@@ -747,6 +825,10 @@ func buildBooleanResultScene(
 					n = fn
 				}
 				uv := triUV[k]
+				color := booleanWhite
+				if colors != nil {
+					color = colors.at([3]cadcore.Vec3{m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]}, k, fn)
+				}
 				ck := cornerKey{
 					vi:    int32(vi),
 					nx:    int32(math.Round(n.X * 1e4)),
@@ -754,6 +836,7 @@ func buildBooleanResultScene(
 					nz:    int32(math.Round(n.Z * 1e4)),
 					mat:   b.id,
 					hasUV: b.hasUV,
+					color: uint32(scenemesh.PackLinearColor(color)),
 				}
 				if b.hasUV {
 					ck.u = int32(math.Round(float64(uv.X) * 1e4))
@@ -777,6 +860,7 @@ func buildBooleanResultScene(
 					if b.hasUV {
 						b.uvs = append(b.uvs, uv)
 					}
+					b.colors = append(b.colors, color)
 				}
 				b.indices = append(b.indices, outIdx)
 			}
@@ -815,6 +899,13 @@ func buildBooleanResultScene(
 		if b.hasUV {
 			rm.UVs = b.uvs
 		}
+		var colors []math3d.Vec4
+		if b.coloured {
+			rm.LinearColors, colors = b.colors, b.colors
+		}
+		if slices.ContainsFunc(b.faces, func(n uint32) bool { return n > 3 }) {
+			rm.Faces = b.faces
+		}
 		if opts.RecalcNormals && len(rm.UVs) == len(rm.Positions) {
 			if err := authorcore.GenerateGLTFAwareTangents(&rm); err != nil {
 				return nil, nil, 0, 0, 0, fmt.Errorf("boolean: generate tangents for material %q: %w", b.name, err)
@@ -827,10 +918,11 @@ func buildBooleanResultScene(
 		mat.Name = b.name
 		matID := uint32(len(d.Parts) + 1)
 		d.Parts = append(d.Parts, scenemodel.Part{
-			Mesh:       rm,
-			MeshID:     matID,
-			Material:   mat,
-			MaterialID: matID,
+			Mesh:         rm,
+			VertexColors: colors,
+			MeshID:       matID,
+			Material:     mat,
+			MaterialID:   matID,
 		})
 		matNamesMap[matID] = b.name
 		matNamesList = append(matNamesList, b.name)

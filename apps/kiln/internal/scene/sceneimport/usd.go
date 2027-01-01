@@ -95,6 +95,7 @@ func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimat
 			}
 			for _, g := range m.Groups {
 				im.groups = append(im.groups, g.Indices)
+				im.faces = append(im.faces, g.Faces)
 				mi, lost := placer.Use(g.Material, set)
 				d.mats = append(d.mats, mi)
 				if colorMats[g.Material] {

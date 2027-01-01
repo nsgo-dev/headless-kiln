@@ -111,7 +111,7 @@ func defineQuadRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, layout, err := authormeshchair.QuadRemeshBuilt(sc.Built, opts)
+		rep, err := authormeshchair.QuadRemeshBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func defineQuadRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, Quads: layout})
+			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

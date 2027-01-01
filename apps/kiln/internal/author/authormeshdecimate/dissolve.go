@@ -257,7 +257,7 @@ func dissolvePart(sm *authormeshchair.SeamMesh, opts DissolveOptions, groups [][
 	// Every welded position no face uses any more is dissolved: listed vertices, those left between two edges and the ends of stripped dead ends alike.
 	rep.DissolvedVertices = before - len(pm.vfaces)
 
-	sm.Tris = pm.triangles()
+	sm.Tris, sm.Faces = pm.triangles()
 	used := make([]bool, len(sm.Positions))
 	for _, t := range sm.Tris {
 		used[t[0]], used[t[1]], used[t[2]] = true, true, true
@@ -307,7 +307,7 @@ type polyFace struct {
 	frozen bool
 }
 
-// polyMesh is a triangle mesh read back into polygons (quads where two triangles share a diagonal) with its half-edges indexed by welded position, the structure Blender's dissolve operators work on.
+// polyMesh is a triangle mesh read back into polygons (those it keeps, or quads where two triangles share a diagonal) with its half-edges indexed by welded position, the structure Blender's dissolve operators work on.
 type polyMesh struct {
 	sm      *authormeshchair.SeamMesh
 	faces   []polyFace
@@ -319,6 +319,17 @@ type polyMesh struct {
 
 func newPolyMesh(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2]uint32]bool) *polyMesh {
 	pm := &polyMesh{sm: sm, triFace: make([]int, len(sm.Tris)), dir: make(map[[2]uint32]int), bad: make(map[[2]uint32]bool), vfaces: make(map[uint32][]int)}
+	if kept := sm.Polygons(posID); kept != nil {
+		for _, f := range kept {
+			tris := make([]int, f.Tris)
+			for i := range tris {
+				tris[i] = f.Tri + i
+				pm.triFace[f.Tri+i] = len(pm.faces)
+			}
+			pm.faces = append(pm.faces, polyFace{p: f.Pids, v: f.Verts, tris: tris})
+		}
+		return pm.link()
+	}
 	pairs, paired := PairTrianglesIntoQuads(sm.Positions, sm.Tris, posID, creases, math.Cos(dissolveQuadMaxAngleDeg*math.Pi/180))
 	slices.SortFunc(pairs, func(a, b TriQuadPair) int { return cmp.Compare(a.T0, b.T0) })
 	for _, q := range pairs {
@@ -332,6 +343,11 @@ func newPolyMesh(sm *authormeshchair.SeamMesh, posID []uint32, creases map[[2]ui
 		pm.triFace[ti] = len(pm.faces)
 		pm.faces = append(pm.faces, polyFace{p: []uint32{posID[t[0]], posID[t[1]], posID[t[2]]}, v: []uint32{t[0], t[1], t[2]}, tris: []int{ti}})
 	}
+	return pm.link()
+}
+
+// link indexes the half-edges and corners of the faces.
+func (pm *polyMesh) link() *polyMesh {
 	for fi := range pm.faces {
 		f := &pm.faces[fi]
 		f.p, f.v = slices.Clone(f.p), slices.Clone(f.v)
@@ -684,8 +700,10 @@ func (pm *polyMesh) removeTwoEdgeVertex(a uint32) bool {
 	return true
 }
 
-// triangles writes the mesh back as triangles in source order: untouched faces keep their source triangles and each changed face writes the triangulation clip accepted for it where its first source triangle was.
-func (pm *polyMesh) triangles() [][3]uint32 {
+// triangles writes the mesh back as triangles in source order: untouched faces keep their source triangles and each changed face writes the triangulation clip accepted for it where its first source triangle was. The corner counts of the faces are nil for a mesh that kept no polygons.
+func (pm *polyMesh) triangles() ([][3]uint32, []uint32) {
+	var faces []uint32
+	last := -1
 	out := make([][3]uint32, 0, len(pm.sm.Tris))
 	done := make([]bool, len(pm.faces))
 	for ti, t := range pm.sm.Tris {
@@ -693,13 +711,24 @@ func (pm *polyMesh) triangles() [][3]uint32 {
 		f := &pm.faces[fi]
 		if !f.dirty {
 			out = append(out, t)
+			if fi == last {
+				faces[len(faces)-1]++
+			} else {
+				faces = append(faces, 3)
+			}
+			last = fi
 			continue
 		}
+		last = -1
 		if done[fi] {
 			continue
 		}
 		done[fi] = true
 		out = append(out, f.clip...)
+		faces = append(faces, uint32(len(f.clip)+2))
 	}
-	return out
+	if len(pm.sm.Faces) == 0 {
+		faces = nil
+	}
+	return out, faces
 }

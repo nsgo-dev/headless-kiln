@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -138,7 +139,7 @@ func Run(data []byte, model *scenemodel.Built, opts Options) (*scenemodel.Built,
 		}
 		for i := range d.Parts {
 			r.rep.Vertices += len(d.Parts[i].Mesh.Positions)
-			r.rep.Triangles += triangleCount(&d.Parts[i].Mesh)
+			r.rep.Triangles += meshfaces.Triangles(&d.Parts[i].Mesh)
 		}
 		if d.Node != nil && r.added[d.Node] && !seen[d.Node] {
 			seen[d.Node] = true

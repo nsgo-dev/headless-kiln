@@ -47,7 +47,7 @@ func ReadAlembic(data []byte) (*scenemodel.Built, []scenemodel.GLBAnimation, Rep
 			clip.channels = append(clip.channels, ch)
 		}
 		for _, m := range x.Meshes {
-			im := &ixMesh{name: m.Name, pos: vec64s(m.P[0]), groups: [][]uint32{m.Triangles}}
+			im := &ixMesh{name: m.Name, pos: vec64s(m.P[0]), groups: [][]uint32{m.Triangles}, faces: [][]uint32{m.Faces}}
 			if m.N != nil {
 				im.nrm = vec64s(m.N[0])
 			}

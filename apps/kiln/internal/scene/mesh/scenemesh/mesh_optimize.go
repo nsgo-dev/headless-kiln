@@ -3,6 +3,7 @@ package scenemesh
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -702,9 +703,12 @@ func OptimizeMesh(m *render3d.Mesh, att *VertexFetchAttachments, opts OptimizeOp
 	}
 
 	clean, removedDegen, removedDup := StripDegenerateTriangles(m.Indices, len(m.Positions))
+	whole := *m
+	m.Faces = nil // the cache order takes the triangles of a polygon apart
 	switch {
 	case opts.SkipCacheOrder:
 		m.Indices = clean
+		meshfaces.Carry(m, &whole)
 	case opts.TuneCache:
 		m.Indices = OptimizeVertexCacheTuned(clean, len(m.Positions), cacheSize)
 	default:

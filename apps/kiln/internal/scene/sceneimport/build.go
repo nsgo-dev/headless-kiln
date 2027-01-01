@@ -161,6 +161,8 @@ type ixMesh struct {
 	uv     [][2]float64 // v up, as both formats write it
 	col    [][4]float64
 	groups [][]uint32
+	// faces holds, for each group that has them, the corner count of the polygons its triangles were split from, in order.
+	faces  [][]uint32
 	points []int
 	// uvSets are the UV sets after uv, written as TEXCOORD_1 on, v up as uv.
 	uvSets [][][2]float64
@@ -621,6 +623,13 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 				used = append(used, int(v))
 			}
 			mesh.Indices = append(mesh.Indices, nv)
+		}
+		if gi < len(m.faces) {
+			mesh.Faces = m.faces[gi]
+		}
+		if mesh.Faces == nil {
+			// The exporter would look for quads in triangles a generator wrote; these are the file's.
+			mesh.Faces = slices.Repeat([]uint32{3}, len(mesh.Indices)/3)
 		}
 		var colors []math3d.Vec4
 		var bind *polymesh.Mat4

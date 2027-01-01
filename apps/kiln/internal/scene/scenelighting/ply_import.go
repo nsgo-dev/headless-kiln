@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -82,7 +83,7 @@ func ConvertPLY(data []byte) ([]byte, PLYReport, error) {
 	return glb, rep, nil
 }
 
-// ReadPLY reads a PLY mesh, ASCII or binary, into a built scene of one drawable, object ply, in the file's own coordinates, read as metres with Y up. The vertex element gives positions and, where present, normals, colours (integer channels over their range, float channels 0 to 1, as sRGB) and texture coordinates (s/t or u/v); the face element's vertex_indices (or vertex_index) polygons are fanned into triangles. A file without faces is a point cloud and is refused with ErrPLYPointCloud.
+// ReadPLY reads a PLY mesh, ASCII or binary, into a built scene of one drawable, object ply, in the file's own coordinates, read as metres with Y up. The vertex element gives positions and, where present, normals, colours (integer channels over their range, float channels 0 to 1, as sRGB) and texture coordinates (s/t or u/v); the face element's vertex_indices (or vertex_index) polygons are split into triangles, a concave one along its outline, and kept as the mesh's Faces. A file without faces is a point cloud and is refused with ErrPLYPointCloud.
 func ReadPLY(data []byte) (*scenemodel.Built, PLYReport, error) {
 	var rep PLYReport
 	var (
@@ -93,6 +94,8 @@ func ReadPLY(data []byte) (*scenemodel.Built, PLYReport, error) {
 		colorScale [4]float64
 		faceProp   = -1
 		badIndex   error
+		corners    []uint32
+		counts     []int
 	)
 	h, err := ply.Read(bytes.NewReader(data), func(e *ply.Element, i int, row *ply.Row) error {
 		switch e.Name {
@@ -164,17 +167,19 @@ func ReadPLY(data []byte) (*scenemodel.Built, PLYReport, error) {
 			}
 			rep.Faces++
 			l := row.Lists[faceProp]
-			for k := 2; k < len(l); k++ {
-				for _, f := range [3]float64{l[0], l[k-1], l[k]} {
-					if f < 0 || int(f) >= len(m.Positions) || f != math.Trunc(f) {
-						if badIndex == nil {
-							badIndex = fmt.Errorf("scene: .ply face %d names vertex %v of %d", i, f, len(m.Positions))
-						}
-						f = 0
-					}
-					m.Indices = append(m.Indices, uint32(f))
-				}
+			if len(l) < 3 {
+				return nil
 			}
+			for _, f := range l {
+				if f < 0 || int(f) >= len(m.Positions) || f != math.Trunc(f) {
+					if badIndex == nil {
+						badIndex = fmt.Errorf("scene: .ply face %d names vertex %v of %d", i, f, len(m.Positions))
+					}
+					f = 0
+				}
+				corners = append(corners, uint32(f))
+			}
+			counts = append(counts, len(l))
 		default:
 			if i == 0 {
 				rep.Ignored = append(rep.Ignored, e.Name)
@@ -195,6 +200,12 @@ func ReadPLY(data []byte) (*scenemodel.Built, PLYReport, error) {
 	if pos == nil {
 		return nil, rep, errors.New("scene: the .ply has no vertex element")
 	}
+	var polys meshfaces.Builder
+	for _, n := range counts {
+		polys.Face(corners[:n], meshfaces.Positions(m.Positions))
+		corners = corners[n:]
+	}
+	polys.Into(&m)
 	rep.Vertices = len(m.Positions)
 	rep.Triangles = len(m.Indices) / 3
 	if rep.Triangles == 0 {

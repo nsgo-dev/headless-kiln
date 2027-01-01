@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -579,6 +580,9 @@ func buildModSplit(b *scenemodel.Built, res *buildModResult, opts BuildModOption
 		p.Mesh.Colors = buildModSplitSlice(src.Colors, tris, n)
 		p.Mesh.LinearColors = buildModSplitSlice(src.LinearColors, tris, n)
 		p.VertexColors = buildModSplitSlice(p.VertexColors, tris, n)
+		if len(tris) != meshfaces.Triangles(&src) {
+			p.Mesh.Faces = nil
+		}
 		p.Mesh.Indices = make([]uint32, len(tris)*3)
 		for v := range p.Mesh.Indices {
 			p.Mesh.Indices[v] = uint32(v)

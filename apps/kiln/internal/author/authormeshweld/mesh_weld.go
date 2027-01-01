@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -661,6 +662,7 @@ func mwldWeldPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts 
 
 	// Remap triangle indices and drop triangles collapsed to degenerate 2-vertex slivers unless KeepDegenerates keeps them.
 	kept := make([]uint32, 0, len(m.Indices))
+	picked := make([]int, 0, tBefore)
 	for t := range tBefore {
 		i0, i1, i2 := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
 		if int(i0) >= n || int(i1) >= n || int(i2) >= n {
@@ -673,7 +675,9 @@ func mwldWeldPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts 
 			continue
 		}
 		kept = append(kept, n0, n1, n2)
+		picked = append(picked, t)
 	}
+	m.Faces = meshfaces.Pick(m.Faces, tBefore, picked)
 	m.Indices = kept
 	tAfter = len(kept) / 3
 

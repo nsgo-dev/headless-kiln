@@ -375,7 +375,9 @@ func (g *fbxGraph) BuildParts(geo *fbxGeometry, geoXf *fbxAffine, nMats int, mod
 			}
 			verts = append(verts, idx)
 		}
-		for _, t := range triangulatePolygon(pts) {
+		tris := triangulatePolygon(pts)
+		pb.mesh.Faces = append(pb.mesh.Faces, uint32(len(tris)+2))
+		for _, t := range tris {
 			i0, i1, i2 := verts[t[0]], verts[t[1]], verts[t[2]]
 			if flip {
 				i1, i2 = i2, i1
@@ -480,7 +482,7 @@ func triangulatePolygon(pts [][3]float64) [][3]int {
 				}
 			}
 			if ear {
-				out = append(out, [3]int{ia, ib, ic})
+				out = append(out, [3]int{ib, ic, ia})
 				idx = slices.Delete(idx, i, i+1)
 				found = true
 				break

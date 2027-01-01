@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacequery"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -307,6 +308,7 @@ type result struct {
 	skin   *scenemodel.PartSkin
 	morphs []scenemodel.MorphTarget
 	tris   [][3]int
+	faces  []uint32
 	// touched reports that anything changed.
 	touched bool
 }
@@ -668,7 +670,7 @@ func (r *run) edit(ss []*surface, level, pieces int) ([]*result, int, error) {
 	}
 	var results []*result
 	for k, s := range ss {
-		res := &result{s: s, mesh: s.mesh, colors: s.colors, skin: s.skin, morphs: s.morphs, tris: s.tris}
+		res := &result{s: s, mesh: s.mesh, colors: s.colors, skin: s.skin, morphs: s.morphs, tris: s.tris, faces: s.faces}
 		if err := r.attributes(res); err != nil {
 			return nil, 0, err
 		}
@@ -921,6 +923,7 @@ func (r *run) attributes(res *result) error {
 	}
 	if cut != nil {
 		res.tris = nil
+		var left []int
 		var groups []render3d.MeshGroup
 		starts := make([]int, len(s.tris)+1)
 		for t, tri := range s.tris {
@@ -928,9 +931,11 @@ func (r *run) attributes(res *result) error {
 			starts[t+1] = starts[t]
 			if !gone {
 				res.tris = append(res.tris, tri)
+				left = append(left, t)
 				starts[t+1]++
 			}
 		}
+		res.faces = meshfaces.Pick(s.faces, len(s.tris), left)
 		for _, g := range res.mesh.Groups {
 			a, b := starts[min(int(g.Start)/3, len(s.tris))], starts[min(int(g.Start+g.Count)/3, len(s.tris))]
 			if b > a {

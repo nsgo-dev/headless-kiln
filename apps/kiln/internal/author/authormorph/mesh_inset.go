@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -341,13 +342,10 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 	}
 
 	vertsPerTri := 15
-	trisPerTri := 7
 	if opts.OpenInner {
 		vertsPerTri = 12
-		trisPerTri = 6
 	}
 	outVertCap := len(tris) * vertsPerTri
-	outIdxCap := len(tris) * trisPerTri * 3
 
 	outPos := make([]math3d.Vec3, 0, outVertCap)
 	outNorm := make([]math3d.Vec3, 0, outVertCap)
@@ -378,7 +376,6 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 		outJoints = make([][4]uint16, 0, outVertCap)
 		outWeights = make([]math3d.Vec4, 0, outVertCap)
 	}
-	outIndices := make([]uint32, 0, outIdxCap)
 
 	appendVert := func(v minsVertexData, n math3d.Vec3) uint32 {
 		idx := uint32(len(outPos))
@@ -411,8 +408,6 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 
 	t := opts.Thickness
 	depth := opts.Depth
-	wSelf := 1.0 - (2.0/3.0)*t
-	wOther := t / 3.0
 
 	var srcSkin *scenemodel.PartSkin
 	if flags.hasSkin {
@@ -423,15 +418,23 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 		srcVCol = *vertexColors
 	}
 
-	for _, tri := range tris {
-		p0 := minsVec3To64(m.Positions[tri[0]])
-		p1 := minsVec3To64(m.Positions[tri[1]])
-		p2 := minsVec3To64(m.Positions[tri[2]])
-
-		fn, area := minsTriangleNormalArea(p0, p1, p2)
+	var faces meshfaces.Builder
+	for _, face := range meshfaces.List(m) {
+		n := len(face)
+		pts := make([][3]float64, n)
+		for k, v := range face {
+			pts[k] = minsVec3To64(m.Positions[v])
+		}
+		fn, area := minsTriangleNormalArea(pts[0], pts[1], pts[2])
+		if n > 3 {
+			fn = meshfaces.Newell(pts)
+			if area = math.Sqrt(fn[0]*fn[0] + fn[1]*fn[1] + fn[2]*fn[2]); area > 0 {
+				fn = [3]float64{fn[0] / area, fn[1] / area, fn[2] / area}
+			}
+		}
 		if area <= 0 {
 			if flags.hasNorm {
-				n0 := minsNormalizeVec3(m.Normals[tri[0]])
+				n0 := minsNormalizeVec3(m.Normals[face[0]])
 				fn = [3]float64{float64(n0.X), float64(n0.Y), float64(n0.Z)}
 			} else {
 				fn = [3]float64{0, 1, 0}
@@ -439,19 +442,23 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 		}
 		faceNorm := minsVec64To32(fn)
 
-		centroid := [3]float64{
-			(p0[0] + p1[0] + p2[0]) / 3.0,
-			(p0[1] + p1[1] + p2[1]) / 3.0,
-			(p0[2] + p1[2] + p2[2]) / 3.0,
+		var centroid [3]float64
+		for i := range 3 {
+			for _, q := range pts {
+				centroid[i] += q[i]
+			}
+			centroid[i] /= float64(n)
 		}
 
-		outerPos := [3][3]float64{p0, p1, p2}
-		var outerV [3]minsVertexData
-		var innerPos [3][3]float64
-		var innerV [3]minsVertexData
+		outerPos := pts
+		outerV := make([]minsVertexData, n)
+		innerPos := make([][3]float64, n)
+		innerV := make([]minsVertexData, n)
+		wSelf := 1.0 - (float64(n-1)/float64(n))*t
+		wOther := t / float64(n)
 
-		for k := range 3 {
-			outerV[k] = minsReadVertex(m, srcVCol, srcSkin, tri[k], flags)
+		for k := range n {
+			outerV[k] = minsReadVertex(m, srcVCol, srcSkin, face[k], flags)
 
 			// v_in = lerp(v_k, centroid, t) + fn * depth
 			ix := outerPos[k][0]*(1.0-t) + centroid[0]*t + fn[0]*depth
@@ -459,25 +466,25 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 			iz := outerPos[k][2]*(1.0-t) + centroid[2]*t + fn[2]*depth
 			innerPos[k] = [3]float64{ix, iy, iz}
 
-			var bw [3]float64
-			for j := range 3 {
+			bw := make([]float64, n)
+			for j := range n {
 				if j == k {
 					bw[j] = wSelf
 				} else {
 					bw[j] = wOther
 				}
 			}
-			innerV[k] = minsBlendVertex(m, srcVCol, srcSkin, tri, bw, math3d.Vec3{
+			innerV[k] = minsBlendVertex(m, srcVCol, srcSkin, face, bw, math3d.Vec3{
 				X: minsCleanZero(float32(ix)),
 				Y: minsCleanZero(float32(iy)),
 				Z: minsCleanZero(float32(iz)),
 			}, faceNorm, flags)
 		}
 
-		// Emit 3 connecting rim quads (6 border triangles).
-		for e := range 3 {
+		// Emit the connecting rim quads.
+		for e := range n {
 			a := e
-			b := (e + 1) % 3
+			b := (e + 1) % n
 
 			qn, qArea := minsTriangleNormalArea(outerPos[a], outerPos[b], innerPos[b])
 			if qArea <= 0 {
@@ -495,18 +502,16 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 			ubIdx := appendVert(innerV[b], rimNorm)
 			uaIdx := appendVert(innerV[a], rimNorm)
 
-			outIndices = append(outIndices,
-				vaIdx, vbIdx, ubIdx,
-				vaIdx, ubIdx, uaIdx,
-			)
+			faces.Quad(vaIdx, vbIdx, ubIdx, uaIdx)
 		}
 
-		// Emit inner triangle unless OpenInner is requested.
+		// Emit the inner face unless OpenInner is requested.
 		if !opts.OpenInner {
-			u0Idx := appendVert(innerV[0], faceNorm)
-			u1Idx := appendVert(innerV[1], faceNorm)
-			u2Idx := appendVert(innerV[2], faceNorm)
-			outIndices = append(outIndices, u0Idx, u1Idx, u2Idx)
+			inner := make([]uint32, n)
+			for k := range n {
+				inner[k] = appendVert(innerV[k], faceNorm)
+			}
+			faces.Face(inner, meshfaces.Positions(outPos))
 		}
 	}
 
@@ -517,7 +522,7 @@ func minsInsetPart(m *render3d.Mesh, vertexColors *[]math3d.Vec4, skin **scenemo
 	m.Colors = outCols
 	m.LinearColors = outLinCols
 	m.Tangents = outTans
-	m.Indices = outIndices
+	m.Indices, m.Faces = faces.Indices, faces.KeptIf(m.Faces)
 	if flags.hasVCol {
 		*vertexColors = outVCols
 	}
@@ -571,8 +576,8 @@ func minsBlendVertex(
 	m *render3d.Mesh,
 	vcols []math3d.Vec4,
 	skin *scenemodel.PartSkin,
-	tri [3]uint32,
-	bw [3]float64,
+	face []uint32,
+	bw []float64,
 	pos math3d.Vec3,
 	fallbackNorm math3d.Vec3,
 	f minsAttrFlags,
@@ -584,24 +589,24 @@ func minsBlendVertex(
 
 	if f.hasUV {
 		var u, vv float64
-		for k := range 3 {
-			u += bw[k] * float64(m.UVs[tri[k]].X)
-			vv += bw[k] * float64(m.UVs[tri[k]].Y)
+		for k := range face {
+			u += bw[k] * float64(m.UVs[face[k]].X)
+			vv += bw[k] * float64(m.UVs[face[k]].Y)
 		}
 		v.uv = math3d.Vec2{X: float32(u), Y: float32(vv)}
 	}
 	if f.hasUV2 {
 		var u, vv float64
-		for k := range 3 {
-			u += bw[k] * float64(m.UV2s[tri[k]].X)
-			vv += bw[k] * float64(m.UV2s[tri[k]].Y)
+		for k := range face {
+			u += bw[k] * float64(m.UV2s[face[k]].X)
+			vv += bw[k] * float64(m.UV2s[face[k]].Y)
 		}
 		v.uv2 = math3d.Vec2{X: float32(u), Y: float32(vv)}
 	}
 	if f.hasCol {
 		var r, g, b, a float64
-		for k := range 3 {
-			c := uint32(m.Colors[tri[k]])
+		for k := range face {
+			c := uint32(m.Colors[face[k]])
 			r += bw[k] * float64((c>>24)&0xff)
 			g += bw[k] * float64((c>>16)&0xff)
 			b += bw[k] * float64((c>>8)&0xff)
@@ -615,8 +620,8 @@ func minsBlendVertex(
 	}
 	if f.hasLinCol {
 		var x, y, z, w float64
-		for k := range 3 {
-			c := m.LinearColors[tri[k]]
+		for k := range face {
+			c := m.LinearColors[face[k]]
 			x += bw[k] * float64(c.X)
 			y += bw[k] * float64(c.Y)
 			z += bw[k] * float64(c.Z)
@@ -626,8 +631,8 @@ func minsBlendVertex(
 	}
 	if f.hasTan {
 		var x, y, z, w float64
-		for k := range 3 {
-			t := m.Tangents[tri[k]]
+		for k := range face {
+			t := m.Tangents[face[k]]
 			x += bw[k] * float64(t.X)
 			y += bw[k] * float64(t.Y)
 			z += bw[k] * float64(t.Z)
@@ -645,8 +650,8 @@ func minsBlendVertex(
 	}
 	if f.hasVCol {
 		var x, y, z, w float64
-		for k := range 3 {
-			c := vcols[tri[k]]
+		for k := range face {
+			c := vcols[face[k]]
 			x += bw[k] * float64(c.X)
 			y += bw[k] * float64(c.Y)
 			z += bw[k] * float64(c.Z)
@@ -655,20 +660,20 @@ func minsBlendVertex(
 		v.vcol = math3d.Vec4{X: float32(x), Y: float32(y), Z: float32(z), W: float32(w)}
 	}
 	if f.hasSkin {
-		v.joints, v.weight = minsBlendSkinWeights(skin, tri, bw)
+		v.joints, v.weight = minsBlendSkinWeights(skin, face, bw)
 	}
 	return v
 }
 
-func minsBlendSkinWeights(skin *scenemodel.PartSkin, tri [3]uint32, bw [3]float64) ([4]uint16, math3d.Vec4) {
+func minsBlendSkinWeights(skin *scenemodel.PartSkin, face []uint32, bw []float64) ([4]uint16, math3d.Vec4) {
 	type minsJW struct {
 		joint  uint16
 		weight float64
 	}
 	acc := make(map[uint16]float64, 8)
-	for c := range 3 {
-		js := skin.Joints[tri[c]]
-		ws := skin.Weights[tri[c]]
+	for c := range face {
+		js := skin.Joints[face[c]]
+		ws := skin.Weights[face[c]]
 		wv := [4]float64{float64(ws.X), float64(ws.Y), float64(ws.Z), float64(ws.W)}
 		for k := range 4 {
 			if wv[k] > 0 && bw[c] > 0 {
@@ -677,7 +682,7 @@ func minsBlendSkinWeights(skin *scenemodel.PartSkin, tri [3]uint32, bw [3]float6
 		}
 	}
 	if len(acc) == 0 {
-		return skin.Joints[tri[0]], skin.Weights[tri[0]]
+		return skin.Joints[face[0]], skin.Weights[face[0]]
 	}
 
 	list := make([]minsJW, 0, len(acc))

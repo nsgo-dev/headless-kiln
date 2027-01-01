@@ -3,6 +3,7 @@ package sceneexportcamera
 import (
 	"bytes"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportfbx"
@@ -55,9 +56,9 @@ func fbxSphereScene(t *testing.T) *scenemodel.Built {
 }
 
 // fbxSmoothingOf encodes b with mode and returns its single mesh geometry and its smoothing element, nil when it has none.
-func fbxSmoothingOf(t *testing.T, b *scenemodel.Built, mode scenefbx.FBXSmoothing, quads map[*scenemodel.Part]int) (geo, smoothing *scenefbx.FbxNode) {
+func fbxSmoothingOf(t *testing.T, b *scenemodel.Built, mode scenefbx.FBXSmoothing) (geo, smoothing *scenefbx.FbxNode) {
 	t.Helper()
-	data, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{FBXSmoothing: mode, Quads: quads})
+	data, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{FBXSmoothing: mode})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,8 +112,9 @@ func TestEncodeFBXFaceSmoothingCube(t *testing.T) {
 		quads int
 	}{{"triangles", 0}, {"quads", 6}} {
 		t.Run(tc.name, func(t *testing.T) {
+			part.Mesh.Faces = slices.Repeat([]uint32{4}, tc.quads)
 			for _, mode := range []scenefbx.FBXSmoothing{"", scenefbx.FBXSmoothingFace} {
-				geo, sm := fbxSmoothingOf(t, b, mode, map[*scenemodel.Part]int{part: tc.quads})
+				geo, sm := fbxSmoothingOf(t, b, mode)
 				if sm == nil {
 					t.Fatalf("mode %q wrote no smoothing", mode)
 				}
@@ -150,7 +152,7 @@ func TestEncodeFBXFaceSmoothingCube(t *testing.T) {
 			}
 			var normals []math3d.Vec3
 			var pvi []int32
-			for _, poly := range sceneexportfbx.FbxPolygons(part.Mesh, tc.quads) {
+			for _, poly := range sceneexportfbx.FbxPolygons(part.Mesh) {
 				for k, v := range poly {
 					idx := int32(v)
 					if k == len(poly)-1 {
@@ -226,7 +228,8 @@ func TestEncodeFBXEdgeSmoothingCube(t *testing.T) {
 		quads, edges int
 	}{{"triangles", 0, 30}, {"quads", 6, 24}} {
 		t.Run(tc.name, func(t *testing.T) {
-			geo, sm := fbxSmoothingOf(t, b, scenefbx.FBXSmoothingEdge, map[*scenemodel.Part]int{part: tc.quads})
+			part.Mesh.Faces = slices.Repeat([]uint32{4}, tc.quads)
+			geo, sm := fbxSmoothingOf(t, b, scenefbx.FBXSmoothingEdge)
 			if sm == nil {
 				t.Fatal("no smoothing written")
 			}
@@ -244,7 +247,7 @@ func TestEncodeFBXEdgeSmoothingCube(t *testing.T) {
 
 func TestEncodeFBXSmoothingSphere(t *testing.T) {
 	b := fbxSphereScene(t)
-	geo, sm := fbxSmoothingOf(t, b, scenefbx.FBXSmoothingFace, nil)
+	geo, sm := fbxSmoothingOf(t, b, scenefbx.FBXSmoothingFace)
 	masks := fbxChild(sm, "Smoothing").Props[0].([]int32)
 	for p, m := range masks {
 		if m != masks[0] {
@@ -261,14 +264,14 @@ func TestEncodeFBXSmoothingSphere(t *testing.T) {
 		t.Errorf("%d smoothing groups, want 1", n)
 	}
 
-	geo, sm = fbxSmoothingOf(t, b, scenefbx.FBXSmoothingEdge, nil)
+	geo, sm = fbxSmoothingOf(t, b, scenefbx.FBXSmoothingEdge)
 	if hard, count := fbxHardEdges(t, geo, sm); count != 0 {
 		t.Errorf("%d hard edges on a smooth sphere: %v", count, hard)
 	}
 }
 
 func TestEncodeFBXSmoothingOff(t *testing.T) {
-	geo, sm := fbxSmoothingOf(t, fbxCubeScene(t), scenefbx.FBXSmoothingOff, nil)
+	geo, sm := fbxSmoothingOf(t, fbxCubeScene(t), scenefbx.FBXSmoothingOff)
 	if sm != nil || fbxChild(geo, "Edges") != nil {
 		t.Error("smoothing off still wrote smoothing")
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorsolidify"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -133,7 +134,7 @@ func MaskExtractBuilt(b *scenemodel.Built, opts MaskExtractOptions) (MaskExtract
 	return rep, nil
 }
 
-// mextSelect keeps the faces whose vertices all reach threshold, as Blender's Mask Extract deletes every face touching a vertex below it, drops the fans that make a vertex a bow-tie and compacts the vertices the kept faces use.
+// mextSelect keeps the faces whose corners all reach threshold, as Blender's Mask Extract deletes every face touching a vertex below it, drops the fans that make a vertex a bow-tie and compacts the vertices the kept faces use.
 func mextSelect(sm *authormeshchair.SeamMesh, w []float64, threshold float64, invert bool) {
 	masked := func(v uint32) bool {
 		x := 0.0
@@ -145,13 +146,23 @@ func mextSelect(sm *authormeshchair.SeamMesh, w []float64, threshold float64, in
 		}
 		return x >= threshold
 	}
-	kept := sm.Tris[:0]
-	for _, t := range sm.Tris {
-		if masked(t[0]) && masked(t[1]) && masked(t[2]) {
-			kept = append(kept, t)
+	of := meshfaces.Of(sm.Faces, len(sm.Tris))
+	below := map[int32]bool{}
+	for ti, t := range sm.Tris {
+		if of != nil && (!masked(t[0]) || !masked(t[1]) || !masked(t[2])) {
+			below[of[ti]] = true
 		}
 	}
-	sm.Tris = mextDropBowties(kept, authormeshchair.BuildPositionIDs(sm.Positions))
+	var kept [][3]uint32
+	var picked []int
+	for ti, t := range sm.Tris {
+		if masked(t[0]) && masked(t[1]) && masked(t[2]) && (of == nil || !below[of[ti]]) {
+			kept = append(kept, t)
+			picked = append(picked, ti)
+		}
+	}
+	kept, picked = mextDropBowties(kept, picked, authormeshchair.BuildPositionIDs(sm.Positions))
+	sm.Tris, sm.Faces = kept, meshfaces.Pick(sm.Faces, len(sm.Tris), picked)
 	newIdx := make([]int32, len(sm.Positions))
 	for i := range newIdx {
 		newIdx[i] = -1
@@ -219,8 +230,8 @@ func mextSmoothBorder(sm *authormeshchair.SeamMesh, passes int) {
 	}
 }
 
-// mextDropBowties keeps, at every position where separate fans of faces touch only at a corner, the largest fan, until no such position is left. A mask that meets itself diagonally leaves these corners, and solidifying one stitches two rims to the same edge, which no longer bounds a closed shell.
-func mextDropBowties(tris [][3]uint32, posID []uint32) [][3]uint32 {
+// mextDropBowties keeps, at every position where separate fans of faces touch only at a corner, the largest fan, until no such position is left, and the entries of picked beside them. A mask that meets itself diagonally leaves these corners, and solidifying one stitches two rims to the same edge, which no longer bounds a closed shell.
+func mextDropBowties(tris [][3]uint32, picked []int, posID []uint32) ([][3]uint32, []int) {
 	for {
 		incident := map[uint32][]int{}
 		for ti, t := range tris {
@@ -285,14 +296,15 @@ func mextDropBowties(tris [][3]uint32, posID []uint32) [][3]uint32 {
 			}
 		}
 		if len(drop) == 0 {
-			return tris
+			return tris, picked
 		}
-		kept := tris[:0]
+		kept, places := tris[:0], picked[:0]
 		for ti, t := range tris {
 			if !drop[ti] {
 				kept = append(kept, t)
+				places = append(places, picked[ti])
 			}
 		}
-		tris = kept
+		tris, picked = kept, places
 	}
 }

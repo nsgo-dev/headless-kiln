@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -123,23 +124,22 @@ func (o *QuadRemeshOptions) Normalize() error {
 	return nil
 }
 
-// QuadRemeshMesh remeshes one mesh in its own space and returns it with its quad count; its first 2*quads triangles pair into quads as QuadRemeshBuilt describes.
-func QuadRemeshMesh(m render3d.Mesh, opts QuadRemeshOptions) (render3d.Mesh, int, QuadRemeshReport, error) {
+// QuadRemeshMesh remeshes one mesh in its own space and returns it, its Faces as QuadRemeshBuilt describes.
+func QuadRemeshMesh(m render3d.Mesh, opts QuadRemeshOptions) (render3d.Mesh, QuadRemeshReport, error) {
 	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Parts: []scenemodel.Part{{Mesh: m}}}}}
-	rep, quads, err := quadRemeshDrawables(b, opts, false)
+	rep, err := quadRemeshDrawables(b, opts, false)
 	if err != nil {
-		return render3d.Mesh{}, 0, rep, err
+		return render3d.Mesh{}, rep, err
 	}
-	p := &b.Drawables[0].Parts[0]
-	return p.Mesh, quads[p], rep, nil
+	return b.Drawables[0].Parts[0].Mesh, rep, nil
 }
 
 // QuadRemeshBuilt replaces every visible part of b with a quad-dominant retopology after Instant Meshes (Jakob et al. 2015), which Blender's QuadriFlow remesh builds on: a smooth 4-RoSy orientation field and a 4-PoSy position field solved coarse to fine over a multi-resolution hierarchy of the refined input, quads extracted by collapsing the position field's lattice, and the result reprojected onto the input and relaxed.
-// It returns per part how many leading triangle pairs form quads: triangle 2k starts with the quad's diagonal and triangle 2k+1 runs it backwards, so (t0[0], t1[2], t0[1], t0[2]) is the quad; the remaining triangles are triangle faces.
+// The Faces of each part list its quads and then its triangles.
 // UVs, tangents, LODs and lightmaps are dropped; vertex colours, morph targets and skin weights are carried over from the closest input point.
-func QuadRemeshBuilt(b *scenemodel.Built, opts QuadRemeshOptions) (QuadRemeshReport, map[*scenemodel.Part]int, error) {
+func QuadRemeshBuilt(b *scenemodel.Built, opts QuadRemeshOptions) (QuadRemeshReport, error) {
 	if b == nil {
-		return QuadRemeshReport{}, nil, errors.New("quadremesh: nil built scene")
+		return QuadRemeshReport{}, errors.New("quadremesh: nil built scene")
 	}
 	return quadRemeshDrawables(b, opts, true)
 }
@@ -152,9 +152,9 @@ type qrmPartRef struct {
 	tris  [][3]uint32
 }
 
-func quadRemeshDrawables(b *scenemodel.Built, opts QuadRemeshOptions, visibleOnly bool) (QuadRemeshReport, map[*scenemodel.Part]int, error) {
+func quadRemeshDrawables(b *scenemodel.Built, opts QuadRemeshOptions, visibleOnly bool) (QuadRemeshReport, error) {
 	if err := opts.Normalize(); err != nil {
-		return QuadRemeshReport{}, nil, err
+		return QuadRemeshReport{}, err
 	}
 	rep := QuadRemeshReport{
 		Seed:             opts.Seed,
@@ -187,7 +187,7 @@ func quadRemeshDrawables(b *scenemodel.Built, opts QuadRemeshOptions, visibleOnl
 				w := wm.TransformPoint(p)
 				world[i] = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
 				if !mrmshIsFiniteVec3(w) {
-					return rep, nil, fmt.Errorf("quadremesh: object %q part %d has a non-finite position", d.Object, pi)
+					return rep, fmt.Errorf("quadremesh: object %q part %d has a non-finite position", d.Object, pi)
 				}
 			}
 			for _, t := range tris {
@@ -197,7 +197,7 @@ func quadRemeshDrawables(b *scenemodel.Built, opts QuadRemeshOptions, visibleOnl
 		}
 	}
 	if len(parts) == 0 || area <= 0 {
-		return rep, nil, errors.New("quadremesh: no visible triangles to remesh")
+		return rep, errors.New("quadremesh: no visible triangles to remesh")
 	}
 	h := opts.EdgeLength
 	if h == 0 {
@@ -205,21 +205,20 @@ func quadRemeshDrawables(b *scenemodel.Built, opts QuadRemeshOptions, visibleOnl
 		h = math.Sqrt(area / float64(opts.Faces))
 	}
 	if est := area / (h * h); est > MaxQuadRemeshFaces {
-		return rep, nil, fmt.Errorf("quadremesh: edge length %g would make about %.0f faces, over the %d limit", h, est, MaxQuadRemeshFaces)
+		return rep, fmt.Errorf("quadremesh: edge length %g would make about %.0f faces, over the %d limit", h, est, MaxQuadRemeshFaces)
 	}
 	rep.EdgeLength = mrmshCleanZero64(h)
 
-	quads := make(map[*scenemodel.Part]int, len(parts))
 	for idx, pr := range parts {
 		part := &pr.d.Parts[pr.pi]
 		inv, ok := pr.wm.Inverse()
 		if !ok {
-			return rep, nil, fmt.Errorf("quadremesh: object %q part %d has a singular world transform", pr.d.Object, pr.pi)
+			return rep, fmt.Errorf("quadremesh: object %q part %d has a singular world transform", pr.d.Object, pr.pi)
 		}
 		rng := rand.New(rand.NewPCG(uint64(opts.Seed), uint64(idx)*0x9e3779b97f4a7c15+1))
 		res, err := qrmRemeshPart(pr.world, pr.tris, h, opts, rng)
 		if err != nil {
-			return rep, nil, fmt.Errorf("quadremesh: object %q part %d: %w", pr.d.Object, pr.pi, err)
+			return rep, fmt.Errorf("quadremesh: object %q part %d: %w", pr.d.Object, pr.pi, err)
 		}
 		rep.Parts++
 		rep.VerticesBefore += len(part.Mesh.Positions)
@@ -240,16 +239,15 @@ func quadRemeshDrawables(b *scenemodel.Built, opts QuadRemeshOptions, visibleOnl
 			rep.UVsDropped = true
 		}
 		if err := qrmWriteBack(pr, part, res, inv); err != nil {
-			return rep, nil, fmt.Errorf("quadremesh: object %q part %d: %w", pr.d.Object, pr.pi, err)
+			return rep, fmt.Errorf("quadremesh: object %q part %d: %w", pr.d.Object, pr.pi, err)
 		}
-		quads[part] = len(res.quads)
 	}
 	rep.Faces = rep.Quads + rep.Triangles
 	if rep.Faces > 0 {
 		rep.QuadRatio = float64(rep.Quads) / float64(rep.Faces)
 	}
 	rep.MaxDistance = max(rep.MaxDistanceToInput, rep.MaxDistanceFromInput)
-	return rep, quads, nil
+	return rep, nil
 }
 
 // qrmWriteBack replaces part's mesh with res in the part's own space, carrying vertex colours, skin weights and morph deltas from the closest input point.
@@ -261,14 +259,15 @@ func qrmWriteBack(pr qrmPartRef, part *scenemodel.Part, res *qrmResult, inv math
 		l := inv.TransformPoint(math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])})
 		pos[i] = math3d.Vec3{X: mrmshCleanZero32(l.X), Y: mrmshCleanZero32(l.Y), Z: mrmshCleanZero32(l.Z)}
 	}
-	idx := make([]uint32, 0, 6*len(res.quads)+3*len(res.tris))
+	var faces meshfaces.Builder
 	for _, q := range res.quads {
-		idx = append(idx, uint32(q[0]), uint32(q[2]), uint32(q[3]), uint32(q[2]), uint32(q[0]), uint32(q[1]))
+		faces.Quad(uint32(q[0]), uint32(q[1]), uint32(q[2]), uint32(q[3]))
 	}
 	for _, t := range res.tris {
-		idx = append(idx, uint32(t[0]), uint32(t[1]), uint32(t[2]))
+		faces.Tri(uint32(t[0]), uint32(t[1]), uint32(t[2]))
 	}
-	m := render3d.Mesh{Positions: pos, Indices: idx}
+	m := render3d.Mesh{Positions: pos}
+	faces.Into(&m)
 	mrmshRecalcSmoothNormals(&m)
 
 	ov := len(old.Positions)

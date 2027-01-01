@@ -230,7 +230,7 @@ func cardfitPart(p *scenemodel.Part, opts CardfitGLBOptions, rep *CardfitGLBRepo
 			out = append(out, idx[t*3:t*3+3]...)
 		}
 	}
-	m.Indices = out
+	m.Indices, m.Faces = out, nil
 	rep.TrianglesAfter += len(out) / 3
 	cardfitCompact(p)
 }

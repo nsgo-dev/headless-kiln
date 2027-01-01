@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -388,6 +389,9 @@ func BisectSeamMesh(sm *SeamMesh, axisIdx int, planeOffset, sideSign float64) (c
 		}
 	}
 
+	of := meshfaces.Of(sm.Faces, len(sm.Tris))
+	diagonals := meshfaces.Diagonals(sm.Positions, sm.Tris, sm.Faces)
+	onDiagonal := make(map[uint32]bool)
 	edgeCut := make(map[[2]uint32]uint32)
 	cutEdge := func(a, b uint32) uint32 {
 		key := U32EdgeKey(a, b)
@@ -401,11 +405,23 @@ func BisectSeamMesh(sm *SeamMesh, axisIdx int, planeOffset, sideSign float64) (c
 		}
 		idx := sm.appendInterpolatedVertex(a, b, t, axisIdx, planeOffset)
 		edgeCut[key] = idx
+		if diagonals[key] {
+			onDiagonal[idx] = true
+		}
 		return idx
 	}
 
 	kept := make([][3]uint32, 0, len(sm.Tris))
-	for _, tri := range sm.Tris {
+	var cuts []meshfaces.Cut
+	cut := func(ti int) {
+		for _, t := range kept[len(cuts):] {
+			cuts = append(cuts, meshfaces.Cut{Tri: t, Face: of[ti], Piece: ti})
+		}
+	}
+	for ti, tri := range sm.Tris {
+		if of != nil && ti > 0 {
+			cut(ti - 1)
+		}
 		v0, v1, v2 := tri[0], tri[1], tri[2]
 		if int(v0) >= origN || int(v1) >= origN || int(v2) >= origN {
 			discarded++
@@ -477,6 +493,10 @@ func BisectSeamMesh(sm *SeamMesh, axisIdx int, planeOffset, sideSign float64) (c
 	}
 
 	sm.Tris = kept
+	if of != nil {
+		cut(len(of) - 1)
+		sm.Tris, sm.Faces, _ = meshfaces.Rejoin(cuts, sm.Positions, func(v uint32) bool { return onDiagonal[v] })
+	}
 	CompactLooseVertices(sm)
 	return clipped, discarded
 }
@@ -602,14 +622,16 @@ func WeldCenterlineVertices(sm *SeamMesh, axisIdx int, planeOffset, eps float64)
 
 	sm.RemapVertices(keepOrder)
 	keptTris := make([][3]uint32, 0, len(sm.Tris))
-	for _, t := range sm.Tris {
+	picked := make([]int, 0, len(sm.Tris))
+	for ti, t := range sm.Tris {
 		a, b, c := remap[t[0]], remap[t[1]], remap[t[2]]
 		if a == b || b == c || c == a {
 			continue
 		}
 		keptTris = append(keptTris, [3]uint32{a, b, c})
+		picked = append(picked, ti)
 	}
-	sm.Tris = keptTris
+	sm.Tris, sm.Faces = keptTris, meshfaces.Pick(sm.Faces, len(sm.Tris), picked)
 	return welded
 }
 

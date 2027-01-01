@@ -833,6 +833,9 @@ func nxferCloneMesh(m render3d.Mesh) render3d.Mesh {
 	if m.Indices != nil {
 		out.Indices = append([]uint32(nil), m.Indices...)
 	}
+	if m.Faces != nil {
+		out.Faces = append([]uint32(nil), m.Faces...)
+	}
 	return out
 }
 

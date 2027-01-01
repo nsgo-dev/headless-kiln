@@ -13,9 +13,12 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// Write writes s as a Collada 1.4.1 document that Read reads back to the same scene: s.Meter and s.UpAxis as asset/unit and up_axis, s.Tool as the authoring tool, every node with its local matrix (type JOINT when Node.Joint is set), each instance's mesh as a geometry of one triangles element per group with per-vertex positions, normals, every set of texture coordinates and colours, its materials bound by symbol, a skin as a skin controller of identity bind shape, a morph as a NORMALIZED morph controller of absolute target geometries (the skin deforming the morph when an instance has both), each material as a common-profile effect (see writeEffect) with its maps as images named by Texture.File, and each clip as an animation_clip of the nodes' matrices and the morphs' weights at its times, linearly interpolated. Ids are made from names; the same scene always gives the same bytes.
+// Write writes s as a Collada 1.4.1 document that Read reads back to the same scene: s.Meter and s.UpAxis as asset/unit and up_axis, s.Tool as the authoring tool, every node with its local matrix (type JOINT when Node.Joint is set), each instance's mesh as a geometry of one triangles element per group, or a polylist where Group.Faces has quads or n-gons, with per-vertex positions, normals, every set of texture coordinates and colours, its materials bound by symbol, a skin as a skin controller of identity bind shape, a morph as a NORMALIZED morph controller of absolute target geometries (the skin deforming the morph when an instance has both), each material as a common-profile effect (see writeEffect) with its maps as images named by Texture.File, and each clip as an animation_clip of the nodes' matrices and the morphs' weights at its times, linearly interpolated. Ids are made from names; the same scene always gives the same bytes.
 func Write(s *Scene) ([]byte, error) {
 	if s == nil {
 		return nil, errors.New("collada: nil scene")
@@ -574,16 +577,39 @@ func (w *writer) writeMesh(id, name string, m *Mesh, t *Target, full bool) {
 		w.floatSource(4, partID(id, "colors-0"), col, "R", "G", "B", "A")
 	}
 	w.line(4, `<vertices id="%s"><input semantic="POSITION" source="#%s"/></vertices>`, partID(id, "vertices"), partID(id, "positions"))
-	prim := func(symbol string, idx []uint32) {
-		if len(idx) < 3 {
+	at := make([]math3d.Vec3, n)
+	for i, p := range m.Positions {
+		at[i] = math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
+	}
+	prim := func(symbol string, g Group) {
+		if len(g.Indices) < 3 {
 			return
 		}
-		idx = idx[:len(idx)/3*3]
+		mesh := render3d.Mesh{Positions: at, Indices: g.Indices[:len(g.Indices)/3*3], Faces: g.Faces}
 		if symbol != "" {
-			w.line(4, `<triangles material="%s" count="%d">`, symbol, len(idx)/3)
-		} else {
-			w.line(4, `<triangles count="%d">`, len(idx)/3)
+			symbol = ` material="` + symbol + `"`
 		}
+		// Quads and n-gons are written as a polylist, which has a corner count for each.
+		element := "triangles"
+		var p, vcount strings.Builder
+		faces := 0
+		meshfaces.Each(&mesh, func(corners []uint32) {
+			if faces > 0 {
+				vcount.WriteByte(' ')
+			}
+			vcount.WriteString(strconv.Itoa(len(corners)))
+			faces++
+			if len(corners) > 3 {
+				element = "polylist"
+			}
+			for _, v := range corners {
+				if p.Len() > 0 {
+					p.WriteByte(' ')
+				}
+				p.WriteString(strconv.FormatUint(uint64(v), 10))
+			}
+		})
+		w.line(4, `<%s%s count="%d">`, element, symbol, faces)
 		w.line(5, `<input semantic="VERTEX" source="#%s" offset="0"/>`, partID(id, "vertices"))
 		if hasN {
 			w.line(5, `<input semantic="NORMAL" source="#%s" offset="0"/>`, partID(id, "normals"))
@@ -597,24 +623,21 @@ func (w *writer) writeMesh(id, name string, m *Mesh, t *Target, full bool) {
 		if hasC {
 			w.line(5, `<input semantic="COLOR" source="#%s" offset="0" set="0"/>`, partID(id, "colors-0"))
 		}
-		var p strings.Builder
-		for i, v := range idx {
-			if i > 0 {
-				p.WriteByte(' ')
-			}
-			p.WriteString(strconv.FormatUint(uint64(v), 10))
+		if element == "polylist" {
+			w.line(5, `<vcount>%s</vcount>`, vcount.String())
 		}
 		w.line(5, `<p>%s</p>`, p.String())
-		w.line(4, `</triangles>`)
+		w.line(4, `</%s>`, element)
 	}
 	if full {
 		for gi, g := range m.Groups {
-			prim(groupSymbol(gi), g.Indices)
+			prim(groupSymbol(gi), g)
 		}
 	} else {
-		var all []uint32
+		// A target's own faces are not drawn, so its triangles do for them.
+		var all Group
 		for _, g := range m.Groups {
-			all = append(all, g.Indices[:len(g.Indices)/3*3]...)
+			all.Indices = append(all.Indices, g.Indices[:len(g.Indices)/3*3]...)
 		}
 		prim("", all)
 	}

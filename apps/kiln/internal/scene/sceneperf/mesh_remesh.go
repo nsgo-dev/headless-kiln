@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshtransfer"
@@ -141,18 +142,18 @@ func RemeshBuilt(src *scenemodel.Built, opts scenemesh.RemeshOptions) (*sceneclo
 	return sc, report, nil
 }
 
-// voxelMesh is s as triangles, two for each quad in turn as author.QuadLayout pairs them, smooth but for the edges of its feature vertices, and the number of those.
+// voxelMesh is s as a mesh of quads, smooth but for the edges of its feature vertices, and the number of those.
 func voxelMesh(s *scenevoxel.Surface) (render3d.Mesh, int) {
 	mesh := render3d.Mesh{
 		Positions: make([]math3d.Vec3, len(s.Positions)),
 		Normals:   make([]math3d.Vec3, len(s.Positions)),
-		Indices:   make([]uint32, 0, 6*len(s.Quads)),
 	}
 	for i, p := range s.Positions {
 		mesh.Positions[i] = math3d.Vec3{X: p[0], Y: p[1], Z: p[2]}
 	}
+	var faces meshfaces.Builder
 	for _, q := range s.Quads {
-		mesh.Indices = append(mesh.Indices, uint32(q[0]), uint32(q[2]), uint32(q[3]), uint32(q[2]), uint32(q[0]), uint32(q[1]))
+		faces.Keep(uint32(q[0]), uint32(q[2]), uint32(q[3]), uint32(q[2]), uint32(q[0]), uint32(q[1]))
 		// The product of the diagonals is the quad's normal, twice its area long.
 		n := mesh.Positions[q[2]].Sub(mesh.Positions[q[0]]).Cross(mesh.Positions[q[3]].Sub(mesh.Positions[q[1]]))
 		for _, v := range q {
@@ -167,6 +168,7 @@ func voxelMesh(s *scenevoxel.Surface) (render3d.Mesh, int) {
 			mesh.Normals[i] = math3d.Vec3{Y: 1}
 		}
 	}
+	faces.Into(&mesh)
 	features := 0
 	for _, f := range s.Feature {
 		if f {

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -247,18 +248,20 @@ type msplitWorldPrim struct {
 	// rest holds a skinned part's vertices where its joints put them at rest, which its node's transform does not, or nil.
 	rest []math3d.Vec3
 	// live says the part is skinned, morphed or moved by a clip, so baking its world transform would lose something.
-	live        bool
-	matSlot     int
-	matName     string
-	positions   []math3d.Vec3
-	normals     []math3d.Vec3
-	tangents    []math3d.Vec4
-	uvs         []math3d.Vec2
-	uv2s        []math3d.Vec2
-	colors      []core.Color
-	linColors   []math3d.Vec4
-	vertColors  []math3d.Vec4
-	triangles   [][3]uint32
+	live       bool
+	matSlot    int
+	matName    string
+	positions  []math3d.Vec3
+	normals    []math3d.Vec3
+	tangents   []math3d.Vec4
+	uvs        []math3d.Vec2
+	uv2s       []math3d.Vec2
+	colors     []core.Color
+	linColors  []math3d.Vec4
+	vertColors []math3d.Vec4
+	triangles  [][3]uint32
+	// faces are the corner counts of the polygons triangles make, one after the other, nil when all are triangles.
+	faces       []uint32
 	flipWinding bool
 }
 
@@ -273,6 +276,23 @@ type msplitBucket struct {
 	hasColors    bool
 	hasLinColors bool
 	hasVertColor bool
+	// faces are the corner counts of the mesh's polygons, and last the primitive and the polygon of it that the latest triangle is part of.
+	faces []uint32
+	last  [2]int
+}
+
+// addFace counts the triangle just added to the mesh, triangle ti of primitive pi, to the polygon it is part of.
+func (bk *msplitBucket) addFace(pi, ti int, faceOf []int32) {
+	if faceOf == nil {
+		bk.faces = append(bk.faces, 3)
+		return
+	}
+	of := [2]int{pi + 1, int(faceOf[ti])}
+	if len(bk.faces) > 0 && bk.last == of {
+		bk.faces[len(bk.faces)-1]++
+		return
+	}
+	bk.faces, bk.last = append(bk.faces, 3), of
 }
 
 func (bk *msplitBucket) appendVert(src *msplitWorldPrim, vi uint32) uint32 {
@@ -856,6 +876,7 @@ func msplitExtractWorldPrims(b *scenemodel.Built, clips []scenemodel.GLBAnimatio
 				drawable:    d,
 				part:        pi,
 				source:      source,
+				faces:       meshfaces.Pick(p.Mesh.Faces, meshfaces.Triangles(&p.Mesh), source),
 				rest:        rest,
 				live:        live,
 				matSlot:     slot,
@@ -1166,6 +1187,7 @@ func msplitGroupTriangles(prims []*msplitWorldPrim, matSlots []msplitMaterialRef
 	comps := make(map[int]*compAcc)
 
 	for pi, pr := range prims {
+		faceOf := meshfaces.Of(pr.faces, len(pr.triangles))
 		for ti, tri := range pr.triangles {
 			root := key(pi, ti, tri)
 			acc, ok := comps[root]
@@ -1196,6 +1218,7 @@ func msplitGroupTriangles(prims []*msplitWorldPrim, matSlots []msplitMaterialRef
 				outTri[k] = dst
 			}
 			bk.mesh.Indices = append(bk.mesh.Indices, outTri[0], outTri[1], outTri[2])
+			bk.addFace(pi, ti, faceOf)
 		}
 	}
 
@@ -1297,7 +1320,8 @@ func msplitByMaterial(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []
 		}
 		tris[pr.matSlot][pi] = pr.source
 		remap := make(map[uint32]uint32, len(pr.positions))
-		for _, tri := range pr.triangles {
+		faceOf := meshfaces.Of(pr.faces, len(pr.triangles))
+		for ti, tri := range pr.triangles {
 			var outTri [3]uint32
 			for k := range 3 {
 				vi := tri[k]
@@ -1309,6 +1333,7 @@ func msplitByMaterial(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []
 				outTri[k] = dst
 			}
 			bk.mesh.Indices = append(bk.mesh.Indices, outTri[0], outTri[1], outTri[2])
+			bk.addFace(pi, ti, faceOf)
 		}
 	}
 
@@ -1327,7 +1352,8 @@ func msplitByPrimitive(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) [
 	for i, pr := range prims {
 		bk := &msplitBucket{matSlot: pr.matSlot}
 		remap := make(map[uint32]uint32, len(pr.positions))
-		for _, tri := range pr.triangles {
+		faceOf := meshfaces.Of(pr.faces, len(pr.triangles))
+		for ti, tri := range pr.triangles {
 			var outTri [3]uint32
 			for k := range 3 {
 				vi := tri[k]
@@ -1339,6 +1365,7 @@ func msplitByPrimitive(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) [
 				outTri[k] = dst
 			}
 			bk.mesh.Indices = append(bk.mesh.Indices, outTri[0], outTri[1], outTri[2])
+			bk.addFace(i, ti, faceOf)
 		}
 		c := msplitFinalizeCandidate([]*msplitBucket{bk}, matSlots, i)
 		c.tris = map[int][]int{i: pr.source}
@@ -1357,6 +1384,9 @@ func msplitFinalizeCandidate(buckets []*msplitBucket, matSlots []msplitMaterialR
 	names := make([]string, 0, len(buckets))
 	seenName := make(map[string]bool, len(buckets))
 	for _, bk := range buckets {
+		if slices.ContainsFunc(bk.faces, func(n uint32) bool { return n > 3 }) {
+			bk.mesh.Faces = bk.faces
+		}
 		verts += len(bk.mesh.Positions)
 		tris += len(bk.mesh.Indices) / 3
 		for _, pos := range bk.mesh.Positions {
