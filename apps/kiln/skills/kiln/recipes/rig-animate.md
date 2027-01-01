@@ -59,7 +59,7 @@ for c in guard attack walk run; do kiln clip $c armed.glb -sheet $c.png -o armed
 
 `guard` is the idle of a fight. `-style slash|horizontal|backhand|overhead|thrust|combo` picks the strike; use `overhead` for an axe, hammer or club. `grip` closes the fingers round the handle; `-prop` is the weapon's file name.
 
-The hand closes at the weapon's origin, the shaft along its +Y. Where the origin is not in the handle (`kiln inspect` shows y starting at 0), first `kiln socket w.glb -add socket_grip::0,.12,0 -o sword.glb`; a weapon that lies differently, `kiln pivot w.glb -rotate 0,0,90 -origin keep -o w.glb`. A hand modelled as a closed fist: leave out `-fingers` and `grip`. Shield: `-attach shield.glb:LeftLowerArm`; helmet: `:Head`, scaled to the head first with `kiln pivot -fit-height`; something on the back: `-add back:Chest:0,.1,-.15:0,0,140 -attach sword.glb:back`.
+The hand closes at the weapon's origin, the shaft along its +Y. Where the origin is not in the handle (`kiln inspect` shows y starting at 0), first `kiln socket w.glb -add socket_grip::0,.12,0 -o sword.glb`; a weapon that lies differently, `kiln pivot w.glb -rotate 0,0,90 -origin keep -o w.glb`. A hand modelled as a closed fist: leave out `-fingers` and `grip`. Shield: `-add shield_arm:LeftLowerArm:.15,-.03,.03:0,65,25 -attach shield.glb:shield_arm`, upright outside an arm lowered by `arms.pose.yaml`; helmet: `:Head`, scaled to the head first with `kiln pivot -fit-height`; something on the back: `-add back:Chest:0,.1,-.15:0,0,140 -attach sword.glb:back`.
 
 ## 5. Look at the motion
 
