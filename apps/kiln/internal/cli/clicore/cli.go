@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/denoisenet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -88,8 +89,9 @@ type Common struct {
 	PathDevice *gpu.HardwareRenderer `json:"-" yaml:"-" xml:"-"`
 	// DeviceChanged hears when a path-traced run leaves the GPU for the CPU (see PathFallback).
 	DeviceChanged func(rendercore.DeviceInfo) `json:"-" yaml:"-" xml:"-"`
-	// Denoiser runs -denoise on the hardware GPU, nil on the CPU; DenoiseDevice is where -denoise runs, cpu or gpu, empty without -denoise (see climesh.OpenDenoiser).
+	// Denoiser and DenoiseNet run the filters of -denoise on the hardware GPU, nil on the CPU; DenoiseDevice is where -denoise runs, cpu or gpu, empty without -denoise (see climesh.OpenDenoiser).
 	Denoiser      *renderlookdev.DenoiseGPU `json:"-" yaml:"-" xml:"-"`
+	DenoiseNet    *denoisenet.GPU           `json:"-" yaml:"-" xml:"-"`
 	DenoiseDevice string                    `json:"-" yaml:"-" xml:"-"`
 
 	// renders is whether rendering flags (-ss, -msaa, -fxaa, -fog-shadow-samples) are defined.

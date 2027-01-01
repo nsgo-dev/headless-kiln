@@ -72,9 +72,9 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-clamp-radiance max` |  | clamp linear HDR path-traced pixel luminance to max before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace) |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
-| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
-| `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
-| `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
+| `-denoise` |  | remove the noise of a path-traced picture (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
+| `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise-filter regression or atrous) |
+| `-denoise-filter filter` | `network` | denoise filter: network (a small neural network trained on kiln's own renders, which keeps textures, shadows and reflections sharpest), regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) in metres for -shading depth and -passes depth, near white and far black, or the reverse with -renderer pathtrace (default fitted to what the camera sees, once for a whole clip, and recorded as depthRange in the -json document or the frames manifest; -panorama takes the camera's near and far planes) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
@@ -156,7 +156,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
 | `-sky-sun` |  | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
-| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace; 256 by default for a model file under kiln's studio lights on a GPU) |
+| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
@@ -212,9 +212,9 @@ kiln frames [flags] <scene.yaml|model>
 | `-clip name` |  | a model file's own clip to render in place of -anim, by name or 0-based index (the only clip when omitted); kiln inspect lists them |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
-| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
-| `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
-| `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
+| `-denoise` |  | remove the noise of a path-traced picture (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
+| `-denoise-albedo` |  | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise-filter regression or atrous) |
+| `-denoise-filter filter` | `network` | denoise filter: network (a small neural network trained on kiln's own renders, which keeps textures, shadows and reflections sharpest), regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) in metres for -shading depth and -passes depth, near white and far black, or the reverse with -renderer pathtrace (default fitted to what the camera sees, once for a whole clip, and recorded as depthRange in the -json document or the frames manifest; -panorama takes the camera's near and far planes) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
@@ -298,7 +298,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
 | `-sky-sun` |  | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
-| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace; 256 by default for a model file under kiln's studio lights on a GPU) |
+| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
@@ -473,7 +473,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |
 | `-sheet` | `true` | write contact.png with every turntable frame labelled by number |
 | `-size N\|WxH` | `480x270` | output size N\|WxH |
-| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace; 256 by default for a model file under kiln's studio lights on a GPU) |
+| `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-studio-floor` | `true` | stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop |
@@ -940,7 +940,7 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
 | `-color #rrggbb` |  | optional hex base color override #rrggbb (needs -preset) |
 | `-crevice-grime float` | `-1` | optional intensity in \[0, 1\] of grime in the hollows of the texture's height (needs -preset) |
-| `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
+| `-denoise` |  | remove the noise of the path-traced picture (needs -renderer pathtrace) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-edge-wear float` | `-1` | optional intensity in \[0, 1\] of edge wear on the ridges of the texture's height (needs -preset) |
 | `-engine engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal, mtlx, nsgo (comma-separated) instead of rendering a preview |

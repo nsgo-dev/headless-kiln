@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 )
 
-// TestPathtraceStudioOnGPU checks that a model file on the studio floor traces on the GPU with the samples its softboxes take there and shows what the CPU's fewer, aimed samples show, and that what the GPU cannot draw goes to the CPU with the CPU's number of samples.
+// TestPathtraceStudioOnGPU checks that a model file on the studio floor traces on the GPU with as many samples as on the CPU and shows the same there, and that what the GPU cannot draw goes to the CPU.
 func TestPathtraceStudioOnGPU(t *testing.T) {
 	dir := t.TempDir()
 	model := filepath.Join(dir, "block.cad.yaml")
@@ -36,8 +36,8 @@ func TestPathtraceStudioOnGPU(t *testing.T) {
 	if doc.Device != rendercore.DeviceGPU {
 		t.Skipf("no hardware GPU with ray queries path-traces: %s", doc.DeviceFallback)
 	}
-	if doc.SPP != rendercore.StudioGPUSamples || doc.DeviceFallback != "" {
-		t.Errorf("the GPU took %d samples, fallback %q; want %d and none", doc.SPP, doc.DeviceFallback, rendercore.StudioGPUSamples)
+	if doc.SPP != 64 || doc.DeviceFallback != "" {
+		t.Errorf("the GPU took %d samples, fallback %q; want 64 and none", doc.SPP, doc.DeviceFallback)
 	}
 	gpu := clitest1.ReadPNG(t, out)
 	if doc := render("-device", rendercore.DeviceCPU); doc.SPP != 64 {

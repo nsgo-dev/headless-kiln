@@ -15,26 +15,28 @@ const DefaultDenoiseMinAlbedo float32 = 0.05
 type DenoiseFilter string
 
 const (
-	// DenoiseFilterRegression is the collaborative first-order regression of RegressionFilterRadiance, guided by the À-Trous result. It is the default.
+	// DenoiseFilterNetwork is the trained network of package denoisenet, which reads guides the path tracer records rather than the G-buffers of the other filters, so FilterRadiance does not run it. It is the default.
+	DenoiseFilterNetwork DenoiseFilter = "network"
+	// DenoiseFilterRegression is the collaborative first-order regression of RegressionFilterRadiance, guided by the À-Trous result.
 	DenoiseFilterRegression DenoiseFilter = "regression"
 	// DenoiseFilterATrous is the 5-level À-Trous edge-stopping wavelet filter of AtrousFilterRadiance alone.
 	DenoiseFilterATrous DenoiseFilter = "atrous"
 )
 
 // DenoiseFilters lists the accepted filter names, the default first.
-var DenoiseFilters = []DenoiseFilter{DenoiseFilterRegression, DenoiseFilterATrous}
+var DenoiseFilters = []DenoiseFilter{DenoiseFilterNetwork, DenoiseFilterRegression, DenoiseFilterATrous}
 
 // ParseDenoiseFilter returns the filter named s, the default for an empty s.
 func ParseDenoiseFilter(s string) (DenoiseFilter, error) {
 	if s == "" {
-		return DenoiseFilterRegression, nil
+		return DenoiseFilterNetwork, nil
 	}
 	for _, f := range DenoiseFilters {
 		if string(f) == s {
 			return f, nil
 		}
 	}
-	return "", fmt.Errorf("denoise-filter must be %s or %s, got %q", DenoiseFilterRegression, DenoiseFilterATrous, s)
+	return "", fmt.Errorf("denoise-filter must be %s, %s or %s, got %q", DenoiseFilterNetwork, DenoiseFilterRegression, DenoiseFilterATrous, s)
 }
 
 // DenoiseOptions configures the deterministic G-buffer guided denoiser.

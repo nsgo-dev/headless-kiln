@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/denoisenet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
@@ -169,7 +170,6 @@ type OutputFlags struct {
 	tdTexSize            int
 	denoise              bool
 	denoiseSet           bool
-	SppSet               bool `json:"-" yaml:"-" xml:"-"`
 	denoiseAlbedo        bool
 	denoiseFilter        string
 	ClampRadiance        float64 `json:"-" yaml:"-" xml:"-"`
@@ -231,12 +231,12 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.BoolVar(&o.Fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.Renderer, "renderer", RendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer, on a GPU with ray queries unless -device is cpu or the scene needs something the GPU path tracer lacks, which deviceFallback then names)")
 	fs.Float64Var(&o.Adaptive, "adaptive", 0, AdaptiveHelp)
-	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace; %d by default for a model file under kiln's studio lights on a GPU)", lightbake.MaxCameraSamples, rendercore.StudioGPUSamples))
+	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
-	fs.BoolVar(&o.denoise, "denoise", false, "apply a denoiser guided by geometry buffers (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
-	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
-	fs.StringVar(&o.denoiseFilter, "denoise-filter", string(renderlookdev.DenoiseFilterRegression), "denoise `filter`: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise")
+	fs.BoolVar(&o.denoise, "denoise", false, "remove the noise of a path-traced picture (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
+	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise-filter regression or atrous)")
+	fs.StringVar(&o.denoiseFilter, "denoise-filter", string(renderlookdev.DenoiseFilterNetwork), "denoise `filter`: network (a small neural network trained on kiln's own renders, which keeps textures, shadows and reflections sharpest), regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise")
 	fs.Float64Var(&o.ClampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
 	fs.BoolVar(&o.Caustics, "caustics", false, "path-trace caustics: photons from point, spot and directional lights focused by glass and smooth mirrors onto diffuse surfaces, the same on every run for one -seed; turns on -transmissive-shadows unless it is set (needs -renderer pathtrace)")
 	fs.BoolVar(&o.TransmissiveShadows, "transmissive-shadows", false, "let shadow rays through glass and other transmissive surfaces, tinted by their colour and Fresnel reflection, so their shadows take their colour instead of going black (needs -renderer pathtrace; on with -caustics)")
@@ -367,15 +367,20 @@ func (o *OutputFlags) validateRenderer(set map[string]bool, c *clicore.Common) e
 		if math.IsNaN(o.SubsurfaceAnisotropy) || o.SubsurfaceAnisotropy <= -1 || o.SubsurfaceAnisotropy >= 1 {
 			return clicore.Usagef("-subsurface-anisotropy must be in (-1, 1), got %v", o.SubsurfaceAnisotropy)
 		}
-		o.denoiseSet, o.SppSet = set["denoise"], set["spp"]
+		o.denoiseSet = set["denoise"]
 		if set["denoise-albedo"] && !o.denoise {
 			return clicore.Usagef("-denoise-albedo needs -denoise")
 		}
 		if set["denoise-filter"] && !o.denoise {
 			return clicore.Usagef("-denoise-filter needs -denoise")
 		}
-		if _, err := renderlookdev.ParseDenoiseFilter(o.denoiseFilter); err != nil {
+		filter, err := renderlookdev.ParseDenoiseFilter(o.denoiseFilter)
+		if err != nil {
 			return clicore.Usagef("-%v", err)
+		}
+		o.denoiseFilter = string(filter)
+		if set["denoise-albedo"] && filter == renderlookdev.DenoiseFilterNetwork {
+			return clicore.Usagef("-denoise-albedo applies to -denoise-filter regression and atrous only")
 		}
 		if c.Size.W > lightbake.MaxCameraImageSize || c.Size.H > lightbake.MaxCameraImageSize {
 			return clicore.Usagef("-size must be at most %dx%d with -renderer pathtrace, got %s", lightbake.MaxCameraImageSize, lightbake.MaxCameraImageSize, c.Size.String())
@@ -2429,15 +2434,18 @@ func DofDroppedDiag(sc *sceneclothedit1.Scene, camera string, frames []int) diag
 }
 
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
-// Denoises reports whether the run path-traces and denoises.
-func (o *OutputFlags) Denoises() bool {
-	return o.denoise && o.Renderer == RendererPathtrace
+// Denoises returns the filter of a run that path-traces and denoises, and nothing for any other.
+func (o *OutputFlags) Denoises() renderlookdev.DenoiseFilter {
+	if !o.denoise || o.Renderer != RendererPathtrace {
+		return ""
+	}
+	return renderlookdev.DenoiseFilter(o.denoiseFilter)
 }
 
-// OpenDenoiser opens the GPU that -denoise filters on when denoise is set: under -device gpu or auto, the path tracer's own GPU when it has one with compute shaders, and otherwise the hardware GPU opened for the denoiser alone. It sets c.Denoiser and c.DenoiseDevice and returns the function that releases them, which the caller runs after the last frame. -device cpu, and auto without such a GPU, filter on the CPU; gpu without one fails with rendercore.ErrNoHardwareGPU.
-func OpenDenoiser(c *clicore.Common, denoise bool) (func(), error) {
+// OpenDenoiser opens the GPU that -denoise filters on when filter is not empty: under -device gpu or auto, the path tracer's own GPU when it has one with compute shaders, and otherwise the hardware GPU opened for the denoiser alone. It sets c.DenoiseNet or, for the filters without a network, c.Denoiser, and c.DenoiseDevice, and returns the function that releases them, which the caller runs after the last frame. -device cpu, and auto without such a GPU, filter on the CPU; gpu without one fails with rendercore.ErrNoHardwareGPU.
+func OpenDenoiser(c *clicore.Common, filter renderlookdev.DenoiseFilter) (func(), error) {
 	noop := func() {}
-	if !denoise || c.Denoiser != nil {
+	if filter == "" || c.Denoiser != nil || c.DenoiseNet != nil {
 		return noop, nil
 	}
 	c.DenoiseDevice = rendercore.DeviceCPU
@@ -2456,7 +2464,12 @@ func OpenDenoiser(c *clicore.Common, denoise bool) (func(), error) {
 	if hw == nil {
 		return noop, nil
 	}
-	g, err := renderlookdev.NewDenoiseGPU(hw)
+	var err error
+	if filter == renderlookdev.DenoiseFilterNetwork {
+		c.DenoiseNet, err = denoisenet.NewGPU(hw)
+	} else {
+		c.Denoiser, err = renderlookdev.NewDenoiseGPU(hw)
+	}
 	if err != nil {
 		if owned {
 			hw.Close()
@@ -2466,14 +2479,30 @@ func OpenDenoiser(c *clicore.Common, denoise bool) (func(), error) {
 		}
 		return noop, nil
 	}
-	c.Denoiser, c.DenoiseDevice = g, rendercore.DeviceGPU
+	c.DenoiseDevice = rendercore.DeviceGPU
 	return func() {
-		g.Close()
+		c.Denoiser.Close()
+		c.DenoiseNet.Close()
 		if owned {
 			hw.Close()
 		}
-		c.Denoiser = nil
+		c.Denoiser, c.DenoiseNet = nil, nil
 	}, nil
+}
+
+// denoiseGuidesEnv names a file that a path-traced frame writes what the denoiser sees to, for the scripts that train it.
+const denoiseGuidesEnv = "KILN_DENOISE_GUIDES"
+
+func writeDenoiseGuides(path string, ci *lightbake.CameraImage) error {
+	g := denoisenet.FromCamera(ci)
+	if g == nil {
+		return fmt.Errorf("%s: this render has no guides", denoiseGuidesEnv)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(g.Write(f), f.Close())
 }
 
 func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, c *clicore.Common, o *OutputFlags) (sampleFunc, cameraFunc) {
@@ -2533,6 +2562,8 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				DirectOnly:          o.Bounces == 0,
 				Seed:                o.Seed,
 				TransmissiveShadows: o.TransmissiveShadows,
+				Sampler:             lightbake.CameraSamplerSobol,
+				EnvironmentSampling: true,
 			}
 			if o.Caustics {
 				// NSGo Game's default photon budget, gather radius and bounce cap.
@@ -2544,6 +2575,23 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			}
 			if dof, ok := rendercore.FrameDOF(sc.Built, ptCam, dof, 1); ok {
 				ptOpts.DepthOfField = &dof
+			}
+			guidesFile := os.Getenv(denoiseGuidesEnv)
+			network := o.Denoises() == renderlookdev.DenoiseFilterNetwork
+			var finish rendercore.FinishFunc
+			if guidesFile != "" || network {
+				ptOpts.Passes = lightbake.PassDenoise
+				finish = func(ci *lightbake.CameraImage) (*lightbake.CameraImage, error) {
+					if guidesFile != "" {
+						if err := writeDenoiseGuides(guidesFile, ci); err != nil {
+							return nil, err
+						}
+					}
+					if !network {
+						return ci, nil
+					}
+					return denoisenet.DenoiseImage(c.DenoiseNet, ci, float32(o.ClampRadiance))
+				}
 			}
 			// The denoiser's guides rasterize both sides of every surface, so only the trace needs the materials changed.
 			defer rendercore.IgnoreRasterCulling(sc.Built, &ptOpts)()
@@ -2564,23 +2612,24 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 					if gap != "" {
 						c.PathFallback(gap)
 						ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
-					} else if !o.SppSet {
-						ptOpts.Samples = rendercore.StudioGPUSamples
 					}
 				}
-				ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room)
+				ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room, finish)
 				if err == nil && ptOpts.Hardware != nil && ci.FallbackReason != "" {
 					// Something came into view that the first frame did not have: the CPU draws this frame its own way too.
 					c.PathFallback(ci.FallbackReason)
 					o.stage.traced = false
-					ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths, ptOpts.Samples = nil, false, false, o.Spp
-					ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room)
+					ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
+					ci, mask, err = rendercore.TraceStudio(sc.Built, ptCam, ptOpts, room, finish)
 				}
 			} else if o.drawsBare() {
-				ci, mask, err = rendercore.TraceTransparent(sc.Built, ptCam, ptOpts)
+				ci, mask, err = rendercore.TraceTransparent(sc.Built, ptCam, ptOpts, finish)
 				traces = 2
 			} else {
 				ci, err = lightbake.RenderCamera(sc.Built, ptCam, ptOpts)
+				if err == nil && finish != nil {
+					ci, err = finish(ci)
+				}
 			}
 			if err != nil {
 				return nil, nil, nil, renderlookdev.Stats{}, err
@@ -2593,7 +2642,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			if o.ClampRadiance > 0 {
 				ci = renderlookdev.ClampCameraImage(ci, float32(o.ClampRadiance))
 			}
-			if o.denoise {
+			if o.denoise && !network {
 				ci, err = renderpasses.DenoiseCameraImageWithOptions(sc.Built, cam, c.Size.W, c.Size.H, o.region, ci, renderlookdev.DenoiseOptions{
 					Filter:             renderlookdev.DenoiseFilter(o.denoiseFilter),
 					AlbedoDemodulation: o.denoiseAlbedo,

@@ -16,7 +16,7 @@ A model file needs no scene and no light: it stands on seamless light grey paper
 ```sh
 for f in shot.scene.yaml backdrop.cad.yaml; do kiln skill present/$f > $f; done
 kiln cad backdrop.cad.yaml -o backdrop.glb
-kiln render shot.scene.yaml -orbit 30,12,2.6 -look-at 0,.5,0 -size 800x700 -renderer pathtrace -spp 256 -denoise -device auto -o shot.png
+kiln render shot.scene.yaml -orbit 30,12,2.6 -look-at 0,.5,0 -size 800x700 -renderer pathtrace -denoise -device auto -o shot.png
 ```
 
 Set `model` and its scale there: 1 divided by the longest side in metres, so that it fits the lights; do not scale the lights. Aim `-look-at` at half the scaled height; a low wide thing needs about `-orbit 30,20,2 -look-at 0,.3,0`.

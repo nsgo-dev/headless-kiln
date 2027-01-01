@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// TraceTransparent recovers straight linear color and coverage from two identically sampled exposures. RenderCamera returns RGB only. With lighting fixed, white minus black is the fraction of the camera ray reaching the backdrop, including partial edge pixels.
-func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) (*lightbake.CameraImage, *image.Alpha, error) {
+// TraceTransparent recovers straight linear color and coverage from two identically sampled exposures. RenderCamera returns RGB only. With lighting fixed, white minus black is the fraction of the camera ray reaching the backdrop, including partial edge pixels. finish, when it is not nil, replaces the picture before its color is divided by that coverage.
+func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, finish FinishFunc) (*lightbake.CameraImage, *image.Alpha, error) {
 	studio := *b
 	env := &studio.Environment
 	if env.Present && env.Doc.Sky != nil && env.IBLIntensity > 0 {
@@ -38,6 +38,7 @@ func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.C
 	// Matching sample prefixes keep noise in the foreground from leaking into the alpha difference.
 	opts.AdaptiveError = 0
 	opts.SamplePlan = black.SamplePlan
+	opts.Passes = 0
 	env.SkyColor = math3d.Vec3One()
 	white, err := lightbake.RenderCamera(&studio, cam, opts)
 	if err != nil {
@@ -49,9 +50,18 @@ func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.C
 	black.HardwareReadbacks += white.HardwareReadbacks
 	black.HardwareLightSamples += white.HardwareLightSamples
 	alpha := image.NewAlpha(image.Rect(0, 0, black.Width, black.Height))
+	covered := make([]float32, len(black.Pix))
 	for i, c := range black.Pix {
 		diff := white.Pix[i].Sub(c)
-		a := min(1, max(0, 1-(diff.X+diff.Y+diff.Z)/3))
+		covered[i] = min(1, max(0, 1-(diff.X+diff.Y+diff.Z)/3))
+	}
+	if finish != nil {
+		if black, err = finish(black); err != nil {
+			return nil, nil, err
+		}
+	}
+	for i, c := range black.Pix {
+		a := covered[i]
 		alpha.Pix[i] = uint8(255*a + .5)
 		if alpha.Pix[i] == 0 {
 			black.Pix[i] = math3d.Vec3{}

@@ -7,7 +7,7 @@
 
 - Fitted `-frame-object` and the clips of model files to what the camera sees of them in all their poses, so that they fill the frame before a camera that stands still (#3606 by @houko)
 - Drew one soft shadow under a model with `-shadow-catcher` instead of one hard shadow for every light (#3606 by @houko)
-- Denoised path-traced pictures of model files under the studio lights unless `-denoise=false`, and took 256 samples a pixel for them on a GPU unless `-spp` says otherwise (#3606 by @houko)
+- Denoised path-traced pictures of model files under the studio lights unless `-denoise=false` (#3606 by @houko)
 
 ### Fixed
 

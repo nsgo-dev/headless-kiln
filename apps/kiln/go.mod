@@ -8,7 +8,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mrjoshuak/go-openexr v1.4.38
 	github.com/nsgo-dev/nsgo v0.8.1-nightly.20261230.0.20261230035149-7e18f7db37d7
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261231222017-0e8b890366cb
+	github.com/nsgo-dev/nsgo-game v0.7.1-0.20270101074947-329753020833
 	github.com/zalando/go-keyring v0.2.9
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
