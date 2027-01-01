@@ -1104,9 +1104,28 @@ func SculptErrorDiagnostics(ctx context.Context, file string, data []byte, doc *
 	})
 }
 
-// SculptNoteDiagnostics warns about the keys the compile left out because they do nothing where they stand (sculpt-key-ignored) and the reflections that follow the wrong side's bone (sculpt-mirror-bone).
+// SculptNoteDiagnostics warns about the keys the compile left out because they do nothing where they stand (sculpt-key-ignored), the reflections that follow the wrong side's bone (sculpt-mirror-bone) and the bands that do not bend with what they lie on (sculpt-band-bone).
 func SculptNoteDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
-	return scenesculpt.NoteDiagnostics(file, data, f.notes, f.Tag)
+	return scenesculpt.NoteDiagnostics(file, data, append(slices.Clone(f.notes), f.stiffBands()...), f.Tag)
+}
+
+// SculptRoundDiagnostics says, with sculpt-box-round, how large a box is whose round, which goes on around its size, adds more than a tenth to a side of it.
+func SculptRoundDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var notes []scenesculpt.SculptNote
+	for i := range f.Prims {
+		cp := &f.Prims[i]
+		if h := cp.HalfSize; cp.Shape == "box" && cp.Op != "paint" && cp.Round > 0.1*min(h[0], h[1], h[2]) {
+			out := func(x float64) float64 { return 2 * (x + cp.Round) }
+			notes = append(notes, scenesculpt.SculptNote{Src: f.Srcs[i], Code: diag.CodeSculptBoxRound, Field: f.Paths[i] + ".round", Key: "round",
+				Why: fmt.Sprintf("round goes on around size, so the box is %.3g x %.3g x %.3g m outside", out(h[0]), out(h[1]), out(h[2])),
+				Fix: "fine if it looks right; to make size the outside, take twice round off each of its sides"})
+		}
+	}
+	ds := scenesculpt.NoteDiagnostics(file, data, notes, f.Tag)
+	for i := range ds {
+		ds[i].Severity = diag.Info
+	}
+	return ds
 }
 
 // SculptGroupDiagnostics warns, with sculpt-empty-group on the group's line, about every declared blend group no primitive joins, which changes nothing.

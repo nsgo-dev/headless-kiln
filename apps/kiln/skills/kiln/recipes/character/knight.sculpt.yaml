@@ -1,7 +1,7 @@
 version: 1
 name: knight
 resolution: 256
-triangles: 60000
+triangles: 30000
 smoothness: .02
 colorBlend: .001
 mirror: x

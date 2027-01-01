@@ -466,6 +466,21 @@ func TestHelpSearchTasks(t *testing.T) {
 	}
 }
 
+// TestHelpSearchMotions puts the operation of kiln clip first for the name of a motion alone, before the command and the textures of that name, and leaves longer queries as they are.
+func TestHelpSearchMotions(t *testing.T) {
+	for _, op := range []string{"wave", "waves", "cheer", "walk", "turn"} {
+		if got := helpSearchMatches(t, op); len(got) == 0 || got[0] != "clip "+strings.TrimSuffix(op, "s") {
+			t.Errorf("kiln help -search %q: %v, want its clip first", op, got[:min(3, len(got))])
+		}
+	}
+	if got := helpSearchMatches(t, "wave"); !slices.Contains(got[:3], "wave") {
+		t.Errorf("kiln help -search wave lost the command wave: %v", got[:3])
+	}
+	if got := helpSearchMatches(t, "ripples and waves on water"); strings.HasPrefix(got[0], "clip") {
+		t.Errorf("waves on water find %s", got[0])
+	}
+}
+
 // TestHelpSearchFormats ranks first the command that turns one format into another, by which way round the query names them.
 func TestHelpSearchFormats(t *testing.T) {
 	for query, want := range map[string]string{

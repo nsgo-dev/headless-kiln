@@ -302,13 +302,16 @@ type GaitArm struct {
 	Fore math3d.Quat `json:"-" yaml:"-" xml:"-"`
 }
 
-// GaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs.
+// walkFastest is the most steps a minute a walk takes by default, a brisk person's: two a second.
+const walkFastest = 120
+
+// GaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs, but a walk takes walkFastest at most: a figure with short legs under a big body, true to that scale, scurries.
 func GaitDefaults(kind string, S float64) *GaitParams {
 	deg := math.Pi / 180
 	froude := math.Sqrt(0.9 / S)
 	switch kind {
 	case GaitWalk:
-		return &GaitParams{Duty: 0.6, Reach: 0.998, Stride: 1.4 * S, Cadence: 110 * froude, StepH: 0.08 * S, Bounce: 0.02 * S,
+		return &GaitParams{Duty: 0.6, Reach: 0.998, Stride: 1.4 * S, Cadence: min(110*froude, walkFastest), StepH: 0.08 * S, Bounce: 0.02 * S,
 			Arm: 20 * deg, Elbow: 14 * deg, ElbowSwing: 16 * deg, Yaw: 6 * deg, Roll: 4 * deg, Lean: 2 * deg, Lateral: 0.025 * S,
 			Foot: &footRoll{Heel: 16 * deg, Toe: 45 * deg, HeelEnd: 0.16, ToeStart: 0.5, LiftPeak: 0.4, MaxLift: 0.17},
 			Shape: &GaitShape{Extend: [][2]float64{{0, 0.996}, {0.22, 0.99}, {0.5, 0.995}, {0.75, 0.998}, {1, 0.998}}, Smooth: 0.05,

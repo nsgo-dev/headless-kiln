@@ -9,6 +9,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -85,6 +86,7 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if err != nil {
 			return fail(err)
 		}
+		rigcheckPaint(inPath, &rep)
 		fix := rigcheckFix(inPath, &rep)
 
 		doc.RigCheckReport = &rep
@@ -111,6 +113,26 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// rigcheckPaint adds a warning to rep when a clip of the model at path pulls painted colours apart, which no weight is wrong for: a stripe painted across an armpit smears as the arm goes up.
+func rigcheckPaint(path string, rep *animbvh.RigCheckReport) {
+	// What keeps a model from loading or playing is among the issues already, or kiln check's to report.
+	doc, err := climesh.LoadGLTFDocument(path)
+	if err != nil {
+		return
+	}
+	worst, seen, err := animclipedit.FindPaintedStretch(doc)
+	if err != nil || !seen {
+		return
+	}
+	rep.Add(animbvh.RigCheckIssue{
+		Severity: animbvh.RigCheckWarn,
+		Code:     "painted_edge_stretched",
+		Count:    worst.Edges,
+		Message:  fmt.Sprintf("clip %q pulls painted colours apart at %.2f s: %d edge(s) across them grow to over %d times their length, up to %.1f times at %.2f,%.2f,%.2f between %s", worst.Clip, worst.Time, worst.Edges, animclipedit.PaintedStretchLimit, worst.Ratio, worst.At[0], worst.At[1], worst.At[2], strings.Join(worst.Bones, " and ")),
+		Fix:      "end the painted stripe clear of the fold, or make it a `band` of its own in the sculpt",
+	})
 }
 
 // rigcheckFix sets the Fix of the issues kiln meshskinfix repairs in the model at path and returns the command, empty when there are none.

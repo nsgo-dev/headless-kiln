@@ -322,6 +322,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptColorBlendDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptGroupDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptNoteDiagnostics(inPath, raw, field)...)
+	doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.SculptRoundDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, scenevetclinic.SculptDetailDiagnostics(inPath, raw, field)...)
 	doc.Diagnostics = append(doc.Diagnostics, formspec.AngleUnits(inPath, raw, "sculpt")...)
 	if o.Draft {

@@ -188,7 +188,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptPrimitive.tubeRadius":    {Doc: "torus minor"},
 	"SculptPrimitive.radii":         {Doc: "ellipsoid half-axes"},
 	"SculptPrimitive.size":          {Doc: "box full size"},
-	"SculptPrimitive.round":         {Doc: "box edge radius"},
+	"SculptPrimitive.round":         {Doc: "edge, beyond size"},
 	"SculptPrimitive.a":             {Unit: "m"},
 	"SculptPrimitive.b":             {Unit: "m"},
 	"SculptPrimitive.mirror":        {Doc: "over the file's"},
