@@ -76,9 +76,15 @@ func (in *Inlay) place(p [3]float64) (u, v float64) {
 }
 
 // Dist is the signed distance to the motif on the wearer's surface.
-func (in *Inlay) Dist(p [3]float64) float64 {
-	d := EvalPrim(&in.wearer, p[0], p[1], p[2]) - in.lift
-	if d > 2*in.pattern.Stroke {
+func (in *Inlay) Dist(p [3]float64) float64 { return in.Under(p, math.Inf(1)) }
+
+// Under reads the wearer no closer than lose asks, since the motif is never nearer than the wearer.
+func (in *Inlay) Under(p [3]float64, lose float64) float64 {
+	d := EvalPrimSegs(&in.wearer, nil, lose+in.lift, p[0], p[1], p[2])
+	if d >= lose+in.lift {
+		return max(d-in.lift, lose)
+	}
+	if d -= in.lift; d > 2*in.pattern.Stroke {
 		// Nothing asks how far along the pattern a point off the surface lies.
 		return d
 	}

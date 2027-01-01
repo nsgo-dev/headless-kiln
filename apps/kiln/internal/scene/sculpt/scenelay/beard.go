@@ -191,10 +191,11 @@ func ease(v []float64) []float64 {
 	return out
 }
 
-// hair is where a point lies in a lock: rho out from the axis, along past the line (negative above it), t the share of the way to the tip, tuft the place among the tufts and face 1 in front of the jaw, 0 behind it. radius is the lock's outline there, drop and turn its slopes along and round the axis, and edge 1 at the outline, 0 from half way in.
+// hair is where a point lies in a lock: rho out from the axis, along past the line (negative above it), t the share of the way to the tip, tuft the place among the tufts and face 1 in front of the jaw, 0 behind it. radius is the lock's outline there, drop and turn its slopes along and round the axis, and edge 1 at the outline, 0 from half way in. step is its angle in steps of the lock's samples, and at its place along the line.
 type hair struct {
 	rho, along, t, tuft, face float64
 	radius, drop, turn, edge  float64
+	step, at                  float64
 }
 
 func (b *Beard) hair(l *lock, p Vec) hair {
@@ -220,6 +221,7 @@ func (b *Beard) hair(l *lock, p Vec) hair {
 	}
 	at += (next - at) * u
 	at -= l.turns * math.Floor(at/l.turns)
+	h.step, h.at = a, at
 	h.along = s - from
 	run := l.length - from
 	h.t = h.along / run
@@ -274,9 +276,14 @@ func (b *Beard) relief(l *lock, h *hair) float64 {
 	return h.edge * smooth(h.along/(1.5*b.thickness)) * (own - min(.42*wide, .9*b.thickness)*(g+.1*strand))
 }
 
-func (b *Beard) Dist(p Vec) float64 {
+func (b *Beard) Dist(p Vec) float64 { return b.Under(p, math.Inf(1)) }
+
+func (b *Beard) Under(p Vec, lose float64) float64 {
+	if box := boxDist(p, b.lo, b.hi); box > max(lose, 0) {
+		return box
+	}
 	d := math.Inf(1)
-	over := b.height(p)
+	over, read := 0.0, false
 	for k := range b.locks {
 		l := &b.locks[k]
 		h := b.hair(l, p)
@@ -288,7 +295,13 @@ func (b *Beard) Dist(p Vec) float64 {
 		// Over the cheek and the chin the hair lies on the face itself, wherever that stands out of the outline. Behind the jaw and down the neck it sinks into the body instead, so it ends under the skin.
 		on := h.face * (1 - smooth((h.t-.45)/.35))
 		lie := stands*on - 1.5*b.thickness*(1-on)
-		e = -smax(-e, -max(over-lie, -h.along, out-jut*b.thickness), b.thickness)
+		// No nearer than this, whatever the face does there; where that loses to the outline the face need not be read.
+		if face := max(-h.along, out-jut*b.thickness); face < e+b.thickness {
+			if !read {
+				over, read = b.height(p), true
+			}
+			e = -smax(-e, -max(over-lie, face), b.thickness)
+		}
 		if k == 0 {
 			d = e
 		} else {
@@ -301,19 +314,6 @@ func (b *Beard) Dist(p Vec) float64 {
 
 // jut is how far, in thicknesses, a chin may stand out of the beard's outline and still be covered.
 const jut = 4
-
-// hairSlack is how much faster than the distance walked a beard's own distance may change, across the grooves between its tufts.
-const hairSlack = 4
-
-func (b *Beard) Interval(p Vec, r float64) (lo, hi float64) {
-	box := boxDist(p, b.lo, b.hi)
-	size := norm(sub(b.hi, b.lo))
-	if box > r+size/2 {
-		return box - r, 2*box + 8*size + 2*r
-	}
-	d := b.Dist(p)
-	return least(d-hairSlack*r, box, r), d + hairSlack*r
-}
 
 // bound sets the box of the beard from its outline, as full as it gets.
 func (b *Beard) bound() {

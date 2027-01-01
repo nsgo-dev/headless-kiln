@@ -630,6 +630,55 @@ func (s *tubeSeg) prismDist(x, y, z, lose float64) float64 {
 	return math.Sqrt(ox*ox+oy*oy) + min(max(dc, da), 0) - q
 }
 
+// ellipseFlattest is how many times as wide as thick an ellipse may be for ellipseDist's error to be known.
+const ellipseFlattest = 20
+
+// flat reports whether the sub-segment's core, somewhere along it, is wider for its thickness than that.
+func (s *tubeSeg) flat() bool {
+	a, b := s.Ra-s.qa, s.Rb-s.qb
+	return max(a, b) > 1e-12 && (a+s.Wa > ellipseFlattest*a || b+s.Wb > ellipseFlattest*b)
+}
+
+// misses reports whether an ellipse sub-segment is certain to be farther than lose, from the flat-ended section past its ends alone (prismDist): a point between its mitre planes it does not judge.
+func (s *tubeSeg) misses(x, y, z, lose float64) bool {
+	if s.B2 <= 1e-12 {
+		return false
+	}
+	p := [3]float64{x, y, z}
+	pa := scenecore3.Sub3(p, s.A)
+	if (!s.mitreA || scenecore3.Dot3(pa, s.na) >= 0) && (!s.mitreB || scenecore3.Dot3(scenecore3.Sub3(p, s.B), s.nb) <= 0) {
+		return false
+	}
+	t := scenecore3.Dot3(pa, s.Ba) / s.B2
+	h := ClampF64(t, 0, 1)
+	off := scenecore3.Sub3(pa, Scale3(s.Ba, t))
+	side := [3]float64{s.Sa[0] + s.ds[0]*h, s.Sa[1] + s.ds[1]*h, s.Sa[2] + s.ds[2]*h}
+	side = scenecore3.Sub3(side, Scale3(s.Ba, scenecore3.Dot3(side, s.Ba)/s.B2))
+	u := 0.0
+	if n := Norm3(side); n >= 1e-12 {
+		u = math.Abs(scenecore3.Dot3(off, side)) / n
+	}
+	v := math.Sqrt(max(scenecore3.Dot3(off, off)-u*u, 0))
+	r, w, q := s.Ra+(s.Rb-s.Ra)*h, s.Wa+(s.Wb-s.Wa)*h, s.qa+(s.qb-s.qa)*h
+	da := max(-t, t-1, 0) * math.Sqrt(s.B2)
+	least := hyp(ellipseLeast(u, v, r+w-q, r-q), da)
+	// Inside the section and between its ends the distance is negative, which least does not tell.
+	return least > 0 && least-q > lose+SculptMargin(lose)
+}
+
+// ellipseLeast is a distance (u, v) is at least from the ellipse of half-axes a and b, 0 inside it: that to the line which touches the ellipse square to the slope of |(u/a, v/b)| at the point. Near the ellipse it is the distance but for a term in its square, at a fraction of ellipseDist's cost. It is 0 too for an ellipse so thin that ellipseDist's own error is not known.
+func ellipseLeast(u, v, a, b float64) float64 {
+	if b <= 1e-12 || a > ellipseFlattest*b {
+		return 0
+	}
+	x, y := u/a, v/b
+	k := hyp(x, y)
+	if k <= 1 {
+		return 0
+	}
+	return max(k*(k-1)/hyp(x/a, y/b)-1e-6*a, 0)
+}
+
 // sectionHi is an upper bound of a lens or ellipse sub-segment's distance over the ball of radius r about (x, y, z), seg being the distance to its centre line: the section holds the disc of its smaller radius (the core holds the disc of its thickness, which the edge rounds out to the radius) all along the segment, and the capsule of its smaller edge, and each of their distances changes by at most 1 per metre.
 func (s *tubeSeg) sectionHi(x, y, z, r, seg float64) float64 {
 	hi := seg + r - min(s.qa, s.qb)

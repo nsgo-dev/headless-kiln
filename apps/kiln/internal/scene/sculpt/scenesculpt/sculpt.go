@@ -733,6 +733,9 @@ func EvalPrimSegs(p *CompiledPrim, segs []int32, lose, x, y, z float64) float64 
 	if p.Tube != nil {
 		return p.Tube.evalUnder(segs, lose, x, y, z)
 	}
+	if p.Lay != nil {
+		return p.Lay.Under([3]float64{x, y, z}, lose)
+	}
 	return EvalPrim(p, x, y, z)
 }
 

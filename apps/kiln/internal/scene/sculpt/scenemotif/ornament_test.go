@@ -271,3 +271,41 @@ func TestOrnamentErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestOrnamentUnder holds that an ornament that gives up on a point certain to lose gives the same distance everywhere else.
+func TestOrnamentUnder(t *testing.T) {
+	f := compile(t, `
+- {name: body, shape: ellipsoid, radii: [.25,.21,.25], lobes: 14}
+- {op: paint, shape: band, on: body, pos: [0,.1,0], width: .05, thickness: .01, color: '#ffffff', ornament: fret}
+- {shape: band, on: body, pos: [0,-.05,0], width: .05, thickness: .01, ornament: cloud}
+`)
+	rng := rand.New(rand.NewSource(9))
+	early := make([]int, len(f.Prims))
+	for range 20000 {
+		p := [3]float64{.4 * (2*rng.Float64() - 1), .3 * (2*rng.Float64() - 1), .4 * (2*rng.Float64() - 1)}
+		for i := range f.Prims {
+			cp := &f.Prims[i]
+			d := scenesculpt.EvalPrim(cp, p[0], p[1], p[2])
+			lose := d + .1*(rng.Float64()-.5)
+			v := scenesculpt.EvalPrimSegs(cp, nil, lose, p[0], p[1], p[2])
+			if v != d && (d < lose || v < lose) {
+				t.Fatalf("primitive %d at %v: %v under %v, want %v", i, p, v, lose, d)
+			}
+			if v != d {
+				early[i]++
+			}
+		}
+	}
+	inlays := 0
+	for i := range f.Prims {
+		if f.Prims[i].Inlay() != nil {
+			inlays++
+			if early[i] == 0 {
+				t.Errorf("the ornament %d never gives up early", i)
+			}
+		}
+	}
+	if inlays != 2 {
+		t.Errorf("%d ornaments, want 2", inlays)
+	}
+}

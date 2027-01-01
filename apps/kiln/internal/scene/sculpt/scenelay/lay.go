@@ -22,7 +22,9 @@ func (e *Error) Error() string { return e.Key + ": " + e.Msg }
 // Layer is a part laid over a solid.
 type Layer interface {
 	// Dist is the signed distance to the part, and Interval bounds on it within r of p.
+	// Under is Dist, except that a distance of lose or more may come out as any value of lose or more, which a point far outside the part gets without a look at the solid.
 	Dist(p Vec) float64
+	Under(p Vec, lose float64) float64
 	Interval(p Vec, r float64) (lo, hi float64)
 	Bounds() (lo, hi Vec)
 	// Thickness is how thin the part gets, and Thickened the part with a layer of at least min, for a draft's coarse grid.
@@ -166,6 +168,16 @@ func least(lo, box, r float64) float64 {
 		return max(lo, box-r)
 	}
 	return lo
+}
+
+// most raises d, the greatest distance within r of p before the layer's box cuts it off, to the greatest of the box itself where the ball reaches out of it: there the distance jumps from that of what was cut off to the box's.
+func most(d float64, p, lo, hi Vec, r float64) float64 {
+	for k := range 3 {
+		if p[k]-r < lo[k] || p[k]+r > hi[k] {
+			return max(d, boxDist(p, lo, hi)+r)
+		}
+	}
+	return d
 }
 
 // hash is a number in [0, 1) for a pair of integers.
