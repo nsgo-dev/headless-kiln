@@ -44,6 +44,8 @@ type CompiledPart struct {
 	asIs bool
 	// piece is whether a cover laid the part, so another laid on it takes its outer side.
 	piece bool
+	// strip is whether the part is a loft or a sweep as it was built, which no op has touched.
+	strip bool
 }
 
 // CompiledAssembly is the complete compiled output of a *.cad.yaml document.
@@ -60,6 +62,8 @@ type CompiledAssembly struct {
 	Triangles   int
 	Vertices    int
 	Watertight  bool
+	// Crossing names the strips that pass through themselves, which render well and bound no solid (RequireSolids).
+	Crossing []string
 	// FinishedEdges is whether the file has an edges entry of its own.
 	FinishedEdges bool
 }
@@ -239,9 +243,16 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 			// A watertight mesh that crosses itself bounds no solid: slicers, STEP readers and volume all misread it.
 			asm.Watertight = false
 			at = at.Scale(1 / unitScale)
-			c.err(diag.CodeCADGeometry, bp.Span, "parts", bp.Name,
-				fmt.Sprintf("part %q passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs), so it bounds no solid", bp.Name, at.X, at.Y, at.Z, cmp.Or(doc.Units, "m"), n),
-				crossingFix(c.tight[bp.Span], bp.piece))
+			msg := fmt.Sprintf("part %q passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs)", bp.Name, at.X, at.Y, at.Z, cmp.Or(doc.Units, "m"), n)
+			if bp.strip {
+				// A brush stroke or a fold of cloth that doubles back in a bend looks right, and nothing here takes it for a solid.
+				asm.Crossing = append(asm.Crossing, bp.Name)
+				// Its edges stayed sharp because of the same crossing.
+				c.diags = slices.DeleteFunc(c.diags, func(d diag.Diagnostic) bool { return d.Code == diag.CodeCADEdgesSkipped && d.Object == bp.Name })
+				c.warn(diag.CodeCADGeometry, bp.Span, "parts", bp.Name, msg+": it is built and renders, but bounds no solid to cut, print or measure", crossingFix(c.tight[bp.Span], bp))
+			} else {
+				c.err(diag.CodeCADGeometry, bp.Span, "parts", bp.Name, msg+", so it bounds no solid", crossingFix(c.tight[bp.Span], bp))
+			}
 		}
 		asm.Parts = append(asm.Parts, bp)
 		asm.Bounds.ExpandBox(bp.Bounds)
@@ -254,15 +265,28 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	return asm, c.sortedDiags()
 }
 
-// crossingFix is what to do about a part that passes through itself, tight being what easeSweep said of it and piece whether a cover laid it.
-func crossingFix(tight string, piece bool) string {
+// crossingFix is what to do about a part that passes through itself, tight being what easeSweep said of it.
+func crossingFix(tight string, p CompiledPart) string {
 	switch {
 	case tight != "":
 		return tight
-	case piece:
+	case p.piece:
 		return "the piece folds where the surface turns more tightly than it is wide or high: give the cover a smaller size, or cover the surface in two parts"
 	}
+	if p.strip {
+		return "where it turns within less than its own width, narrow the sections, spread them or end the part and start another"
+	}
 	return "check the primitive's dimensions, such as a sweep whose radius is wider than its path's bend"
+}
+
+// RequireSolids makes errors of the warnings among ds about parts of a that pass through themselves, for an output that what, such as a slicer, reads as solids.
+func (a *CompiledAssembly) RequireSolids(ds []diag.Diagnostic, what string) {
+	for i, d := range ds {
+		if d.Severity == diag.Warning && d.Code == diag.CodeCADGeometry && d.Field == "parts" && slices.Contains(a.Crossing, d.Object) {
+			ds[i].Severity = diag.Error
+			ds[i].Message = strings.Replace(d.Message, "it is built and renders, but bounds no solid to cut, print or measure", "it bounds no solid, as "+what+" needs", 1)
+		}
+	}
 }
 
 // placed is where a named part already stands, and what it is made of.
@@ -502,6 +526,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 			Mesh:     mesh,
 			Span:     pd.Span,
 			asIs:     kindOf(pd) == "mesh" || kindOf(pd) == "thread",
+			strip:    kindOf(pd) == "loft" || kindOf(pd) == "sweep",
 		}}
 
 	case pd.Use != "":
@@ -1603,6 +1628,9 @@ func (c *compiler) evalFaceSelector(d cadcore.FaceSelectorDecl, defaultKind stri
 func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first int, world bool, vars map[string]float64, scope map[string]placed, inheritedMat, obj string, depth int) bool {
 	bare := c.bareGears
 	defer func() { c.bareGears = bare }()
+	for i := range items {
+		items[i].strip = false
+	}
 	for oi, op := range ops {
 		c.bareGears = bare || bevels(ops[oi+1:]) || op.Op == "subtract" || op.Op == "intersect"
 		opField := fmt.Sprintf("ops[%d]", first+oi)

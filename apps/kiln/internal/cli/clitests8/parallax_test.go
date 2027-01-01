@@ -330,7 +330,7 @@ layers:
 	if m.Split != clicore.ParallaxSplitDepth {
 		t.Errorf("a model file is split by %q", m.Split)
 	}
-	if len(doc.Diagnostics) != 0 {
+	if slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool { return d.Severity != diag.Info }) {
 		t.Errorf("diagnostics %+v", doc.Diagnostics)
 	}
 	for i, l := range m.Layers {

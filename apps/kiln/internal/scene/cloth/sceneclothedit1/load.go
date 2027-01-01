@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -355,6 +356,10 @@ func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f scenemarina.BuildFailure,
 		if f.Asset != "" {
 			what := strings.ReplaceAll(f.Field, ".", " ")
 			d.Message = fmt.Sprintf("%s file %q does not exist", what, f.Asset)
+			if line := formspec.Unbuilt(filepath.Join(s.Dir, filepath.FromSlash(f.Asset))); line != "" {
+				d.Message = fmt.Sprintf("%s file %q was not built", what, f.Asset)
+				d.Fix = "build it with " + line
+			}
 			// A model that loads its own textures or buffers fails on the file it references, not on itself.
 			var pe *fs.PathError
 			if errors.As(err, &pe) && path.Base(filepath.ToSlash(pe.Path)) != path.Base(filepath.ToSlash(f.Asset)) {

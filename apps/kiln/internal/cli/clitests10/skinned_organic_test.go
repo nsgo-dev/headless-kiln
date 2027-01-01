@@ -79,7 +79,7 @@ func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 	}
 	nodeByName := assertUniqueNodeNames(t, gdoc)
 
-	// Hierarchy: one copy of every node; the layer's node has the identity transform and draws nothing, so scenemodel.ExportGLB leaves it out and its objects are roots, beside the world-space envelope-skinned body and the cutscene camera.
+	// Hierarchy: one copy of every node; the layer's node has the identity transform and draws nothing, so scenemodel.ExportGLB leaves it out and its objects are roots, its light among them, beside the world-space envelope-skinned body and the cutscene camera.
 	if len(gdoc.Scenes) != 1 {
 		t.Fatalf("scenes = %d, want 1", len(gdoc.Scenes))
 	}
@@ -87,8 +87,8 @@ func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 	for _, r := range gdoc.Scenes[0].Roots {
 		rootNames = append(rootNames, gdoc.Nodes[r].Name)
 	}
-	if !slices.Equal(rootNames, []string{"cam", "j_root", "body", "cutscene_camera"}) {
-		t.Errorf("scene roots = %v, want [cam j_root body cutscene_camera]", rootNames)
+	if !slices.Equal(rootNames, []string{"cam", "sun", "j_root", "body", "cutscene_camera"}) {
+		t.Errorf("scene roots = %v, want [cam sun j_root body cutscene_camera]", rootNames)
 	}
 	if len(gdoc.Skins) != 1 {
 		t.Fatalf("expected 1 glTF skin, got %d", len(gdoc.Skins))

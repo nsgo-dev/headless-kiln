@@ -1,6 +1,8 @@
 package scenecore5
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -48,6 +50,28 @@ func IsolateCameras(b *scenemodel.Built, ids []string) func() {
 	}
 	b.Cameras = kept
 	return func() { b.Cameras = orig }
+}
+
+// IsolateLights is IsolateCameras for b.Lights.
+func IsolateLights(b *scenemodel.Built, ids []string) func() {
+	if b == nil || len(ids) == 0 {
+		return func() {}
+	}
+	orig := b.Lights
+	var kept []*scenemodel.Light
+	for _, l := range orig {
+		if l == nil || l.Node == nil {
+			continue
+		}
+		if slices.ContainsFunc(ids, func(id string) bool {
+			n := b.Objects[id]
+			return n != nil && scenecore4.IsDescendantOrSelf(l.Node, n)
+		}) {
+			kept = append(kept, l)
+		}
+	}
+	b.Lights = kept
+	return func() { b.Lights = orig }
 }
 
 // WithinObjects reports whether object id is one of ids or a descendant of one; every id is within an empty ids.

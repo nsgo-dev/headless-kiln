@@ -372,6 +372,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		defer restoreVis()
 		defer scenecore5.IsolateCameras(sc.Built, onlyIDs)()
+		defer scenecore5.IsolateLights(sc.Built, onlyIDs)()
 
 		type loadedClip struct {
 			name string
@@ -609,7 +610,9 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				break
 			}
 			var report scenemodel.ExportReport
-			outBytes, report, err = sceneexportglb.ExportGLB(sc.Built, anims)
+			// A model or an authoring file has kiln's studio lights here, which are not its own.
+			lower := strings.ToLower(scenePath)
+			outBytes, report, err = sceneexportglb.ExportGLBWith(sc.Built, scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: strings.HasSuffix(lower, ".scene.yaml") || strings.HasSuffix(lower, ".scene.yml")})
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}

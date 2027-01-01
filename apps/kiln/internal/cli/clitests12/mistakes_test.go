@@ -103,7 +103,9 @@ func TestMistakes(t *testing.T) {
 		{"", "", "build good.sculpt.yaml", []string{"did you mean kiln sculpt?"}},
 		{"", "", "info good.glb", []string{"did you mean kiln inspect?"}},
 		{"", "", "inspect god.sculpt.yaml", []string{"there is good.sculpt.yaml"}},
-		{"", "", "remesh good.glb -o a.glb", []string{"build it with kiln sculpt good.sculpt.yaml -o good.glb"}},
+		{"", "", "remesh good.glb -o a.glb", []string{"good.glb was not built: build it with kiln sculpt good.sculpt.yaml -o good.glb"}},
+		{"", "", "texture -auto built/good.glb", []string{"built/good.glb was not built: build it with kiln sculpt good.sculpt.yaml -o built/good.glb"}},
+		{"a.scene.yaml", scene("id: ball, model: built/good.glb"), "check a.scene.yaml", []string{`"built/good.glb" was not built`, "build it with kiln sculpt good.sculpt.yaml -o built"}},
 		{"", "", "union good.glb good.glb -o a.glb", []string{"did you mean kiln boolean?"}},
 		{"", "", "spec sculpts", []string{"did you mean sculpt?"}},
 	} {
