@@ -229,6 +229,8 @@ def studio():
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.seed = 32, True, 1
+    # Cycles draws black what lies behind more see-through layers than this, 8 unless told otherwise; shells of fur, leaf cards and the faces left out below are all such layers, and an engine has no such limit.
+    sc.cycles.transparent_max_bounces = 1024
     try:
         prefs = bpy.context.preferences.addons["cycles"].preferences
         prefs.compute_device_type = "METAL" if sys.platform == "darwin" else "OPTIX"
