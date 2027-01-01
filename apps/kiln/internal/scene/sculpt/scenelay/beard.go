@@ -32,7 +32,7 @@ const (
 
 // NewBeard grows a beard over solid, the head, which fills the box from lo to hi, from line, which is moved onto it, to tips.
 func NewBeard(solid Solid, lo, hi Vec, line, tips []Vec, thickness, fullness float64, tufts, seed int) (*Beard, error) {
-	b := &Beard{skin: skin{solid, thickness}, thickness: thickness, fullness: fullness, seed: seed}
+	b := &Beard{skin: skin{solid: solid, reach: thickness}, thickness: thickness, fullness: fullness, seed: seed}
 	size := norm(sub(hi, lo))
 	switch {
 	case len(line) < 3:

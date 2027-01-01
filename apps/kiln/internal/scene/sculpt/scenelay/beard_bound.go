@@ -123,8 +123,7 @@ func (b *Beard) lockSpan(l *lock, p Vec, r float64) span {
 	on = on.times(t.falling(func(t float64) float64 { return 1 - smooth((t-.45)/.35) }))
 	sunk := span{1.5 * th, 1.5 * th}
 	lie := stands.plus(sunk).times(on).minus(sunk)
-	over := b.height(p)
-	face = face.most(span{over - slack*r, over + slack*r}.minus(lie))
+	face = face.most(b.heights(p, r).minus(lie))
 	return span{-smax(-e.lo, -face.lo, th), -smax(-e.hi, -face.hi, th)}
 }
 

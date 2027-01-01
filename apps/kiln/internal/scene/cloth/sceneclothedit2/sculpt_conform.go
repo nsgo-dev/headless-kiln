@@ -228,6 +228,14 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 		}
 		return scenesculpt.SculptFieldErrFix(at, le.Fix, "%s", le.Msg)
 	}
+	if slices.ContainsFunc(b.on, func(m int32) bool { return s.f.Prims[m].Panels() != nil }) {
+		switch l := lay.(type) {
+		case *scenelay.Band:
+			l.Creased = true
+		case *scenelay.Beard:
+			l.Creased = true
+		}
+	}
 	cp.Lay, cp.Under = lay, b.on
 	// A painted band is on its body already.
 	cp.Kept = op == "paint"
