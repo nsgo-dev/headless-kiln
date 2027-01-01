@@ -34,6 +34,8 @@ type AutoRigOptions struct {
 	Fingers bool
 	// CompactHair omits the two cheek chains and the extra crown lock.
 	CompactHair bool
+	// LooseHair fits the skeleton to the body under long loose hair, which follows the head, for hairrig to give it chains.
+	LooseHair bool
 	// Rigid is autorig's rule for a figure built of separate solid pieces, one of autorig.RigidModes; empty means auto.
 	Rigid string
 	// Bind gives pieces of the model wholly to one bone each: a piece's number in AutoRigReport.Pieces, or the name of a node or material whose pieces it takes, to the bone.
@@ -108,6 +110,8 @@ type AutoRigReport struct {
 	MaxInfluences    int `json:"maxInfluences"`
 	// Chains are the secondary chains, root first.
 	Chains []AutoRigChain `json:"chains,omitempty"`
+	// LooseHair says that the hair hangs in locks of its own, which hairrig gives better chains than AutoRig (see AutoRigOptions.LooseHair).
+	LooseHair bool `json:"-"`
 	// Props are the rigid parts the hands hold.
 	Props []AutoRigProp `json:"props,omitempty"`
 	// Jointed reports a figure built of separate solid pieces, bound piece by piece; Pieces lists them, and those of a figure dressed in solids of their own.

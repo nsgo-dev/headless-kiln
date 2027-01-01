@@ -111,6 +111,8 @@ type ClipResult struct {
 	Clips  []ClipResult `json:"clips,omitempty"`
 	Rigged string       `json:"rigged,omitempty"`
 	Held   []HeldReport `json:"held,omitempty"`
+	// Hair is the joints clip springs gave long hair that had none.
+	Hair *HairAdded `json:"hair,omitempty"`
 	// Sheet is the picture of the clip's moments -sheet wrote.
 	Sheet string `json:"sheet,omitempty"`
 	// Sidecars are the files clip events -engine writes beside -o.

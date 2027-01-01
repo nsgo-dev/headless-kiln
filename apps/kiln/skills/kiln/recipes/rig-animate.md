@@ -28,7 +28,11 @@ The picture is also your ruler: with these flags it is 500 px per metre, x = (px
 kiln rig in.glb -o rig.glb -preview weights.png -view front -size 700x700
 ```
 
-A skirt, dress, coat or robe over the thighs gets chains by itself and swings with the legs. Add `-chains hair,skirt` for long hair or a short skirt, `-fingers` when it will hold something or make gestures.
+A skirt, dress, coat or robe over the thighs, and hair to the shoulders or longer, get chains by themselves and swing in every clip. Add `-chains hair,skirt` for shorter ones, `-fingers` when it will hold something or make gestures. The model has bones and clips already, but its long hair is stiff: one call lays guides down the locks and swings them in all of its clips, clear of the body:
+
+```sh
+kiln clip springs hero.glb -o hero.glb
+```
 
 Look at `weights.png`: every limb its own colours, left and right different, hands free of the leg or skirt colour, chest not in the head's colour. Something wrong, or landmarks reported as estimated: read the joints off `front.png` and give them, both sides: `-landmark neck=0,1.48,0 -landmark head=0,1.54,0 -landmark chest=0,1.2,0 -landmark shoulder.L=.34,1.43,0 -landmark elbow.L=.36,1.2,0 -landmark wrist.L=.36,.88,0 -landmark shoulder.R=-.34,1.43,0 ...` (also hips, spine, handTip, hip, knee, ankle, toe, crotch, armpit).
 

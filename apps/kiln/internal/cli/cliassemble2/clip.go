@@ -87,7 +87,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&shapeMap, "shape-map", "", "face: morph targets the -livelink columns drive where the mesh does not use ARKit's names, `column=target,...` or a YAML or JSON file mapping columns to targets")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb); database writes a .json, and events -engine the engine's .yaml, .json or .tres")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
-	fs.StringVar(&src, "clip", "", "layer, constrain, speedcurve, springs: the rig's clip `name` to edit, or its 0-based index; face: the clip to bake -expressions over instead of a clip of its own")
+	fs.StringVar(&src, "clip", "", "layer, constrain, speedcurve, springs: the rig's clip `name` to edit, or its 0-based index, springs without it taking every clip and giving long hair without joints its chains first; face: the clip to bake -expressions over instead of a clip of its own")
 	fs.StringVar(&nla.Overlay, "overlay", "", "layer: overlay clip `name` or 0-based index layered onto -clip")
 	fs.StringVar(&nla.Mode, "mode", animcore.NLAModeReplace, "layer: Blender NLA blend `mode`, replace, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply")
 	fs.StringVar(&nla.AddRef, "add-ref", animcore.NLAAddRefFirst, "layer (-mode add, subtract, combine): reference pose the overlay is measured against, `first` (overlay frame 0) or rest (rig rest pose); combine defaults to rest. With -mode add, delta takes an overlay that is a delta already, as kiln animadd extracts one, whose scales are factors")
@@ -153,7 +153,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&trim, "trim", "", "face: `start,end` seconds of the -livelink recording to keep, from its first frame (default all of it)")
 	fs.Float64Var(&blend, "blend", 0, "depenetrate: whole `frames` to ease each correction in and out over (default 3); physics: whole frames each correction eases in and out over (default 6)")
 	fs.Float64Var(&penMargin, "margin", animconstraints.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
-	fs.StringVar(&springs, "springs", animbvh.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them; for bones without that setup use kiln spring")
+	fs.StringVar(&springs, "springs", animbvh.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, the skirt clear of the legs and hips, and the hair, as strands that keep their length and stream with the wind of a run, clear of the head, neck, trunk and arms; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them; for bones without that setup use kiln spring")
 	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt, guard, stun, crouch, strafe_l, strafe_r, climb, sit, talk, sleep, patrol_look, swim, tread, crawl, prone, carry, push and pull as cycles, the one-shot actions not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -266,6 +266,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if fps < 1 || fps > 240 {
 			return clicore.Usagef("-fps must be 1 to 240, got %d", fps)
+		}
+		if op == clispatial.ClipSprings && src == "" {
+			return runAllSprings(a, in, out, name, mapFile, sheet, fps, springs, springLoop, asJSON)
 		}
 		if sheet != "" && !strings.EqualFold(filepath.Ext(sheet), ".png") {
 			return clicore.Usagef("-sheet %q must end with .png", sheet)
@@ -761,15 +764,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc.Springs = rep
 			switch {
 			case rep == nil && op == clispatial.ClipSprings:
-				return fail(fmt.Errorf("clip springs: %s has no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt", in))
-			case rep != nil && springs == animbvh.SpringsLive:
-				summary += fmt.Sprintf(", %d spring chains left live", rep.Chains)
+				return fail(fmt.Errorf("clip springs: %s has no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt, or leave -clip out to give its long hair chains and bake every clip", in))
 			case rep != nil:
-				summary += fmt.Sprintf(", %d spring chains baked (swing %.3g deg", rep.Chains, rep.Swing)
-				if rep.Loop {
-					summary += fmt.Sprintf(", loop seam %.2g deg", rep.Seam)
-				}
-				summary += ")"
+				summary += ", " + clispatial.SpringsLine(rep, springs == animbvh.SpringsLive)
 			}
 		}
 		if expressions != "" {
@@ -818,6 +815,47 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// runAllSprings is clip springs without -clip: every clip of the rig gets its springs, and long loose hair without joints gets those first.
+func runAllSprings(a *App, in, out, name, mapFile, sheet string, fps int, springs, springLoop string, asJSON bool) error {
+	if name != "" || sheet != "" {
+		return clicore.Usagef("clip springs takes -name and -sheet with the one clip -clip names; without -clip it bakes every clip under its own name")
+	}
+	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: clispatial.ClipSprings, Input: in}
+	bm, d, err := clispatial.LoadBoneMap(mapFile)
+	if d != nil {
+		doc.Diagnostics = append(doc.Diagnostics, *d)
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+	var glb []byte
+	if err == nil {
+		glb, err = os.ReadFile(in)
+	}
+	if err == nil {
+		glb, err = clispatial.BakeAllSprings(glb, in, bm, fps, springs, springLoop, &doc)
+	}
+	if err == nil {
+		err = mediaexr.WriteFile(out, glb)
+	}
+	if err != nil {
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
+	}
+	doc.Output = out
+	if !asJSON {
+		head := fmt.Sprintf("%s: %d clips", out, len(doc.Clips))
+		if len(doc.Clips) == 1 {
+			head = out + ": 1 clip"
+		}
+		if h := doc.Hair; h != nil {
+			head += fmt.Sprintf(", %d new hair chains moving %d vertices", len(h.Chains), h.Vertices)
+		}
+		fmt.Fprintln(a.Stdout, head)
+		for _, c := range doc.Clips {
+			fmt.Fprintln(a.Stdout, "  "+c.Clip+": "+clispatial.SpringsLine(c.Springs, springs == animbvh.SpringsLive))
+		}
+	}
+	return a.Finish(asJSON, &doc, &doc.JSONResult)
 }
 
 // clipSheet writes the sheet of the clip name of the model at path to file, a right-handed strike seen from the right.

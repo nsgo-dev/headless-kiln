@@ -39,6 +39,8 @@ type Options struct {
 	CompactSkirt bool
 	// CompactHair omits the two cheek chains and the extra crown lock.
 	CompactHair bool
+	// Hair marks, by vertex of the mesh, the parts named hair for FitHaired, nil when none is.
+	Hair []bool
 	// Fingers gives a humanoid's hands finger bones, three a finger (see fitFingers).
 	Fingers bool
 	// Skin marks, by vertex of the mesh, its bare skin, such as the parts kiln mesh -toon names face and skin; nil marks none. The hair chains leave skin to the body, and only with the face marked does a humanoid's hair get chains for the locks either side of it, Hair1 and Hair7: those locks lie against the cheeks, and the face, which stands out of the skull as the hair does, cannot be told from them by its shape alone.
@@ -247,6 +249,8 @@ type Result struct {
 	Warnings         []Warning
 	// Chains are the secondary chains added after the template's bones.
 	Chains []Chain
+	// LooseHair says that FitHaired left the hair to the caller, who can lay guides down it (see hairguide).
+	LooseHair bool
 	// Props are the rigid parts the hands hold, each bound wholly to its hand.
 	Props []Prop
 	// Jointed reports a figure built of separate solid pieces, bound piece by piece (see Options.Rigid).
