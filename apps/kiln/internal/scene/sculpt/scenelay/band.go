@@ -152,15 +152,27 @@ func (b *Band) ends(x, z float64) float64 {
 	return out
 }
 
-func (b *Band) Dist(p Vec) float64 {
-	n, o := b.height(p), b.outline(p)
+func (b *Band) Dist(p Vec) float64 { return b.Under(p, math.Inf(1)) }
+
+func (b *Band) Under(p Vec, lose float64) float64 {
+	o := b.outline(p)
+	// The band lies between its planes and in its box, but for what joining the bead rounds out.
+	if far := beyond(o-b.roll/4, p, b.lo, b.hi); far > lose {
+		return far
+	}
+	return beyond(b.raw(p, o), p, b.lo, b.hi)
+}
+
+// raw is the distance at p, which lies o outside the band's planes and ends, before the box cuts off what joining the bead rounds out past it.
+func (b *Band) raw(p Vec, o float64) float64 {
+	n := b.height(p)
 	d := smax(n-b.thickness, o, b.thickness)
 	if b.roll > 0 {
 		// The bead's centre line runs roll inside the edge, half its height up the outer face.
 		e := math.Hypot(o+b.roll, n-b.thickness+b.roll/2) - b.roll
 		d = -smax(-d, -e, b.roll)
 	}
-	return beyond(d, p, b.lo, b.hi)
+	return d
 }
 
 func (b *Band) Interval(p Vec, r float64) (lo, hi float64) {
@@ -171,8 +183,8 @@ func (b *Band) Interval(p Vec, r float64) (lo, hi float64) {
 		mid := mul(add(b.lo, b.hi), .5)
 		return max(o-r-b.roll, box-r), norm(sub(p, mid)) + norm(sub(b.hi, b.lo)) + norm(sub(mid, b.Pos)) + r
 	}
-	d := b.Dist(p)
-	return least(max(d-slack*r, o-r-b.roll), box, r), d + slack*r
+	d := b.raw(p, o)
+	return least(max(d-slack*r, o-r-b.roll), box, r), most(d+slack*r, p, b.lo, b.hi, r)
 }
 
 func (b *Band) Bounds() (lo, hi Vec) { return b.lo, b.hi }

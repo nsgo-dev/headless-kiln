@@ -143,32 +143,103 @@ func TestLayerIntervalsHold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rnd := rand.New(rand.NewPCG(1, 2))
-	dir := func() Vec { return unit(Vec{rnd.NormFloat64(), rnd.NormFloat64(), rnd.NormFloat64()}) }
-	for name, l := range map[string]Layer{"band": full, "open": part, "beard": beardOn(t, Vec{0, -.25, .12}), "fork": beardOn(t, Vec{.04, -.25, .12}, Vec{-.04, -.25, .12})} {
-		lo, hi := l.Bounds()
-		size := norm(sub(hi, lo))
-		bad := 0
-		for range 60000 {
-			p := Vec{}
-			for a := range 3 {
-				p[a] = lo[a] + (hi[a]-lo[a])*(1.6*rnd.Float64()-.3)
-			}
-			// Small balls too, which find a jump.
-			r := size * .1 * max(math.Pow(rnd.Float64(), 4), 1e-4)
-			a, b := l.Interval(p, r)
-			// Deep inside, where no surface runs, a jump does no harm.
-			if d := l.Dist(add(p, mul(dir(), r*rnd.Float64()))); max(d, l.Dist(p)) > -.004 && (d < a || d > b) {
-				if bad++; bad == 1 {
-					t.Logf("%s: %v within %g of %v, where it is %v, is outside %v to %v", name, d, r, p, l.Dist(p), a, b)
-				}
-			}
-			if d := l.Dist(p); d <= 0 && boxDist(p, lo, hi) > 0 {
-				t.Fatalf("%s: %v is inside the part but outside its box", name, p)
+	for k, c := range []struct {
+		name string
+		l    Layer
+	}{{"band", full}, {"open", part}, {"beard", beardOn(t, Vec{0, -.25, .12})}, {"fork", beardOn(t, Vec{.04, -.25, .12}, Vec{-.04, -.25, .12})}} {
+		if bad := intervalMisses(t, c.name, c.l, uint64(k), 60000); bad > 0 {
+			t.Errorf("%s: %d of 60000 distances lie outside their interval", c.name, bad)
+		}
+	}
+}
+
+// intervalMisses counts how many of n distances at random points lie outside the interval of a ball about them.
+func intervalMisses(t *testing.T, name string, l Layer, seed uint64, n int) int {
+	t.Helper()
+	rnd := rand.New(rand.NewPCG(1, seed))
+	lo, hi := l.Bounds()
+	size := norm(sub(hi, lo))
+	bad := 0
+	for range n {
+		p := Vec{}
+		for a := range 3 {
+			p[a] = lo[a] + (hi[a]-lo[a])*(1.6*rnd.Float64()-.3)
+		}
+		// Small balls too, which find a jump.
+		r := size * .1 * max(math.Pow(rnd.Float64(), 4), 1e-4)
+		a, b := l.Interval(p, r)
+		dir := unit(Vec{rnd.NormFloat64(), rnd.NormFloat64(), rnd.NormFloat64()})
+		// Deep inside, where no surface runs, a jump does no harm.
+		if d := l.Dist(add(p, mul(dir, r*rnd.Float64()))); max(d, l.Dist(p)) > -.004 && (d < a || d > b) {
+			if bad++; bad == 1 {
+				t.Logf("%s: %v within %g of %v, where it is %v, is outside %v to %v", name, d, r, p, l.Dist(p), a, b)
 			}
 		}
-		if bad > 0 {
-			t.Errorf("%s: %d of 60000 distances lie outside their interval", name, bad)
+		if d := l.Dist(p); d <= 0 && boxDist(p, lo, hi) > 0 {
+			t.Fatalf("%s: %v is inside the part but outside its box", name, p)
+		}
+	}
+	return bad
+}
+
+// TestBandIntervalHoldsAcrossItsBox looks where the box cuts off the bulge of a rolled edge, which the distance jumps across.
+func TestBandIntervalHoldsAcrossItsBox(t *testing.T) {
+	r := Vec{.1, .05, .03}
+	b, err := NewBand(egg(r), mul(r, -1), r, Vec{}, level, .03, .005, .002, &[2]float64{-.5, 2.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rnd := rand.New(rand.NewPCG(5, 1))
+	for _, c := range []struct {
+		p Vec
+		r float64
+	}{{Vec{0.09922734532199595, 0.014989699925721415, 0.0016810831029970413}, 1.1e-4}, {Vec{0.1002441093961918, 0.015001312012768733, -0.001790975626156266}, 6.4e-6}} {
+		lo, hi := b.Interval(c.p, c.r)
+		for range 2000 {
+			dir := unit(Vec{rnd.NormFloat64(), rnd.NormFloat64(), rnd.NormFloat64()})
+			if d := b.Dist(add(c.p, mul(dir, c.r*math.Cbrt(rnd.Float64())))); d < lo || d > hi {
+				t.Fatalf("%v within %g of %v is outside %v to %v", d, c.r, c.p, lo, hi)
+			}
+		}
+	}
+}
+
+// TestBeardIntervalHoldsWhereItIsSteep looks where a beard's distance changes fastest: beside its line's sharp turn at the ear, where it once passed its interval, and over beards of every width and number of tufts, along their axes too.
+func TestBeardIntervalHoldsWhereItIsSteep(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(3, 8))
+	check := func(name string, b *Beard, p Vec, r float64) {
+		lo, hi := b.Interval(p, r)
+		for range 32 {
+			dir := unit(Vec{rnd.NormFloat64(), rnd.NormFloat64(), rnd.NormFloat64()})
+			if d := b.Dist(add(p, mul(dir, r*math.Cbrt(rnd.Float64())))); d < lo || d > hi {
+				t.Fatalf("%s: %v within %g of %v is outside %v to %v", name, d, r, p, lo, hi)
+			}
+		}
+	}
+	ear := Vec{-0.19215876500503556, -0.10440720198785067, 0.010971784495529893}
+	for range 200 {
+		check("ear", beardOn(t, Vec{0, -.25, .12}), ear, 5.604e-06)
+	}
+	head := Vec{.13, .175, .109}
+	line := []Vec{{.12, -.04, 0}, {.1, -.07, .05}, {.05, -.08, .09}, {0, -.08, .1}, {-.05, -.08, .09}, {-.1, -.07, .05}, {-.12, -.04, 0}}
+	for range 24 {
+		thickness, fullness, tufts := .004*math.Pow(10, rnd.Float64()), 1+7*rnd.Float64(), 3+rnd.IntN(62)
+		tip := Vec{.1*rnd.Float64() - .05, -.15 - .35*rnd.Float64(), .05 + .15*rnd.Float64()}
+		b, err := NewBeard(egg(head), mul(head, -1), head, line, []Vec{tip}, thickness, fullness, tufts, rnd.IntN(9))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lo, hi := b.Bounds()
+		for k := range 800 {
+			p := add(b.locks[0].root, mul(b.locks[0].axis, b.locks[0].length*rnd.Float64()))
+			for a := range 3 {
+				if k%4 > 0 {
+					p[a] = lo[a] + (hi[a]-lo[a])*(1.2*rnd.Float64()-.1)
+				} else {
+					p[a] += .001 * rnd.NormFloat64()
+				}
+			}
+			check("beard", b, p, .04*max(math.Pow(rnd.Float64(), 3), 1e-4))
 		}
 	}
 }
@@ -245,5 +316,49 @@ func TestStitchesAreWhole(t *testing.T) {
 	}
 	if f := st.At(Seam{Depth: .02, Along: 0, Total: total}); f != (Fine{}) {
 		t.Errorf("thread in the middle of the strap: %+v", f)
+	}
+}
+
+func TestFarSamplesDoNotReadTheSolid(t *testing.T) {
+	r := Vec{.13, .175, .109}
+	read := 0
+	body := egg(r)
+	s := func(p Vec) float64 {
+		read++
+		return body(p)
+	}
+	band, err := NewBand(egg(r), mul(r, -1), r, Vec{}, level, .04, .01, .003, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rnd := rand.New(rand.NewPCG(4, 5))
+	for name, l := range map[string]Layer{"band": band, "beard": beardOn(t, Vec{0, -.25, .12})} {
+		part, over := l.Over(s), 0
+		lo, hi := l.Bounds()
+		for range 20000 {
+			var p Vec
+			for a := range 3 {
+				p[a] = lo[a] + (hi[a]-lo[a])*(1.6*rnd.Float64()-.3)
+			}
+			d := l.Dist(p)
+			// What wins against the part by more than it may blend over: a near surface beside it.
+			lose := .05*rnd.Float64() - .02
+			read = 0
+			got := part.Under(p, lose)
+			if d < lose && got != d || d >= lose && got < lose {
+				t.Fatalf("%s: %v is %v from the part, but %v when only less than %v counts", name, p, d, got, lose)
+			}
+			if far := boxDist(p, lo, hi); far > max(lose, 0) && read > 0 {
+				t.Fatalf("%s: a sample %v outside the part's box reads the solid %d times to lose to %v", name, far, read, lose)
+			}
+			if name == "band" && band.outline(p)-band.roll > lose {
+				if over++; read > 0 {
+					t.Fatalf("a sample %v beside the band reads the solid %d times to lose to %v", band.outline(p), read, lose)
+				}
+			}
+		}
+		if name == "band" && over < 2000 {
+			t.Errorf("only %d samples lay beside the band", over)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package sceneclothedit2
 import (
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -296,27 +297,182 @@ type coverSolid struct {
 	terms  []coverTerm
 	half   bool
 	lo, hi [3]float64
+	// cells is what dist reads near each place, nil to read everything.
+	cells *solidCells
 }
 
-func (c *coverSolid) prim(m int32, p [3]float64) float64 {
-	if c.half {
-		return scenesculpt.EvalPrim(&c.f.Prims[m], p[0], p[1], p[2])
+// solidCells divides space into cubes of side side, each with the primitives and tube sub-segments of a solid that can decide its distance there. slots holds the last cube seen of those that share a slot: building one again gives the same cube, so which callers meet in a slot changes no distance.
+type solidCells struct {
+	side  float64
+	slots [1 << 14]atomic.Pointer[solidCell]
+}
+
+// solidCell holds a keep for each of the solid's terms, empty for a term that changes nothing in the cube.
+type solidCell struct {
+	key   [3]int32
+	terms []scenesculpt.SculptKeep
+}
+
+// solidCellParts is the fewest primitives and sub-segments worth looking for the near ones among.
+const solidCellParts = 3
+
+// divide gives the solid cubes of side side to read, unless it has too few parts to gain from them.
+func (c *coverSolid) divide(side float64) {
+	c.cells = nil
+	parts := 0
+	for _, t := range c.terms {
+		for _, m := range t.members {
+			parts++
+			if tube := c.f.Prims[m].Tube; tube != nil {
+				parts += len(tube.Segs)
+			}
+		}
 	}
-	return c.f.PrimDistanceOf(int(m), nil, p[0], p[1], p[2])
+	if parts >= solidCellParts && side > 0 {
+		c.cells = &solidCells{side: side}
+	}
+}
+
+// cell is the cube p lies in, or nil when the solid has none there.
+func (c *coverSolid) cell(p [3]float64) *solidCell {
+	if c.cells == nil {
+		return nil
+	}
+	var key [3]int32
+	for k := range 3 {
+		v := math.Floor(p[k] / c.cells.side)
+		if !(math.Abs(v) < 1<<30) {
+			return nil
+		}
+		key[k] = int32(v)
+	}
+	h := uint32(key[0])*0x9e3779b1 ^ uint32(key[1])*0x85ebca77 ^ uint32(key[2])*0xc2b2ae3d
+	slot := &c.cells.slots[h>>18]
+	if at := slot.Load(); at != nil && at.key == key {
+		return at
+	}
+	at := c.near(key)
+	slot.Store(at)
+	return at
+}
+
+// near finds what can decide the solid's distance in cube key, as SculptField.Bound does for a brick.
+func (c *coverSolid) near(key [3]int32) *solidCell {
+	var q [3]float64
+	for k := range 3 {
+		q[k] = (float64(key[k]) + .5) * c.cells.side
+	}
+	r := c.cells.side * (math.Sqrt(3)/2 + 1e-6)
+	at := &solidCell{key: key, terms: make([]scenesculpt.SculptKeep, len(c.terms))}
+	lo, hi := 0.0, 0.0
+	for n, t := range c.terms {
+		keep := &at.terms[n]
+		tlo, thi := 0.0, 0.0
+		for k, m := range t.members {
+			start := int32(len(keep.Segs))
+			plo, phi := c.interval(m, q, r, &keep.Segs)
+			if cp := &c.f.Prims[m]; k == 0 {
+				tlo, thi = plo, phi
+			} else {
+				var drop bool
+				if drop, tlo, thi = scenesculpt.FoldInterval(tlo, thi, plo, phi, cp.Op, cp.K, scenesculpt.SminTerm(cp.K)); drop {
+					keep.Segs = keep.Segs[:start]
+					continue
+				}
+			}
+			keep.Prims = append(keep.Prims, m)
+			keep.Span = append(keep.Span, [2]int32{start, int32(len(keep.Segs))})
+		}
+		if n == 0 {
+			lo, hi = tlo, thi
+			continue
+		}
+		var drop bool
+		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, tlo, thi, t.op, t.k, scenesculpt.SminTerm(t.k)); drop {
+			keep.Reset()
+		}
+	}
+	return at
+}
+
+// interval bounds prim m's distance within r of q and lists the sub-segments that can be its nearest there.
+func (c *coverSolid) interval(m int32, q [3]float64, r float64, segs *[]int32) (lo, hi float64) {
+	cp := &c.f.Prims[m]
+	cs := [2][3]float64{q, q}
+	centres := cs[:1]
+	if !c.half && cp.MirrorAxis != "" {
+		ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+		cs[1][ax] = -cs[1][ax]
+		centres = cs[:2]
+	}
+	if cp.Tube != nil {
+		lo, hi = cp.Tube.Near(centres, r, segs)
+		return lo - scenesculpt.SculptMargin(lo), hi + scenesculpt.SculptMargin(hi)
+	}
+	lo, hi = math.Inf(1), math.Inf(1)
+	for _, p := range centres {
+		l, h := scenesculpt.PrimInterval(cp, p[0], p[1], p[2], r)
+		lo, hi = min(lo, l), min(hi, h)
+	}
+	return lo, hi
+}
+
+func (c *coverSolid) prim(m int32, segs []int32, p [3]float64) float64 {
+	if cp := &c.f.Prims[m]; cp.Tube != nil && segs != nil && c.f.noDetail {
+		d := cp.Tube.EvalNear(segs, math.Inf(1), p[0], p[1], p[2])
+		if !c.half && cp.MirrorAxis != "" {
+			ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+			p[ax] = -p[ax]
+			d = min(d, cp.Tube.EvalNear(segs, d, p[0], p[1], p[2]))
+		}
+		return d
+	}
+	if c.half {
+		return scenesculpt.EvalPrimSegs(&c.f.Prims[m], segs, math.Inf(1), p[0], p[1], p[2])
+	}
+	return c.f.PrimDistanceOf(int(m), segs, p[0], p[1], p[2])
 }
 
 func (c *coverSolid) dist(p [3]float64) float64 {
+	if at := c.cell(p); at != nil {
+		return c.distIn(at, p)
+	}
 	d := 0.0
 	for n, t := range c.terms {
 		dt := 0.0
 		for k, m := range t.members {
-			if dp := c.prim(m, p); k == 0 {
+			if dp := c.prim(m, nil, p); k == 0 {
 				dt = dp
 			} else {
 				dt = scenesculpt.SculptCombine(dt, dp, c.f.Prims[m].Op, c.f.Prims[m].K)
 			}
 		}
 		if n == 0 {
+			d = dt
+		} else {
+			d = scenesculpt.SculptCombine(d, dt, t.op, t.k)
+		}
+	}
+	return d
+}
+
+// distIn is dist at a point of cube at.
+func (c *coverSolid) distIn(at *solidCell, p [3]float64) float64 {
+	d := 0.0
+	for n := range at.terms {
+		keep := &at.terms[n]
+		if len(keep.Prims) == 0 {
+			continue
+		}
+		dt := 0.0
+		for k, m := range keep.Prims {
+			if dp := c.prim(m, keep.TubeSegs(k), p); k == 0 {
+				dt = dp
+			} else {
+				dt = scenesculpt.SculptCombine(dt, dp, c.f.Prims[m].Op, c.f.Prims[m].K)
+			}
+		}
+		if t := &c.terms[n]; n == 0 {
 			d = dt
 		} else {
 			d = scenesculpt.SculptCombine(d, dt, t.op, t.k)
@@ -476,7 +632,7 @@ func (c *coverSolid) bind(bones []scenesculpt.InternalSculptBone, p [3]float64) 
 	best, at := math.Inf(1), int32(-1)
 	for _, m := range c.terms[0].members {
 		if cp := &c.f.Prims[m]; cp.Op == "union" {
-			if d := c.prim(m, p); d < best {
+			if d := c.prim(m, nil, p); d < best {
 				best, at = d, m
 			}
 		}

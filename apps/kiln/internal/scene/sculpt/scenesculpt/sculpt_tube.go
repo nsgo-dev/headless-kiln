@@ -291,6 +291,108 @@ func (t *compiledTube) evalWarped(segs []int32, d, x, y, z float64) float64 {
 	return d
 }
 
+// EvalNear is the distance over the few sub-segments segs lists, as Near finds them, where a distance of lose or more may come out as any value of lose or more. Of an ellipse it reads the one whose middle is nearest first and leaves out by their tangent lines those that lose to it, since an ellipse's distance costs far more than learning that it is beaten.
+func (t *compiledTube) EvalNear(segs []int32, lose, x, y, z float64) float64 {
+	if t.Section != tubeEllipse || t.Gather != nil || t.lobes != nil || len(segs) < 3 {
+		return t.evalUnder(segs, lose, x, y, z)
+	}
+	first, least := segs[0], math.Inf(1)
+	for _, j := range segs {
+		c := &t.balls[j].c
+		if o := Sq(x-c[0]) + Sq(y-c[1]) + Sq(z-c[2]); o < least {
+			first, least = j, o
+		}
+	}
+	d := min(lose, t.Segs[first].distUnder(x, y, z, lose))
+	for _, j := range segs {
+		if j == first || t.balls[j].loses(x, y, z, d) || t.Segs[j].misses(x, y, z, d) {
+			continue
+		}
+		d = min(d, t.Segs[j].distUnder(x, y, z, d))
+	}
+	return d
+}
+
+// Near is Bound with a closer look at each sub-segment it keeps, which costs the distance of each: for a small ball many samples share. What it keeps still holds the nearest sub-segment of every point of the balls.
+func (t *compiledTube) Near(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
+	start := len(*segs)
+	lo, hi = t.Bound(centres, r, segs)
+	if t.Gather != nil || t.lobes != nil || t.curl > 0 || len(*segs)-start < 3 {
+		return lo, hi
+	}
+	found := (*segs)[start:]
+	los := make([]float64, len(found))
+	least, most := math.Inf(1), math.Inf(1)
+	for k, j := range found {
+		los[k] = math.Inf(1)
+		for _, c := range centres {
+			l, h := t.Segs[j].around(c, r)
+			los[k], most = min(los[k], l), min(most, h)
+		}
+		least = min(least, los[k])
+	}
+	kept := (*segs)[:start]
+	for k, j := range found {
+		if los[k]-SculptMargin(los[k]) <= most+SculptMargin(most) {
+			kept = append(kept, j)
+		}
+	}
+	*segs = kept
+	return max(lo, least), min(hi, most)
+}
+
+// around bounds the sub-segment's distance over the ball of radius r about p from its distance at p, as interval does without it: infinite where the sub-segment twists too much or is too thin to tell.
+func (s *tubeSeg) around(p [3]float64, r float64) (lo, hi float64) {
+	lo, hi = math.Inf(-1), math.Inf(1)
+	wide := max(s.Ra, s.Rb) + max(s.Wa, s.Wb)
+	if s.B2 <= 1e-12 || s.curl > 0 || s.g != nil {
+		return lo, hi
+	}
+	l := math.Sqrt(s.B2)
+	t := scenecore3.Dot3(scenecore3.Sub3(p, s.A), s.Ba) / s.B2
+	h := ClampF64(t, 0, 1)
+	// vary is how far the section's outline moves from one end to the other: as its half-axes change, and as its side vector turns.
+	vary := math.Abs(s.Wb - s.Wa)
+	var side [3]float64
+	if max(s.Wa, s.Wb) > 0 {
+		along := scenecore3.Dot3(s.Sa, s.Ba) / s.B2
+		turn := Norm3(s.ds)
+		if Norm3(scenecore3.Sub3(s.Sa, Scale3(s.Ba, along))) < .5 || turn > .05 {
+			return lo, hi
+		}
+		vary += 5 * turn * wide
+		for k := range 3 {
+			side[k] = s.Sa[k] + s.ds[k]*h
+		}
+		side = Unit3(scenecore3.Sub3(side, Scale3(s.Ba, scenecore3.Dot3(side, s.Ba)/s.B2)))
+	}
+	slack := 1e-6*wide + 1e-9
+	if s.sec == tubeStadium {
+		d := s.Dist(p[0], p[1], p[2])
+		return d - r - vary - slack, d + r + vary + slack
+	}
+	vary += math.Abs(s.Rb-s.Ra) + 2*math.Abs(s.qb-s.qa)
+	if s.flat() {
+		return lo, hi
+	}
+	off := scenecore3.Sub3(scenecore3.Sub3(p, s.A), Scale3(s.Ba, t))
+	rho := Norm3(off)
+	u := min(math.Abs(scenecore3.Dot3(off, side)), rho)
+	w, rad, q := s.Wa+(s.Wb-s.Wa)*h, s.Ra+(s.Rb-s.Ra)*h, s.qa+(s.qb-s.qa)*h
+	dc := sectionCore(s.sec, u, math.Sqrt(max(rho*rho-u*u, 0)), rad+w-q, rad-q)
+	da := max(-t, t-1) * l
+	// The flat-ended section is never nearer than the mitred one.
+	hi = math.Hypot(max(dc, 0), max(da, 0)) + min(max(dc, da), 0) - q + r + 2*vary + slack
+	// A point past a mitred end belongs to the section alone as far as that end's plane, which leans out by less than the turn's tangent times the distance from the centre line.
+	lean := math.Sqrt(max(1-s.cosh*s.cosh, 0)) / s.cosh
+	across, past := dc-r-vary-slack, da-r-(rho+r)*lean-slack
+	qm := max(s.qa, s.qb)
+	if across <= 0 && past <= 0 {
+		return across - qm, hi
+	}
+	return math.Hypot(max(across, 0), max(past, 0)) - qm, hi
+}
+
 // bound bounds the tube's distance, joined with its reflection when centres holds the mirrored centre too, over the ball of radius r about each centre, and appends to segs, when it is not nil, the sub-segments that can be the nearest anywhere in those balls: every other one is above the bound's upper end there, so the minimum over the ones kept is exactly the tube's distance.
 func (t *compiledTube) Bound(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
 	lo, hi = t.boundWarped(centres, r, segs)

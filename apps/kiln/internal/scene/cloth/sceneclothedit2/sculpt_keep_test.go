@@ -100,3 +100,117 @@ func TestKeepsGiveTheFullWeights(t *testing.T) {
 		})
 	}
 }
+
+const bandSculpt = `version: 1
+mirror: x
+groups:
+- {name: coat}
+- {name: straps, surface: separate, shells: member}
+primitives:
+- {name: torso, group: coat, shape: tube, mirror: false, section: ellipse, up: [0, 0, 1], points: [{pos: [0, .5, -.004], radius: .083, width: .025}, {pos: [0, .42, 0], radius: .099, width: .028}, {pos: [0, .3257, .008], radius: .099, width: .04}, {pos: [0, .2, .011], radius: .1135, width: .0455}, {pos: [0, .1, .012], radius: .12, width: .047}]}
+- {name: sleeve, group: coat, shape: tube, k: .008, points: [{pos: [.07, .482, -.018], radius: .045}, {pos: [.133, .462, -.024], radius: .049}, {pos: [.177, .395, -.03], radius: .042}, {pos: [.221, .294, -.036], radius: .036}]}
+- {name: hem, group: coat, shape: band, on: torso, pos: [0, .209, 0], width: .024, thickness: .004}
+- {group: coat, shape: box, op: subtract, k: .004, mirror: false, pos: [0, .1, 0], size: [.37, .2, .6]}
+- {name: belt, group: straps, shape: band, on: coat, pos: [0, .3257, 0], width: .046, thickness: .01}
+- {name: cuff, group: straps, shape: band, on: sleeve, pos: [.2, .34, -.033], rot: [0, 0, -2.7], width: .03, thickness: .006}
+`
+
+func bandField(t *testing.T) *SculptField {
+	t.Helper()
+	doc, ds := sceneparams.ParseSculpt("band.sculpt.yaml", []byte(bandSculpt))
+	if doc == nil {
+		t.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// TestLaidOnSolidReadsOnlyWhatIsNear reads the bodies bands lie on by cube and in full, finely divided as a bake has them, and wants the same distances off a fraction of the sub-segments.
+func TestLaidOnSolidReadsOnlyWhatIsNear(t *testing.T) {
+	f := bandField(t)
+	smooth := f.SmoothTubes()
+	if smooth == nil {
+		t.Fatal("the tubes are as fine as they get, so this compares nothing")
+	}
+	rng := rand.New(rand.NewPCG(6, 1))
+	for _, f := range []*SculptField{f, smooth} {
+		g := &SculptField{Prims: f.Prims, Groups: f.Groups, noDetail: true}
+		for name, whole := range map[string]*coverSolid{
+			"group":  coverSolidOf(g, f.Groups[0].Members, 0, true),
+			"torso":  coverSolidOf(g, []int32{0}, 0, false),
+			"sleeve": coverSolidOf(g, []int32{1}, 0, false),
+		} {
+			if name == "sleeve" {
+				whole.half = true
+				whole.bound()
+			}
+			near := *whole
+			near.divide(.003)
+			if near.cells == nil {
+				t.Fatalf("%s: a body of tubes is read whole", name)
+			}
+			segs, all, close := 0, 0, 0
+			for _, m := range whole.terms[0].members {
+				if tube := f.Prims[m].Tube; tube != nil {
+					all += len(tube.Segs)
+				}
+			}
+			for range 20000 {
+				var p [3]float64
+				for a := range p {
+					p[a] = whole.lo[a] + (whole.hi[a]-whole.lo[a])*(1.4*rng.Float64()-.2)
+				}
+				want := whole.dist(p)
+				if got := near.dist(p); got != want {
+					t.Fatalf("%s: %v is %v from the body by its cube, %v in full", name, p, got, want)
+				}
+				if want > -.002 && want < .01 {
+					close++
+					for _, keep := range near.cell(p).terms {
+						segs += len(keep.Segs)
+					}
+				}
+			}
+			if close == 0 || segs > (all/6+2)*close {
+				t.Errorf("%s: a sample by the surface reads %.1f of %d sub-segments on average, want a sixth at most", name, float64(segs)/float64(close), all)
+			}
+			t.Logf("%s: %.1f of %d sub-segments", name, float64(segs)/float64(close), all)
+		}
+	}
+}
+
+// TestFarBandIsNotRead counts how often samples of a body's own surface, away from the band in its group, read the body again for the band: never.
+func TestFarBandIsNotRead(t *testing.T) {
+	f := bandField(t)
+	hem := &f.Prims[2]
+	read := 0
+	body := coverSolidOf(&SculptField{Prims: f.Prims, Groups: f.Groups, noDetail: true}, []int32{0}, 0, false)
+	hem.Lay = hem.Lay.Over(func(p [3]float64) float64 {
+		read++
+		return body.dist(p)
+	})
+	rng := rand.New(rand.NewPCG(8, 1))
+	by, far := 0, 0
+	for range 20000 {
+		p := [3]float64{.2*rng.Float64() - .1, .2 + .3*rng.Float64(), .3*rng.Float64() - .15}
+		d := body.dist(p)
+		if d < -.005 || d > .005 {
+			continue
+		}
+		read = 0
+		f.SDF(p[0], p[1], p[2])
+		if p[1]-.209 > .012+.006 {
+			if far++; read > 0 {
+				t.Fatalf("a sample at %v, %v above the band and %v off the body, reads the body %d times for the band", p, p[1]-.221, d, read)
+			}
+		} else if read > 0 {
+			by++
+		}
+	}
+	if by == 0 || far < 500 {
+		t.Errorf("%d samples by the band and %d away from it: this compared nothing", by, far)
+	}
+}

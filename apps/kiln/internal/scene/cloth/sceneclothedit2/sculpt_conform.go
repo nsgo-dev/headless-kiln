@@ -152,6 +152,13 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 		return err
 	}
 	s := b.solid
+	// A layer reads its body only near its surface, where it is a few thicknesses deep.
+	var size float64
+	for k := range 3 {
+		size = max(size, s.hi[k]-s.lo[k])
+	}
+	side := max(.75*p.Thickness*scale, size/256)
+	s.divide(side)
 	var lay scenelay.Layer
 	var err error
 	if band {
@@ -226,6 +233,7 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 	cp.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer {
 		c, f := *s, *s.f
 		f.Prims, c.f = prims, &f
+		c.divide(side)
 		return lay.Over(c.dist)
 	}
 	return nil
