@@ -65,7 +65,7 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 		}
 
 	case GaitWave:
-		// Friendly overhead arm raise with oscillating forearm/hand wave and wave_peak event.
+		// The hand goes up beside the head, where a wave swings it, and the body leans a little away from it.
 		if err := setActionSide(a, o.Kind, o.Side, "right"); err != nil {
 			return nil, nil, err
 		}
@@ -75,20 +75,18 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 		s := a.side
 		a.keys = []actionKey{
 			{t: 0, elbow: restElbow, oelbow: restElbow},
-			{t: 0.18, flex: 96, abd: 28, sweep: 14, elbow: 54, wrist: -8, oflex: 4, oabd: 6, oelbow: 14, yaw: -4 * s, roll: -2 * s, lean: -2, drop: 0.01, sway: -0.018 * s, headYaw: 4 * s, headPitch: 4, hand: -0.35, flow: true},
-			{t: 0.32, flex: 138, abd: 42, sweep: 20, elbow: 46, wrist: -18, oflex: 6, oabd: 8, oelbow: 16, yaw: -6 * s, roll: -3 * s, lean: -3, drop: 0.012, sway: -0.024 * s, headYaw: 6 * s, headPitch: 6, hand: -0.42, jaw: 2},
-			{t: 0.46, flex: 136, abd: 24, sweep: 8, elbow: 70, wrist: 18, oflex: 6, oabd: 8, oelbow: 16, yaw: -4 * s, roll: -2 * s, lean: -2, drop: 0.014, sway: -0.02 * s, headYaw: 5 * s, headPitch: 5, hand: -0.42, jaw: 2, flow: true},
-			{t: 0.60, flex: 140, abd: 44, sweep: 22, elbow: 44, wrist: -20, oflex: 6, oabd: 8, oelbow: 16, yaw: -6 * s, roll: -3 * s, lean: -3, drop: 0.012, sway: -0.024 * s, headYaw: 6 * s, headPitch: 6, hand: -0.44, jaw: 3},
-			{t: 0.74, flex: 134, abd: 26, sweep: 10, elbow: 66, wrist: 16, oflex: 5, oabd: 7, oelbow: 14, yaw: -4 * s, roll: -2 * s, lean: -2, drop: 0.014, sway: -0.018 * s, headYaw: 4 * s, headPitch: 4, hand: -0.40, jaw: 1, flow: true},
-			{t: 0.86, flex: 52, abd: 14, sweep: 6, elbow: 36, wrist: 4, oflex: 2, oabd: 4, oelbow: 10, yaw: -2 * s, roll: -1 * s, drop: 0.008, sway: -0.008 * s, headYaw: 2 * s, headPitch: 2, hand: -0.15, flow: true},
+			{t: waveUp, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2 * s, lean: -2, bend: 2.5 * s, drop: 0.008, sway: -0.02 * s, headYaw: 3 * s, headPitch: 3, headRoll: 4 * s, hand: -0.38, jaw: 2},
+			// The hand is farthest out.
+			{t: waveUp - 0.03 + (waveDown-waveUp+0.03)/waveSwings, elbow: restElbow, oabd: 2, oelbow: 13, yaw: -3 * s, roll: -2.5 * s, lean: -2, bend: 3.5 * s, drop: 0.01, sway: -0.024 * s, headYaw: 3 * s, headPitch: 4, headRoll: 6 * s, hand: -0.4, jaw: 3, flow: true},
+			{t: waveDown - 0.04, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2 * s, lean: -2, bend: 2.5 * s, drop: 0.008, sway: -0.02 * s, headYaw: 3 * s, headPitch: 3, headRoll: 4 * s, hand: -0.38, jaw: 2},
 			{t: 1, elbow: restElbow, oelbow: restElbow},
 		}
 		a.eventSpecs = []actionEvent{
-			{key: 4, name: "wave_peak", payload: a.sideName},
+			{key: 2, name: "wave_peak", payload: a.sideName},
 		}
 		a.duration = o.Duration
 		if a.duration <= 0 {
-			a.duration = 1.8 * froude
+			a.duration = waveDuration
 		}
 
 	case GaitCheer:

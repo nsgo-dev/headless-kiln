@@ -102,6 +102,19 @@ func TestAmbientActionWave(t *testing.T) {
 		if gPeak[hand].Pos.Y <= gPeak[head].Pos.Y-0.05 {
 			t.Errorf("wave %s peak hand Y = %.4f, want raised overhead near/above head Y = %.4f", side, gPeak[hand].Pos.Y, gPeak[head].Pos.Y)
 		}
+		// The palm, which faces the thigh of a hanging arm, faces the front, and the other hand stays down.
+		inward := math3d.Vec3{X: 1}
+		other := boneOf(t, rp, "LeftHand")
+		if side == "left" {
+			inward.X = -1
+			other = boneOf(t, rp, "RightHand")
+		}
+		if palm := gPeak[hand].Rot.Mul(rp.RestG[hand].Rot.Inverse()).RotateVec3(inward); palm.Z < 0.7 {
+			t.Errorf("wave %s: the palm faces %v at the peak, want the front", side, palm)
+		}
+		if y := gPeak[other].Pos.Y; y > rp.RestG[other].Pos.Y+0.05 {
+			t.Errorf("wave %s: the other hand is at %.3f m, want it down as at rest, %.3f", side, y, rp.RestG[other].Pos.Y)
+		}
 		// Hand oscillates laterally during the wave window.
 		minX, maxX := gPeak[hand].Pos.X, gPeak[hand].Pos.X
 		for f := len(frames) / 4; f < 3*len(frames)/4; f++ {
@@ -113,6 +126,21 @@ func TestAmbientActionWave(t *testing.T) {
 		}
 		// Returns cleanly to standing.
 		assertLoopSeam(t, "wave "+side, rp, frames)
+	}
+}
+
+// TestAmbientActionWaveArmed waves with a sword in the right hand: the free left one waves unless the right is asked for.
+func TestAmbientActionWaveArmed(t *testing.T) {
+	doc := vrmRig(t)
+	hold(t, doc, "RightHand", 0.1, 0.75, 1)
+	for _, c := range [][2]string{{"", "left"}, {"right", "right"}} {
+		_, rep, err := animbvh.Gait(doc, animcore.GaitOptions{Kind: animbvh.GaitWave, FPS: 30, Side: c[0]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Side != c[1] {
+			t.Errorf("-side %q: the %s hand waves, want the %s", c[0], rep.Side, c[1])
+		}
 	}
 }
 

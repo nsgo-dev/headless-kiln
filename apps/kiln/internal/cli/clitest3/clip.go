@@ -71,7 +71,7 @@ func HeroJoints(sc *sceneclothedit1.Scene) map[string]math3d.Vec3 {
 	mdl := sc.Built.Models["hero"]
 	out := map[string]math3d.Vec3{}
 	for i, n := range mdl.Doc.Nodes {
-		if slices.Contains(clitest1.ClipJoints, n.Name) {
+		if slices.Contains(clitest1.ClipJoints, n.Name) || n.Name == "hand_l" || n.Name == "hand_r" {
 			out[n.Name] = mdl.Nodes[i].WorldMatrix().TransformPoint(math3d.Vec3{})
 		}
 	}

@@ -126,14 +126,19 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	}
 
 	held := heldWeapons(doc, rp, arms)
-	relaxArms(doc, rp, arms, S, func(node, prim int) bool {
+	weapon := func(node, prim int) bool {
 		for _, w := range held {
 			if w != nil && w.carries(doc, node, prim) {
 				return true
 			}
 		}
 		return false
-	})
+	}
+	relaxArms(doc, rp, arms, S, weapon)
+	if o.Kind == GaitWave && o.Side == "" && held[1] != nil && held[0] == nil && slices.ContainsFunc(arms, func(a animcore.GaitArm) bool { return a.Side > 0 }) {
+		// The free hand waves.
+		o.Side = "left"
+	}
 	for i := range legs {
 		animclipedit.FootPivots(doc, rp, &legs[i], S)
 	}
@@ -282,6 +287,9 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 			return none, nil, rep, err
 		}
 	}
+	if act != nil && o.Kind == GaitWave {
+		act.wave = planWave(doc, g, act, weapon)
+	}
 	g.carries = newCarries(doc, rp, arms, held, o.Kind)
 	closeFingers(doc, g, held)
 	if o.Stairs {
@@ -410,6 +418,9 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		}
 		if g.Act != nil && g.Act.strike != nil {
 			g.Act.strike.solve(g, local, t)
+		}
+		if g.Act != nil && g.Act.wave != nil {
+			g.Act.wave.solve(g, local, t)
 		}
 		if g.Act != nil && g.Act.Move != nil {
 			plant, hand := g.Act.Move.solve(g, local, t)
