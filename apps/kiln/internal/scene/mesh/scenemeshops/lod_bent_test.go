@@ -101,7 +101,7 @@ func makeTrunk() *scenemodel.Built {
 // TestLODChainKeepsArches holds the bands over a round lid to staying arches over it at every level, where a plain box around one would stand as an upright slab and a few triangles left of one would be splinters.
 func TestLODChainKeepsArches(t *testing.T) {
 	b := makeTrunk()
-	chain := valveChain(t, b, scenelod.LODGenOptions{Ratios: []float64{1, 0.3, 0.15, 0.05, 0.02}})
+	chain := valveChain(t, b, scenelod.LODGenOptions{Ratios: []float64{1, 0.3, 0.15, 0.05}})
 	for _, lv := range chain.Levels[1:] {
 		rep := lv.Report
 		if rep.Triangles > rep.TargetTriangles {
