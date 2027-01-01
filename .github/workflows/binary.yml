@@ -1,0 +1,57 @@
+name: Binary
+
+# Builds kiln from any branch for one system and keeps it for three days as the run's artifact, so that a change can be tried or its pictures rendered without a local Go build: gh workflow run binary.yml --ref <branch> -f target=darwin/arm64. Nothing is released or published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: System and architecture to build for
+        type: choice
+        default: darwin/arm64
+        options:
+          - darwin/arm64
+          - darwin/amd64
+          - linux/amd64
+          - linux/arm64
+          - windows/amd64
+          - windows/arm64
+
+run-name: Binary ${{ inputs.target }} of ${{ github.ref_name }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binary-${{ github.ref }}-${{ inputs.target }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache: false
+      - name: Build
+        working-directory: apps/kiln
+        env:
+          CGO_ENABLED: "0"
+          TARGET: ${{ inputs.target }}
+        run: |
+          export GOOS=${TARGET%/*} GOARCH=${TARGET#*/}
+          out=kiln
+          if [ "$GOOS" = windows ]; then out=kiln.exe; fi
+          go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/out/$out" ./cmd/kiln
+          echo "NAME=kiln-$GOOS-$GOARCH" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 3
