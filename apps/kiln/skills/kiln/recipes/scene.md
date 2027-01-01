@@ -5,7 +5,7 @@ A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights
 ## Files
 
 - Living room: `scene/living.sh` (furniture from generators), `scene/living-shell.cad.yaml` (floor, two walls, window hole, skirting), `scene/living-lid.cad.yaml` (ceiling and the other walls, for pictures from inside), `scene/living-picture.cad.yaml` (print on the wall), `scene/living.scene.yaml` (placing, light, camera).
-- Study, closed on three sides, with a fire: `scene/pieces.sh`, `scene/shell.cad.yaml`, `scene/study.scene.yaml`.
+- Study, closed on three sides, with a fire: `scene/pieces.sh`, `scene/shell.cad.yaml`, `scene/study.scene.yaml`; the same commands.
 - Outdoors: `scene/forest.sh` (props, trees, ground), `scene/forest.yaml` (what grows where), `scene/camp.scene.yaml` (night camp in a clearing).
 - Level: `scene/level.txt` (map drawn in characters).
 
@@ -15,15 +15,19 @@ A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights
 for f in living.sh living-shell.cad.yaml living-lid.cad.yaml living-picture.cad.yaml living.scene.yaml; do kiln skill scene/$f > $f; done
 sh living.sh
 kiln check living.scene.yaml
-kiln render living.scene.yaml -size 1600x900 -shadow-res 4096 -o living.png
+kiln render living.scene.yaml -size 1200x675 -shadow-res 4096 -o draft.png
 kiln render living.scene.yaml -view top -hide lid -size 800x640 -o plan.png
+kiln render living.scene.yaml -renderer pathtrace -device auto -spp 200 -bounces 6 -denoise -clamp-radiance 8 -size 1600x900 -o living.png
 kiln export living.scene.yaml -hide lid -o living.glb
 ```
+
+Work on drafts, which take seconds, and deliver the path-traced picture: light that bounces off floor and walls is what makes a room look photographed, and a draft beside it looks like a game viewport. It takes about a minute on a GPU; without one, `-size 960x540 -spp 64`, or deliver the draft.
 
 For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest. Without its lid the model is a room to look into from outside; with a ceiling on it, all anyone sees is a dark box.
 
 - **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or picture: a few lines of CAD each (`kiln skill hard-surface`).
-- **Rug**, placed 5 mm above the floor (`-pattern kilim` too):
+- **Colours**: two or three that repeat across sofa, cushions, rug and picture, beside one tone of wood; a patterned red rug under a teal sofa fights with it.
+- **Rug** from `kiln gen mesh rug` (berber, kilim, persian, braided), or with a pattern of your own, placed 5 mm above the floor (`-pattern kilim` too):
 
 ```sh
 kiln gen tex carpet -pattern medallion -repeat 1 -size 1024 -o t/rug.png && kiln gen mesh grid -width 2 -depth 1.5 -o a/rug.glb
@@ -93,7 +97,7 @@ It is a bare base: add props, brighter lights and a camera at eye height to the 
 
 ## Good numbers
 
-The sun through the window, with a patch of it on the floor, or one main light, and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.4 to 1.7 m high, fov 40 to 50.
+The sun through the window, with a patch of it on the floor, or one main light, and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
 
 ## What goes wrong
 
