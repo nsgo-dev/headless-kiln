@@ -178,6 +178,8 @@ func solidApplyComplex(sm *authormeshchair.SeamMesh, opts SolidifyOptions, origT
 	outV := make(map[outKey]uint32)
 	regionV := make(map[int]uint32) // first vertex of each region, for caps
 	var group []int                 // region of each created vertex, for normals
+	keep := make([]math3d.Vec3, origN)
+	hasNormals := len(sm.Normals) == origN
 	vertexFor := func(f, k, s int) uint32 {
 		v := origTris[f][k]
 		r := find(solidComplexSide(f, k, s))
@@ -198,6 +200,13 @@ func solidApplyComplex(sm *authormeshchair.SeamMesh, opts SolidifyOptions, origT
 			regionV[r] = o
 		}
 		group = append(group, r)
+		var n math3d.Vec3
+		if hasNormals {
+			if n = sm.Normals[v]; s == 1 {
+				n = n.Neg()
+			}
+		}
+		keep = append(keep, n)
 		return o
 	}
 
@@ -261,6 +270,7 @@ func solidApplyComplex(sm *authormeshchair.SeamMesh, opts SolidifyOptions, origT
 	}
 
 	solidComplexNormals(sm, origN, group, shellEnd)
+	solidKeepNormals(sm, keep, opts.FlipNormals)
 	solidCompactUsedVertices(sm)
 	solidRecomputeTangents(sm)
 

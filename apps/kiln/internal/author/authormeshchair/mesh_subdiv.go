@@ -107,6 +107,9 @@ func (sm *SeamMesh) SubdivAppendInterpolatedVertex(pos [3]float64, src []uint32)
 			X: float32(x / k), Y: float32(y / k), Z: float32(z / k), W: float32(w / k),
 		})
 	}
+	if len(sm.Parts) > 0 {
+		sm.Parts = append(sm.Parts, sm.Parts[src[0]])
+	}
 	if sm.Skin != nil {
 		j, w := authorcore.BlendSkinWeights(sm.Skin, src)
 		sm.Skin.Joints = append(sm.Skin.Joints, j)

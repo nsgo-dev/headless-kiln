@@ -31,8 +31,8 @@ func ParseBevelAffect(s string) (BevelAffect, error) {
 
 // vertexBevelSeamMesh cuts every corner vertex back along its edges by opts.Width and caps the hole, like Blender's vertex-only bevel.
 //
-// A vertex is a corner when at least three feature edges (open boundary edges or edges sharper than opts.AngleDeg) meet there, or when it lies on an open boundary that turns by more than opts.AngleDeg, so flat panel outlines get their corners clipped while straight runs stay put. Each face corner is replaced by the cut points on its two edges joined by a circular arc of opts.Segments segments tangent to both edges, and the vertex itself becomes a cap face spanning the arcs of all its faces; on an open boundary the cap closes with a straight chord, and a corner owned by a single face gets no cap. The cap reuses the face arc points exactly, so closed inputs stay watertight.
-func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (beveledVertices int, clampedWidth float64, strengths []bevelFaceStrength) {
+// A vertex is a corner when at least three feature edges (open boundary edges or edges sharper than opts.AngleDeg) meet there, or when it lies on an open boundary that turns by more than opts.AngleDeg, so flat panel outlines get their corners clipped while straight runs stay put. Each face corner is replaced by the cut points on its two edges joined by a circular arc of opts.Segments segments tangent to both edges, and the vertex itself becomes a cap face spanning the arcs of all its faces; on an open boundary the cap closes with a straight chord, and a corner owned by a single face gets no cap. The cap reuses the face arc points exactly, so closed inputs stay watertight. owner says which part each cap is of where sm joins several.
+func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, owner *partOwner) (beveledVertices int, clampedWidth float64, strengths []bevelFaceStrength) {
 	posID := authormeshchair.BuildPositionIDs(sm.Positions)
 	numPos := 0
 	for _, pid := range posID {
@@ -212,6 +212,7 @@ func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (bevel
 	weights := make([][]float64, len(faces))
 	for fi := range faces {
 		f := &faces[fi]
+		builder.tag = f.tag
 		m := len(f.pids)
 		loop := make([]bevelVertexAttribs, 0, m+2)
 		for k := range m {
@@ -257,6 +258,13 @@ func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (bevel
 			beveledVertices++ // a single-face corner is clipped without a cap
 			continue
 		}
+		capFace := fn.faces[0]
+		for _, ref := range fn.faces {
+			if tag := faces[capFace.face].tag; faces[ref.face].tag != tag && owner.of(tag, faces[ref.face].tag) != tag {
+				capFace = ref
+			}
+		}
+		builder.tag = faces[capFace.face].tag
 		rev := make([][]bevelVertexAttribs, n)
 		ws := make([]float64, n)
 		for j, ref := range fn.faces {
@@ -265,6 +273,7 @@ func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (bevel
 			for s := range arc {
 				r[s] = arc[len(arc)-1-s]
 			}
+			owner.take(r, extractVertexAttribs(sm, faces[capFace.face].verts[capFace.corner]), faces[ref.face].tag != builder.tag)
 			rev[j] = r
 			ws[j] = weights[ref.face][ref.corner]
 		}
@@ -317,6 +326,7 @@ func vertexBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions) (bevel
 	sm.LinearColors = builder.sm.LinearColors
 	sm.VertexColors = builder.sm.VertexColors
 	sm.Skin = builder.sm.Skin
+	sm.Parts = builder.sm.Parts
 	sm.Tris, sm.Faces = builder.sm.Tris, builder.sm.Faces
 	return beveledVertices, clampedWidth, builder.strengths
 }

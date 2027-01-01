@@ -105,12 +105,10 @@ func TestPolygonsSurviveAChainOfEdits(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ext  [5]string
-		// edges is how many of the 12 edges of the box are bevelled: the four around its top lie between two materials, which a .ply does not hold, and stay sharp.
-		edges int
 	}{
-		{"obj", [5]string{".obj", ".obj", ".obj", ".obj", ".obj"}, 8},
-		{"glb", [5]string{".glb", ".glb", ".glb", ".glb", ".obj"}, 8},
-		{"mixed", [5]string{".fbx", ".ply", ".fbx", ".usda", ".fbx"}, 12},
+		{"obj", [5]string{".obj", ".obj", ".obj", ".obj", ".obj"}},
+		{"glb", [5]string{".glb", ".glb", ".glb", ".glb", ".obj"}},
+		{"mixed", [5]string{".fbx", ".ply", ".fbx", ".usda", ".fbx"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -150,8 +148,8 @@ func TestPolygonsSurviveAChainOfEdits(t *testing.T) {
 			if want := (faceCounts{quads: 62, corners: 248}); got[1] != want {
 				t.Errorf("extrude leaves %+v, want %+v", got[1], want)
 			}
-			// The bevel keeps the 62 quads and adds three along each edge of the box it cuts and one along each of the 12 of the boss, and triangles where three edges meet.
-			if c := got[2]; c.quads != 62+tc.edges*3+12 || c.tris > 16 {
+			// The bevel keeps the 62 quads and adds three along each of the 12 edges of the box and one along each of the 12 of the boss, and triangles where three edges meet.
+			if c := got[2]; c.quads != 62+12*3+12 || c.tris > 16 {
 				t.Errorf("bevel leaves %+v", c)
 			}
 			// The square hole goes through one quad of the top and one of the bottom, or a few, and its own four sides are quads.
@@ -189,8 +187,8 @@ func TestMeshToolsKeepPolygons(t *testing.T) {
 		{[]string{"edgesplit"}, 0, 54, 0},
 		{[]string{"meshquantize"}, 0, 54, 0},
 		{[]string{"meshinflate", "-amount", "0.05"}, 0, 54, 0},
-		// Each of the two materials gets a rim of 12 quads where they meet.
-		{[]string{"solidify", "-thickness", "0.05"}, 0, 108 + 2*12, 0},
+		// The two materials are one closed surface, so there is no rim where they meet.
+		{[]string{"solidify", "-thickness", "0.05"}, 0, 108, 0},
 		{[]string{"meshdouble"}, 0, 108, 0},
 		{[]string{"loopcut", "-axis", "y", "-at", "1"}, 0, 66, 0},
 		{[]string{"bisect", "-plane", "y", "-ratio", "0.5", "-fill=false"}, 0, 33, 0},
@@ -216,5 +214,37 @@ func TestMeshToolsKeepPolygons(t *testing.T) {
 				t.Errorf("leaves %+v, want %d triangles, %d quads and %d larger polygons", c, tc.tris, tc.quads, tc.ngons)
 			}
 		})
+	}
+}
+
+// TestEditsCloseWhereMaterialsMeet checks that the tools which cut or thicken a surface leave a box whose top is of another material closed.
+func TestEditsCloseWhereMaterialsMeet(t *testing.T) {
+	dir := t.TempDir()
+	cage := polygonCage(t, dir)
+	for _, args := range [][]string{
+		{"bevel", "-width", "0.05", "-segments", "2"},
+		{"bevel", "-width", "0.05", "-segments", "2", "-material", "trim"},
+		{"bevel", "-width", "0.05", "-segments", "3", "-affect", "vertices"},
+		{"bevel", "-width", "0.02", "-thickness", "0.2"},
+		{"solidify", "-thickness", "0.2", "-offset", "0"},
+		{"loopcut", "-near", "1,1.9,0"},
+		{"loopcut", "-offset-sharp", "0.1"},
+		{"inset", "-region", "-faces", "normal:0,1,0|normal:1,0,0", "-width", "0.05"},
+		{"meshextrude", "-region", "-faces", "normal:0,1,0|normal:1,0,0", "-distance", "0.2"},
+	} {
+		out := filepath.Join(dir, "out.glb")
+		if code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{args[0], "-o", out}, args[1:]...), cage)...); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d: %s%s", args, code, stdout, stderr)
+		}
+		if code, stdout, stderr := clitest1.RunCapture(t, "check", out, "-require-whole-watertight"); code != clicore.ExitOK {
+			t.Errorf("%v leaves a model check does not pass: %s%s", args, stdout, stderr)
+		}
+		if _, materials := countFaces(t, out); materials != 2 {
+			t.Errorf("%v leaves %d materials, want 2", args, materials)
+		}
+	}
+	code, _, stderr := clitest1.RunCapture(t, "bevel", "-o", filepath.Join(dir, "out.glb"), "-material", "gold", cage)
+	if code != clicore.ExitUsage || !strings.Contains(stderr, `"gold"`) || !strings.Contains(stderr, "paint, trim") {
+		t.Errorf("-material gold: exit %d: %s, want an error naming the model's materials", code, stderr)
 	}
 }

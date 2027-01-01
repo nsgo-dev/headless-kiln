@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshselect"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorpartjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -104,13 +105,13 @@ func RefineBuilt(b *scenemodel.Built) (RefineReport, error) {
 				d.Parts[pi].Mesh, d.Parts[pi].VertexColors, d.Parts[pi].Skin = parts[i].Mesh, parts[i].VertexColors, parts[i].Skin
 			}
 		} else {
-			j := joinParts(d, pis)
+			j := authorpartjoin.Join(d, pis)
 			r := refiner{bevel: bevel / scale, tol: tol / scale, budget: refineTriangles - rep.After}
 			r.refine(j)
 			rep.BeveledEdges += r.beveled
 			rep.SplitEdges += r.split
 			if r.beveled > 0 || r.split > 0 || r.shaded {
-				j.write(d)
+				j.Write(d)
 			}
 			parts := make([]scenemodel.Part, len(pis))
 			for i, pi := range pis {
@@ -152,8 +153,11 @@ type refiner struct {
 }
 
 // refine refines each connected surface of j's mesh on its own, so that a bevel one of them has no room for leaves the others theirs.
-func (r *refiner) refine(j *joinedParts) {
-	sm := &j.sm
+func (r *refiner) refine(j *authorpartjoin.Joined) {
+	sm := &j.Mesh
+	// The surfaces keep each triangle's part, so the vertices need not.
+	parts := j.TriangleParts()
+	sm.Parts = nil
 	hadTangents := len(sm.Tangents) > 0
 	sm.Tangents = nil
 	hadNormals := len(sm.Normals) == len(sm.Positions)
@@ -180,23 +184,23 @@ func (r *refiner) refine(j *joinedParts) {
 		c := component{tags: make([]int32, len(tris)), crowded: crowded}
 		c.sm, c.pid = subMesh(sm, tris, posID)
 		for i, ti := range tris {
-			c.tags[i] = j.tags[ti]
+			c.tags[i] = parts[ti]
 		}
 		r.component(&c, hadNormals)
 		tags = append(tags, c.tags...)
 		appendMesh(&out, &c.sm)
 	}
-	j.sm, j.tags = out, tags
+	j.Mesh, j.Tags = out, tags
 	if hadTangents && len(out.Uvs) == len(out.Positions) {
 		m, _, _ := out.ToMesh()
 		if err := authorcore.GenerateGLTFAwareTangents(&m); err == nil && len(m.Tangents) == len(out.Positions) {
-			j.sm.Tangents = m.Tangents
+			j.Mesh.Tangents = m.Tangents
 		}
 	}
-	for i := range j.layouts {
-		j.layouts[i].normals = true
-		if j.sm.Tangents == nil {
-			j.layouts[i].tangents = false
+	for i := range j.Layouts {
+		j.Layouts[i].Normals = true
+		if j.Mesh.Tangents == nil {
+			j.Layouts[i].Tangents = false
 		}
 	}
 }
@@ -760,7 +764,7 @@ func (c *component) bevel(hard, keep map[[2]uint32]bool, faces roots, width floa
 		if err := opts.Normalize(); err != nil {
 			return sm, nil, 0, 0, nil
 		}
-		done := edgeBevelSeamMesh(&sm, opts, sel, bevelMarkCoord(math3d.Mat4Identity()))
+		done := edgeBevelSeamMesh(&sm, opts, sel, nil, bevelMarkCoord(math3d.Mat4Identity()))
 		return sm, sel.tags, done.edges, done.clampedWidth, done.strengths
 	}
 	sm, tags, n, clamped, strengths := run(width / refineClampShare)

@@ -8,7 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorpartjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -45,7 +45,7 @@ type LoopCutOptions struct {
 	Offset float64
 	// SharpAngleDeg is the dihedral angle in degrees above which an edge counts as sharp with Offset (0 uses DefaultLoopCutSharpAngleDeg).
 	SharpAngleDeg float64
-	// Seams also counts UV seams and open boundaries (where materials meet, as each material is its own part) as sharp with Offset.
+	// Seams also counts UV seams, open boundaries and the edges where two materials meet as sharp with Offset.
 	Seams bool
 }
 
@@ -142,8 +142,9 @@ type lcRingQuad struct {
 	side int
 }
 
+// lcPart is a surface to cut: a part, or the parts of an object that meet.
 type lcPart struct {
-	sm        authormeshchair.SeamMesh
+	sm        *authormeshchair.SeamMesh
 	posID     []uint32
 	posCoords [][3]float64
 	world     [][3]float64
@@ -158,9 +159,8 @@ type lcPart struct {
 	sides [][2]uint32
 }
 
-func newLCPart(m render3d.Mesh, vcols []math3d.Vec4, skin *scenemodel.PartSkin, wm *math3d.Mat4) *lcPart {
-	p := &lcPart{sm: authorseamrepair.NewSeamMesh(m, vcols, skin)}
-	sm := &p.sm
+func newLCPart(sm *authormeshchair.SeamMesh, wm *math3d.Mat4) *lcPart {
+	p := &lcPart{sm: sm}
 	p.posID = authormeshchair.BuildPositionIDs(sm.Positions)
 	p.posCoords, _ = authormeshdecimate.BuildPosCoords(sm.Positions, p.posID)
 	p.world = make([][3]float64, len(p.posCoords))
@@ -258,9 +258,9 @@ func LoopCutBuilt(b *scenemodel.Built, opts LoopCutOptions) (LoopCutReport, erro
 }
 
 type lcPartRef struct {
-	d  *scenemodel.Drawable
-	pi int
-	p  *lcPart
+	d *scenemodel.Drawable
+	j *authorpartjoin.Joined
+	p *lcPart
 }
 
 func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool) (LoopCutReport, error) {
@@ -286,12 +286,16 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 			m := d.Node.WorldMatrix()
 			wm = &m
 		}
+		var pis []int
 		for pi := range d.Parts {
-			part := &d.Parts[pi]
-			if len(part.Mesh.Positions) == 0 {
-				continue
+			if len(d.Parts[pi].Mesh.Positions) > 0 {
+				pis = append(pis, pi)
 			}
-			parts = append(parts, lcPartRef{d: d, pi: pi, p: newLCPart(part.Mesh, part.VertexColors, part.Skin, wm)})
+		}
+		// The parts of an object are its materials, and a ring runs on from one to the next.
+		for _, group := range authorpartjoin.Groups(d, pis) {
+			j := authorpartjoin.Join(d, group)
+			parts = append(parts, lcPartRef{d: d, j: j, p: newLCPart(&j.Mesh, wm)})
 		}
 	}
 
@@ -334,8 +338,7 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 		if len(starts[i]) == 0 {
 			continue
 		}
-		part := &pr.d.Parts[pr.pi]
-		origN := len(part.Mesh.Positions)
+		origN := len(pr.p.sm.Positions)
 		var rings, closed, edges int
 		if opts.Offset > 0 {
 			var sharp, clamped int
@@ -348,33 +351,14 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 		if rings == 0 {
 			continue
 		}
-		rep.Parts++
 		rep.Rings += rings
 		rep.ClosedRings += closed
 		rep.EdgesCut += edges
-		rep.VerticesBefore += origN
-		rep.TrianglesBefore += len(part.Mesh.Indices) / 3
-		if len(part.Mesh.Indices) == 0 {
-			rep.TrianglesBefore += origN / 3
-		}
-		hadTangents := len(part.Mesh.Tangents) == origN
-		part.Mesh, part.VertexColors, part.Skin = pr.p.sm.ToMesh()
-		if hadTangents {
-			minsRefreshTangents(&part.Mesh)
-		}
-		if targets := pr.d.MorphTargets(pr.pi); len(targets) > 0 {
-			for ti := range targets {
-				targets[ti].Positions = lcExtendDeltas(targets[ti].Positions, pr.p.origins)
-				if len(targets[ti].Normals) > 0 {
-					targets[ti].Normals = lcExtendDeltas(targets[ti].Normals, pr.p.origins)
-				}
-			}
-			if err := pr.d.SetMorphTargets(pr.pi, targets); err != nil {
-				return rep, fmt.Errorf("loopcut: morph targets: %w", err)
+		for k := range pr.j.Of {
+			if err := lcWritePart(pr, k, origN, &rep); err != nil {
+				return rep, err
 			}
 		}
-		rep.VerticesAfter += len(part.Mesh.Positions)
-		rep.TrianglesAfter += len(part.Mesh.Indices) / 3
 	}
 	if rep.Rings == 0 {
 		if opts.Offset > 0 {
@@ -386,6 +370,56 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 		return rep, fmt.Errorf("loopcut: no quad edge crosses the plane %s = %v", opts.Axis, opts.At)
 	}
 	return rep, nil
+}
+
+// lcWritePart writes the k-th part pr joins back to its drawable, its shape keys extended to the new vertices, and adds it to rep, unless none of the new vertices, those from origN on, is its.
+func lcWritePart(pr lcPartRef, k, origN int, rep *LoopCutReport) error {
+	pi := pr.j.Of[k]
+	part := &pr.d.Parts[pi]
+	before := part.Mesh
+	n := len(before.Positions)
+	start := 0
+	if pr.j.Starts != nil {
+		start = pr.j.Starts[k]
+		if !slices.Contains(pr.p.sm.Parts[origN:], int32(k)) {
+			return nil
+		}
+	}
+	rep.Parts++
+	rep.VerticesBefore += n
+	rep.TrianglesBefore += meshfaces.Triangles(&before)
+	targets := pr.d.MorphTargets(pi)
+	keep := pr.j.WritePart(pr.d, k)
+	if len(before.Tangents) == n {
+		minsRefreshTangents(&part.Mesh)
+	}
+	if len(targets) > 0 {
+		extend := func(d []math3d.Vec3) []math3d.Vec3 {
+			if keep == nil {
+				return lcExtendDeltas(d, pr.p.origins)
+			}
+			all := make([]math3d.Vec3, origN)
+			copy(all[start:], d)
+			all = lcExtendDeltas(all, pr.p.origins)
+			out := make([]math3d.Vec3, len(keep))
+			for i, v := range keep {
+				out[i] = all[v]
+			}
+			return out
+		}
+		for ti := range targets {
+			targets[ti].Positions = extend(targets[ti].Positions)
+			if len(targets[ti].Normals) > 0 {
+				targets[ti].Normals = extend(targets[ti].Normals)
+			}
+		}
+		if err := pr.d.SetMorphTargets(pi, targets); err != nil {
+			return fmt.Errorf("loopcut: morph targets: %w", err)
+		}
+	}
+	rep.VerticesAfter += len(part.Mesh.Positions)
+	rep.TrianglesAfter += len(part.Mesh.Indices) / 3
+	return nil
 }
 
 func lcExtendDeltas(d []math3d.Vec3, origins []lcOrigin) []math3d.Vec3 {
@@ -591,7 +625,7 @@ func lcEdgeTangent(d [3]float64, l float64, n [3]float64) ([3]float64, bool) {
 
 // rebuild replaces ring quads with strips and splits every other triangle touching a cut edge, so the mesh stays watertight. With grid, a quad cut across both side pairs with matching counts becomes a grid of quads instead.
 func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQuad, grid bool) {
-	sm := &p.sm
+	sm := p.sm
 	flags := minsAttrFlags{
 		hasNorm:   len(sm.Normals) > 0,
 		hasUV:     len(sm.Uvs) > 0,

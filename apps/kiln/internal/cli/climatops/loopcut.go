@@ -64,7 +64,7 @@ func defineLoopCut(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&smoothness, "smoothness", 0, "bend new vertices off the straight edges along the surface curvature by this `factor` (0 keeps them on the edges)")
 	fs.Float64Var(&offset, "offset-sharp", 0, "instead of picking a ring, insert holding loops this `distance` in world units from every sharp quad edge, on both sides, so subdiv keeps the edges crisp (Blender Offset Edge Loops)")
 	fs.Float64Var(&sharpAngle, "sharp-angle", authormorph.DefaultLoopCutSharpAngleDeg, "with -offset-sharp, dihedral angle in `degrees` (above 0, up to 180) past which an edge is sharp")
-	fs.BoolVar(&seams, "seams", false, "with -offset-sharp, also hold UV seams and open boundaries, where materials meet")
+	fs.BoolVar(&seams, "seams", false, "with -offset-sharp, also hold UV seams, open boundaries and the edges where two materials meet")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

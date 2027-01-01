@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshselect"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorpartjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
@@ -66,6 +67,9 @@ type BevelOptions struct {
 	Offset float64
 	// FillRim stitches open boundary loops with UV-mapped rim quads when Solidify > 0.
 	FillRim bool
+
+	// Materials are Part.MaterialIDs: a new face between two materials takes the one that is listed here, and the one that covers more of the surface when neither or both are.
+	Materials []uint32
 
 	// Affect picks edges (the default when empty) or vertices; with vertices, Width is the cut distance along each edge from a corner.
 	Affect BevelAffect
@@ -164,7 +168,7 @@ func BevelMesh(m render3d.Mesh, opts BevelOptions) (render3d.Mesh, BevelReport, 
 	}
 	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
 	tally := authormeshselect.NewTally(nil, opts.Select.Edges, nil)
-	rep, _ := bevelSeamMesh(&sm, opts, resolveBevelSelect(&sm, opts.Select, nil, nil, tally), bevelMarkCoord(math3d.Mat4Identity()), nil)
+	rep, _ := bevelSeamMesh(&sm, opts, resolveBevelSelect(&sm, opts.Select, nil, nil, tally), nil, bevelMarkCoord(math3d.Mat4Identity()), nil)
 	if err := tally.Err(); err != nil {
 		return render3d.Mesh{}, BevelReport{}, fmt.Errorf("bevel: %w", err)
 	}
@@ -205,26 +209,18 @@ func BevelBuiltMarks(b *scenemodel.Built, opts BevelOptions) (BevelReport, []edg
 				pis = append(pis, pi)
 			}
 		}
-		var reps []BevelReport
-		if opts.Select.Material && len(pis) > 1 {
-			// Edges between materials are edges between parts, so the parts of one object bevel as one mesh.
-			rep, partMarks := bevelJoinedParts(d, pis, opts, tally, world, hit)
-			reps = []BevelReport{rep}
-			marks = append(marks, partMarks...)
-			total.Parts += len(pis) - 1
-		} else {
-			for _, pi := range pis {
-				p := &d.Parts[pi]
-				sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-				sel := resolveBevelSelect(&sm, opts.Select, nil, partGroupWeights(d, p, opts.Select.VGroups, tally), tally)
-				rep, partMarks := bevelSeamMesh(&sm, opts, sel, world, hit)
-				reps = append(reps, rep)
-				marks = append(marks, partMarks...)
-				p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+		for _, group := range authorpartjoin.Groups(d, pis) {
+			// The parts of an object are its materials, and the edges where they meet are edges like any other.
+			j := authorpartjoin.Join(d, group)
+			sel := resolveBevelSelect(&j.Mesh, opts.Select, j.Starts, groupWeights(d, j, opts.Select.VGroups, tally), tally)
+			first := make([]bool, len(group))
+			for i, pi := range group {
+				first[i] = slices.Contains(opts.Materials, d.Parts[pi].MaterialID)
 			}
-		}
-		for _, rep := range reps {
-			total.Parts++
+			rep, partMarks := bevelSeamMesh(&j.Mesh, opts, sel, first, world, hit)
+			j.Write(d)
+			marks = append(marks, partMarks...)
+			total.Parts += len(group)
 			total.MarkedEdges += rep.MarkedEdges
 			total.UnbeveledWeightedEdges += rep.UnbeveledWeightedEdges
 			total.Before.Vertices += rep.Before.Vertices
@@ -333,8 +329,8 @@ func measureBevelMetrics(sm *authormeshchair.SeamMesh) BevelMetrics {
 	return m
 }
 
-// bevelSeamMesh solidifies, bevels and reshades sm, returning the opts.Marks still on the result when there are any and setting hit, when not nil, for each mark sm has; sel is the explicit edge selection, nil to select by angle alone, and its triangle tags follow the output triangles.
-func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEdgeSel, world func(math3d.Vec3) [3]float64, hit []bool) (BevelReport, []edgemarks.Edge) {
+// bevelSeamMesh solidifies, bevels and reshades sm, returning the opts.Marks still on the result when there are any and setting hit, when not nil, for each mark sm has; sel is the explicit edge selection, nil to select by angle alone. Where sm joins several parts, a new face between two goes to the one of them first names, or else to the larger.
+func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEdgeSel, first []bool, world func(math3d.Vec3) [3]float64, hit []bool) (BevelReport, []edgemarks.Edge) {
 	var rep BevelReport
 	rep.Before = measureBevelMetrics(sm)
 	if len(sm.Positions) == 0 || len(sm.Tris) == 0 {
@@ -345,6 +341,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 		_, _, matched := bevelMatchMarks(sm, opts.Marks, world, hit)
 		rep.MarkedEdges = len(matched)
 	}
+	owner := newPartOwner(sm, first)
 
 	var strengths []bevelFaceStrength
 
@@ -358,14 +355,14 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 	hadTangents := len(sm.Tangents) > 0
 	// 2. Edge or vertex bevel.
 	if opts.Width > 0 && opts.Affect == BevelAffectVertices {
-		beveledVertices, clampedWidth, s := vertexBevelSeamMesh(sm, opts)
+		beveledVertices, clampedWidth, s := vertexBevelSeamMesh(sm, opts, owner)
 		rep.BeveledVertices = beveledVertices
 		rep.ClampedWidth = clampedWidth
 		if s != nil {
 			strengths = s
 		}
 	} else if opts.Width > 0 {
-		done := edgeBevelSeamMesh(sm, opts, sel, world)
+		done := edgeBevelSeamMesh(sm, opts, sel, owner, world)
 		rep.BeveledEdges = done.edges
 		rep.UnbeveledWeightedEdges = done.unbeveledWeighted
 		rep.BeveledCorners = done.corners
@@ -423,7 +420,7 @@ func bevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEd
 	return rep, marks
 }
 
-// solidifySeamMesh thickens a surface mesh along averaged vertex normals and optionally stitches open boundary loops; the triangle tags of sel, when set, follow the new triangles.
+// solidifySeamMesh thickens a surface mesh along averaged vertex normals and optionally stitches open boundary loops.
 func solidifySeamMesh(sm *authormeshchair.SeamMesh, thickness, offset float64, fillRim bool, sel *bevelEdgeSel) (int, []bevelFaceStrength) {
 	origN := len(sm.Positions)
 	origTris := slices.Clone(sm.Tris)
@@ -539,10 +536,6 @@ func solidifySeamMesh(sm *authormeshchair.SeamMesh, thickness, offset float64, f
 		sm.Tris = append(sm.Tris, [3]uint32{off + t[0], off + t[2], off + t[1]})
 		strengths = append(strengths, faceStrengthStrong)
 	}
-	var tags []int32
-	if sel != nil && sel.tags != nil {
-		tags = append(slices.Clone(sel.tags), sel.tags...)
-	}
 
 	rimQuads := 0
 	if fillRim {
@@ -560,15 +553,14 @@ func solidifySeamMesh(sm *authormeshchair.SeamMesh, thickness, offset float64, f
 		// Collect boundary half-edges in deterministic order.
 		type boundaryEdge struct {
 			A, B uint32 `json:"-" yaml:"-" xml:"-"`
-			T    int    `json:"-" yaml:"-" xml:"-"`
 		}
 		var bEdges []boundaryEdge
-		for ti, t := range origTris {
+		for _, t := range origTris {
 			for k := range 3 {
 				a, b := t[k], t[(k+1)%3]
 				pa, pb := posID[a], posID[b]
 				if pa != pb && edgeCount[authormeshchair.U32EdgeKey(pa, pb)] == 1 {
-					bEdges = append(bEdges, boundaryEdge{A: a, B: b, T: ti})
+					bEdges = append(bEdges, boundaryEdge{A: a, B: b})
 				}
 			}
 		}
@@ -621,17 +613,11 @@ func solidifySeamMesh(sm *authormeshchair.SeamMesh, thickness, offset float64, f
 				sm.Faces = append(sm.Faces, 4)
 			}
 			strengths = append(strengths, faceStrengthMedium, faceStrengthMedium)
-			if tags != nil {
-				tags = append(tags, tags[be.T], tags[be.T])
-			}
 			rimQuads++
 		}
 	}
 	if sel != nil {
 		sel.growVertices(len(sm.Positions))
-		if tags != nil {
-			sel.tags = tags
-		}
 	}
 
 	return rimQuads, strengths
@@ -829,6 +815,8 @@ type bevelBuilder struct {
 	// tags holds each emitted triangle's tag, the value of tag when it was added.
 	tags []int32
 	tag  int32
+	// joined is whether the mesh joins several parts, whose number is the tag, so that each vertex says which it is of.
+	joined bool
 	// open is the number of triangles there were when the polygon being emitted began, -1 between polygons.
 	open int
 }
@@ -843,6 +831,7 @@ func newBevelBuilder(src *authormeshchair.SeamMesh) *bevelBuilder {
 		hasLinCol: len(src.LinearColors) == n && n > 0,
 		hasVColor: len(src.VertexColors) == n && n > 0,
 		hasSkin:   src.Skin != nil && len(src.Skin.Joints) == n && n > 0,
+		joined:    len(src.Parts) == n && n > 0,
 	}
 	if b.hasSkin {
 		b.sm.Skin = &scenemodel.PartSkin{}
@@ -879,6 +868,9 @@ func (b *bevelBuilder) AddVertex(a bevelVertexAttribs) uint32 {
 		b.sm.VertexColors = append(b.sm.VertexColors, math3d.Vec4{
 			X: float32(a.vColor[0]), Y: float32(a.vColor[1]), Z: float32(a.vColor[2]), W: float32(a.vColor[3]),
 		})
+	}
+	if b.joined {
+		b.sm.Parts = append(b.sm.Parts, b.tag)
 	}
 	if b.hasSkin {
 		b.sm.Skin.Joints = append(b.sm.Skin.Joints, a.joints)
@@ -938,13 +930,16 @@ type faceEdgeRef struct {
 	corner int // edge from face.pids[corner] -> face.pids[(corner+1)%m]
 }
 
-// reconstructPolygons merges coplanar adjacent triangles sharing manifold edges, and the same tag when tags is set, into simple planar polygons, except across edges that touch a position in keep. A flat face with holes, which is no simple polygon, is cut across a hole, or with outlines comes as its outlines, a hole's running the other way round, under one ring number.
+// reconstructPolygons merges coplanar adjacent triangles sharing manifold edges, and the same tag (their part when tags is nil), into simple planar polygons, except across edges that touch a position in keep. A flat face with holes, which is no simple polygon, is cut across a hole, or with outlines comes as its outlines, a hole's running the other way round, under one ring number.
 func reconstructPolygons(sm *authormeshchair.SeamMesh, posID []uint32, posP [][3]float64, tags []int32, keep map[uint32]bool, outlines bool) []polyFace {
 	tagOf := func(ti int) int32 {
-		if tags == nil {
-			return 0
+		switch {
+		case tags != nil:
+			return tags[ti]
+		case len(sm.Parts) > 0:
+			return sm.Parts[sm.Tris[ti][0]]
 		}
-		return tags[ti]
+		return 0
 	}
 	if kept := sm.Polygons(posID); kept != nil {
 		return keptPolygons(sm, kept, posID, posP, tagOf)
@@ -1339,18 +1334,18 @@ type bevelledEdges struct {
 	strengths         []bevelFaceStrength
 }
 
-// edgeBevelSeamMesh performs polygonal edge beveling on the manifold edges sel picks (those sharper than opts.AngleDeg when sel is nil), or with opts.Weights on the edges with a bevel weight, each as wide as its weight says, sweeping opts.Profile along them.
-func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEdgeSel, world func(math3d.Vec3) [3]float64) bevelledEdges {
-	done, ok := edgeBevelFaces(sm, opts, sel, world, true)
+// edgeBevelSeamMesh performs polygonal edge beveling on the manifold edges sel picks (those sharper than opts.AngleDeg when sel is nil), or with opts.Weights on the edges with a bevel weight, each as wide as its weight says, sweeping opts.Profile along them. owner says which part each new face is of where sm joins several.
+func edgeBevelSeamMesh(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEdgeSel, owner *partOwner, world func(math3d.Vec3) [3]float64) bevelledEdges {
+	done, ok := edgeBevelFaces(sm, opts, sel, owner, world, true)
 	if !ok {
 		// Without ClampOverlap the bevels in a flat face with holes may cross, which leaves no face between its outlines; cut across its holes it folds over instead.
-		done, _ = edgeBevelFaces(sm, opts, sel, world, false)
+		done, _ = edgeBevelFaces(sm, opts, sel, owner, world, false)
 	}
 	return done
 }
 
 // edgeBevelFaces is edgeBevelSeamMesh with the flat faces that have holes whole, as their outlines, or cut across the holes. It reports false, leaving sm as it was, when it could not fill the outlines of one again.
-func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEdgeSel, world func(math3d.Vec3) [3]float64, whole bool) (bevelledEdges, bool) {
+func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelEdgeSel, owner *partOwner, world func(math3d.Vec3) [3]float64, whole bool) (bevelledEdges, bool) {
 	var beveledCorners, unbeveledWeighted int
 	var clampedWidth float64
 	posID := authormeshchair.BuildPositionIDs(sm.Positions)
@@ -1805,6 +1800,11 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 			pts[s] = pos
 			attrs[s] = lerpAttribs(aL, aR, t, pos)
 		}
+		if owner.of(fL.tag, fR.tag) == fL.tag {
+			owner.take(attrs, aL, fR.tag != fL.tag)
+		} else {
+			owner.take(attrs, aR, true)
+		}
 		return pts, attrs, apex
 	}
 
@@ -2158,7 +2158,7 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 
 	// 2. Emit beveled edge strips.
 	for ei, se := range sharpEdges {
-		builder.tag = faces[se.left.face].tag
+		builder.tag = owner.of(faces[se.left.face].tag, faces[se.right.face].tag)
 		ep := edgeArcs[ei]
 		rowA := make([]uint32, segs+1)
 		rowB := make([]uint32, segs+1)
@@ -2185,6 +2185,23 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 		builder.tag = faces[pidFaces[pid][0].face].tag
 		kCount := len(plan.ordered)
 		cArcs := plan.cArcs
+		if owner != nil {
+			builder.tag = faces[plan.ordered[0].face].tag
+			for _, ref := range plan.ordered {
+				builder.tag = owner.of(builder.tag, faces[ref.face].tag)
+			}
+			at := slices.IndexFunc(plan.ordered, func(ref faceEdgeRef) bool { return faces[ref.face].tag == builder.tag })
+			for j := range cArcs {
+				from, to := plan.ordered[j], plan.ordered[(j+1)%kCount]
+				src := plan.ordered[at]
+				if faces[from.face].tag == builder.tag {
+					src = from
+				} else if faces[to.face].tag == builder.tag {
+					src = to
+				}
+				owner.take(cArcs[j].attrs, faces[src.face].attrs[src.corner], faces[from.face].tag != builder.tag || faces[to.face].tag != builder.tag)
+			}
+		}
 
 		if kCount == 3 && plan.allSharp && profile != nil {
 			emitProfileCornerPatch(builder, [3][]bevelVertexAttribs{cArcs[0].attrs, cArcs[1].attrs, cArcs[2].attrs}, posP[pid], segs, opts.Profile.cornerExponent())
@@ -2342,6 +2359,7 @@ func edgeBevelFaces(sm *authormeshchair.SeamMesh, opts BevelOptions, sel *bevelE
 	sm.LinearColors = builder.sm.LinearColors
 	sm.VertexColors = builder.sm.VertexColors
 	sm.Skin = builder.sm.Skin
+	sm.Parts = builder.sm.Parts
 	sm.Tris, sm.Faces = builder.sm.Tris, builder.sm.Faces
 	if sel != nil && sel.tags != nil {
 		sel.tags = builder.tags

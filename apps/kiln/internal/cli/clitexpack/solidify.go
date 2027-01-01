@@ -56,7 +56,7 @@ func defineSolidify(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&even, "even", true, "Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness")
 	fs.BoolVar(&rim, "rim", true, "stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads")
 	fs.BoolVar(&onlyRim, "only-rim", false, "emit only the boundary rim strip (omits outer and inner shells)")
-	fs.BoolVar(&flipNormals, "flip-normals", false, "invert output triangle winding and recomputed outward normals")
+	fs.BoolVar(&flipNormals, "flip-normals", false, "invert output triangle winding and normals")
 	fs.StringVar(&mode, "mode", "simple", "Blender Solidify `mode`: simple offsets each vertex along its averaged normal; complex splits vertices where three or more faces meet, solving each wedge's offset planes so every face keeps the thickness and the shell stays closed (implies -even)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-solidify.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)

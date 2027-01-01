@@ -279,3 +279,91 @@ func TestLoopCutCarriesMorphTargets(t *testing.T) {
 		}
 	}
 }
+
+// loopCutCubeOfTwo is makeUVCubeMesh as two parts of one object, its top its own.
+func loopCutCubeOfTwo() *scenemodel.Drawable {
+	cube := makeUVCubeMesh()
+	d := &scenemodel.Drawable{Object: "cube", Parts: make([]scenemodel.Part, 2)}
+	for i := 0; i < len(cube.Indices); i += 3 {
+		t := cube.Indices[i : i+3]
+		k := 0
+		if cube.Positions[t[0]].Y+cube.Positions[t[1]].Y+cube.Positions[t[2]].Y > 1.4 {
+			k = 1
+		}
+		m := &d.Parts[k].Mesh
+		for _, v := range t {
+			m.Indices = append(m.Indices, uint32(len(m.Positions)))
+			m.Positions = append(m.Positions, cube.Positions[v])
+			m.UVs = append(m.UVs, cube.UVs[v])
+		}
+		// Weld each face's two triangles, as the cube has them.
+		if n := len(m.Indices); n%6 == 0 {
+			for a := n - 3; a < n; a++ {
+				for b := n - 6; b < n-3; b++ {
+					if m.Positions[m.Indices[a]] == m.Positions[m.Indices[b]] {
+						m.Indices[a] = m.Indices[b]
+					}
+				}
+			}
+		}
+	}
+	return d
+}
+
+func TestLoopCutRunsOnFromOneMaterialToTheNext(t *testing.T) {
+	for _, opts := range []LoopCutOptions{
+		{NearSet: true, Near: [3]float64{0.5, 0.45, 0}},
+		{NearSet: true, Near: [3]float64{0, 0.5, 0.5}, Cuts: 2, Slide: 0.3, Smoothness: 1},
+		{Axis: "x", At: 0.1},
+		{Offset: 0.1},
+		{Offset: 0.1, Seams: true},
+	} {
+		whole, want, err := LoopCutMesh(makeUVCubeMesh(), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := loopCutCubeOfTwo()
+		for pi := range d.Parts {
+			// The shape key lifts every vertex by its height.
+			m := d.Parts[pi].Mesh
+			deltas := make([]math3d.Vec3, len(m.Positions))
+			for i, p := range m.Positions {
+				deltas[i] = math3d.Vec3{Y: p.Y}
+			}
+			if err := d.SetMorphTargets(pi, []scenemodel.MorphTarget{{Name: "stretch", Positions: deltas}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := loopCutDrawables(&scenemodel.Built{Drawables: []*scenemodel.Drawable{d}}, opts, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Rings != want.Rings || got.ClosedRings != want.ClosedRings || got.EdgesCut != want.EdgesCut || got.TrianglesAfter != want.TrianglesAfter {
+			t.Errorf("%+v: two materials give %+v, one gives %+v", opts, got, want)
+		}
+		var all render3d.Mesh
+		for pi := range d.Parts {
+			m := d.Parts[pi].Mesh
+			if len(m.UVs) != len(m.Positions) {
+				t.Fatalf("%+v: part %d has %d UVs for %d vertices", opts, pi, len(m.UVs), len(m.Positions))
+			}
+			for _, v := range m.Indices {
+				all.Indices = append(all.Indices, v+uint32(len(all.Positions)))
+			}
+			all.Positions = append(all.Positions, m.Positions...)
+			if opts.Smoothness == 0 {
+				for i, v := range d.MorphTargets(pi)[0].Positions {
+					if math.Abs(float64(v.Y-m.Positions[i].Y)) > 1e-6 {
+						t.Fatalf("%+v: part %d lifts %v by %v", opts, pi, m.Positions[i], v.Y)
+					}
+				}
+			}
+		}
+		if closed, _ := loopCutEdgeUse(all); !closed {
+			t.Errorf("%+v: the loops leave the two materials open where they meet", opts)
+		}
+		if a, b := subdivSignedVolume(all), subdivSignedVolume(whole); math.Abs(a-b) > 1e-6 {
+			t.Errorf("%+v: volume %v, want %v", opts, a, b)
+		}
+	}
+}
