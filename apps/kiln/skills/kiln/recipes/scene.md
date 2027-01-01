@@ -32,7 +32,7 @@ kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -co
 
 - **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands, and floor and ceiling reach the outer faces of the walls. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. `-skip wall_paint` keeps walls plain, as painted ones are; `-strength 0.4` calms the floor's grain.
 - **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
-- **Contacts**: `check` names each piece that floats, is sunk or stands in a wall, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`. It does not tell of two pieces of furniture that cut into each other: no two may be together in the list of `kiln inspect -contacts living.scene.yaml | sed -n '/^contacts/,$p'`.
+- **Contacts**: `check` names each piece that floats, is sunk, stands in a wall or cuts into another, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`.
 - **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
 
 ## A clearing in a forest

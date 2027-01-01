@@ -84,6 +84,7 @@ const (
 	CodeFloatingPart = "floating-part"
 	CodeSunkPart     = "sunk-part"
 	CodeInWall       = "in-wall"
+	CodeOverlap      = "overlap"
 	CodeCoarseShadow = "coarse-shadow"
 	// skins, checked on the built scene
 	CodeSkinWeightsInvalid    = "skin-weights-invalid"
