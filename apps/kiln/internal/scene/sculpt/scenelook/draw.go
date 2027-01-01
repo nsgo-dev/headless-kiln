@@ -389,7 +389,7 @@ func drawPainted(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	grime := clamp01(1.5*(1-in.Open)) * step(-0.4, 0.4, big+0.3)
 	col := s.Color.times(1 + 0.22*big + 0.10*chipNoise)
-	col = col.toward(col.times(1.7), 0.35*scratch+0.30*rim)
+	col = l.settle(col.toward(col.times(1.7), 0.35*scratch+0.30*rim), in.Base, Lightness(in.Base))
 	steel := RGB{0.30, 0.29, 0.28}.toward(RGB{0.16, 0.055, 0.02}, 0.75*step(-0.1, 0.35, chipNoise-0.5*in.Curv))
 	col = col.toward(steel, chip)
 	s.Color = col.toward(RGB{0.045, 0.038, 0.030}, 0.65*grime)
