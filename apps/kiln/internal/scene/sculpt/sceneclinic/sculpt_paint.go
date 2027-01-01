@@ -29,11 +29,58 @@ func NameSculptMaterials(sc *sceneclothedit1.Scene, paint scenesculpt.SculptPain
 	}
 }
 
-// PaintSculptCtx is PaintSculpt that stops promptly when ctx is cancelled.
+// PaintSculptCtx is PaintSculpt that stops promptly when ctx is cancelled. Of a sculpt whose gradients or glows give off light, each part gives off the mean of it over its triangles, until a bake puts how it runs in a map.
 func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, split bool) (scenesculpt.SculptPaint, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	out, err := paintSculpt(ctx, sc, f, toWorld, split)
+	if err == nil && f.HasLight() {
+		err = meanSculptLight(ctx, sc, f, toWorld)
+	}
+	return out, err
+}
+
+// meanSculptLight gives every part of sc the mean light f gives off at its triangles' middles, which is where they took their material.
+func meanSculptLight(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4) error {
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return errors.New("sculpt paint: the mesh transform is not invertible")
+	}
+	keeps := f.NewKeeps(scenesculpt.BlendColour, 0)
+	d := sc.Built.Drawables[0]
+	for i := range d.Parts {
+		p := &d.Parts[i]
+		light := make([][3]float64, len(p.Mesh.Indices)/3)
+		if err := scenesculpt.ParallelChunksCtx(ctx, len(light), func(lo, hi int) {
+			w, ground := make([]float64, len(f.Prims)), make([]float64, len(f.Prims))
+			near := keeps.Cursor()
+			for t := lo; t < hi; t++ {
+				if (t&63) == 0 && ctx.Err() != nil {
+					return
+				}
+				v := p.Mesh.Indices[3*t : 3*t+3]
+				q := inv.TransformPoint(p.Mesh.Positions[v[0]].Add(p.Mesh.Positions[v[1]]).Add(p.Mesh.Positions[v[2]]).Scale(1.0 / 3))
+				at := [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
+				sf, keep := near.At(sc.ShellTag(i, int(v[0])), at[0], at[1], at[2])
+				light[t] = f.LightAt(sf, keep, at, w, ground)
+			}
+		}); err != nil {
+			return err
+		}
+		var sum [3]float64
+		for _, l := range light {
+			for c := range 3 {
+				sum[c] += l[c]
+			}
+		}
+		n := float64(max(len(light), 1))
+		p.Material.Emissive = math3d.Vec3{X: float32(sum[0] / n), Y: float32(sum[1] / n), Z: float32(sum[2] / n)}
+	}
+	return nil
+}
+
+func paintSculpt(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField, toWorld math3d.Mat4, split bool) (scenesculpt.SculptPaint, error) {
 	if err := ctx.Err(); err != nil {
 		return scenesculpt.SculptPaint{}, err
 	}

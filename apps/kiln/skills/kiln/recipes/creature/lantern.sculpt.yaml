@@ -1,0 +1,58 @@
+version: 1
+name: lantern
+resolution: 288
+triangles: 24000
+smoothness: .01
+colorBlend: .002
+mirror: x
+materials:
+# lit from inside: the colour and the light run from the lamp in the middle to the rims, without an edge
+- name: paper
+  roughness: .6
+  gradient:
+    axis: y
+    stops:
+    - {t: 0, color: '#8a120c', strength: .1}
+    - {t: .42, color: '#f58a2a', strength: 1.1}
+    - {t: .7, color: '#dc3c18', strength: .5}
+    - {t: 1, color: '#8a120c', strength: .1}
+- {name: rib, color: '#6e1a0e', roughness: .7}
+- {name: gold, color: '#e0aa4a', roughness: .3, metallic: .9}
+- {name: wood, color: '#33201a', roughness: .5}
+- {name: silk, color: '#c2201a', roughness: .8}
+- {name: ink, color: '#1a0c08', roughness: .2}
+- {name: white, color: '#fff4e0', roughness: .25}
+groups:
+- {name: trim, surface: separate, resolution: 256}
+primitives:
+- {name: shade, bone: Shade, shape: ellipsoid, material: paper, pos: [0,.5,0], radii: [.25,.21,.25]}
+- {name: ribs, bone: Shade, mirror: false, shape: tube, material: paper, k: .006, points: [{pos: [0.021,0.690,0.106], radius: .004},{pos: [0.038,0.632,0.192], radius: .004},{pos: [0.046,0.570,0.232], radius: .004},{pos: [0.049,0.500,0.246], radius: .004},{pos: [0.046,0.430,0.232], radius: .004},{pos: [0.038,0.368,0.192], radius: .004},{pos: [0.021,0.310,0.106], radius: .004}], repeat: {count: 16, rot: [0,5.89,0], pivot: [0,.5,0]}}
+- {name: lines, op: paint, mirror: false, shape: tube, color: '#7a1c10', colorBlend: .002, points: [{pos: [0.021,0.690,0.106], radius: .0055},{pos: [0.038,0.632,0.192], radius: .0055},{pos: [0.046,0.570,0.232], radius: .0055},{pos: [0.049,0.500,0.246], radius: .0055},{pos: [0.046,0.430,0.232], radius: .0055},{pos: [0.038,0.368,0.192], radius: .0055},{pos: [0.021,0.310,0.106], radius: .0055}], repeat: {count: 16, rot: [0,5.89,0], pivot: [0,.5,0]}}
+# caps, hoops and the ring it hangs by
+- {name: crown, bone: Shade, mirror: false, shape: tube, group: trim, material: wood, section: ellipse, points: [{pos: [0,.682,0], radius: .118},{pos: [0,.735,0], radius: .09}]}
+- {name: base, bone: Shade, mirror: false, shape: tube, group: trim, material: wood, section: ellipse, points: [{pos: [0,.318,0], radius: .118},{pos: [0,.268,0], radius: .095}]}
+- {name: hoops, bone: Shade, mirror: false, shape: torus, group: trim, material: gold, pos: [0,.683,0], radius: .12, tubeRadius: .009, repeat: {count: 2, offset: [0,-.366,0]}}
+- {name: ring, bone: Shade, mirror: false, shape: torus, group: trim, material: gold, pos: [0,.768,0], rot: [1.571,0,0], radius: .03, tubeRadius: .007}
+# tassel
+- {name: knot, bone: Tassel, mirror: false, shape: sphere, group: trim, material: gold, pos: [0,.24,0], radius: .024}
+- {name: fringe, bone: Tassel, mirror: false, shape: tube, group: trim, material: silk, k: .002, points: [{pos: [.01,.235,0], radius: .006},{pos: [.022,.18,0], radius: .006},{pos: [.028,.1,0], radius: .005}], repeat: {count: 9, rot: [0,5.585,0], pivot: [0,.2,0]}}
+# face: painted on the paper, so the lamp shines through the paint
+- {name: eyeWhite, op: paint, shape: ellipsoid, material: white, pos: [.092,.535,.225], radii: [.042,.056,.05]}
+- {name: pupil, op: paint, shape: ellipsoid, material: ink, pos: [.088,.53,.232], radii: [.029,.042,.05]}
+- {name: glint, op: paint, shape: sphere, material: white, pos: [.098,.55,.232], radius: .0105}
+- {name: cheek, op: paint, shape: ellipsoid, color: '#ff5a3a', colorBlend: .02, pos: [.15,.468,.2], radii: [.028,.016,.04]}
+- {name: smile, op: paint, shape: tube, mirror: false, material: ink, points: [{pos: [-.036,.46,.242], radius: .005},{pos: [-.02,.446,.245], radius: .007},{pos: [0,.441,.25], radius: .0075},{pos: [.02,.446,.245], radius: .007},{pos: [.036,.46,.242], radius: .005}]}
+# limbs
+- {name: arm, shape: tube, material: wood, bones: [[0,ArmUpper.L],[.55,ArmLower.L]], points: [{pos: [.225,.47,.03], radius: .02},{pos: [.3,.42,.06], radius: .017},{pos: [.335,.33,.09], radius: .016}]}
+- {name: hand, bone: ArmLower.L, shape: ellipsoid, material: wood, pos: [.342,.305,.1], radii: [.03,.036,.028], k: .015}
+- {name: thumb, bone: ArmLower.L, shape: capsule, material: wood, a: [.325,.31,.115], b: [.315,.3,.14], radius: .011, k: .01}
+- {name: leg, bone: Leg.L, shape: tube, material: wood, points: [{pos: [.07,.28,0], radius: .02},{pos: [.082,.15,.005], radius: .017},{pos: [.085,.05,0], radius: .018}]}
+- {name: shoe, bone: Leg.L, shape: ellipsoid, material: wood, pos: [.09,.032,.025], radii: [.038,.032,.062], k: .015}
+- {name: ground, shape: box, op: subtract, mirror: false, pos: [0,-.1,0], size: [2,.2,2], k: .003}
+bones:
+- {name: Body, head: [0,.27,0], tail: [0,.3,0]}
+- {name: Shade, parent: Body, head: [0,.3,0], tail: [0,.7,0]}
+- {name: Tassel, parent: Shade, head: [0,.26,0], tail: [0,.1,0]}
+- {name: ArmUpper.L, parent: Shade, mirror: true, head: [.225,.47,.03], tail: [.3,.42,.06]}
+- {name: ArmLower.L, parent: ArmUpper.L, mirror: true, head: [.3,.42,.06], tail: [.342,.305,.1]}
+- {name: Leg.L, parent: Body, mirror: true, head: [.07,.28,0], tail: [.09,.03,.02]}

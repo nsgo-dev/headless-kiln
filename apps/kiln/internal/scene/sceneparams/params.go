@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,6 +27,9 @@ type exprShape struct {
 	strKeys []string
 }
 
+// bareHexRE matches a colour written without its '#', which is no number when it starts with a digit but has a letter.
+var bareHexRE = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
+
 // exprOpaque are the self-decoding types of sculpt and assembly files that hold numbers; TestExprOpaqueTypes holds the table to the types the documents reach.
 var ExprOpaque = map[reflect.Type]exprShape{
 	reflect.TypeFor[scenesculpt.SculptCurve]():       {scalar: true},
@@ -34,6 +38,8 @@ var ExprOpaque = map[reflect.Type]exprShape{
 	reflect.TypeFor[scenesculpt.SculptRepeatAlong](): {},
 	reflect.TypeFor[scenesculpt.SculptSnap]():        {strKeys: []string{"mode", "to"}},
 	reflect.TypeFor[scenesculpt.SculptCoat]():        {strKeys: []string{"name", "color", "where"}},
+	reflect.TypeFor[scenesculpt.SculptGradient]():    {strKeys: []string{"axis", "color", "emissive"}},
+	reflect.TypeFor[scenesculpt.SculptStop]():        {strKeys: []string{"color", "emissive"}},
 }
 
 // exprScope evaluates the expressions of one file: its params, then every number written as a string.
@@ -217,7 +223,7 @@ func (s *exprScope) opaque(n *yaml.Node, shape exprShape, field, key string, roo
 			return
 		}
 		// A bare word that names no param, such as a colour name, is left for the type's decoder to judge, which says what the value should be.
-		if v := strings.TrimSpace(n.Value); strings.HasPrefix(v, "#") || expr.IsIdent(v) && !s.known(v) {
+		if v := strings.TrimSpace(n.Value); strings.HasPrefix(v, "#") || bareHexRE.MatchString(v) || expr.IsIdent(v) && !s.known(v) {
 			return
 		}
 		s.Number(n, field, key, false)

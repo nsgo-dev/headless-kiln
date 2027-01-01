@@ -42,7 +42,14 @@ func (w *StrictWalker) Walk(n *yaml.Node, t reflect.Type, field string) {
 	if pt := reflect.PointerTo(t); pt.Implements(YamlUnmarshalerType) {
 		if pt.Implements(yamlKeyedType) && n.Kind == yaml.MappingNode {
 			keys := reflect.New(t).Interface().(yamlKeyed).yamlKeys()
-			w.Mapping(n, field, func(key string) (reflect.Type, bool) { return nil, slices.Contains(keys, key) }, keys)
+			fields, _, _ := StructKeys(t)
+			w.Mapping(n, field, func(key string) (reflect.Type, bool) {
+				// A list of mappings that decode themselves too, such as a gradient's stops, is checked item by item.
+				if ft := fields[key]; ft != nil && ft.Kind() == reflect.Slice && reflect.PointerTo(ft.Elem()).Implements(yamlKeyedType) {
+					return ft, true
+				}
+				return nil, slices.Contains(keys, key)
+			}, keys)
 		}
 		return
 	}

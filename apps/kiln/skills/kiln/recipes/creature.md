@@ -9,6 +9,7 @@ One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bo
 - `creature/crab.sculpt.yaml`: six legs, claws, eye stalks, spiral shell. For insects, spiders, crabs, snails.
 - `creature/tortoise.sculpt.yaml`: heavy legs, beak, its own joints and a mossy shell of stone plates laid by `cover`. For anything plated or scaled.
 - `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs and writes a swaying clip.
+- `creature/lantern.sculpt.yaml`: a thing come alive, lit from inside: paper lantern with ribs, hoops, caps, tassel, painted face, arms and legs; `creature/lantern.tween.yaml` is its idle clip. For lamps, teapots, pumpkins, mushrooms, cushions with a face.
 
 Take the closest, read it, make every edit you already know of, and shape it on drafts of a few seconds:
 
@@ -45,6 +46,8 @@ kiln clip layer drake.glb -clip gallop -overlay flap -mask LeftWingUpper,RightWi
 
 **Limbs all round**: `python3 limbs.py octopus.sculpt.yaml` after every change of the limbs and before the build, then `kiln clip tween octopus.glb -spec sway.tween.yaml -o octopus.glb`.
 
+**Thing come alive**: `kiln clip tween lantern.glb -spec lantern.tween.yaml -o lantern.glb`; the clip names the file's bones.
+
 In the contact sheet nothing may stretch and feet must stay on the ground; end with `kiln check` on the rigged file.
 
 ## Another creature
@@ -55,6 +58,7 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - **Leg of an insect**: one tube, hip, knee above the hip, foot at y = 0. Claw: palm ellipsoid and two curved tubes in one frame.
 - **Plates, scales, feathers**: one `panel` with `cover: {on: shell, size: .2, jitter: .2, colors: [...]}` lays them in overlapping rows; `form: scale` or `feather`, on a tube they run along it. Rock wants `surface: stone`, `surfaceRelief: .5`, `coats: [{name: moss, amount: .5}]`: `mossy-stone` and `cracked-stone` draw cracks as wide as a plate's edge, which hide where one ends.
 - **Glowing eye**: a sphere standing half out of a dark socket, with a slit pupil.
+- **Glow from inside**: on the material `gradient: {axis: y, stops: [{t: 0, color: '#8a120c', strength: .1}, {t: .45, color: '#ffb04a', strength: 1.3}, {t: 1, color: '#8a120c', strength: .1}]}`, or `glow: {from: [x,y,z], radius: r, color: '#ff7a20', strength: 3}` for a lamp at a point. Never paint rings of brighter materials: they show as bands. Light shines through painted eyes and keeps their edges smooth.
 - **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
 - **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.

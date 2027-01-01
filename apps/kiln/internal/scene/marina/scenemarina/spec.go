@@ -47,6 +47,23 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Doc: "Layer over the surface.
 	formspec.Key("amount", formspec.Num()).Def("0.5").Note("0..1"),
 }}
 
+// SculptGradientObj and SculptStopObj are a gradient's mapping and one of its stops.
+var (
+	SculptStopObj = &formspec.Object{Name: "Stop", Fields: []formspec.Field{
+		formspec.Key("t", formspec.Num()),
+		formspec.Key("color", formspec.Str()),
+		formspec.Key("emissive", formspec.Str()).Note("light; def color"),
+		formspec.Key("strength", formspec.Num()).Def("1"),
+	}}
+	SculptGradientObj = &formspec.Object{Name: "Gradient", Doc: "Over its wearer along axis, or from..to, or out from over radius.", Fields: []formspec.Field{
+		formspec.Key("axis", formspec.Enum(scenesculpt.SculptGradientAxes...)).Def("y"),
+		formspec.Key("from", formspec.Vec(formspec.Num(), 3)),
+		formspec.Key("to", formspec.Vec(formspec.Num(), 3)),
+		formspec.Key("radius", formspec.Num()),
+		formspec.Key("stops", formspec.List(formspec.AnyOf(formspec.Tuple(formspec.Num(), formspec.Str()), formspec.Ref(SculptStopObj)).Labeled("[t,hex]|Stop"))),
+	}}
+)
+
 var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.version":            {Required: true, Doc: strconv.Itoa(scenesculpt.SculptVersion)},
 	"SculptDoc.params":             {Type: formspec.Map(formspec.Expr())},
@@ -77,6 +94,10 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptMaterial.surfaceScale":   {Default: "1", Doc: "times the automatic size"},
 	"SculptMaterial.surfaceRelief":  {Default: "1"},
 	"SculptMaterial.variation":      {Doc: "0..1, tint per primitive"},
+	"SculptGlow":                    {Doc: "A lamp inside, fading to 0 at radius."},
+	"SculptGlow.from":               {Doc: "def middle"},
+	"SculptGlow.color":              {Required: true},
+	"SculptGlow.strength":           {Default: "1"},
 	"SculptBone.name":               {Required: true},
 	"SculptBone.parent":             {Doc: "earlier bone"},
 	"SculptBone.head":               {Unit: "m"},

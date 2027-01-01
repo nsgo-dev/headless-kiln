@@ -345,6 +345,9 @@ type AtlasBake struct {
 func NewAtlasBake(ctx context.Context, f *sceneclothedit2.SculptField, meshes []render3d.Mesh, tags [][]int32, toWorld, inv math3d.Mat4, size int) (*AtlasBake, error) {
 	at := &AtlasBake{normalBaker: NewNormalBaker(f.ForMap(meshes, inv, size), toWorld, inv), Size: size, Meshes: meshes, tags: tags}
 	at.Owner, at.tris = scenesculpt.RasterizeAtlas(size, meshes)
+	if f.HasGradients() {
+		scenesculpt.CoverTouched(size, meshes, at.Owner, at.tris)
+	}
 	var err error
 	at.Cage, err = at.CageCtx(ctx, meshes, tags)
 	return at, err
@@ -376,7 +379,7 @@ func (at *AtlasBake) On(s *Sampler, tag int32) { s.On(at.normalBaker, tag) }
 
 // Place is texel (x, y) on the mesh, without its Hit, or false for a texel no triangle covers.
 func (at *AtlasBake) Place(x, y int) (BakeTexel, bool) {
-	bw, tri, ok := scenesculpt.AtlasTexelBary(at.Size, at.Meshes, at.tris, at.Owner[y*at.Size+x], x, y)
+	bw, tri, ok := scenesculpt.AtlasPointBary(at.Size, at.Meshes, at.tris, at.Owner[y*at.Size+x], x, y, 0, 0)
 	if !ok {
 		return BakeTexel{}, false
 	}
