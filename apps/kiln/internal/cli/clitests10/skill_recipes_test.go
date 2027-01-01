@@ -438,7 +438,11 @@ func TestSkillExamplesBuild(t *testing.T) {
 	for _, c := range append(strings.Fields(clips[1]), "idle", "walk", "run", "attack", "jump") {
 		runSkill(t, "clip", c, "rig.glb", "-o", "rig.glb")
 	}
+	// Without the clips' contact sheets, which take the software renderer longer than sculpting the gnome.
 	for _, args := range shellCommands(t, skillFile(t, "recipes/character/gnome.sh")) {
+		if i := slices.Index(args, "-sheet"); i >= 0 {
+			args = slices.Delete(args, i, i+2)
+		}
 		if args[0] != "sculpt" {
 			runSkill(t, args...)
 		}
