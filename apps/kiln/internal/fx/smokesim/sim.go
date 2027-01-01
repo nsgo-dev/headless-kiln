@@ -1,4 +1,4 @@
-// Package smokesim bakes Blender-style Mantaflow smoke and fire on NSGo Game's fluid3d gas solver, which advects, adds buoyancy and vorticity confinement, projects pressure and dissipates. Kiln adds what fluid3d leaves out: Blender's absolute-value flow emission from spheres, boxes, planes and voxelized meshes, and Mantaflow's fuel, reaction and flame burn, whose fuel it advects along the solver's velocity. fluid3d is bit-exact on every architecture; the burn and the renderer here are bit-exact within a GOARCH, splitting every loop into z slices written or summed in slice order.
+// Package smokesim bakes Blender-style Mantaflow smoke and fire. Its own gas solver (gas.go) keeps the small eddies that make smoke billow; NSGo Game's fluid3d, which a game runs live and which also runs on the GPU, can step the gas instead. To either kiln adds Blender's absolute-value flow emission from spheres, boxes, planes and voxelized meshes, and Mantaflow's fuel, reaction and flame burn. Both solvers are bit-exact on every architecture; the burn and the renderer here are bit-exact within a GOARCH, splitting every loop into z slices written or summed in slice order.
 package smokesim
 
 import (
@@ -20,6 +20,12 @@ const (
 const (
 	BoundaryOpen   = "open"
 	BoundaryClosed = "closed"
+)
+
+// Gas solvers: sharp is kiln's own, in as many steps a frame as the gas's speed needs; nsgo is NSGo Game's fluid3d.
+const (
+	SolverSharp = "sharp"
+	SolverNSGo  = "nsgo"
 )
 
 // Emitter shapes; a mesh emitter carries its triangles in Emitter.Mesh.
@@ -67,11 +73,13 @@ type Options struct {
 	Res int
 	// Domain is the domain's size in metres; each side gets round(side/dx) cells, at least 4.
 	Domain [3]float64
-	// DT is the step in seconds, at least 1/240 s, fluid3d's highest step rate.
-	DT       float64
+	// DT is the step in seconds, at least 1/240 s, fluid3d's highest step rate, with SolverNSGo.
+	DT float64
+	// Solver is SolverSharp, the default, or SolverNSGo.
+	Solver   string
 	Flow     string
 	Boundary string
-	// PressureIters is fluid3d's fixed count of red-black Gauss-Seidel pressure iterations per step.
+	// PressureIters is fluid3d's fixed count of red-black Gauss-Seidel pressure iterations per step; SolverSharp solves the pressure exactly.
 	PressureIters int
 	// BuoyancyDensity and BuoyancyHeat scale the upward force of density and heat, Blender's Buoyancy Density and Heat.
 	BuoyancyDensity, BuoyancyHeat float64
@@ -93,8 +101,10 @@ func (o *Options) Validate() error {
 		return fmt.Errorf("resolution must be between 8 and %d, got %d", MaxRes, o.Res)
 	case !(o.Domain[0] > 0 && o.Domain[1] > 0 && o.Domain[2] > 0) || anyNotFinite(o.Domain[:]...):
 		return fmt.Errorf("domain sides must be > 0, got %v", o.Domain)
-	case !(o.DT > 0) || anyNotFinite(o.DT) || 1/o.DT > float64(fluid3d.MaxStepRate)+1e-6:
+	case !(o.DT > 0) || anyNotFinite(o.DT) || o.Solver == SolverNSGo && 1/o.DT > float64(fluid3d.MaxStepRate)+1e-6:
 		return fmt.Errorf("time step must be at least 1/%v s, got %v", fluid3d.MaxStepRate, o.DT)
+	case o.Solver != "" && o.Solver != SolverSharp && o.Solver != SolverNSGo:
+		return fmt.Errorf("solver must be %s or %s, got %q", SolverSharp, SolverNSGo, o.Solver)
 	case o.Flow != FlowSmoke && o.Flow != FlowFire && o.Flow != FlowBoth:
 		return fmt.Errorf("flow type must be %s, %s or %s, got %q", FlowSmoke, FlowFire, FlowBoth, o.Flow)
 	case o.Boundary != BoundaryOpen && o.Boundary != BoundaryClosed:
@@ -160,19 +170,21 @@ func gridSize(o Options) (nx, ny, nz int, dx float64) {
 type Sim struct {
 	NX, NY, NZ int
 	DX         float64
-	// D is the fluid3d domain holding density, heat and the face velocities. It swaps its buffers every step, so its slices are fetched afresh after each. When Bake steps on the GPU, D is never stepped and holds the GPU's density and heat as last read back; its face velocities stay zero.
+	// D is the fluid3d domain holding density, heat and the face velocities, which SolverSharp steps in place. It swaps its buffers every step, so its slices are fetched afresh after each. When Bake steps on the GPU, D is never stepped and holds the GPU's density and heat as last read back; its face velocities stay zero.
 	D *fluid3d.Domain
 	// Fuel, React and Flame are the fire's cell fields; Flame is the burn of the last step, the only thing that glows.
-	Fuel, React, Flame []float64
+	Fuel, React []float32
+	Flame       []float64
 	// Time is the simulated time in seconds, Steps the steps taken.
 	Time  float64
 	Steps int
 
 	o       Options
 	cover   [][]float64 // per emitter, per cell coverage in [0, 1]
-	scratch []float64
+	scratch []float32
 	back    [3][]float64 // cell back-trace positions
 	pool    *pool
+	gas     *gas // nil with SolverNSGo
 	// cellVel holds the cell-centred velocities a GPU step last read back; the CPU path leaves it nil and reads D's faces.
 	cellVel [3][]float32
 }
@@ -183,6 +195,11 @@ func New(o Options) (*Sim, error) {
 		return nil, err
 	}
 	nx, ny, nz, dx := gridSize(o)
+	rate := 1 / o.DT
+	if o.Solver != SolverNSGo {
+		// The domain only holds SolverSharp's fields and never steps.
+		rate = 1
+	}
 	boundary := fluid3d.BoundaryOpen
 	if o.Boundary == BoundaryClosed {
 		boundary = fluid3d.BoundaryClosed
@@ -190,7 +207,7 @@ func New(o Options) (*Sim, error) {
 	d, err := fluid3d.NewDomain(fluid3d.Config{
 		NX: nx, NY: ny, NZ: nz,
 		Size:               [3]float32{float32(float64(nx) * dx), float32(float64(ny) * dx), float32(float64(nz) * dx)},
-		StepRate:           float32(1 / o.DT),
+		StepRate:           float32(rate),
 		Substeps:           1,
 		Seed:               uint64(o.Seed),
 		Boundary:           boundary,
@@ -205,13 +222,16 @@ func New(o Options) (*Sim, error) {
 	}
 	s := &Sim{NX: nx, NY: ny, NZ: nz, DX: dx, D: d, o: o}
 	n := nx * ny * nz
-	s.Fuel, s.React, s.Flame, s.scratch = make([]float64, n), make([]float64, n), make([]float64, n), make([]float64, n)
+	s.Fuel, s.React, s.Flame, s.scratch = make([]float32, n), make([]float32, n), make([]float64, n), make([]float32, n)
 	for i := range s.back {
 		s.back[i] = make([]float64, n)
 	}
 	s.pool = newPool(nz + 1)
 	for _, e := range o.Emitters {
 		s.cover = append(s.cover, s.voxelize(e))
+	}
+	if o.Solver != SolverNSGo {
+		s.gas = newGas(s)
 	}
 	return s, nil
 }
@@ -230,24 +250,55 @@ func (s *Sim) EmitterCoverage(e int) []float64 { return s.cover[e] }
 // Density is the smoke density of every cell after the last step.
 func (s *Sim) Density() []float32 { return s.D.Density() }
 
-// Step emits, burns and advances the gas one step: fluid3d advects the velocity, adds buoyancy and vorticity, projects, advects density and heat and dissipates; the fire's fuel then follows the same velocity.
-func (s *Sim) Step() {
-	dt := s.o.DT
-	s.emit()
+// Step emits, burns and advances the gas by Options.DT.
+func (s *Sim) Step() { s.advance(s.o.DT) }
+
+// Frame advances the gas by dt seconds in steps equal steps, or, at 0, in as many as its speed needs with SolverSharp and one with SolverNSGo, whose steps are Options.DT long.
+func (s *Sim) Frame(dt float64, steps int) {
+	if steps == 0 {
+		steps = 1
+		if s.gas != nil {
+			steps = s.gas.steps(dt)
+		}
+	}
+	for range steps {
+		s.advance(dt / float64(steps))
+	}
+}
+
+// advance emits, burns and moves the gas by dt: the solver adds buoyancy and vorticity, projects, carries density and heat and dissipates, and the fire's fuel follows the same velocity.
+func (s *Sim) advance(dt float64) {
+	s.emit(dt)
 	fire := s.o.Flow != FlowSmoke
 	if fire {
 		s.burn(dt)
 	}
-	s.D.Step()
-	if fire {
-		s.advectFire(dt)
+	switch {
+	case s.gas != nil:
+		fields := [][]float32{s.D.Density(), s.D.Temperature()}
+		if fire {
+			fields = append(fields, s.Fuel, s.React)
+		}
+		s.gas.step(dt, fields...)
+		if s.o.Dissipation > 0 {
+			keep := float32(math.Exp(-s.o.Dissipation * dt))
+			dens := s.D.Density()
+			for c := range dens {
+				dens[c] *= keep
+			}
+		}
+	default:
+		s.D.Step()
+		if fire {
+			s.advectFire(dt)
+		}
 	}
 	s.Time += dt
 	s.Steps++
 }
 
-// emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence. It writes the grids itself: fluid3d's EmitReplace holds density and heat the same way, but its fuel is a rate it adds (pkg/fluid3d/config.go:192), it has no reaction field, and it injects inside Step after advecting velocity, blending the velocity in at 10 per second with its own seeded jitter (pkg/fluid3d/domain.go:676-684).
-func (s *Sim) emit() {
+// emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence; an emitter without a velocity leaves the gas to rise through it and stirs it with the turbulence alone, which SolverNSGo, whose look games were tuned to, holds the gas to instead. It writes the grids itself: fluid3d's EmitReplace holds density and heat the same way, but its fuel is a rate it adds (pkg/fluid3d/config.go:192), it has no reaction field, and it injects inside Step after advecting velocity, blending the velocity in at 10 per second with its own seeded jitter (pkg/fluid3d/domain.go:676-684).
+func (s *Sim) emit(dt float64) {
 	dens, heat := s.D.Density(), s.D.Temperature()
 	smoke := s.o.Flow != FlowFire
 	fire := s.o.Flow != FlowSmoke
@@ -267,9 +318,9 @@ func (s *Sim) emit() {
 				}
 				heat[c] = max(heat[c], float32(a*e.Temperature))
 				if fire {
-					s.Fuel[c] = max(s.Fuel[c], a*e.FuelAmount)
+					s.Fuel[c] = max(s.Fuel[c], float32(a*e.FuelAmount))
 					if e.FuelAmount > 0 {
-						s.React[c] = max(s.React[c], a)
+						s.React[c] = max(s.React[c], float32(a))
 					}
 				}
 			}
@@ -277,6 +328,7 @@ func (s *Sim) emit() {
 		if e.Velocity == [3]float64{} && s.o.Turbulence == 0 {
 			continue
 		}
+		stir := s.gas != nil && e.Velocity == [3]float64{}
 		t, seed, turb, size := s.Time, s.o.Seed, s.o.Turbulence, s.Size()
 		at := func(i, j, k int) float64 {
 			if i < 0 || j < 0 || k < 0 || i >= s.NX || j >= s.NY || k >= s.NZ {
@@ -312,7 +364,11 @@ func (s *Sim) emit() {
 							target += turb * valueNoise4(x*freq, y*freq, z*freq, t*3, seed+int64(comp)*7919)
 						}
 						idx := i + l.nx*(j+l.ny*k)
-						vel[idx] += float32((target - float64(vel[idx])) * w)
+						if stir {
+							vel[idx] += float32(target * w * turbulenceRate * dt)
+						} else {
+							vel[idx] += float32((target - float64(vel[idx])) * w)
+						}
 					}
 				}
 			})
@@ -344,15 +400,15 @@ func (s *Sim) burn(dt float64) {
 	dens, heat := s.D.Density(), s.D.Temperature()
 	s.pool.slices(s.NZ, func(k int) {
 		for c := k * s.NX * s.NY; c < (k+1)*s.NX*s.NY; c++ {
-			orig := s.Fuel[c]
+			orig := float64(s.Fuel[c])
 			if orig <= 1e-9 {
 				s.Fuel[c], s.React[c], s.Flame[c] = 0, 0, 0
 				continue
 			}
 			fuel := max(orig-rate, 0)
-			s.Fuel[c] = fuel
-			s.React[c] *= fuel / orig
-			flame := math.Sqrt(max(s.React[c], 0))
+			s.Fuel[c] = float32(fuel)
+			s.React[c] *= float32(fuel / orig)
+			flame := math.Sqrt(max(float64(s.React[c]), 0))
 			s.Flame[c] = flame
 			emit := 0.0
 			if orig < 1 {

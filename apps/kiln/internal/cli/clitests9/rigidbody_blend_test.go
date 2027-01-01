@@ -109,6 +109,22 @@ func TestBlendFieldsAndLiquid(t *testing.T) {
 	}
 }
 
+// TestBlendLiquidMovesItsEffector runs kiln liquidsim on a .blend file whose effector, a board, has an action and rides a cart that has another: both play, and the board moves.
+func TestBlendLiquidMovesItsEffector(t *testing.T) {
+	in := filepath.Join(blendSims, "liquid_push_b52.blend")
+	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", "-o", filepath.Join(t.TempDir(), "push.glb"), in)
+	if code != clicore.ExitOK {
+		t.Fatalf("liquidsim exited %d: %s %s", code, stderr, stdout)
+	}
+	var doc cliassemble3.LiquidsimResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.Stats.Moving, []string{"Board"}) || !strings.Contains(doc.Moved, "BoardAction") || !strings.Contains(doc.Moved, "CartAction") || doc.Stats.Frames != 12 {
+		t.Errorf("%q moved %v over %d frames, want both actions to move Board over 12: %+v", doc.Moved, doc.Stats.Moving, doc.Stats.Frames, doc.Diagnostics)
+	}
+}
+
 // TestSoftbodyBlendSimulatesSoftBodiesAlone holds kiln softbody to simulating only a .blend file's objects with a Soft Body modifier, as Blender does: in the fields scene the 42-vertex icosphere Jelly, and not its floor, rigid body crate, liquid tank and flows. A file without a soft body fails.
 func TestSoftbodyBlendSimulatesSoftBodiesAlone(t *testing.T) {
 	dir := t.TempDir()

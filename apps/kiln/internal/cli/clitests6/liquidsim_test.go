@@ -135,6 +135,39 @@ func TestLiquidsimFlipbookAndParticles(t *testing.T) {
 	}
 }
 
+// TestLiquidsimCutsceneMovesTheObstacle holds -anim to moving the rock through the water: it is reported, and the water ends elsewhere than round a rock that stays put.
+func TestLiquidsimCutsceneMovesTheObstacle(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "pour.scene.yaml")
+	clitest2.WriteFile(t, scenePath, liquidPourScene)
+	cut := filepath.Join(dir, "push.cutscene.yaml")
+	clitest2.WriteFile(t, cut, "version: 2\nkind: timeline\nscene: pour.scene.yaml\nlength: 500ms\ntracks:\n  - id: push\n    kind: animation\n    target: rock\n    clips:\n      - {start: 0s, duration: 500ms, animation: push.animation.yaml}\n")
+	clitest2.WriteFile(t, filepath.Join(dir, "push.animation.yaml"), "type: animation\nversion: 1\nlength: 0.5\ntracks:\n  - property: x\n    keys: [{time: 0, value: 0.25}, {time: 0.5, value: -0.25, interp: linear}]\n")
+	bake := func(name string, args ...string) (cliassemble3.LiquidsimResult, []byte) {
+		out := filepath.Join(dir, name+".glb")
+		doc := runLiquidsim(t, append([]string{scenePath, "-inflow", "none", "-obstacle", "rock", "-resolution", "12", "-frames", "8", "-mesh-scale", "1", "-o", out}, args...)...)
+		raw, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc, raw
+	}
+	still, rest := bake("still")
+	moved, pushed := bake("moved", "-anim", cut)
+	if len(still.Stats.Moving) != 0 || still.Moved != "" {
+		t.Errorf("without -anim %q moved %v", still.Moved, still.Stats.Moving)
+	}
+	if strings.Join(moved.Stats.Moving, ",") != "rock" || moved.Moved != cut {
+		t.Errorf("-anim moved %v by %q, want the rock by the cutscene", moved.Stats.Moving, moved.Moved)
+	}
+	if bytes.Equal(rest, pushed) {
+		t.Error("the moving rock left the water as the still one does")
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", scenePath, "-anim", cut, "-clip", "walk", "-o", filepath.Join(dir, "x.glb")); code != clicore.ExitUsage {
+		t.Errorf("-clip with -anim exited %d, want usage: %s %s", code, stdout, stderr)
+	}
+}
+
 func TestLiquidsimUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	scenePath := filepath.Join(dir, "pour.scene.yaml")

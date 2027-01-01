@@ -31,7 +31,7 @@ You write a YAML file, `kiln` builds a model from it and renders a PNG, you look
 
 In an installed skill the recipes are `recipes/<recipe>.md` beside this file, their examples in `recipes/<recipe>/`. Over MCP they are the resources `kiln://skill/recipes/<recipe>.md`.
 
-No recipe fits (sound, water, terrain, UI, a film with camera moves)? `kiln help -search "<task in English>"` ranks all commands and `kiln gen -search "<thing>"` the 1,100 generators of finished models, places and textures.
+No recipe fits (smoke, fire `smokesim`, water `liquidsim`, sound, UI, film)? `kiln help -search "<task in English>"` ranks all commands and `kiln gen -search "<thing>"` the 1,100 generators of finished models, places and textures.
 
 ## What holds everywhere
 

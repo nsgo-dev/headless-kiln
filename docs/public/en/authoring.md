@@ -686,7 +686,7 @@ The commands that take a model file read a Blender `.blend` file, without Blende
 - A rigid body world with a baked cache moves its active bodies as the cache does, in the posed scene and at each cached frame of the clip `simulation`, a body the cache holds as not a number from some frame on, where Blender's simulation blew up, holding its last finite pose from there and reported; without one, `import` gives each body at the model's roots a `body3d` (passive bodies static, animated ones kinematic, damping converted to NSGo Game's coefficient) and a `collider3d` sized by the object's bounding box about its origin (a convex hull, a `trimesh` for a mesh shape, or a compound of its parts' shapes), splits the model into an object per root node, sets the scene's `physics3d` gravity to the rigid body world's, scaled with the model, and turns each constraint into a `joint3d` object at the constraint's transform: fixed, point as `ball`, hinge about its Z, slider along its X, and piston, generic, generic spring and motor as `sixDof`. Margins, collision collections, breaking thresholds, springs, motor impulses, the time scale and the solver itself are approximated or left out, each reported under `dropped`.
 - `kiln rigidbody` given a `.blend` file without `-bodies` bakes its rigid body world with kiln's own solver: each body and constraint becomes a rule of the bodies file, its frame rate, frame range, substeps, solver iterations and gravity stand for the flags not given, and other objects are left out. Cylinders, cones and moving mesh shapes are hulled, a generic constraint's limits are taken along the world's axes, and each approximation is a `blend-rigid-body` warning.
 - A `.blend` file's force fields, force, wind, vortex, turbulence, drag and harmonic, act in `kiln rigidbody` weighed by its rigid body world's effector weights (gravity too), and in `kiln softbody` given no `-field`, weighed by its soft body's. Other field types are left out, Surface and Line shapes act from the field's origin, cone falloff is a sphere, one-sided fields act on both sides and collision objects are left out, each a warning. `kiln softbody` given a `.blend` file simulates only its objects with a Soft Body modifier, as Blender does, and fails when it has none.
-- `kiln liquidsim` given a `.blend` file and none of `-domain`, `-liquid`, `-inflow` and `-obstacle` takes its Fluid modifiers: the liquid domain, Geometry and Inflow liquid flows and collision effectors, with the domain's resolution, frame range, viscosity and gravity and the flows' initial velocity standing for the flags not given. Outflows, guides, gas domains and force fields are left out with `blend-liquid` warnings. `kiln clothsim` and `kiln smokesim` take no `.blend` scene; `import` plays a baked cloth from its point cache instead.
+- `kiln liquidsim` given a `.blend` file and none of `-domain`, `-liquid`, `-inflow` and `-obstacle` takes its Fluid modifiers: the liquid domain, Geometry and Inflow liquid flows and collision effectors, with the domain's resolution, frame range, viscosity and gravity and the flows' initial velocity standing for the flags not given. Outflows, guides, gas domains and force fields are left out with `blend-liquid` warnings. Effectors move as the actions of the file's objects move them, from the first frame of the domain's cache. `kiln clothsim` and `kiln smokesim` take no `.blend` scene; `import` plays a baked cloth from its point cache instead.
 - Data linked from other `.blend` files is read from them by their `//` paths, libraries linked in turn and library overrides included; a library that cannot be read is reported, and what it links left out.
 - Files a `.blend` links rather than packs (images, fonts, sounds, libraries, caches) are read by their relative `//` paths, also from folders above its own such as `//../textures/`, else by name beside it: only regular files are read, one is used only if it decodes as the kind it is linked as, and an absolute path leads to no other folder.
 - Other modifiers, other geometry nodes, other objects that are not meshes and animated properties other than transforms and shape key values are left out, each reported under `dropped` with its object; export glTF from Blender to keep them.
@@ -4344,7 +4344,51 @@ kiln particlebake fx/rain.json -ground 0 -sphere 0,1.2,0,0.9 -collider awning.gl
 - `-json`'s `nsgo.unmapped` and the text output list every setting carried approximately or dropped, such as `-turbulence`, `-warmup`, `-loop` and a mesh or plane emitter, which becomes a box. The scene adds no light; the game's first directional light lights the smoke.
 - `-fog-fit` adds `smoke_fog` in the `kiln-smoke-fog` group, hidden: a `fogVolume` box, ellipsoid or cylinder, whichever fits the density of `-fog-frame` (the mean over the frames by default, `last` or a frame number) best, with its density, `heightFalloff` and `edgeFade` fitted by least squares and the smoke's colour. Show it and hide the live group for a static haze at a distance or on low-end devices; `nsgo.fog.shapeErrors` gives each shape's relative error.
 
-`kiln smokesim -device gpu -turbulence 0 -o out/smoke.png` steps the gas on the GPU, with every cell within 1e-5 of its peak of the default `-device cpu`, which stays the one whose sheet is the same on every machine. Kiln still emits and renders on the CPU, so it reads the grids back every step: that makes it 1.3 to 2 times faster on an Apple M1 Max, but slower at `-resolution 128` on a discrete AMD Radeon RX 6900 XT. Fire, `-motion-vectors`, `-emitter-vel` and `-turbulence` above 0 run on the CPU only: `gpu` refuses them and `auto` falls back, saying why in `deviceFallback`.
+`-solver sharp`, the default, is Kiln's own gas solver: it keeps the small eddies that make smoke billow and flames lick, and takes as many steps a frame as the speed of the gas needs. `-solver nsgo` is the smoother one NSGo Game runs live, at one step a frame; take it to see beforehand what `-engine nsgo` plays.
+
+`kiln smokesim -device gpu -turbulence 0 -o out/smoke.png` runs `-solver nsgo` on the GPU, with every cell within 1e-5 of its peak of `-solver nsgo -device cpu`; the CPU stays the one whose sheet is the same on every machine. Kiln still emits and renders on the CPU, so it reads the grids back every step: that makes it 1.3 to 2 times faster on an Apple M1 Max, but slower at `-resolution 128` on a discrete AMD Radeon RX 6900 XT. Fire, `-motion-vectors`, `-emitter-vel` and `-turbulence` above 0 run on the CPU only: `gpu` refuses them and `auto` falls back, saying why in `deviceFallback`.
+
+### Liquids and the things that push them
+
+`kiln liquidsim tank.scene.yaml -anim stir.cutscene.yaml -resolution 64 -o out/tank.glb` simulates water in a closed box and writes it as a flipbook, one mesh per frame with a clip that shows them in turn; `kiln frames out/tank.glb -clip liquidsim` draws it. Nodes are told by their names: `domain` is the box, `liquid*` is water at the start, `inflow*` keeps pouring, and everything else is an obstacle.
+
+<!-- kiln: tank.scene.yaml expect=no-camera,no-lights -->
+```yaml
+version: 4
+name: Tank
+layers:
+  - name: main
+    objects:
+      - {id: domain, "y": 0.5, scaleX: 2, mesh: box}
+      - {id: liquid, "y": 0.2, scaleX: 2, scaleY: 0.4, mesh: box}
+      - {id: paddle, x: -0.7, "y": 0.35, scaleX: 0.08, scaleY: 0.7, scaleZ: 0.7, mesh: box}
+```
+
+<!-- kiln: stir.cutscene.yaml scene=tank.scene.yaml expect=no-camera,no-lights -->
+```yaml
+version: 2
+kind: timeline
+scene: tank.scene.yaml
+length: 2s
+tracks:
+  - id: push
+    kind: animation
+    target: paddle
+    clips: [{start: 0s, duration: 2s, animation: push.animation.yaml}]
+```
+
+<!-- kiln: push.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 2
+tracks:
+  - property: x
+    keys: [{time: 0, value: -0.7}, {time: 1, value: 0.5}, {time: 2, value: -0.7}]
+```
+
+- Obstacles move as the cutscene, or a model file's own clip (`-clip`, its only one by default), draws them, skinned and morphed ones too, and push the water at their own speed; `-json` names the ones that moved in `stats.moving`. An obstacle must be drawn in every frame, and a wall thinner than a cell lets water through. Moving obstacles run on the CPU only.
+- The surface is fitted round the particles, flattened where they lie in a sheet and drawn out along a jet, and then freed of their ripples without losing volume. `-mesh-smoothing 0` keeps every ripple, more passes round off small waves, and `-resolution` is what adds detail.
 
 ### Cloud noise volumes
 

@@ -220,6 +220,22 @@ func TestReadLiquid(t *testing.T) {
 	}
 }
 
+// TestReadLiquidActions reads the actions that move a liquid's effector, a board's own and that of the cart it rides, and the frame the domain's cache starts at.
+func TestReadLiquidActions(t *testing.T) {
+	sc, err := ReadFile(filepath.Join("testdata", "liquid_push_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls, notes := ReadLiquid(sc)
+	if ls == nil {
+		t.Fatal("no liquid domain")
+	}
+	got := slices.Sorted(slices.Values(ls.Actions))
+	if !slices.Equal(got, []string{"BoardAction", "CartAction"}) || ls.Start != 5 || ls.Frames != 12 || len(notes) != 0 {
+		t.Errorf("actions %v from frame %d for %d, notes %v, want the board's and the cart's from 5 for 12 and no note", got, ls.Start, ls.Frames, notes)
+	}
+}
+
 // TestReadFileOnlyRegularFiles reads files beside a .blend file through the scene ReadFile returns: a file there is read, and a link to a device, whose reads may never end, is refused, as a pipe is.
 func TestReadFileOnlyRegularFiles(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "fields_b52.blend"))

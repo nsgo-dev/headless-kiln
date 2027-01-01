@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// BakeOptions configures Bake. Sim.DT is set from FPS and Substeps.
+// BakeOptions configures Bake. Sim.DT is set from FPS and Substeps, the steps per frame; 0 takes as many as Sim.Frame does.
 type BakeOptions struct {
 	Sim    Options
 	Render RenderOptions
@@ -44,8 +44,8 @@ type BakeResult struct {
 
 // Bake simulates and renders o.Frames frames.
 func Bake(o BakeOptions) (*BakeResult, error) {
-	if o.Frames < 1 || o.Substeps < 1 || o.Warmup < 0 || !(o.FPS > 0) {
-		return nil, fmt.Errorf("frames and substeps must be >= 1, warmup >= 0 and fps > 0")
+	if o.Frames < 1 || o.Substeps < 0 || o.Warmup < 0 || !(o.FPS > 0) {
+		return nil, fmt.Errorf("frames must be >= 1, substeps and warmup >= 0 and fps > 0")
 	}
 	extra := 0
 	if o.Loop {
@@ -54,7 +54,7 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 		}
 		extra = o.LoopFrames
 	}
-	o.Sim.DT = 1 / o.FPS / float64(o.Substeps)
+	o.Sim.DT = 1 / o.FPS / float64(max(o.Substeps, 1))
 	s, err := New(o.Sim)
 	if err != nil {
 		return nil, err
@@ -86,10 +86,12 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 		defer g.close()
 	}
 	step := func() error {
-		for range o.Substeps {
-			if g == nil {
-				s.Step()
-			} else if err := g.step(s); err != nil {
+		if g == nil {
+			s.Frame(1/o.FPS, o.Substeps)
+			return nil
+		}
+		for range max(o.Substeps, 1) {
+			if err := g.step(s); err != nil {
 				return err
 			}
 		}

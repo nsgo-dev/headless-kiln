@@ -15,6 +15,9 @@ type blendLiquidFlags struct {
 	resolution, frames, fps *int
 	gravity, velocity       *string
 	viscosity               *float64
+	// actions move the effectors, from start seconds into them (blendsim.LiquidScene).
+	actions []string
+	start   float64
 }
 
 // apply reads the liquid simulation of the .blend file at path and sets the flags fs was not given from it, returning what kiln liquidsim approximates or leaves out; it changes nothing when the file has no liquid domain.
@@ -29,7 +32,8 @@ func (b *blendLiquidFlags) apply(path string, fs *flag.FlagSet) ([]string, error
 	}
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
-	b.roles = ls.Roles
+	b.roles, b.actions = ls.Roles, ls.Actions
+	b.start = float64(ls.Start) / ls.FPS
 	clamp := func(name string, v, lo, hi int) int {
 		if v < lo || v > hi {
 			c := min(max(v, lo), hi)

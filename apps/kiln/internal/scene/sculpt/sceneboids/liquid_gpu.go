@@ -305,7 +305,7 @@ func (g *liquidGPU) writeParams(s *liquidSim, dt float64, nfix int) {
 	putF32(b[76:], dt)
 	putF32(b[80:], s.opts.Viscosity*dt/(s.h*s.h))
 	putF32(b[84:], liquidFLIPRatio)
-	putF32(b[88:], liquidDensityCorrection)
+	putF32(b[88:], s.densityCorrection(dt))
 	putF32(b[92:], 1e-3*s.h)
 	u(108, nfix)
 	g.dev.WriteBuffer(g.params, 0, b)
@@ -512,7 +512,7 @@ func (g *liquidGPU) pushOut(s *liquidSim, dt float64) error {
 			vel[c] = getF32(raw[o+16+4*c:])
 			old[c] = getF32(raw[o+32+4*c:])
 		}
-		s.pushOut(old, &pos, &vel)
+		s.pushOut(old, &pos, &vel, dt)
 		for c := range 3 {
 			putF32(raw[o+4*c:], pos[c])
 			putF32(raw[o+16+4*c:], vel[c])

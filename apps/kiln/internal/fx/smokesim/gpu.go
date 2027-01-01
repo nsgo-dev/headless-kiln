@@ -8,9 +8,11 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// SmokeGPUGap names the first feature of o that Bake cannot run on NSGo Game's gpufluid.GPUDomain, or returns "" when it can. Kiln emits into the GPU's density and heat by reading the grids back and writing them again (GPUDomain.ReadGrids and WriteGrid), but those reach velocity only at cell centres, averaging the solver's staggered faces (pkg/fluid3d/gpufluid/gpu_domain_grids.go:19 and 192), so whatever kiln does with the face velocities itself keeps the CPU solver: a fire carries its fuel along them, motion vectors sample them, and an emitter's velocity and turbulence blend the faces around it. (https://github.com/nsgo-dev/nsgo-game/issues/5038)
+// SmokeGPUGap names the first feature of o that Bake cannot run on NSGo Game's gpufluid.GPUDomain, or returns "" when it can. Kiln emits into the GPU's density and heat by reading the grids back and writing them again (GPUDomain.ReadGrids and WriteGrid), but those reach velocity only at cell centres, averaging the solver's staggered faces (pkg/fluid3d/gpufluid/gpu_domain_grids.go:19 and 192), so whatever kiln does with the face velocities itself keeps the CPU: its own solver moves them, a fire carries its fuel along them, motion vectors sample them, and an emitter's velocity and turbulence blend the faces around it. (https://github.com/nsgo-dev/nsgo-game/issues/5038)
 func SmokeGPUGap(o BakeOptions) string {
 	switch {
+	case o.Sim.Solver != SolverNSGo:
+		return "sharp gas solver (-solver nsgo runs there)"
 	case o.Sim.Flow != FlowSmoke:
 		return "fire"
 	case o.Render.Motion:
@@ -56,7 +58,7 @@ func (g *smokeGPU) step(s *Sim) error {
 		if err := g.sync(s); err != nil {
 			return err
 		}
-		s.emit()
+		s.emit(s.o.DT)
 		for _, w := range []struct {
 			field gpufluid.GridField
 			data  []float32
