@@ -104,7 +104,8 @@ var renderGuides = map[string]*clikit.Guide{
 		Examples: []string{
 			"kiln review lamp.cad.yaml -glb lamp.glb -o look.png -at shade",
 			"kiln review tree.sculpt.yaml hut.cad.yaml -glb scene.glb -o look.png -at door -at 0,1.2,0.3,0.15",
-			"kiln review hero-rig.glb -o look.png                      # a row for each of its clips",
+			"kiln review hero-rig.glb -o look.png                      # its clips too, where their poses differ most",
+			"kiln review hero-rig.glb -o look.png -at 'clip=walk t=0.3 on=knee' -at 'clip=attack t=40% on=right hand'",
 		},
 		Common: []string{
 			"o", "glb: write the model here; a failed build leaves the older one",

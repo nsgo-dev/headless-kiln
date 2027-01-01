@@ -220,6 +220,55 @@ func modelID(path string, vars clicore.ModelVars) string {
 	return clicore.ContentHash([]byte(strings.Join(words, "\x00")))
 }
 
+// seenModel says in kiln review's text when the model is the one of the review before, so that nobody looks for a difference where there is none.
+type seenModel struct {
+	id    string
+	slots []*clicore.BuildCache
+}
+
+// openSeen returns the run's seenModel for the model shown, made of files and written to glb, if that is not empty. id is the model's content, or empty when the run keeps nothing.
+func openSeen(files []string, glb, shown, id string) *seenModel {
+	if id == "" {
+		return &seenModel{}
+	}
+	if strings.EqualFold(filepath.Ext(shown), ".glb") {
+		// A file written of a source is the same model under another name.
+		if raw, err := os.ReadFile(shown); err == nil {
+			id = clicore.ContentHash(raw)
+		}
+	}
+	m := &seenModel{id: id}
+	name := func(files ...string) {
+		words := make([]string, len(files))
+		for i, f := range files {
+			abs, err := filepath.Abs(f)
+			if err != nil {
+				return
+			}
+			words[i] = abs
+		}
+		m.slots = append(m.slots, clicore.OpenContentCache("review seen", words...))
+	}
+	if name(files...); glb != "" {
+		name(glb)
+	}
+	return m
+}
+
+// report writes to w that the model is unchanged, if it is, and keeps it for the next run.
+func (m *seenModel) report(w io.Writer) {
+	same := false
+	for _, slot := range m.slots {
+		var last string
+		_, ok := slot.Kept(&last)
+		same = same || ok && last == m.id
+		slot.Keep(nil, m.id)
+	}
+	if same {
+		fmt.Fprintln(w, "unchanged: byte for byte the model of the last review, so its views, measures and findings are the same")
+	}
+}
+
 // reviewView draws views of one model for the sheet and keeps them by its content, id, unless that is empty.
 type reviewView struct {
 	id   string

@@ -87,8 +87,11 @@ type ReviewResult struct {
 	Raised float64 `json:"raised,omitempty"`
 	// StudioLit is set when the scene has no light of its own and the sheet shows it under a studio rig.
 	StudioLit bool `json:"studioLit,omitempty"`
-	// Clips are the clips the sheet has a row for.
-	Clips []string `json:"clips,omitempty"`
+	// Clips are the clips the sheet shows, and Motion is what the skeleton and the clips of a .glb measure.
+	Clips  []string      `json:"clips,omitempty"`
+	Motion *ReviewMotion `json:"motion,omitempty"`
+	// Bytes is the size of the .glb that is looked at or written.
+	Bytes int `json:"bytes,omitempty"`
 	// Findings are the measured faults, worst first.
 	Findings []review.Finding `json:"findings"`
 	// Plainest are the places with the least to look at, where a second pass shows most.
@@ -112,7 +115,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var ground bool
 	fs.StringVar(&out, "o", "", "output sheet PNG `file` (default out/<name>-review.png); when the build fails, the sheet of an earlier run that this names is deleted")
 	fs.StringVar(&glb, "glb", "", "also write the model to this .glb `file`, built, with the materials of CAD files and assemblies textured as kiln texture -auto does, and several files joined with one draw call a material; it is checked as kiln check does, and the sheet shows it. A scene is written as kiln export does and shown in its own light. After a failed build the file of an earlier run stays")
-	fs.Var(&ats, "at", fmt.Sprintf("show this from close by, up to %d times: the `name` of a part, node, material or file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it", reviewPlaces))
+	fs.Var(&ats, "at", fmt.Sprintf("show this from close by, up to %d times: the `name` of a part, node, material or file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%%, and a bone or a word such as knee or left hand names a place too", reviewPlaces))
 	fs.StringVar(&texture, "texture", "", "auto gives the flat-coloured materials of CAD files and assemblies wood grain, metal, cloth and the like, as their names say, and off leaves them plain (default auto with -glb or several files)")
 	fs.StringVar(&as, "as", "", "comma-separated `material=surface` pairs for materials whose name does not say what they are, as in kiln texture -auto -as; one list serves all files")
 	fs.StringVar(&skip, "skip", "", "comma-separated `materials` to leave as they are, by name or glob; one list serves all files")
@@ -236,6 +239,10 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				doc.BuildCache = climesh.BuildCacheHit
 			}
 		}
+		seen, stdout := &seenModel{}, a.Stdout
+		if !c.Json {
+			seen = openSeen(args, glb, shown, id)
+		}
 		look := openLook(a, fs, args, id, out, source, built, doc.BuildCache)
 		if sheet, report, ok := look.kept(a); ok {
 			if glb != "" {
@@ -246,7 +253,11 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if err := mediaexr.WriteFile(out, sheet); err != nil {
 				return err
 			}
-			return report()
+			if err := report(); err != nil {
+				return err
+			}
+			seen.report(stdout)
+			return nil
 		}
 		a := look.record(a)
 		in, err := cliassemble2.LoadRenderInputs(shown, c)
@@ -302,13 +313,17 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			opts.Source, opts.SourcePath = sc.Built, source
 		}
 		var labels []string
-		if len(ats) > 0 {
+		posed, still := ats.posed()
+		if len(posed) > 0 && (in.Clip != nil || !clispatial.IsModelFile(shown)) {
+			return clicore.Usagef("-at with clip= or t= shows a moment of a model's own clips; kiln frames draws those of a scene")
+		}
+		if len(still) > 0 {
 			bounds, _, err := scenecore8.TargetBounds(b, "")
 			if err != nil {
 				return err
 			}
 			var ds []diag.Diagnostic
-			opts.Places, labels, ds = ats.places(name, parts, bounds)
+			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), bounds)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
 		rep, err := review.Look(b, opts)
@@ -329,20 +344,31 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			checked = build.check(a, shown, name, id)
 			defer checked()
 		}
+		motion := func() *ReviewMotion { return nil }
+		if in.Clip == nil {
+			motion = reviewMotion(shown, id)
+			defer motion()
+		}
 
-		var clips []reviewClip
+		var moments []reviewMoment
 		var unseen []string
-		if in.Clip == nil && clispatial.IsModelFile(shown) {
+		if len(posed) > 0 {
+			var ds []diag.Diagnostic
+			moments, ds = posed.moments(shown, name, in, c)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+		} else if in.Clip == nil && clispatial.IsModelFile(shown) {
+			var clips []reviewClip
 			clips, unseen = reviewModelClips(shown, in, c)
 			for _, cl := range clips {
 				doc.Clips = append(doc.Clips, cl.name)
 			}
+			moments = clipMoments(b, clips)
 		}
 		view := id
 		if in.Clip != nil {
 			view = ""
 		}
-		sheet, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, clips, !clicore.FlagSet(fs, "size"))
+		sheet, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
 		if err != nil {
 			return err
 		}
@@ -363,6 +389,10 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 			}
 		}
+		doc.Motion = motion()
+		if info, err := os.Stat(shown); err == nil && strings.EqualFold(filepath.Ext(shown), ".glb") && (glb != "" || shown == path) {
+			doc.Bytes = int(info.Size())
+		}
 		if c.Json {
 			if err := a.Finish(true, &doc, &doc.JSONResult); err != nil {
 				return err
@@ -379,6 +409,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if err := a.Finish(false, &doc, &quiet); err != nil {
 			return err
 		}
+		seen.report(stdout)
 		if diag.HasErrors(doc.Diagnostics) {
 			return clicore.ErrReported
 		}
@@ -518,6 +549,9 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		doc.File,
 		fmt.Sprintf("%s: %d triangles, %d parts, %.3g x %.3g x %.3g m", name, doc.Triangles, doc.Parts, size.X, size.Y, size.Z),
 	}
+	if doc.Bytes > 0 {
+		lines[1] += fmt.Sprintf(", %.3g MB", float64(doc.Bytes)/1e6)
+	}
 	if doc.Source != "" {
 		lines[1] += ", measured against " + doc.Source
 	}
@@ -533,6 +567,7 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	if len(doc.Materials) > 1 {
 		lines = append(lines, reviewMaterials(doc.Materials))
 	}
+	lines = append(lines, doc.Motion.lines(cmp.Or(doc.Model, doc.Scene))...)
 	if len(unseen) > 0 {
 		lines = append(lines, "clips not shown: "+strings.Join(unseen, ", ")+"; kiln frames -clip <name> "+clibakemaps.ShellQuote(cmp.Or(doc.Model, doc.Scene))+" shows one")
 	}
@@ -568,7 +603,10 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	codes := map[string]int{}
 	var order []string
 	for _, d := range doc.Diagnostics {
-		if d.Severity == diag.Warning {
+		if d.Code == diag.CodeReviewAtUnknown {
+			// It was asked for, so what there is instead is said at once.
+			lines = append(lines, d.String())
+		} else if d.Severity == diag.Warning {
 			if codes[d.Code]++; codes[d.Code] == 1 {
 				order = append(order, d.Code)
 			}
@@ -712,10 +750,13 @@ func reviewTileSize(rows int) int {
 	return side
 }
 
-// reviewSheet draws the sheet: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and a row for each clip. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c. The views of a model with an id, its content, come from the cache when they are there.
-func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id string, source *scenemodel.Built, rep *review.Report, labels []string, clips []reviewClip, autoSize bool) (*image.RGBA, error) {
+// reviewSheet draws the sheet: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and below them the moments of clips. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c. The views of a model with an id, its content, come from the cache when they are there.
+func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id string, source *scenemodel.Built, rep *review.Report, labels []string, moments []reviewMoment, autoSize bool) (*image.RGBA, error) {
 	closeRows := max(1, (len(rep.Spots)+reviewCols-1)/reviewCols)
-	rows := 2 + closeRows + len(clips)
+	rows := 2 + closeRows
+	for _, m := range moments {
+		rows = max(rows, 2+closeRows+m.row+1)
+	}
 	if autoSize {
 		side := reviewTileSize(rows)
 		c.Size = clicore.Size{W: side, H: side}
@@ -826,18 +867,23 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 			return nil, err
 		}
 	}
-	for i, cl := range clips {
-		cam, err := cl.camera(b, aspect)
+	for k, i := range inPoseOrder(moments) {
+		m := moments[i]
+		if k == 0 {
+			defer func() {
+				for _, m := range moments {
+					m.clip.Reset()
+				}
+			}()
+		}
+		m.clip.Pose(m.at)
+		cam, err := m.camera(aspect)
 		if err != nil {
 			return nil, err
 		}
-		for k := range reviewCols {
-			cl.pose(k)
-			if err := put(moving, cam, k, 2+closeRows+i, fmt.Sprintf("%s %d%%", strings.ToUpper(cl.name), k*100/reviewCols)); err != nil {
-				return nil, err
-			}
+		if err := put(moving, cam, m.col, 2+closeRows+m.row, m.label); err != nil {
+			return nil, err
 		}
-		cl.clip.Reset()
 	}
 	return sheet, nil
 }
