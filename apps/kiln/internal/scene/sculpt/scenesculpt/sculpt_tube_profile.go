@@ -332,6 +332,10 @@ func ResolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*Scu
 		return nil
 	}
 	if p.From == nil {
+		if len(gen) == 1 && gen[0] == "segments" && len(p.Points) > 0 {
+			// A tube through points is divided as finely as its curve needs, so there is nothing to ask for.
+			gen = nil
+		}
 		switch {
 		case len(gen) > 0 && (gen[0] == "width" || gen[0] == "twist"):
 			return SculptFieldErrFix(field(gen[0]), fmt.Sprintf("set %s on each point, or write the tube with from instead of points", gen[0]), "a tube written with points takes its %s from each point", gen[0])

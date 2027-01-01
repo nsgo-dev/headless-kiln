@@ -1,6 +1,7 @@
 package clitests12
 
 import (
+	"bytes"
 	"math"
 	"os"
 	"path/filepath"
@@ -57,5 +58,43 @@ func TestReviewStandsAModel(t *testing.T) {
 	code, stdout, stderr := clitest1.RunCapture(t, "review", high, "-ground", "-size", "40", "-device", "cpu", "-o", sheet)
 	if code != clicore.ExitOK || !strings.Contains(stdout, "from where it was, for this sheet only") {
 		t.Errorf("the report does not say that the file still floats: exit %d\n%s%s", code, stdout, stderr)
+	}
+}
+
+// TestSculptNaturalTubes builds a group whose detail follows its tubes as the sculpt that says so on each of them, and takes segments on a tube with points, which has no use for it. A file that is not there is said to be missing.
+func TestSculptNaturalTubes(t *testing.T) {
+	dir := t.TempDir()
+	const flow = "{type: ridged, amplitude: 0.003, scale: 0.02, flow: {tube: true}}"
+	build := func(name, group, segments, own string) []byte {
+		src, out := filepath.Join(dir, name+".sculpt.yaml"), filepath.Join(dir, name+".glb")
+		clitest2.WriteFile(t, src, `version: 1
+name: braid
+resolution: 64
+groups:
+  - {name: hair, k: 0`+group+`}
+primitives:
+  - {shape: sphere, radius: 0.1}
+  - {shape: tube, group: hair`+segments+`, points: [{pos: [0.1, 0, 0], radius: 0.03}, {pos: [0.2, 0.1, 0], radius: 0.03}, {pos: [0.3, 0, 0], radius: 0.01}]`+own+`}
+  - {shape: tube, group: hair, from: [0.1, 0, 0.1], to: [0.3, 0.1, 0.1], radius: 0.02`+own+`}
+`)
+		if code, stdout, stderr := clitest1.RunCapture(t, "sculpt", src, "-o", out); code != clicore.ExitOK {
+			t.Fatalf("%s: exit %d\n%s%s", name, code, stdout, stderr)
+		}
+		raw, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	each := build("each", "", "", ", detail: ["+flow+"]")
+	if group := build("group", ", detail: ["+flow+"]", ", segments: 40", ""); !bytes.Equal(group, each) {
+		t.Errorf("a group's detail along its tubes builds %d bytes, want the %d of the same detail on each tube", len(group), len(each))
+	}
+	if plain := build("plain", "", "", ""); bytes.Equal(plain, each) {
+		t.Error("detail along the tubes changes nothing")
+	}
+	code, _, stderr := clitest1.RunCapture(t, "views", filepath.Join(dir, "none.cad.yaml"), "-o", filepath.Join(dir, "none.png"))
+	if code == clicore.ExitOK || !strings.Contains(stderr, "none.cad.yaml") || strings.Contains(stderr, "report") {
+		t.Errorf("a file that is not there: exit %d\n%s", code, stderr)
 	}
 }

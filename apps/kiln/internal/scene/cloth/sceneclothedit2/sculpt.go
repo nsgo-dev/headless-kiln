@@ -114,7 +114,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc = sceneeyes.Complete(doc)
+	doc = scenesculpt.WithTubeFlows(sceneeyes.Complete(doc))
 	res := doc.Resolution
 	if resOverride > 0 {
 		res = resOverride

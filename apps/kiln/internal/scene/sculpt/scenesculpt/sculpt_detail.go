@@ -650,6 +650,45 @@ func CompileDetail(base string, ds []SculptDetail, frame DetailFrame, seedOffset
 	return c, nil
 }
 
+// WithTubeFlows is doc with each layer of a group's detail that follows a tube's centre line moved to the tubes the group has, its strands and locks included, each of which then follows its own. A layer of a group without any stays, for the compile to refuse.
+func WithTubeFlows(doc *SculptDoc) *SculptDoc {
+	out := doc
+	for i := range doc.Groups {
+		g := &doc.Groups[i]
+		follows := func(d SculptDetail) bool { return d.Flow != nil && d.Flow.Tube }
+		if !slices.ContainsFunc(g.Detail, follows) {
+			continue
+		}
+		var tubes []int
+		for j := range doc.Primitives {
+			p := &doc.Primitives[j]
+			op := strings.ToLower(strings.TrimSpace(p.Op))
+			if strings.TrimSpace(p.Group) == strings.TrimSpace(g.Name) && (op == "" || op == "union") && (strings.EqualFold(strings.TrimSpace(p.Shape), "tube") || p.Strands != nil || p.Locks != nil) {
+				tubes = append(tubes, j)
+			}
+		}
+		if len(tubes) == 0 {
+			continue
+		}
+		if out == doc {
+			d := *doc
+			d.Groups, d.Primitives = slices.Clone(doc.Groups), slices.Clone(doc.Primitives)
+			out = &d
+		}
+		out.Groups[i].Detail = slices.DeleteFunc(slices.Clone(g.Detail), follows)
+		for _, j := range tubes {
+			p := &out.Primitives[j]
+			p.Detail = slices.Clone(p.Detail)
+			for _, d := range g.Detail {
+				if follows(d) {
+					p.Detail = append(p.Detail, d)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // compileFlow validates layer d's flow and stretch, written under field, and sets them on l; tube is the primitive's centre line when it is a tube.
 func compileFlow(l *detailLayer, d *SculptDetail, field func(string) string, tube *compiledTube) error {
 	if d.Stretch != nil {
@@ -685,7 +724,7 @@ func compileFlow(l *detailLayer, d *SculptDetail, field func(string) string, tub
 	switch {
 	case fl.Tube:
 		if tube == nil {
-			return SculptFieldErrFix(field("flow")+".tube", "use axis or toward, or move the layer onto a tube primitive", "only a tube primitive's own detail can follow a tube's centre line")
+			return SculptFieldErrFix(field("flow")+".tube", "use axis or toward, or move the layer onto a tube primitive", "only a tube primitive, or a group with tubes in it, can have detail that follows a tube's centre line")
 		}
 		l.flow, l.tube = flowTube, tube
 		l.Arc = make([]float64, len(tube.Segs))
