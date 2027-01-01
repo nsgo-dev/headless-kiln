@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/sound"
@@ -328,7 +329,7 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 	}
 	keys := max(1, scenecore2.FramesCovering(end-o.Start, float64(o.FPS)))
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("load glb: %w", err)
 	}

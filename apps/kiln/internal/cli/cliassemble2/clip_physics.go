@@ -12,9 +12,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animphysics"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // physicsFlags are the flags of kiln clip physics that no other operation takes.
@@ -99,7 +99,7 @@ func (f *physicsFlags) run(a *App, fs *flag.FlagSet, in, out, mapFile, clips, gr
 	if err != nil {
 		return fail(err)
 	}
-	model, err := gltf.Load(glb, nil)
+	model, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}

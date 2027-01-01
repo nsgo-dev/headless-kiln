@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -562,7 +563,7 @@ func CheckToonFlags(fs *flag.FlagSet, toon bool, format string, face, ring, line
 
 // hairSpringSetup writes the spring setup of data, a model -hair-parts built hair on, fitted over its chains with the hair's colliders, its fringe and side chains stiffer beside the face.
 func HairSpringSetup(data []byte, hp *sceneproject.HairPartsReport) ([]byte, error) {
-	gd, err := gltf.Load(data, nil)
+	gd, err := modelfile.Load(data, nil)
 	if err != nil {
 		return nil, err
 	}

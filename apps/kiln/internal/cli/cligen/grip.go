@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -68,7 +69,7 @@ func gripOf(family, kind string) gripper {
 		if err != nil {
 			return 0, err
 		}
-		doc, err := gltf.Load(data, nil)
+		doc, err := modelfile.Load(data, nil)
 		if err != nil {
 			return 0, fmt.Errorf("%s: %w", path, err)
 		}

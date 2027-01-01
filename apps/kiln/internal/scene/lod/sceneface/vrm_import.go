@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -97,7 +98,7 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 			return fail(err)
 		}
 	}
-	gd, err := gltf.Load(data, nil)
+	gd, err := modelfile.Load(data, nil)
 	if err != nil {
 		return fail(err)
 	}
@@ -208,7 +209,7 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 		return fail(err)
 	}
 	// The output is what NSGo Game loads, springs and all, or the import fails here rather than in a later command.
-	od, err := gltf.Load(out, nil)
+	od, err := modelfile.Load(out, nil)
 	if err != nil {
 		return fail(fmt.Errorf("the converted file does not load: %w", err))
 	}

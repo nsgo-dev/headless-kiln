@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -604,7 +604,7 @@ func rigchkSeverityRank(s RigCheckSeverity) int {
 }
 
 func rigchkDetectHumanoid(rawData []byte, doc *rigchkDoc, uniqueJoints map[int]bool) *RigHumanoidCoverage {
-	if gdoc, err := gltf.Load(rawData, nil); err == nil {
+	if gdoc, err := modelfile.Load(rawData, nil); err == nil {
 		if bm, err := animcore.DetectRigBoneMap(gdoc); err == nil {
 			return &RigHumanoidCoverage{
 				DetectedConvention: bm.DetectedConvention,

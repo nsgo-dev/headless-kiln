@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -53,7 +54,7 @@ func GraphModelPath(graphFile, model string) string {
 
 // LoadGraphModel loads the glTF, GLB, OBJ or STL model at path with NSGo Game's model loader.
 func LoadGraphModel(path string) (*gltf.Document, error) {
-	return gltf.LoadModelFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+	return modelfile.LoadModelFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
 }
 
 // CheckGraph validates the animation graph at file, whose content is data, as NSGo Game's game check does: the strict schema, then its clips, bone masks, parameters, transition conditions and modifiers bound to a model with anim3d.ParseGraph. The model is the one at modelPath, or with modelPath empty the one the graph's model names. It returns the bound graph and its model, both nil when a diagnostic is an error.

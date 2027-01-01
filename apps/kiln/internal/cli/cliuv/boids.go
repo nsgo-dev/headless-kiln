@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
@@ -216,7 +217,7 @@ func defineBoids(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			if agentDoc, err = gltf.LoadFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs)); err != nil {
+			if agentDoc, err = modelfile.LoadFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs)); err != nil {
 				return fmt.Errorf("boids: read agent animations: %w", err)
 			}
 		}

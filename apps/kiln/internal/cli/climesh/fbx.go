@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbximport"
@@ -275,14 +276,14 @@ func LoadGLTFDocument(path string) (*gltf.Document, error) {
 		if err != nil {
 			return nil, err
 		}
-		return gltf.Load(glb, nil)
+		return modelfile.Load(glb, nil)
 	}
 	if strings.EqualFold(filepath.Ext(path), ".glb") {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
 		}
-		return gltf.Load(data, nil)
+		return modelfile.Load(data, nil)
 	}
-	return gltf.LoadFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+	return modelfile.LoadFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
 }

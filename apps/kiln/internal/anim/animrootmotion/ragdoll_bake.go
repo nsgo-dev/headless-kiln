@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 )
@@ -207,7 +208,7 @@ func InternalBakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeR
 	if o.FromClip == "" && (o.FromTime != 0 || o.BlendIn != 0) {
 		return nil, rep, nil, errors.New("from-time and blend-in need a source clip")
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, nil, fmt.Errorf("load glb: %w", err)
 	}

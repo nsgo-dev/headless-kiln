@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -254,7 +255,7 @@ func aprpGenerateBytes(glb []byte, inPath, outPath string, opts AnimPropOptions)
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animprop: load glb: %w", err)
 	}
@@ -307,7 +308,7 @@ func aprpGenerateBytes(glb []byte, inPath, outPath string, opts AnimPropOptions)
 		return nil, rep, fmt.Errorf("animprop: repack glb: %w", err)
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animprop: verify output glb: %w", err)
 	}

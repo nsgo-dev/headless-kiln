@@ -18,6 +18,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -279,7 +280,7 @@ func RemapSkeletonGLB(glb []byte, spec SkeletonRemapSpec) ([]byte, SkeletonRemap
 	if err := ValidateSkeletonRemap(&spec); err != nil {
 		return nil, rep, fmt.Errorf("rig remap: %w", err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("rig remap: load glb: %w", err)
 	}

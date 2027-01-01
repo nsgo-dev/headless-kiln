@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/expr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -147,7 +148,7 @@ func eulerOrderOrMode(mode string) string {
 
 // ReadDrivers returns the drivers stored in glb's node extras, in their evaluation order; a node's own index names the target, so drivers follow their node when a tool renumbers the nodes.
 func ReadDrivers(glb []byte) ([]Driver, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("load glb: %w", err)
 	}
@@ -249,7 +250,7 @@ func (e ExportedDriver) Driver(doc *gltf.Document, host int) (Driver, error) {
 
 // ExportDrivers stores drivers in glb's node extras, beside the drivers already stored there: a new driver replaces a stored one writing the same property, and the rest keep their order ahead of the new ones. The BIN chunk is kept as it is.
 func ExportDrivers(glb []byte, drivers []Driver) ([]byte, DriverExport, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, DriverExport{}, fmt.Errorf("load glb: %w", err)
 	}

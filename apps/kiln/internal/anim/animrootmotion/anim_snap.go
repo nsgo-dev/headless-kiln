@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 const (
@@ -131,7 +131,7 @@ func SnapAnimGLB(inPath, outPath string, opts AnimSnapOptions) (AnimSnapReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animsnap: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animsnap: load glb: %w", err)
 	}
@@ -218,7 +218,7 @@ func SnapAnimGLB(inPath, outPath string, opts AnimSnapOptions) (AnimSnapReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animsnap: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("animsnap: verify output glb: %w", err)
 	}
 	if err := asnpWriteFileAtomic(outPath, outGLB); err != nil {

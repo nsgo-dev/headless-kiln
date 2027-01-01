@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -31,7 +32,7 @@ func RigidClip(t *testing.T, path, name string) (*gltf.Document, *gltf.Animation
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(raw, nil)
+	doc, err := modelfile.Load(raw, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

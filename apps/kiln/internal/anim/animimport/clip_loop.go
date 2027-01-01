@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -48,7 +49,7 @@ func seamlessClip(glb []byte, name string) (bool, *animrootmotion.RootMotionCurv
 
 // MarkLoops sets the loop of each of clips that glb has a clip of the same name for, as import settings decide it, and leaves the others to the engine's default.
 func MarkLoops(glb []byte, clips []EngineClip) error {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return err
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 // penetrationCheck is kiln check -anim-penetration and -margin.
@@ -50,7 +50,7 @@ func (p *penetrationCheck) Run(fs *flag.FlagSet, path string) (*penetrationRun, 
 	if err != nil {
 		return nil, err
 	}
-	doc, err := gltf.Load(data, nil)
+	doc, err := modelfile.Load(data, nil)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", path, err)
 	}

@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/importsidecar"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
@@ -94,7 +94,7 @@ func WriteImportSettings(engines []string, glb []byte, model string, fps float64
 		return nil, nil, err
 	}
 	if fps <= 0 {
-		doc, err := gltf.Load(glb, nil)
+		doc, err := modelfile.Load(glb, nil)
 		if err != nil {
 			return nil, nil, err
 		}

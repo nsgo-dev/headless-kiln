@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -34,7 +35,7 @@ func (h HeldReport) Summary() string {
 
 // HoldModels hangs models from the bones of the rig glb, each from its target or, without one, the right hand and then the left. A model the bone already holds, by the name of its file, is left as it is.
 func HoldModels(glb []byte, models HeldModels) ([]byte, []HeldReport, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, nil, err
 	}

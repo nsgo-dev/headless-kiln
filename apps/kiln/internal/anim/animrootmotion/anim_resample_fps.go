@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -107,7 +108,7 @@ func ResampleAnimFPSGLBBytes(in []byte, opts AnimResampleFPSOptions) ([]byte, An
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(in, nil)
+	doc, err := modelfile.Load(in, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animresample: load glb: %w", err)
 	}
@@ -157,7 +158,7 @@ func ResampleAnimFPSGLBBytes(in []byte, opts AnimResampleFPSOptions) ([]byte, An
 	if err != nil {
 		return nil, rep, fmt.Errorf("animresample: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animresample: verify output glb: %w", err)
 	}
 

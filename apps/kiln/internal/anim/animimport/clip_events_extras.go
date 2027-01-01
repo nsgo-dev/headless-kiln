@@ -8,14 +8,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // SetClipEventsGLB replaces the clip events of animation ai in glb with events, folding any "nsgo_events" into "events" and keeping the clip's other extras, its keys and every other part of the file as they are.
 func SetClipEventsGLB(glb []byte, ai int, events []scenecore2.GLBClipEvent) ([]byte, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func SetClipEventsGLB(glb []byte, ai int, events []scenecore2.GLBClipEvent) ([]b
 	if err != nil {
 		return nil, err
 	}
-	check, err := gltf.Load(out, nil)
+	check, err := modelfile.Load(out, nil)
 	if err == nil {
 		_, err = anim3d.ClipFromGLTF(check, ai)
 	}

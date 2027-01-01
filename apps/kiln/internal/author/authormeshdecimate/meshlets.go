@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/meshopt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -167,7 +168,7 @@ func BuildMeshletsGLB(inPath, outPath, colorsPath string, opts MeshletOptions) (
 	if err != nil {
 		return MeshletReport{}, fmt.Errorf("meshlets: resolve %s: %w", inPath, err)
 	}
-	doc, err := gltf.LoadFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn))
+	doc, err := modelfile.LoadFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn))
 	if err != nil {
 		return MeshletReport{}, fmt.Errorf("meshlets: load %s: %w", inPath, err)
 	}

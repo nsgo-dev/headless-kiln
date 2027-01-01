@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 type motionMatchFlags struct {
@@ -78,7 +78,7 @@ func (f *motionMatchFlags) Run(a *App, op, in, out, mapFile string, fps int, asJ
 	if err != nil {
 		return fail(err)
 	}
-	model, err := gltf.Load(glb, nil)
+	model, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}

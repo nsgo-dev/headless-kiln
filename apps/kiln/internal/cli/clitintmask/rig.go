@@ -26,6 +26,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -790,7 +791,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if len(doc.Chains) > 0 && remapFile == "" {
 			// The chains go into the file as VRMC_springBone, so kiln clip, kiln vrm and NSGo Game's spring bones all read the one setup rather than fitting their own.
 			var gd *gltf.Document
-			if gd, err = gltf.Load(data, nil); err == nil {
+			if gd, err = modelfile.Load(data, nil); err == nil {
 				if doc.SpringBones, err = animbvh.AutoSpringSetup(gd, nil); err == nil && doc.SpringBones != nil {
 					data, err = scenecore4.SetGLBExtension(data, gltf.ExtVRMCSpringBone, doc.SpringBones)
 				}

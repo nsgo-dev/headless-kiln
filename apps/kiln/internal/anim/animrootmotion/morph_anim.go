@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -277,7 +278,7 @@ func manmGenerateBytes(glb []byte, inPath, outPath string, opts MorphAnimOptions
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("morphanim: load glb: %w", err)
 	}
@@ -323,7 +324,7 @@ func manmGenerateBytes(glb []byte, inPath, outPath string, opts MorphAnimOptions
 		return nil, rep, fmt.Errorf("morphanim: repack glb: %w", err)
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("morphanim: verify output glb: %w", err)
 	}

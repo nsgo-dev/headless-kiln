@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // Report is what Write found and wrote.
@@ -38,7 +38,7 @@ func Write(in, out string, opts Options) (Report, error) {
 	if err != nil {
 		return rep, err
 	}
-	doc, err := gltf.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
+	doc, err := modelfile.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
 	if err != nil {
 		return rep, fmt.Errorf("physprop: %w", err)
 	}

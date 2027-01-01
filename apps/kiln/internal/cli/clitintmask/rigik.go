@@ -14,10 +14,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var RigikCommand = &cliassemble2.Command{
@@ -119,7 +119,7 @@ func defineRigIK(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err != nil {
 			return fail(err)
 		}
-		model, err := gltf.Load(glbBytes, nil)
+		model, err := modelfile.Load(glbBytes, nil)
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", inPath, err))
 		}

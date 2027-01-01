@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -22,7 +23,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 )
 
@@ -198,7 +198,7 @@ func defineVRM(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				Message: "the hair and skirt chains get no springs in the VRM, so they hang still in VRM runtimes: the springs come from the VRMC_springBone setup kiln rig -chains writes into a .glb",
 				Fix:     "export the .glb kiln rig -chains wrote, or rig the model again with it"})
 		case rep.Springs > 0:
-			if gd, err := gltf.Load(source, nil); err == nil && animbvh.OutdatedSetup(gd) {
+			if gd, err := modelfile.Load(source, nil); err == nil && animbvh.OutdatedSetup(gd) {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath,
 					Message: "the VRM's springs are the ones an older kiln rig set up, not those kiln clip bakes now",
 					Fix:     "rig the model again with kiln rig -chains hair,skirt"})

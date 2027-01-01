@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -187,7 +188,7 @@ func realizeReadableDoc(c *mstpGLBContainer) (*gltf.Document, error) {
 	if err != nil {
 		return nil, fmt.Errorf("realize: %w", err)
 	}
-	d, err := gltf.Load(glb, nil)
+	d, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("realize: %w", err)
 	}

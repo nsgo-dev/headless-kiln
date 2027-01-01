@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -145,7 +146,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: load glb: %w", err)
 	}
@@ -209,7 +210,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: verify output glb: %w", err)
 	}

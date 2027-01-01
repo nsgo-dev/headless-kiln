@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -109,9 +110,6 @@ func ModelSourceError(path string) error {
 	return nil
 }
 
-// modelDecodedMost is how many bytes the geometry of one model of a scene may decode to. NSGo Game stops at 128 MiB, which the flipbook of a simulation passes, but the files kiln opens are its user's own.
-const modelDecodedMost = 8 << 30
-
 // LoadBytes parses, lints and builds an in-memory scene YAML document whose logical file path is path.
 func LoadBytes(path string, data []byte, o scenecore2.LoadOptions) (*Scene, []diag.Diagnostic, error) {
 	dir := filepath.Dir(path)
@@ -122,7 +120,7 @@ func LoadBytes(path string, data []byte, o scenecore2.LoadOptions) (*Scene, []di
 	if fsys == nil {
 		fsys = os.DirFS(dir)
 	}
-	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(fsys).MaxDecodedBytes(modelDecodedMost), Fsys: fsys}
+	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(fsys).MaxDecodedBytes(modelfile.MaxDecodedBytes), Fsys: fsys}
 	ds, err := s.load(o)
 	diag.Sort(ds)
 	if errors.Is(err, scenecore2.ErrNotBuilt) {

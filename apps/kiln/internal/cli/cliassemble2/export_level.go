@@ -14,11 +14,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/worldpartition"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // runExportLevel is export -level: the scene's prototypes and each engine's level in l.outDir. set names the flags given, of which -level takes only its own and -json.
@@ -231,7 +231,7 @@ func RunExportLevel(a *App, l clibakemaps.LevelFlags, set map[string]bool, scene
 
 // levelPrototypeRigged reports whether a prototype's .glb has animation clips or a skin, the only prototypes whose engine import settings carry anything: clips with their loops and root motion, a skeleton for Unity's avatar.
 func levelPrototypeRigged(glb []byte) (bool, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return false, err
 	}

@@ -8,7 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 // poseBakeWorld bakes clip walk of in at time at with pose bake and returns every world-space vertex coordinate.
@@ -22,7 +22,7 @@ func PoseBakeWorld(t *testing.T, dir, in string, at float64) []float32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(raw, nil)
+	doc, err := modelfile.Load(raw, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

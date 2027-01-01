@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -249,7 +250,7 @@ func RotationBonePose(q math3d.Quat) BonePose {
 // ExtractPose extracts every skeleton bone's local transform from glb at rest pose
 // or at a sampled time/frame of opts.Clip.
 func ExtractPose(glb []byte, opts PoseExtractOptions) (*PoseAsset, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("pose save: %w", err)
 	}
@@ -503,7 +504,7 @@ func RenameBones(glb []byte, opts BoneRenameOptions) ([]byte, BoneRenameReport, 
 // InspectBones inspects a rig GLB's skeleton hierarchy, bone lengths, world head/tail
 // positions and L/R symmetry pairing.
 func InspectBones(glb []byte) (*SkeletonReport, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("pose bones: %w", err)
 	}
@@ -1191,7 +1192,7 @@ func CarryBakeRestClips(out []byte, src *gltf.Document, applied []bool, restLoca
 	if len(src.Animations) == 0 {
 		return out, c, nil
 	}
-	dst, err := gltf.Load(out, nil)
+	dst, err := modelfile.Load(out, nil)
 	if err != nil {
 		return nil, c, fmt.Errorf("bake rest: reload: %w", err)
 	}

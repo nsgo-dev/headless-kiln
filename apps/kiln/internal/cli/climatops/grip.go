@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -124,7 +125,7 @@ func defineGrip(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return fail(err)
 		}
-		rig, err := gltf.Load(raw, nil)
+		rig, err := modelfile.Load(raw, nil)
 		if err != nil {
 			return fail(fmt.Errorf("grip: %w", err))
 		}
@@ -135,7 +136,7 @@ func defineGrip(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				if err != nil {
 					return fail(err)
 				}
-				pdoc, err := gltf.Load(praw, nil)
+				pdoc, err := modelfile.Load(praw, nil)
 				if err != nil {
 					return fail(fmt.Errorf("grip: prop: %w", err))
 				}

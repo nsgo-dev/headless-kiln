@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -58,7 +59,7 @@ func CheckGLBSockets(path string, glb []byte) (diag.Diagnostic, bool) {
 	if !found {
 		return diag.Diagnostic{}, false
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return diag.Diagnostic{}, false
 	}

@@ -15,10 +15,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // locomotionFlags are the flags only the transitions take.
@@ -104,7 +104,7 @@ func (f *locomotionFlags) Run(a *App, fs *flag.FlagSet, op, in, out, name, mapFi
 	if err != nil {
 		return fail(err)
 	}
-	model, err := gltf.Load(glb, nil)
+	model, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -124,7 +125,7 @@ func (f *PairFlags) Run(fs *flag.FlagSet, kind, out, name, mapFile string, fps i
 		if glbs[i], err = os.ReadFile(v.rig); err != nil {
 			return fail(err)
 		}
-		if models[i], err = gltf.Load(glbs[i], nil); err != nil {
+		if models[i], err = modelfile.Load(glbs[i], nil); err != nil {
 			return fail(fmt.Errorf("load %s: %w", v.rig, err))
 		}
 	}

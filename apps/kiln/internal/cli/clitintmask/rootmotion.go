@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var RootmotionCommand = &cliassemble2.Command{
@@ -190,7 +190,7 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		}
 		clips := 1
 		if all || !set["clip"] {
-			src, err := gltf.Load(glb, nil)
+			src, err := modelfile.Load(glb, nil)
 			if err != nil {
 				return fail(fmt.Errorf("rootmotion: load glb: %w", err))
 			}

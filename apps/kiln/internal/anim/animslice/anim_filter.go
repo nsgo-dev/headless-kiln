@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -158,7 +159,7 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 	if err != nil {
 		return rep, fmt.Errorf("animfilter: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animfilter: load glb: %w", err)
 	}
@@ -288,7 +289,7 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 			return rep, fmt.Errorf("animfilter: strip meshes: %w", err)
 		}
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animfilter: verify output glb: %w", err)
 	}
@@ -321,7 +322,7 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 
 // afltStripMeshes drops the meshes, materials, textures and images of a filtered GLB, copying every clip as it is.
 func afltStripMeshes(glb []byte) ([]byte, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, err
 	}

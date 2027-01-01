@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // clipEvents loads the rig in dir and returns the events NSGo Game reads from its clip name.
@@ -16,7 +16,7 @@ func ClipEvents(t *testing.T, dir, name string) []anim3d.ClipEvent {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(data, nil)
+	doc, err := modelfile.Load(data, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

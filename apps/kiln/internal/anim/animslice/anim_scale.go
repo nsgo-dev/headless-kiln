@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -113,7 +114,7 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 	if err != nil {
 		return rep, fmt.Errorf("animscale: read input: %w", err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animscale: load glb: %w", err)
 	}
@@ -173,7 +174,7 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 	if err != nil {
 		return rep, fmt.Errorf("animscale: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("animscale: verify output glb: %w", err)
 	}
 	if err := asclWriteFileAtomic(outPath, outGLB); err != nil {

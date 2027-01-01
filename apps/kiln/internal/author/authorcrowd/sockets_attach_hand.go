@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -29,7 +30,7 @@ func (g *GlbSocketDoc) closeHands(glb []byte, models []SocketAttachment, reps []
 		}
 		if doc == nil {
 			var err error
-			if doc, err = gltf.Load(glb, nil); err != nil {
+			if doc, err = modelfile.Load(glb, nil); err != nil {
 				return err
 			}
 		}

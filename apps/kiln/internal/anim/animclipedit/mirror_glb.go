@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -38,7 +39,7 @@ func MirrorNodePairs(doc *gltf.Document, m *anim3d.BoneMap) (map[int]int, error)
 // MirrorClipsFromRest mirrors the clips o selects as MirrorGLBAnimation does, except that every bone takes its counterpart's turn from the rest pose in model space instead of its counterpart's keys, sampled at fps. Rigs whose left and right bones' local axes are not mirror images of each other need it; it takes a rig standing symmetric about X = 0 and always mirrors across X.
 func MirrorClipsFromRest(glb []byte, o animslice.AnimMirrorOptions, m *anim3d.BoneMap, fps int) ([]byte, animslice.AnimMirrorReport, error) {
 	rep := animslice.AnimMirrorReport{Axis: "x", FromRest: true}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animmirror: load glb: %w", err)
 	}

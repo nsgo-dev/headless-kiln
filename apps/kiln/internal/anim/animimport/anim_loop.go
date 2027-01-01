@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -134,7 +135,7 @@ func CloseAnimLoops(glb []byte, opts AnimLoopOptions) ([]byte, []AnimLoopReport,
 		return nil, rep, fmt.Errorf("animloop: fps must be finite and >= 0, got %v", opts.FPS)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloop: load glb: %w", err)
 	}
@@ -245,7 +246,7 @@ func CloseAnimLoops(glb []byte, opts AnimLoopOptions) ([]byte, []AnimLoopReport,
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloop: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := modelfile.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animloop: verify output glb: %w", err)
 	}
 	return outGLB, rep, nil

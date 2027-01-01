@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -160,7 +161,7 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 		return rep, fmt.Errorf("animsplit: read %q: %w", inPath, err)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: load glb: %w", err)
 	}
@@ -226,7 +227,7 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := modelfile.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: verify output glb: %w", err)
 	}

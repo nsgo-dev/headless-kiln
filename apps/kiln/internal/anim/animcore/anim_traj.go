@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/atomicfile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 )
 
 const (
@@ -138,7 +139,7 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 		return rep, fmt.Errorf("animtraj: read input: %w", err)
 	}
 
-	doc, err := gltf.Load(raw, nil)
+	doc, err := modelfile.Load(raw, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animtraj: load glb: %w", err)
 	}

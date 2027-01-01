@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -28,7 +29,7 @@ func DeleteBone(glb []byte, opts scenecore1.DeleteBoneOptions) ([]byte, scenecor
 		return nil, rep, errors.New("pose delete-bone: -name is required")
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("pose delete-bone: %w", err)
 	}
@@ -228,7 +229,7 @@ func ReparentBone(glb []byte, opts scenecore1.ReparentBoneOptions) ([]byte, scen
 		return nil, rep, errors.New("pose reparent: -parent is required")
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("pose reparent: %w", err)
 	}
@@ -357,7 +358,7 @@ func AlignBoneRoll(glb []byte, opts scenecore1.AlignBoneRollOptions) ([]byte, sc
 	}
 	rep.Axis = axis
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("pose align-roll: %w", err)
 	}

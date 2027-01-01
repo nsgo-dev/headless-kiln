@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -15,7 +16,7 @@ func LoadDoc(t *testing.T, path string) *gltf.Document {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(data, nil)
+	doc, err := modelfile.Load(data, nil)
 	if err != nil {
 		t.Fatalf("load %s: %v", path, err)
 	}

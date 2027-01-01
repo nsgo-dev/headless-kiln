@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -173,7 +174,7 @@ func (s RBFSolver) Driver(doc *gltf.Document) (RBFDriver, error) {
 
 // ReadRBF returns the RBF drivers stored in glb's node extras, ordered by node and then as stored.
 func ReadRBF(glb []byte) ([]RBFDriver, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, fmt.Errorf("load glb: %w", err)
 	}
@@ -224,7 +225,7 @@ func nodeExtrasValue(raw json.RawMessage, key string) (json.RawMessage, bool, er
 
 // DescribeRBF resolves rbfs against glb and returns their solver data.
 func DescribeRBF(glb []byte, rbfs []RBFDriver) (RBFExport, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return RBFExport{}, fmt.Errorf("load glb: %w", err)
 	}
@@ -241,7 +242,7 @@ func DescribeRBF(glb []byte, rbfs []RBFDriver) (RBFExport, error) {
 
 // ExportRBF stores rbfs in the extras of their first source joints, beside the RBF drivers already stored: a new one replaces a stored one of the same name. The BIN chunk is kept as it is.
 func ExportRBF(glb []byte, rbfs []RBFDriver) ([]byte, RBFExport, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, RBFExport{}, fmt.Errorf("load glb: %w", err)
 	}
@@ -283,7 +284,7 @@ const RBFPoseClipFPS = 30
 
 // AddRBFPoseClips appends to glb, for each RBF driver, a clip named RBFPosesClipName that holds pose i at frame i of RBFPoseClipFPS, stepped: the sources at its rotations and the outputs at their rest values plus its values. A clip of that name already there is replaced.
 func AddRBFPoseClips(glb []byte, rbfs []RBFDriver) ([]byte, []string, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := modelfile.Load(glb, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load glb: %w", err)
 	}
