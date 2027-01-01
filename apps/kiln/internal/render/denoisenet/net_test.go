@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -89,9 +90,11 @@ func TestDenoiseTiles(t *testing.T) {
 	g, clean := noisyGuides(380, 340, 16)
 	whole := Denoise(g)
 	tiles := 0
+	f := newTileFilter()
+	defer f.close()
 	parts, err := g.denoise(352*352, func(t *tile, s scales) (func(x, y int) (d, r math3d.Vec3), error) {
 		tiles++
-		return filterTile(t, s)
+		return f.filter(t, s)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -113,11 +116,11 @@ func TestShuffle(t *testing.T) {
 			}
 		}
 	}
-	u := x.unshuffled()
+	u := x.unshuffled(nil)
 	if got, want := u.row(4*1+2+1, 2)[1+3], x.row(1, 5)[1+7]; got != want {
 		t.Errorf("plane 7 at 3, 2 is %v, want %v", got, want)
 	}
-	if !slices.Equal(u.shuffled().data, x.data) {
+	if !slices.Equal(u.shuffled(nil).data, x.data) {
 		t.Error("shuffled does not undo unshuffled")
 	}
 }
@@ -144,7 +147,7 @@ func TestConvolution(t *testing.T) {
 			}
 		}
 	}
-	out := l.apply(false, a, b)
+	out := l.apply(nil, false, a, b)
 	for o := range 3 {
 		for y := range 4 {
 			for x := range 7 {
@@ -161,6 +164,98 @@ func TestConvolution(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestConvolutionSkipsOnlyZeros holds a layer whose input is zero in places to one that leaves out nothing, bit for bit.
+func TestConvolutionSkipsOnlyZeros(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	const w, h = 75, 9
+	l := layer{in: 6, out: 4, size: 3, weights: make([]float32, 6*4*9), bias: []float32{0.1, -0.2, 0, -0.4}}
+	for i := range l.weights {
+		l.weights[i] = rng.Float32() - 0.5
+	}
+	x := newTensor(l.in, w, h)
+	spans := 0
+	for c := range l.in {
+		for y := range h {
+			row := x.row(c, y)[1:]
+			for i := 0; i < w; i += 1 + rng.IntN(30) {
+				if rng.IntN(3) == 0 {
+					row[i] = rng.Float32()
+				}
+			}
+			spans += len(liveSpans(nil, x.row(c, y), x.row(c, y), x.row(c, y), w))
+		}
+	}
+	if spans < l.in*h/2 {
+		t.Fatalf("only %d spans: the rows are all zeros or none", spans)
+	}
+	got := l.apply(nil, true, x)
+	for o := range l.out {
+		for y := range h {
+			want := make([]float32, w)
+			for i := range want {
+				want[i] = l.bias[o]
+			}
+			for c := range l.in {
+				addConvolved(want, x.row(c, y-1), x.row(c, y), x.row(c, y+1), (*[9]float32)(l.weights[(o*l.in+c)*9:]))
+			}
+			for i, v := range got.row(o, y)[1 : w+1] {
+				if v != max(want[i], 0) {
+					t.Fatalf("plane %d at %d, %d is %v, want %v", o, i, y, v, max(want[i], 0))
+				}
+			}
+		}
+	}
+}
+
+// TestDenoiseReusesMemory fills the memory one picture leaves for the next with NaN, and runs the next on another number of processors.
+func TestDenoiseReusesMemory(t *testing.T) {
+	g, _ := noisyGuides(100, 70, 8)
+	f := newTileFilter()
+	defer f.close()
+	run := func() []math3d.Vec3 {
+		pix, err := g.denoise(tilePixels, f.filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pix
+	}
+	first := run()
+	f.mem.release(f.last...)
+	f.last = nil
+	lent := 0
+	for _, free := range f.mem.free {
+		for _, data := range free {
+			lent++
+			for i := range data {
+				data[i] = float32(math.NaN())
+			}
+		}
+	}
+	if lent == 0 {
+		t.Fatal("a picture leaves no memory for the next")
+	}
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(3))
+	if !slices.Equal(run(), first) {
+		t.Error("a picture depends on what was in its memory or on the number of processors")
+	}
+}
+
+func TestExpBelow(t *testing.T) {
+	// Every 1009th float32 from 0 to where nothing is left, and the ends of the normal numbers.
+	xs := []float32{0, -87, -87.00001, -87.33654, -87.33655, -103.97, -104, float32(math.Inf(-1)), float32(math.Copysign(0, -1))}
+	for b := uint32(0); b <= math.Float32bits(104); b += 1009 {
+		xs = append(xs, -math.Float32frombits(b))
+	}
+	for _, x := range xs {
+		if got, want := expBelow(x), float32(math.Exp(float64(x))); got != want {
+			t.Fatalf("e^%v is %v, want %v", x, got, want)
+		}
+	}
+	if got := expBelow(float32(math.NaN())); got == got {
+		t.Error("e^NaN is a number")
 	}
 }
 
