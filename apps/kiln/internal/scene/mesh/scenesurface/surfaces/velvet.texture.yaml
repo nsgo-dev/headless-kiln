@@ -1,0 +1,11 @@
+version: 1
+name: velvet
+size: 512
+color: '#ffffff'
+roughness: 0.95
+metallic: 1
+bump: 0.6
+occlusion: 0
+layers:
+  - {name: stroked, pattern: fbm, period: [2, 3], octaves: 3, levels: [0.25, 0.75], color: ['#c4c4c4', '#ffffff'], blend: multiply, opacity: 0.8}
+  - {name: nap, pattern: noise, period: 180, height: 0.5, color: ['#b4b4b4', '#ffffff'], blend: multiply, opacity: 0.6}

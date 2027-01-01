@@ -25,6 +25,7 @@ var calms = map[string]calm{
 	"moss":          {0.3, RGB{0.987, 0.913, 0.826}},
 	"leather":       {0.3, RGB{0.939, 0.93, 0.921}},
 	"cloth":         {0.2, RGB{0.865, 0.865, 0.865}},
+	"velvet":        {0.3, RGB{1, 1, 1}},
 	"metal":         {0.5, RGB{0.94, 0.94, 0.94}},
 	paintedMetal:    {0.4, RGB{1.037, 1.018, 1.012}},
 }

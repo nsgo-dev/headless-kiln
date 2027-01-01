@@ -34,6 +34,8 @@ func (k *skin) body(s Surface) (scenelook.Body, bool) {
 	switch s {
 	case Wood, planks, Bark, logEnd, sawnEnd, soundEnd, boardsEnd:
 		return scenelook.Wood, false
+	case PolishedWood:
+		return scenelook.PolishedWood, false
 	case PaintedWood:
 		return scenelook.PaintedWood, false
 	case Paint:
@@ -49,6 +51,8 @@ func (k *skin) body(s Surface) (scenelook.Body, bool) {
 		return scenelook.Leather, false
 	case Cloth:
 		return scenelook.Cloth, false
+	case Velvet:
+		return scenelook.Velvet, false
 	case Polished, Brushed, Cast, Worn:
 		lo, hi := min(k.mean[0], k.mean[1], k.mean[2]), max(k.mean[0], k.mean[1], k.mean[2])
 		// A coloured metal is brass, bronze or copper whatever it is called.

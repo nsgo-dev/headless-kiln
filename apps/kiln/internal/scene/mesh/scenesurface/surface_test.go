@@ -22,6 +22,8 @@ func TestClassify(t *testing.T) {
 		m.Metallic, m.Roughness = metallic, roughness
 		return m
 	}
+	napped := flat("lining", 0.01, 0.07, 0.03, 0, 0.95)
+	napped.Sheen.Color = [3]float32{0.1, 0.4, 0.2}
 	for _, c := range []struct {
 		m    *scenemodel.Material
 		want Surface
@@ -46,6 +48,13 @@ func TestClassify(t *testing.T) {
 		{flat("tree_bark", 0.1, 0.06, 0.04, 0, 0.9), Bark},
 		{flat("trunk", 0.1, 0.06, 0.04, 0, 0.9), Bark},
 		{flat("luggage_trunk", 0.1, 0.06, 0.04, 0, 0.9), Wood},
+		{flat("mahogany_wood", 0.11, 0.02, 0.01, 0, 0.32), PolishedWood},
+		{flat("varnished_oak", 0.3, 0.15, 0.05, 0, 0.8), PolishedWood},
+		{flat("oak_beam", 0.3, 0.15, 0.05, 0, 0.5), Wood},
+		{flat("lacquered_oak", 0.3, 0.15, 0.05, 0, 0.3), PaintedWood},
+		{flat("green_velvet", 0.01, 0.07, 0.03, 0, 0.95), Velvet},
+		{flat("felt", 0.01, 0.07, 0.03, 0, 0.95), Velvet},
+		{napped, Velvet},
 	} {
 		if got := Classify(c.m); got != c.want {
 			t.Errorf("%s: %s, want %s", c.m.Name, got, c.want)
@@ -135,6 +144,10 @@ func model(names []string, meshes ...render3d.Mesh) *scenemodel.Built {
 	for i, m := range meshes {
 		p := scenemodel.Part{Mesh: m, MeshID: uint32(i + 1), MaterialID: uint32(i + 1)}
 		p.Material.Name, p.Material.BaseColor, p.Material.Roughness = names[i], math3d.Vec4{X: 0.3, Y: 0.3, Z: 0.3, W: 1}, 0.3
+		if wordSurface[nameWords(names[i])[0]] == Wood {
+			// Sawn, not polished.
+			p.Material.Roughness = 0.8
+		}
 		d.Parts = append(d.Parts, p)
 	}
 	return &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": node}, Objects: map[string]*scene3d.Node{"m": node}, Drawables: []*scenemodel.Drawable{d}}
@@ -285,5 +298,54 @@ func TestShadeFollowsShape(t *testing.T) {
 	}
 	if near > far*0.92 {
 		t.Errorf("at the block's foot the sheet has %.3f of its colour and far away %.3f", near, far)
+	}
+}
+
+// TestFinishedTilesStayCalm checks that the tiles of what is finished and kept well stay within a few parts in a hundred of their colour where a pixel covers a five-hundredth of the model, and that weathered ones do not.
+func TestFinishedTilesStayCalm(t *testing.T) {
+	for _, c := range []struct {
+		s      Surface
+		lo, hi float64
+	}{{PolishedWood, 0.05, 0.17}, {Velvet, 0.02, 0.14}, {Leather, 0.01, 0.14}, {Cloth, 0, 0.14}, {Paint, 0, 0.05}, {Wood, 0.2, 1}, {Bark, 0.25, 1}} {
+		tl, err := draw(context.Background(), tileKey{surface: c.s}, Options{Strength: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Half the model's length lies on one repeat, so 250 pixels do.
+		img := tl.color.Image.(*image.NRGBA)
+		n := img.Bounds().Dx() / 2
+		var ys []float64
+		mean := 0.0
+		for i := range n * n {
+			y := 0.0
+			for k := range 4 {
+				p := img.Pix[img.PixOffset(2*(i%n)+k%2, 2*(i/n)+k/2):]
+				y += (0.2126*toLinear(float64(p[0])/255) + 0.7152*toLinear(float64(p[1])/255) + 0.0722*toLinear(float64(p[2])/255)) / 4
+			}
+			ys, mean = append(ys, y), mean+y/float64(n*n)
+		}
+		v := 0.0
+		for _, y := range ys {
+			v += (y - mean) * (y - mean) / float64(n*n)
+		}
+		if got := math.Sqrt(v) / mean; got < c.lo || got > c.hi {
+			t.Errorf("%s strays by %.3f of its brightness, want %.2f to %.2f", c.s, got, c.lo, c.hi)
+		}
+	}
+}
+
+// TestVelvetHasNap checks that a velvet without a sheen gets one in its own hue, with wear and without, and that a sheen the material sets stays.
+func TestVelvetHasNap(t *testing.T) {
+	for _, wear := range []float64{0, 0.3} {
+		for _, own := range []float32{0, 0.9} {
+			b := model([]string{"velvet"}, box(0.3, 0.02, 0.2))
+			m := &b.Drawables[0].Parts[0].Material
+			m.BaseColor, m.Roughness = math3d.Vec4{X: 0.16, Y: 0.01, Z: 0.04, W: 1}, 0.95
+			m.Sheen.Color[1] = own
+			dress(t, b, Options{Strength: 1, Wear: wear})
+			if c := m.Sheen.Color; own > 0 && c != [3]float32{0, own, 0} || own == 0 && (c[0] < 2*c[1] || c[1] <= 0 || m.Sheen.Roughness <= 0) {
+				t.Errorf("wear %.1f, own sheen %.1f: the sheen is %v", wear, own, m.Sheen)
+			}
+		}
 	}
 }

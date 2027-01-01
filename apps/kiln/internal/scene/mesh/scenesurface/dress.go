@@ -109,7 +109,7 @@ func (r *Result) note(name string, s Surface, repeat float64) {
 
 // natural is the metres one repeat of a surface covers on a thing of everyday size, which makes its grain, threads and boards as large as real ones.
 var natural = map[Surface]float64{
-	Wood: 0.5, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Leather: 0.2, Rope: 0.15, Paint: 0.3,
+	Wood: 0.5, PolishedWood: 0.4, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Velvet: 0.3, Leather: 0.2, Rope: 0.15, Paint: 0.3,
 	Polished: 0.4, Brushed: 0.25, Cast: 0.3, Worn: 0.4,
 }
 
@@ -155,6 +155,9 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			m.Name = name(p)
 			s := pick.surface(&m)
 			surface[p] = s
+			if s == Velvet && o.Strength > 0 {
+				nap(&p.Material)
+			}
 			if !seen[m.Name] {
 				seen[m.Name] = true
 				res.Slots = append(res.Slots, Slot{Material: m.Name, Surface: s})
@@ -257,6 +260,24 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		return tiles[key], nil
 	})
 }
+
+// nap gives a velvet that has no sheen the pale bloom of its pile, in its own hue.
+func nap(m *scenemodel.Material) {
+	if m.Sheen.Color != [3]float32{} {
+		return
+	}
+	c := [3]float32{m.BaseColor.X, m.BaseColor.Y, m.BaseColor.Z}
+	for k := range c {
+		m.Sheen.Color[k] = float32(napSheen * math.Sqrt(max(0, float64(c[k]))))
+	}
+	m.Sheen.Roughness = napRough
+}
+
+// The strength and the roughness of the sheen on velvet.
+const (
+	napSheen = 0.35
+	napRough = 0.45
+)
 
 func textured(m *scenemodel.Material) bool {
 	return m.BaseColorTexture != nil || m.NormalTexture != nil || m.MetallicRoughnessTexture != nil || m.RoughnessTexture != nil

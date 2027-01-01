@@ -239,24 +239,27 @@ func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
 	n := math.Floor(r)
 	t := r - n
 	see := l.see(in, 0.6)
+	// Under a lacquer, which its gloss tells, the grain is filled and sanded flat and its contrast is quiet.
+	gloss := step(0.46, 0.38, in.Rough)
+	quiet := lerp(1, 0.5, gloss)
 	late := see * step(0.30, 0.92, t) * step(1.0, 0.95, t)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.035}, 5.5, 3, 82)
 	pore := step(0.24, 0.46, l.see(in, 0.09)*noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83))
 	h := 0.030*late + 0.035*fibre - 0.045*pore
-	s.Height += h * l.Scale
-	s.Shade = 0.4 * pore
+	s.Height += h * l.Scale * lerp(1, 0.15, gloss)
+	s.Shade = 0.4 * quiet * pore
 	if s.heightOnly {
 		return
 	}
 	tone := 2*unit01(hash3(int64(n), 0, 0, l.Seed+84)) - 1
 	big := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.2}, 0.3, 2, 85)
-	col := s.Color.times(max(0.35, 1.12+0.10*tone*see+0.55*fibre+0.35*big))
-	col = col.toward(s.Color.mul(RGB{0.52, 0.42, 0.34}), 0.72*late)
-	col = col.toward(col.dark(0.4), 0.7*pore)
+	col := s.Color.times(max(0.35, 1.12+quiet*(0.10*tone*see+0.55*fibre+0.35*big)))
+	col = col.toward(s.Color.mul(RGB{0.52, 0.42, 0.34}), 0.72*quiet*late)
+	col = col.toward(col.dark(0.4), 0.7*quiet*pore)
 	col = col.toward(col.times(1.45), 0.5*clamp01(1.3*in.Curv))
 	col = col.toward(col.dark(0.42), 0.6*clamp01(1.4*(1-in.Open)))
 	s.Color = col
-	s.Rough += 0.14*pore - 0.09*late - 0.10*clamp01(in.Curv) + 0.12*fibre
+	s.Rough += quiet * (0.14*pore - 0.09*late - 0.10*clamp01(in.Curv) + 0.12*fibre)
 }
 
 func drawMoss(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -281,21 +284,34 @@ func drawLeather(s *Sample, in *Point, q [3]float64, l *Look) {
 	c := cells(l.bend(scaled(q, 2.2), 0.8, 0.25, 101), l.Seed+102)
 	big := l.fbm(in, q, 0.22, 3, 103)
 	fold := noise(l.bend(scaled(q, 0.38), 0.5, 0.25, 104), l.Seed+105)
-	wrinkle := step(0.10, 0.0, math.Abs(fold)) * step(0.0, 0.4, noise(scaled(q, 0.21), l.Seed+106))
+	// Leather creases where it bends, in soft folds: in the hollows of the form, never as lines across an open face.
+	wrinkle := step(0.28, 0.0, math.Abs(fold)) * clamp01(step(0.04, 0.4, -in.Curv)+step(0.2, 0.5, 1-in.Open))
 	see := l.see(in, 0.35)
 	seam := see * step(0.20, 0.02, c.edge)
-	h := 0.055*see*math.Sqrt(clamp01(2.5*c.edge)) - 0.10*wrinkle + 0.10*big
+	h := 0.07*see*math.Sqrt(clamp01(2.5*c.edge)) - 0.10*wrinkle + 0.06*big
 	s.Height += h * l.Scale
-	s.Shade = 0.6 * clamp01(0.7*seam+wrinkle)
+	s.Shade = 0.6 * clamp01(0.5*seam+0.6*wrinkle)
 	if s.heightOnly {
 		return
 	}
-	worn := clamp01(1.5*in.Curv + 0.5*step(0.15, 0.5, big))
-	col := s.Color.times(max(0.4, 1+0.38*big+0.10*cellTone(c.id)*see))
-	col = col.toward(s.Color.mul(RGB{1.75, 1.60, 1.45}), 0.6*worn)
-	col = col.toward(col.dark(0.35), clamp01(0.28*seam+0.65*wrinkle))
+	worn := clamp01(1.5 * in.Curv)
+	col := s.Color.times(max(0.4, 1+0.12*big+0.10*cellTone(c.id)*see))
+	col = col.toward(s.Color.mul(RGB{1.5, 1.42, 1.34}), 0.4*worn)
+	col = col.toward(col.dark(0.35), clamp01(0.2*seam+0.3*wrinkle))
 	s.Color = col.toward(col.dark(0.4), 0.65*clamp01(1.4*(1-in.Open)))
-	s.Rough += 0.20*seam + 0.15*wrinkle + 0.14*worn - 0.10*step(0, 0.4, -big)
+	s.Rough += 0.20*seam + 0.10*wrinkle + 0.06*worn - 0.05*step(0, 0.4, -big)
+}
+
+// drawVelvet is a short, dense nap that a hand has stroked this way and that: broad, faint changes of tone and a fine even grain, with no weave.
+func drawVelvet(s *Sample, in *Point, q [3]float64, l *Look) {
+	nap := l.fbm(in, q, 0.9, 2, 121)
+	s.Height += 0.015 * nap * l.Scale
+	if s.heightOnly {
+		return
+	}
+	stroke := l.fbm(in, q, 0.035, 2, 122)
+	col := s.Color.times(1 + 0.13*stroke + 0.16*nap)
+	s.Color = col.toward(col.dark(0.5), 0.5*clamp01(1.3*(1-in.Open)))
 }
 
 func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {

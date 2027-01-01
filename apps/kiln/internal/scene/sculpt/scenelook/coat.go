@@ -50,6 +50,8 @@ type coatKind struct {
 	dry  float64
 	// shine keeps the surface's own colour and changes it by tip instead of covering it.
 	shine bool
+	// powder lies in drifts of its own size, however fine the surface below it is drawn, and thinly on a light one.
+	powder bool
 	// process is set for a coat that grows by water.
 	process *process
 }
@@ -57,8 +59,8 @@ type coatKind struct {
 var coatKinds = []coatKind{
 	{name: "moss", color: RGB{0.040, 0.062, 0.014}, tip: RGB{0.135, 0.170, 0.036}, rough: 0.97, on: "up", up: 1, cavity: 0.9, crease: 0.55, edge: -1, patch: 1.2, freq: 1.1, soft: 0.4, fray: 0.35, thick: 0.25, bump: 0.02, fine: 17, cushion: 2.5, film: RGB{0.62, 0.66, 0.42}, dry: 0.3},
 	{name: "lichen", color: RGB{0.27, 0.29, 0.20}, tip: RGB{0.47, 0.45, 0.27}, rough: 0.94, on: "noise", patch: 1, freq: 2.2, soft: 0.10, fray: 0.12, thick: 0.008, bump: 0.010},
-	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", up: 0.9, cavity: 0.7, crease: 0.35, patch: 0.5, freq: 1.4, soft: 0.6},
-	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, freq: 1.8, soft: 0.45, fray: 0.15},
+	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", up: 0.9, cavity: 0.7, crease: 0.35, patch: 0.5, freq: 1.4, soft: 0.6, powder: true},
+	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, freq: 1.8, soft: 0.45, fray: 0.15, powder: true},
 	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", up: 1.2, down: 0.4, cavity: 0.3, crease: 0.35, patch: 0.45, freq: 1.3, soft: 0.25, fray: 0.08, thick: 0.13, bump: 0.01},
 	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "rust", patch: 1.1, freq: 2.2, soft: 0.16, fray: 0.25, thick: 0.004, bump: 0.02, film: RGB{0.80, 0.58, 0.42}},
 	{name: "patina", on: "patina"},
@@ -127,6 +129,9 @@ func (l *Look) held(in *Point, freq float64) float64 {
 // settleLine is how far up a surface must face for half of it to be covered by the given amount of a coat that settles: a little lies here and there on what is level, half the amount reaches the shoulders of a dome, and all of it hangs under it too.
 func settleLine(amount float64) float64 { return 1.6 - 1.9*amount - 1.4*amount*amount*amount*amount }
 
+// powderLight is how far dust and dirt cover a light colour, on which a full coat of them reads as a stain.
+const powderLight = 0.7
+
 // filmReach is how far below the coat's threshold its film still tints the surface.
 const filmReach = 0.55
 
@@ -138,6 +143,20 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 		return
 	}
 	seed := l.Seed + 0x71c9 + uint64(k.freq*4096)
+	sheer := 1.0
+	if k.powder {
+		if l.drift > l.Scale {
+			q = scaled(in.P, 1/l.drift)
+			broad := *l
+			broad.Scale = l.drift
+			l = &broad
+			// Over a fine surface it lies as a film, thicker here and thinner there, for patches of bare leather or cloth in it would read as stains.
+			film := *k
+			film.patch, film.fray, film.soft = 0.3*k.patch, 0, 1.5*k.soft
+			k = &film
+		}
+		sheer = lerp(1, powderLight, Lightness(in.Base))
+	}
 	m, hold := 0.0, 1.0
 	open, curv, seen := c.around(in)
 	switch k.on {
@@ -232,7 +251,7 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	if k.dry > 0 {
 		col = col.toward(col.mul(RGB{1.5, 1.05, 0.8}), k.dry*step(0.05, 0.45, l.fbm(in, q, k.freq*0.7, 2, seed+21))).times(0.66 + 0.4*body)
 	}
-	s.Color = s.Color.toward(col, cover)
+	s.Color = s.Color.toward(col, sheer*cover)
 	s.Rough = lerp(s.Rough, k.rough, cover)
 	s.Metal = lerp(s.Metal, k.metal, cover)
 }

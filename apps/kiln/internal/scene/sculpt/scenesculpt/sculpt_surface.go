@@ -226,6 +226,13 @@ func (s *SculptSurface) wear(field func(key string) string, k surfaceKeys, seed 
 	if !hasMetal {
 		s.Mat.Metallic = float32(kind.Metallic)
 	}
+	if kind.Sheen > 0 && s.Mat.Sheen.Color == [3]float32{} {
+		c := s.Mat.BaseColor
+		for a, v := range [3]float32{c.X, c.Y, c.Z} {
+			s.Mat.Sheen.Color[a] = float32(kind.Sheen * math.Sqrt(float64(v)))
+		}
+		s.Mat.Sheen.Roughness = 0.45
+	}
 	if !hasDarken {
 		c := s.Mat.BaseColor
 		s.AoDarken = kind.AODarken * scenelook.Darken(scenelook.RGB{float64(c.X), float64(c.Y), float64(c.Z)})

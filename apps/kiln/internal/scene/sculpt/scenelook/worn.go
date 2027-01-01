@@ -15,9 +15,13 @@ const (
 	BareMetal
 	DarkMetal
 	Wood
+	// PolishedWood is under a lacquer, which hands rub to a soft line along the edges.
+	PolishedWood
 	Stone
 	Leather
 	Cloth
+	// Velvet has a nap, which wears thin where it bends.
+	Velvet
 	// Growth is what has no edges to wear, soil and leaves: it only gathers dirt.
 	Growth
 )
@@ -65,6 +69,17 @@ func (w *Worn) At(in *Point, u Use) (Sample, [3]float64) {
 	return s, g
 }
 
+// ragged is how far wear breaks up into chips, nicks and blots rather than follow the form, from 0 to 1. Wood, leather and cloth are rubbed evenly for a long time before they splinter; the rest is as hard at the first knock as at the last.
+func (w *Worn) ragged() float64 {
+	switch w.Body {
+	case Wood, Leather, Cloth:
+		return step(0.3, 0.8, w.Amount)
+	case PolishedWood, Velvet:
+		return step(0.5, 1, w.Amount)
+	}
+	return 1
+}
+
 func (w *Worn) eval(in *Point, u Use, heightOnly bool) Sample {
 	s := Sample{Color: in.Base, Rough: in.Rough, Metal: in.Metal, heightOnly: heightOnly}
 	q, l := scaled(in.P, 1/w.near.Scale), &w.near
@@ -93,7 +108,7 @@ func (w *Worn) chip(s *Sample, in *Point, q [3]float64, u Use, big, chips float6
 	th := lerp(1.28, 0.42, math.Sqrt(w.Amount))
 	bare := step(th, th+soft, m)
 	flake := l.fbm(in, q, 0.75, 3, 203) + 0.35*big
-	ft := lerp(1.0, 0.42, w.Amount)
+	ft := lerp(1.2, 0.42, w.Amount)
 	bare = max(bare, step(ft, ft+soft, flake))
 	rim := step(th-0.10, th-0.10+soft, m) * (1 - bare)
 	scratch := w.wide.scratches(in, scaled(in.P, 1/w.wide.Scale), 204) * w.Amount * step(-0.15, 0.25, big)
@@ -136,10 +151,11 @@ func (w *Worn) rust(in *Point, q [3]float64) RGB {
 func (w *Worn) rub(s *Sample, in *Point, q [3]float64, u Use, big, chips float64) {
 	l := &w.near
 	a := math.Sqrt(w.Amount)
-	m := u.Edge + 0.45*chips + 0.35*big
+	rag := w.ragged()
+	m := u.Edge + 0.45*rag*chips + lerp(0.12, 0.35, rag)*big
 	th := lerp(1.15, 0.30, a)
 	edge := step(th-0.12, th+0.35, m)
-	nick := step(th+0.12, th+0.12+l.soft(in, 0.06), m)
+	nick := rag * step(th+0.12, th+0.12+l.soft(in, 0.06), m)
 	scratch := 0.0
 	switch w.Body {
 	case BareMetal, DarkMetal, Plastic:
@@ -147,7 +163,7 @@ func (w *Worn) rub(s *Sample, in *Point, q [3]float64, u Use, big, chips float64
 	}
 	h := 0.0
 	switch w.Body {
-	case Wood:
+	case Wood, PolishedWood:
 		h = 0.10 * nick
 	case Stone:
 		h = 0.22 * nick
@@ -193,17 +209,25 @@ func (w *Worn) rub(s *Sample, in *Point, q [3]float64, u Use, big, chips float64
 	case Wood:
 		grain := l.fbm(in, [3]float64{q[0] * 3.2, q[1] * 3.2, q[2] * 0.12}, 1, 3, 205)
 		pale := base.times(1.55).toward(RGB{0.42, 0.33, 0.23}, 0.35).times(1 + 0.45*grain)
-		s.Color = base.toward(pale, 0.8*edge)
+		s.Color = base.toward(pale, lerp(0.45, 0.8, rag)*edge)
 		// A deep nick holds dirt.
 		s.Color = s.Color.toward(base.dark(0.45), 0.65*nick*step(0.12, 0.35, chips))
 		s.Rough = lerp(s.Rough, 0.78, 0.6*edge)
+	case PolishedWood:
+		// Hands leave the edge a little paler and smoother than the face.
+		pale := base.times(1.35).toward(RGB{0.42, 0.30, 0.19}, 0.12+0.2*rag)
+		s.Color = base.toward(pale, lerp(0.6, 0.8, rag)*edge)
+		s.Color = s.Color.toward(base.dark(0.45), 0.65*nick*step(0.12, 0.35, chips))
+		s.Rough = lerp(s.Rough, lerp(0.85*s.Rough, 0.7, rag), edge)
 	case Stone:
 		pale := base.toward(RGB{0.62, 0.60, 0.56}, 0.30).times(1.22 + 0.4*l.fbm(in, q, 1.7, 3, 213))
 		s.Color = base.toward(pale, max(0.55*edge, 0.9*nick))
 	case Leather:
-		pale := base.times(1.7).toward(RGB{0.40, 0.27, 0.16}, 0.30)
-		s.Color = base.toward(pale, 0.75*edge).toward(base.dark(0.5), 0.4*nick*step(0.1, 0.35, chips))
+		pale := base.times(lerp(1.4, 1.7, rag)).toward(RGB{0.40, 0.27, 0.16}, lerp(0.15, 0.30, rag)*(1-Lightness(base)))
+		s.Color = base.toward(pale, lerp(0.55, 0.75, rag)*edge).toward(base.dark(0.5), 0.4*nick*step(0.1, 0.35, chips))
 		s.Rough += 0.10 * edge
+	case Velvet:
+		s.Color = base.toward(base.times(1.3), 0.5*edge)
 	case Cloth:
 		s.Color = base.toward(base.toward(RGB{0.55, 0.53, 0.50}, 0.25).times(1.2), 0.7*edge)
 	}
@@ -214,12 +238,14 @@ func (w *Worn) dirty(s *Sample, in *Point, q [3]float64, u Use, big float64) {
 	l := &w.near
 	fine := l.fbm(in, q, 0.55, 5, 221)
 	a := math.Sqrt(w.Amount)
-	m := u.Crevice + 0.42*fine + 0.30*big - 0.8*u.Edge
+	rag := w.ragged()
+	m := u.Crevice + lerp(0.1, 0.42, rag)*fine + lerp(0.08, 0.30, rag)*big - 0.8*u.Edge
 	th := lerp(1.05, 0.12, a)
 	grime := step(th, th+0.55, m)
 	film := w.Amount * step(-0.1, 0.55, big+0.5*fine)
 	k := RGB{0.040, 0.031, 0.022}.toward(RGB{0.085, 0.068, 0.050}, clamp01(0.4+fine))
-	s.Color = s.Color.toward(s.Color.mul(RGB{0.74, 0.70, 0.64}), 0.6*film).toward(k, 0.85*grime)
+	film *= lerp(0.3, 1, rag)
+	s.Color = s.Color.toward(s.Color.mul(RGB{0.74, 0.70, 0.64}), 0.6*film).toward(s.Color.dark(0.35).toward(k, rag), lerp(0.6, 0.85, rag)*grime)
 	s.Rough = lerp(s.Rough+0.08*film, 0.93, 0.9*grime)
 	s.Metal *= 1 - 0.8*grime
 	s.Shade = max(s.Shade, 0.55*u.Crevice)
