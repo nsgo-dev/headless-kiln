@@ -286,6 +286,49 @@ func TestGlossShowsSoftboxes(t *testing.T) {
 	}
 }
 
+const whiteAndChromeCAD = `version: 1
+name: pair
+materials:
+  enamel: {color: '#f2f2f0', roughness: 0.3}
+  chrome: {color: '#f0f0f0', roughness: 0.04, metallic: 1}
+parts:
+  - {name: enamel, material: enamel, primitive: sphere, radius: 0.5, segments: 96, move: [-0.5, 0.5, 0]}
+  - {name: chrome, material: chrome, primitive: sphere, radius: 0.5, segments: 96, move: [0.5, 0.5, 0]}
+`
+
+// A path-traced white ball keeps its shading, and a chrome one shows light and dark shapes rather than a glow.
+func TestTracedWhiteAndChrome(t *testing.T) {
+	pair := filepath.Join(t.TempDir(), "pair.cad.yaml")
+	clitest2.WriteFile(t, pair, whiteAndChromeCAD)
+	img := shot(t, "pair", "render", pair, "-renderer", "pathtrace", "-orbit", "0,10")
+	look := func(left, right int) (burnt, dark, light, all int) {
+		for y := range floorSize {
+			for x := left; x < right; x++ {
+				if dx, dy := x-(left+right)/2, y-floorSize/2; dx*dx+dy*dy > 17*17 {
+					continue
+				}
+				all++
+				switch v := brightness(img, x, y); {
+				case v >= 254:
+					burnt++
+					light++
+				case v > 200:
+					light++
+				case v < 90:
+					dark++
+				}
+			}
+		}
+		return burnt, dark, light, all
+	}
+	if burnt, dark, _, all := look(4, floorSize/2); burnt*50 > all || dark > 0 {
+		t.Errorf("of the %d pixels on the white ball %d are plain white and %d dark", all, burnt, dark)
+	}
+	if _, dark, light, all := look(floorSize/2, floorSize-4); dark*6 < all || light*10 < all {
+		t.Errorf("of the %d pixels on the chrome ball %d are dark and %d light, want plenty of both", all, dark, light)
+	}
+}
+
 const mattCAD = `version: 1
 name: matt
 materials:
@@ -313,5 +356,25 @@ func TestLampsBehindTheModelStayOut(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Every copy of a model that frames are drawn from side by side stands on the same paper, so the light does not change from frame to frame.
+func TestFramesWorkersShareThePaper(t *testing.T) {
+	dir := t.TempDir()
+	walk := filepath.Join(dir, "walk.glb")
+	clitest4.WritePlantedWalkGLB(t, walk)
+	frames := func(workers string) (pix [][]uint8) {
+		out := filepath.Join(dir, "w"+workers)
+		if code, _, stderr := clitest1.RunCapture(t, "frames", walk, "-fps", "4", "-size", "48x48", "-device", "cpu", "-workers", workers, "-o", out); code != clicore.ExitOK {
+			t.Fatalf("frames: exit %d, stderr=%s", code, stderr)
+		}
+		for _, name := range clitest1.FrameFiles(t, out) {
+			pix = append(pix, clitest1.ReadPNG(t, filepath.Join(out, name)).Pix)
+		}
+		return pix
+	}
+	if alone, shared := frames("1"), frames("3"); !slices.EqualFunc(alone, shared, slices.Equal) {
+		t.Error("the frames differ between -workers 1 and 3")
 	}
 }

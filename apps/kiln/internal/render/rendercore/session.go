@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -117,6 +118,8 @@ type Options struct {
 	ExposureEV  float32
 	ToneMap     string
 	Gamma       float32
+	// White, when non-nil, is the exposure a studio gives the white of the model, for a run whose sessions must all show it alike; nil measures it when the session opens.
+	White *scenecore7.StudioExposure
 	// Device selects the render device: DeviceCPU (the default for ""), DeviceGPU or DeviceAuto. Session.DeviceInfo reports the device it chose.
 	Device string
 	// DOF, when non-nil, sets depth of field for every camera the session renders through, instead of only a scene camera's authored dof.

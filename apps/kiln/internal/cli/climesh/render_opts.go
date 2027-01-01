@@ -1975,6 +1975,9 @@ func (o *OutputFlags) SessionOptions(c *clicore.Common) rendercore.Options {
 	opts := c.RenderOptions()
 	opts.Transparent = o.drawsBare()
 	opts.GlassBackdrop = o.stage.backdrop()
+	if o.stage.look != nil {
+		opts.White = &o.stage.look.Exposure
+	}
 	opts.Format = o.Format
 	opts.Shading = o.Shading
 	opts.Matcap = o.matcap
@@ -2599,7 +2602,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			var mask *image.Alpha
 			var err error
 			traces := 1
-			if studio, room, lamps := scenecore7.TracedStudio(sc.Built, ptOpts.Caustics != nil); room != nil {
+			if studio, room, lamps := scenecore7.TracedStudio(sc.Built, ptOpts.Caustics != nil, o.drawnRoom()); room != nil {
 				in := rendercore.Studio{Room: room, Lamps: lamps}
 				if ptOpts.Hardware != nil {
 					gap := ""
@@ -2654,11 +2657,11 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				}
 			}
 			if mask != nil && !o.drawsBare() {
-				overBackdrop(ci.Pix, mask.Pix, sc.Built.Environment.SkyColor)
+				overBackdrop(ci.Pix, mask.Pix, o.exposure().Behind(sc.Built.Environment.SkyColor))
 				mask = nil
 			}
 			if mask != nil {
-				img := ci.ToneMap(sc.Built.Environment.ToneMap)
+				img := o.toneMap(ci, sc.Built.Environment.ToneMap)
 				if o.Tonemap == rendercore.ToneMapFalseColor {
 					img = renderpasses.FalseColorImage(renderpasses.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
 				}
@@ -2680,7 +2683,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 					Elapsed: time.Since(t0),
 				}, nil
 			}
-			ptImg := ci.ToneMap(sc.Built.Environment.ToneMap)
+			ptImg := o.toneMap(ci, sc.Built.Environment.ToneMap)
 			return ptImg, nil, ptImg, renderlookdev.Stats{
 				Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, SPP: ptOpts.Samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 				Elapsed: time.Since(t0),

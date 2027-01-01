@@ -27,6 +27,7 @@ func replicaBuilder(scenePath string, c *clicore.Common, o *climesh.OutputFlags,
 			}
 		}
 		climesh.ShareBakedProbes(main, in.Sc)
+		o.StandReplica(in.Sc.Built)
 		r := &climesh.SubframeReplica{Sc: in.Sc, Clip: in.Clip}
 		if o.Renderer != climesh.RendererPathtrace {
 			r.Sess, err = renderanime.NewSession(in.Sc.Built, climesh.WithParticles(o.SessionOptions(c), in.Clip))

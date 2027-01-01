@@ -17,6 +17,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
@@ -46,6 +48,8 @@ type StudioFloor struct {
 // stage is what OutputFlags.SetStage measures once for all the frames of a run.
 type stage struct {
 	floor *StudioFloor
+	// look is how the studio shows the model of the run, or nil before SetStage.
+	look *scenecore7.StudioLook
 	// traced is set once the GPU has path-traced a frame of the run.
 	traced bool
 	// points outline what a posed run frames in all its poses, and bounds is their box, so that its camera stands still. They are empty for a run without a clip and for one that travels.
@@ -116,6 +120,8 @@ func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip,
 	if o.paper != nil && o.stage.floor == nil {
 		return ErrNoPaper()
 	}
+	look := scenecore7.StudioLookOf(b, o.drawsBare())
+	o.stage.look = &look
 	if model && !o.denoiseSet && o.Renderer == RendererPathtrace && !rendercore.IsLinearFormat(o.Format) && scenecore7.StudioRoom(b) != nil {
 		// A picture of a product shows no speckle.
 		o.denoise = true
@@ -238,4 +244,40 @@ func overBackdrop(pix []math3d.Vec3, alpha []uint8, backdrop math3d.Vec3) {
 		a := float32(alpha[i]) / math.MaxUint8
 		pix[i] = pix[i].Scale(a).Add(backdrop.Scale(1 - a))
 	}
+}
+
+// exposure is what the studio gives the model of the run in a traced picture, unless the picture has a tone curve of its own or none.
+func (o *OutputFlags) exposure() scenecore7.StudioExposure {
+	if o.stage.look == nil || o.Tonemap != "" || rendercore.IsLinearFormat(o.Format) {
+		return scenecore7.StudioExposure{}
+	}
+	return o.stage.look.Exposure
+}
+
+// drawnRoom is how much of the traced room is drawn for the metal of the model.
+func (o *OutputFlags) drawnRoom() float32 {
+	if o.stage.look == nil {
+		return 0
+	}
+	return o.stage.look.Drawn
+}
+
+// StandReplica gives b, another copy of the scene of the run, the light of the paper the model of the run stands on.
+func (o *OutputFlags) StandReplica(b *scenemodel.Built) {
+	if f := o.stage.floor; f != nil {
+		scenecore7.StandOnPaper(b, renderlookdev.LinearColor(f.Paper))
+	}
+}
+
+// toneMap is img as a picture shows it, under the exposure the studio gives the model of the run.
+func (o *OutputFlags) toneMap(img *lightbake.CameraImage, opts render3d.ToneMapOptions) *image.RGBA {
+	if e := o.exposure(); e.Active() {
+		shown := *img
+		shown.Pix = make([]math3d.Vec3, len(img.Pix))
+		for i, c := range img.Pix {
+			shown.Pix[i] = e.Expose(c, opts.Exposure)
+		}
+		img, opts.Exposure = &shown, 1
+	}
+	return img.ToneMap(opts)
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -34,6 +35,7 @@ type Session struct {
 	r            *scenemodel.Renderer
 	auxSR        rendercore.RenderTarget // lazy single-sampled RGBA8 renderer for AOV passes, on the session's device
 	auxR         *scenemodel.Renderer
+	white        scenecore7.StudioExposure // keeps the shading of a white model under studio lights
 	restoreClay  func()
 	restoreColor func()
 	depthFormat  gpu.TextureFormat
@@ -70,6 +72,24 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 	}
 	if o.Shading == rendercore.ShadingClay {
 		s.restoreClay = renderlookdev.ApplyClayOverride(b)
+	}
+	if o.Shading == rendercore.ShadingLit && o.ToneMap == "" && !rendercore.IsLinearFormat(o.Format) {
+		if o.White != nil {
+			s.white = *o.White
+		} else {
+			s.white = scenecore7.StudioLookOf(b, o.Transparent).Exposure
+		}
+		if s.white.Active() && !o.Transparent {
+			// The backdrop keeps its colour: the renderer draws it into the linear target with the model.
+			sky, restore := b.Environment.SkyColor, s.restoreColor
+			b.Environment.SkyColor = s.white.Behind(sky)
+			s.restoreColor = func() {
+				b.Environment.SkyColor = sky
+				if restore != nil {
+					restore()
+				}
+			}
+		}
 	}
 	msaa, fromScene := o.MSAA, o.MSAA == 0
 	if fromScene {
@@ -181,6 +201,9 @@ func (s *Session) SetDOF(d *rendercore.DOF) error {
 	return nil
 }
 
+// floatPath is whether the session renders into a linear target and tone-maps on the CPU.
+func (s *Session) floatPath() bool { return s.opts.FloatPath() || s.white.Active() }
+
 func (s *Session) outW() int { return s.opts.Region.Dx() }
 
 func (s *Session) outH() int { return s.opts.Region.Dy() }
@@ -222,7 +245,7 @@ func (s *Session) open(msaa int) error {
 	}
 	s.depthFormat = depthFmt
 
-	if s.opts.FloatPath() {
+	if s.floatPath() {
 		return s.openPNG16(w, h, msaa, depthFmt)
 	}
 
@@ -396,11 +419,11 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 		}
 		return img, st, nil
 	}
-	if s.opts.FloatPath() {
-		// A glared PNG is 8-bit output like any other, so it gets the same lens, screen effects and cavity, and FXAA after them as the 8-bit path runs it.
-		glarePNG := s.opts.Glare.Active() && s.opts.Format == rendercore.FormatPNG
-		_, img8, st, err := s.frame16(cam, s.opts.FXAA == rendercore.FXAAOn && !glarePNG)
-		if glarePNG && img8 != nil && (err == nil || errors.Is(err, rendercore.ErrEmptyRender)) {
+	if s.floatPath() {
+		// A glared PNG, or one of a white model, is 8-bit output like any other, so it gets the same lens, screen effects and cavity, and FXAA after them as the 8-bit path runs it.
+		png8 := (s.opts.Glare.Active() || s.white.Active()) && s.opts.Format == rendercore.FormatPNG
+		_, img8, st, err := s.frame16(cam, s.opts.FXAA == rendercore.FXAAOn && !png8)
+		if png8 && img8 != nil && (err == nil || errors.Is(err, rendercore.ErrEmptyRender)) {
 			var perr error
 			if img8, perr = s.finishLDR(img8, nil, cam, errors.Is(err, rendercore.ErrEmptyRender)); perr != nil {
 				return nil, renderlookdev.Stats{}, perr
