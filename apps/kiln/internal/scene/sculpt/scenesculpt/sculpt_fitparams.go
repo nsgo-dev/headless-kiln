@@ -43,9 +43,13 @@ var SculptFitFields = map[string][]string{
 	"panel":     {"pos", "rot", "k"},
 }
 
-// sculptFitNested lists, for each shape, the fields beyond sculptFitFields kiln fit may vary, reached by key and index (primitives[2].wrap[1][0], primitives[5].locks.length[1]): a panel's place, cloth and wrap, and the numbers that shape a tube's locks and gather. Each says whether its numbers must stay non-negative, for every index or, when sizeAt is set, only where the last index is sizeAt (a wrap's radius, not its height).
+// sculptFitNested lists, for each shape, the fields beyond sculptFitFields kiln fit may vary, reached by key and index (primitives[2].wrap[1][0], primitives[5].locks.length[1]): a panel's place, cloth and wrap, the size and lift of a cover's plates, and the numbers that shape a tube's locks and gather. Each says whether its numbers must stay non-negative, for every index or, when sizeAt is set, only where the last index is sizeAt (a wrap's radius, not its height).
 var sculptFitNested = map[string]map[string]fitNested{
-	"panel": {"pos": {}, "rot": {angle: true}, "k": {size: true}, "thickness": {size: true}, "conform": {}, "roll": {size: true}, "wrap": {size: true, sizeAt: 0, last: true}, "outline": {}},
+	"panel": {"pos": {}, "rot": {angle: true}, "k": {size: true}, "thickness": {size: true}, "conform": {}, "roll": {size: true}, "wrap": {size: true, sizeAt: 0, last: true}, "outline": {},
+		"cover.size": {size: true}, "cover.lift": {angle: true}},
+	"ellipsoid": {"cover.size": {size: true}, "cover.lift": {angle: true}},
+	"box":       {"cover.size": {size: true}, "cover.lift": {angle: true}},
+	"sphere":    {"cover.size": {size: true}, "cover.lift": {angle: true}},
 	"tube": {"locks.pos": {}, "locks.radii": {size: true}, "locks.crown": {}, "locks.around": {}, "locks.length": {size: true}, "locks.lift": {size: true}, "locks.flare": {angle: true},
 		"locks.flick": {}, "locks.sway": {size: true}, "gather.depth": {size: true}, "gather.flare": {}},
 }
@@ -58,7 +62,7 @@ type fitNested struct {
 	sizeAt int
 }
 
-var sculptParamNestedRE = regexp.MustCompile(`^primitives\[(\d+|\*)\]\.((?:locks|gather)\.[A-Za-z]+|[A-Za-z]+)((?:\[\d+\])*)$`)
+var sculptParamNestedRE = regexp.MustCompile(`^primitives\[(\d+|\*)\]\.((?:locks|gather|cover)\.[A-Za-z]+|[A-Za-z]+)((?:\[\d+\])*)$`)
 
 // resolveNested resolves path, primitive i's nested field (key) at the indices idx, against its mapping item, or reports false when the shape lists no such field.
 func resolveNested(p *SculptPrimitive, item *yaml.Node, i int, key, idx string) ([]SculptParam, bool, error) {

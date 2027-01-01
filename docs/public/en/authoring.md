@@ -2878,6 +2878,60 @@ primitives:
 - `offset`, `rot`, `scale` and `alternate` apply about the origin before the curve places the copy, in the first copy's orientation, so they turn with the curve too: the alternate spines above lean sideways from the body wherever it bends. A repeat along a curve has no `pivot`.
 - A named tube may come before or after the primitive in the file and sit in any frame or group, but must not repeat or snap. Its `width`, `twist` and `up` do not change the curve.
 
+### Covering with plates, scales and feathers
+
+`cover` lays one primitive over a body again and again, in rows that overlap like roof tiles: the stone plates of a shell, the scales of a snake or fish, feathers, shingles, studs. It reads the solid the primitives before it built, so the plates follow any shape and any bend. Here rows of stone slabs cover a dome, and small scales run along a bent tube:
+
+<!-- kiln: plated.sculpt.yaml -->
+```yaml
+version: 1
+name: plated
+resolution: 128
+smoothness: 0.02
+materials:
+  - {name: stone, surface: stone, surfaceRelief: 0.5}
+groups:
+  - {name: slabs, surface: separate, resolution: 160}
+  - {name: scales, surface: separate, resolution: 160}
+primitives:
+  - {name: dome, shape: ellipsoid, pos: [0, 0.05, 0], radii: [0.3, 0.26, 0.36], color: '#4a5a26'}
+  - {name: rim, shape: box, op: subtract, pos: [0, -0.1, 0], size: [1, 0.3, 1], k: 0}
+  - {name: tail, shape: tube, color: '#5b6433', points: [{pos: [0, 0.1, -0.3], radius: 0.05}, {pos: [0.12, 0.08, -0.5], radius: 0.035}, {pos: [0, 0.06, -0.7], radius: 0.018}]}
+  - shape: panel
+    group: slabs
+    thickness: 0.035
+    material: stone
+    k: 0
+    cover: {on: dome, size: 0.15, jitter: 0.2, colors: ['#85877c', '#7a7d74', '#93938a', '#6f746b']}
+  - shape: panel
+    group: scales
+    thickness: 0.01
+    k: 0
+    cover: {on: tail, form: scale, size: 0.045, colors: ['#7d8a4a', '#6f7c40']}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `on` | The `name` of the primitive or group to cover, which must stand before the cover in the file. Cuts made in it before the cover count; every copy of a repeated primitive is covered. |
+| `form` | A panel's outline when it lists none: `plate` (the default, a cut stone slab), `scale` (round free edge), `feather` (long and narrow) or `shingle` (rectangle). A listed `outline` has its free edge at the lowest v. |
+| `size` | A plate's width in metres, the outline's or the solid's own when absent. The length follows from the form, stretched so that whole rows fit, and the number in a row from the length of the row: at least seven or eight round a thin body, each then narrower than `size`. |
+| `rows` | How many rows, the top plate included, instead of as many as `size` needs. With `rows` alone the plates are as wide as their form asks. |
+| `overlap` | The fraction of a plate the next row hides, 0.35 to 0.5 by form; negative leaves gaps, as between studs. |
+| `lift` | How far each free edge tips out, in radians; when absent, just enough to lie on the row below. |
+| `along` | The way the rows climb: `y` (the default), `x`, `z` or one with a minus sign, in the primitive's frame. Free edges point the other way: `along: z` lets them trail to the rear. A tube's rows always follow its centre line, upwards, forwards or in towards the middle, unless `along` says which end is the top. |
+| `from`, `to` | The stretch covered, as fractions of the way over the surface: 0 at the lower end or the rim of a cut, 1 at the top. |
+| `around` | `[from, to]`, the stretch of azimuth in radians: from +Z towards +X for rows along y, else from +Y. |
+| `jitter` | 0 to 1: varies each plate's size, turn, lift and place, and a slab's corners. 0.2 is rough stone, 0.05 scales. |
+| `colors` | Colours each plate takes one of, never the same twice in a row. |
+| `seed` | Another draw of `jitter` and `colors`. |
+
+- The primitive is a `panel`, or an `ellipsoid`, `box` or `sphere` for studs and scutes, its y along the way up and its z outwards; its other keys go to every plate, and `pos` and `rot` move and turn each in its own axes. Put the plates in a group with `surface: separate`: it keeps their edges crisp, and the pockets of air under lifted plates then do not count as stray pieces of the body.
+- A plate whose middle lies inside another solid is left out, so write the limbs and head before the cover and the plates stop where they begin.
+- A plate moves as one rigid piece with its body: with the body's `bone`, or with a tube's `bones` at its place along them. Give it a `bone` of its own to change that.
+- A body that spans the mirror plane is covered all round, without a seam; the plates of a mirrored limb are mirrored with it.
+- Plates of rock read best with `surface: stone` and `surfaceRelief: 0.5`; `mossy-stone` and `cracked-stone` draw cracks as wide as the gaps, which hide where one plate ends.
+- Diagnostics name plate j as `primitives[i]#j`. `kiln fit` varies `cover.size` and `cover.lift`.
+
 ### Character detail
 
 Hair, collars and frills need hundreds of thin, slightly different parts. Locks, strands, panels, gathers and trims author them in a few lines, and material keys make them read as cloth and hair. Here a bob of crescent locks is laid over the scalp, a band drapes round the neck with a rolled, striped edge, and two gathered tiers of a half-transparent veil turn slightly apart:

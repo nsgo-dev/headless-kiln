@@ -111,7 +111,7 @@ func suggestPrimIndex(path string) (int, bool) {
 	return i, err == nil
 }
 
-// suggestPrimPaths is the position and size numbers of primitive i that move its surface along the world axes: its pos (a capsule's a and b, a tube's points' pos) and its radius, radii or size; for a tube's locks their scalp, lift and lengths, and for a panel its pos and the last point of its wrap. A primitive written in a frame, or a turned ellipsoid or box, has axes of its own, so every component is suggested rather than the world axes'.
+// suggestPrimPaths is the position and size numbers of primitive i that move its surface along the world axes: its pos (a capsule's a and b, a tube's points' pos) and its radius, radii or size; for a tube's locks their scalp, lift and lengths, for a panel its pos and the last point of its wrap, and for a cover its plates' size and lift. A primitive written in a frame, or a turned ellipsoid or box, has axes of its own, so every component is suggested rather than the world axes'.
 func SuggestPrimPaths(doc *scenesculpt.SculptDoc, i int, axes []int, delta float64) []suggestCand {
 	p := &doc.Primitives[i]
 	base := fmt.Sprintf("primitives[%d]", i)
@@ -133,6 +133,16 @@ func SuggestPrimPaths(doc *scenesculpt.SculptDoc, i int, axes []int, delta float
 		return out
 	}
 	var out []suggestCand
+	if c := p.Cover; c != nil {
+		// The body places a cover's plates; their size and lift are what moves their outline.
+		if c.Size != 0 {
+			out = append(out, suggestCand{base + ".cover.size", delta})
+		}
+		if c.Lift != nil {
+			out = append(out, suggestCand{base + ".cover.lift", delta})
+		}
+		return out
+	}
 	switch strings.ToLower(strings.TrimSpace(p.Shape)) {
 	case "sphere", "torus":
 		out = append(comps("pos", framed, delta), suggestCand{base + ".radius", delta})

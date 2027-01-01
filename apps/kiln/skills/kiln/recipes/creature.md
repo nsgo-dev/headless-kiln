@@ -7,6 +7,7 @@ One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bo
 - `creature/fox.sculpt.yaml`: four-legged mammal, 0.8 m at the ears; joints found by `kiln rig`. Start here for dog, cat, bear, horse, deer.
 - `creature/drake.sculpt.yaml`: winged dragon with scales, horns, claws, back plates and its own joints. For anything with wings and legs.
 - `creature/crab.sculpt.yaml`: six legs, claws, eye stalks, spiral shell. For insects, spiders, crabs, snails.
+- `creature/tortoise.sculpt.yaml`: heavy legs, beak, its own joints and a mossy shell of stone plates laid by `cover`. For anything plated or scaled.
 - `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs and writes a swaying clip.
 
 Take the closest, read it, make every edit you already know of, and shape it on drafts of a few seconds:
@@ -35,7 +36,7 @@ kiln frames fox-rig.glb -clip walk -fps 10 -orbit 50,12,2.2 -size 360x300 -o fra
 
 **Six or eight legs**: `-template hexapod` or `spider`, then `for g in idle tripod; do kiln clip creature -gait $g crab-rig.glb -o crab-rig.glb; done` (eight legs: `tetrapod`; an error about the leg's reach asks for a smaller `-stride`, which excludes `-travel-speed`). Templates `bird` with the gaits `flap`, `glide` and `serpent` with `undulate` work the same way.
 
-**Drake**, which brings its joints: the quadruped gaits as above on `drake.glb`, then the wings, and one clip over another:
+**Drake**, which brings its joints: the quadruped gaits as above on `drake.glb` (the tortoise's `idle` and `walk` too), then the wings, and one clip over another:
 
 ```sh
 for g in flap glide; do kiln clip creature -gait $g drake.glb -o drake.glb; done
@@ -52,6 +53,8 @@ In the contact sheet nothing may stretch and feet must stay on the ground; end w
 - **Head**: a short snout and a small dark nose make a bear or cat, a long one a wolf or horse. Ears: round, an ellipsoid [.048,.052,.025]; pointed, the fox's tube; both `k: .015`. `bone: Head` on every part of the head when the file has joints.
 - **Fur**: the fox's `detail` on trunk and tail; scales, hide, horn: `surface: scaly-hide`, `hide`, `horn` on the material, as in the drake. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
 - **Leg of an insect**: one tube, hip, knee above the hip, foot at y = 0. Claw: palm ellipsoid and two curved tubes in one frame.
+- **Plates, scales, feathers**: one `panel` with `cover: {on: shell, size: .2, jitter: .2, colors: [...]}` lays them in overlapping rows; `form: scale` or `feather`, on a tube they run along it. Rock wants `surface: stone`, `surfaceRelief: .5`, `coats: [{name: moss, amount: .5}]`: `mossy-stone` and `cracked-stone` draw cracks as wide as a plate's edge, which hide where one ends.
+- **Glowing eye**: a sphere standing half out of a dark socket, with a slit pupil.
 - **Spiral shell**: the crab's `whorl`, one sphere repeated round a pivot, ever smaller.
 - **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.

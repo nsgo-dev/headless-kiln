@@ -276,6 +276,17 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptLocks.lift":                {Unit: "m"},
 	"SculptLocks.flare":               {Unit: "rad"},
 	"SculptLocks.flick":               {Unit: "m"},
+	"SculptPrimitive.cover":           {Doc: "lays plates or scales in rows"},
+	"SculptCover.on":                  {Required: true, Doc: "earlier part or group"},
+	"SculptCover.along":               {Enum: scenesculpt.SculptCoverAxes, Default: "y", Doc: "way of the rows"},
+	"SculptCover.form":                {Enum: scenesculpt.SculptCoverForms, Default: "plate", Doc: "outline"},
+	"SculptCover.size":                {Unit: "m", Doc: "plate's width"},
+	"SculptCover.rows":                {Doc: "or size"},
+	"SculptCover.overlap":             {Doc: "<0 gaps"},
+	"SculptCover.lift":                {Unit: "rad"},
+	"SculptCover.to":                  {Default: "1", Doc: "from, to: 0..1"},
+	"SculptCover.around":              {Unit: "rad", Doc: "[from,to]"},
+	"SculptCover.jitter":              {Doc: "0..1"},
 }
 
 // exprNote states where sculpt and assembly files take expressions.

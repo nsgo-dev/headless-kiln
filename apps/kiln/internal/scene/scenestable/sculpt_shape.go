@@ -82,7 +82,7 @@ func CompileSculptShapes(doc *scenesculpt.SculptDoc, resOverride int, base *scen
 				return nil, err
 			}
 		}
-		v.ShapeFrames, v.ShapePath = s.Frames, path
+		v.ShapeFrames, v.ShapePath, v.CoverPlans = s.Frames, path, base.CoverPlans
 		// edited maps the path of each primitive key the shape sets to the shape's own, so an error on it points at the shape.
 		edited := map[string]string{}
 		for _, pn := range slices.Sorted(maps.Keys(s.Primitives)) {
