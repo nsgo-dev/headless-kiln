@@ -60,7 +60,7 @@ func (m *PolyMesh) withoutSlivers(minEdge float64) *PolyMesh {
 	for i, t := range r.Tris {
 		f := m.Faces[face[r.Src[i]]]
 		fi := out.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, f.Tag, f.Smooth)
-		out.Faces[fi].Material, out.Faces[fi].Surface = f.Material, f.Surface
+		out.Faces[fi].Material, out.Faces[fi].Surface, out.Faces[fi].Twisted = f.Material, f.Surface, f.Twisted
 	}
 	for k, w := range sharp.SharpEdges {
 		out.SetEdgeSharp(k.A, k.B, w)

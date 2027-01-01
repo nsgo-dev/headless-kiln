@@ -28,6 +28,7 @@ type Face struct {
 	Material string   // per-face material name; empty inherits the part default
 	Smooth   bool     // whether smooth shading averages across non-sharp edges
 	Surface  *Surface // exact analytic surface the face lies on, or nil for a plane or free-form facet
+	Twisted  bool     // whether a twist made the face, flat by design and not Smooth, out of a strip of a flat one, so that Finish shades it as part of a curve
 	Origin   int      // the caller's number for what the face comes from, or 0: a boolean gives it to every piece of the face and joins no faces of different origins
 }
 
@@ -134,6 +135,7 @@ func (m *PolyMesh) Clone() *PolyMesh {
 			Tag:      f.Tag,
 			Material: f.Material,
 			Smooth:   f.Smooth,
+			Twisted:  f.Twisted,
 			Surface:  f.Surface,
 			Origin:   f.Origin,
 		}
@@ -218,6 +220,7 @@ func (m *PolyMesh) Merge(other *PolyMesh) {
 			Tag:      f.Tag,
 			Material: f.Material,
 			Smooth:   f.Smooth,
+			Twisted:  f.Twisted,
 			Surface:  f.Surface,
 			Origin:   f.Origin,
 		})

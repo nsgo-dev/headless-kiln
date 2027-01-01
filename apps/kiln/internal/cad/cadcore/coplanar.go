@@ -77,7 +77,7 @@ func mergeCoplanar(m *PolyMesh, thin func(a, b, c Vec3) bool) *PolyMesh {
 			return false
 		}
 		ff, fg := &m.Faces[f], &m.Faces[g]
-		if ff.Tag != fg.Tag || ff.Material != fg.Material || ff.Smooth != fg.Smooth || ff.Surface != fg.Surface || ff.Origin != fg.Origin {
+		if ff.Tag != fg.Tag || ff.Material != fg.Material || ff.Smooth != fg.Smooth || ff.Twisted != fg.Twisted || ff.Surface != fg.Surface || ff.Origin != fg.Origin {
 			return false
 		}
 		// Measure the smaller triangle's vertices against the larger one's plane, which is the better conditioned of the two.
@@ -272,6 +272,7 @@ func weldCollapsed(m *PolyMesh) *PolyMesh {
 		fi := out.AddFace(vs, f.Tag, f.Smooth)
 		out.Faces[fi].Material = f.Material
 		out.Faces[fi].Surface = f.Surface
+		out.Faces[fi].Twisted = f.Twisted
 		out.Faces[fi].Origin = f.Origin
 	}
 	for k, w := range m.SharpEdges {

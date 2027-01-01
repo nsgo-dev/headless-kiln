@@ -189,3 +189,67 @@ func TestWireframeEdgesSelector(t *testing.T) {
 		t.Fatalf("unexpected self-intersections (%d near %v)", n, at)
 	}
 }
+
+// TestSliceKeepsOneStripPerSlab cuts a many-sided bar for a tight twist: every side gives one quad a slab, and bending and twisting stay watertight on faces with edges slanting across the planes.
+func TestSliceKeepsOneStripPerSlab(t *testing.T) {
+	const sides, segs = 64, 90
+	bar, err := Cylinder(0.05, 2, sides)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Twist(bar, TwistOptions{Axis: "y", Angle: 10 * math.Pi, Segments: segs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if most := 2*sides*segs + 2*sides; len(res.Faces) > most {
+		t.Errorf("the twisted bar has %d faces, want at most %d", len(res.Faces), most)
+	}
+	if n, at := res.SelfIntersections(); n > 0 {
+		t.Errorf("the twisted bar crosses itself %d times near %v", n, at)
+	}
+	slanted, err := Bend(bar, BendOptions{Axis: "x", Dir: "y", Angle: 0.05, Segments: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep := slanted.CheckTopology(); !rep.Watertight || math.Abs(rep.Volume/bar.CheckTopology().Volume-1) > 0.01 {
+		t.Errorf("bent across its length: %+v", rep)
+	}
+}
+
+// TestTwistedFaceShadesAsCurve checks that Finish gives the strips of a twisted flat face common normals along its middle, while its edges stay corners.
+func TestTwistedFaceShadesAsCurve(t *testing.T) {
+	box, err := Box(0.6, 3, 0.3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bar, err := Twist(box, TwistOptions{Axis: "y", Angle: math.Pi, Segments: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := Finish(t.Context(), bar, FinishOptions{Metres: 1})
+	mesh := out.Triangulate("")[0].Mesh
+	normals := map[[3]float32]int{}
+	for _, p := range mesh.Positions {
+		normals[[3]float32{p.X, p.Y, p.Z}]++
+	}
+	middles, corners := 0, 0
+	for p, n := range normals {
+		r := math.Hypot(float64(p[0]), float64(p[2]))
+		switch {
+		case math.Abs(float64(p[1])) > 1.45:
+		case r > 0.33:
+			corners++
+			if n != 2 {
+				t.Errorf("the corner at %v has %d normals, want one for each of its faces", p, n)
+			}
+		default:
+			middles++
+			if n != 1 {
+				t.Errorf("the middle of a face at %v has %d normals, want 1", p, n)
+			}
+		}
+	}
+	if middles == 0 || corners == 0 {
+		t.Fatalf("found %d middles and %d corners", middles, corners)
+	}
+}
