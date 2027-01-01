@@ -102,6 +102,56 @@ func TestSurfaceShader(t *testing.T) {
 	}
 }
 
+// TestSurfaceShaderPieces checks that the plates of a cover each draw the rock their own way, darker in the joint between two and paler on a rim: at one place the pattern of a plate tells nothing of that of the next, while two primitives without a cover share it.
+func TestSurfaceShaderPieces(t *testing.T) {
+	const src = "version: 1\nresolution: 40\nmaterials: [{name: rock, surface: stone, variation: 0}]\nprimitives:\n- {name: ball, shape: sphere, radius: .5, material: rock}\n- {shape: box, pos: [0, 2, 0], size: [1, 1, 1], material: rock}\n- {shape: panel, thickness: .06, material: rock, cover: {on: ball, size: .3}}\n"
+	f := compilePBRSculpt(t, src)
+	mesh := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}, UVs: []math3d.Vec2{{}, {X: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2}}
+	sh := f.NewSurfaceShader([]render3d.Mesh{mesh}, math3d.Mat4Identity(), 512)
+	w := make([]float64, len(f.Prims))
+	shade := func(i int, p, n [3]float64) sceneclothedit2.ShadedTexel {
+		clear(w)
+		w[i] = 1
+		s, ok := sh.Shade(w, w, p, n, 1, 0)
+		if !ok {
+			t.Fatalf("%s has no surface", f.Paths[i])
+		}
+		return s
+	}
+	// The same points, far from every joint, drawn as if they lay on one primitive and on the other.
+	alike := func(i, j int) float64 {
+		var a, b []float64
+		for k := range 900 {
+			p := [3]float64{3 + .03*float64(k%30), .03 * float64(k/30), 4}
+			a = append(a, shade(i, p, [3]float64{0, 0, 1}).Color[1])
+			b = append(b, shade(j, p, [3]float64{0, 0, 1}).Color[1])
+		}
+		mean := func(v []float64) float64 {
+			s := 0.0
+			for _, x := range v {
+				s += x
+			}
+			return s / float64(len(v))
+		}
+		ma, mb := mean(a), mean(b)
+		var ab, aa, bb float64
+		for k := range a {
+			ab += (a[k] - ma) * (b[k] - mb)
+			aa += (a[k] - ma) * (a[k] - ma)
+			bb += (b[k] - mb) * (b[k] - mb)
+		}
+		return ab / math.Sqrt(aa*bb)
+	}
+	if c := alike(0, 1); c < .999 {
+		t.Errorf("the ball and the box, no pieces, agree by %.3f, want one pattern", c)
+	}
+	for i := 2; i+1 < len(f.Prims); i++ {
+		if c := alike(i, i+1); math.Abs(c) > .35 {
+			t.Errorf("%s and %s agree by %.2f: one goes on with the pattern of the other", f.Paths[i], f.Paths[i+1], c)
+		}
+	}
+}
+
 // TestBakeSculptSurfaces checks that a bake draws the surfaces into the colour, roughness and normal maps together, the same bytes on every run and whichever of the maps bake.
 func TestBakeSculptSurfaces(t *testing.T) {
 	pix := func(img image.Image) []byte {
