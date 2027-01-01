@@ -64,6 +64,8 @@ type LodgenResult struct {
 	Visible *scenemeshvisible.Report `json:"visible,omitempty"`
 	// PixelPop is what -pixel-pop measured the levels' switch screen sizes with.
 	PixelPop *scenelodpop.Settings `json:"pixelPop,omitempty"`
+	// ReliefBaked is the first level -material-lod auto baked LOD0's relief into maps for, as it and every coarser one do.
+	ReliefBaked int `json:"reliefBaked,omitempty"`
 }
 
 type LodgenManifest struct {
@@ -132,7 +134,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&aoSource, "ao-source", scenelod.LODAOSourceLOD0, "-vertex-ao `source`: lod0 bakes LOD0 once and gives each coarser vertex the AO of the closest point on LOD0; self bakes every level's vertices against LOD0's geometry as the occluder")
 	fs.StringVar(&aoAttr, "ao-attr", "COLOR_0", "-vertex-ao target `attribute`: COLOR_0 multiplies into existing vertex colors or creates them; another name (COLOR_1 and up, or a leading underscore such as _AO) writes a VEC4 attribute and keeps COLOR_0")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "-vertex-ao ray `length` in metres (0 = a quarter of LOD0's bounding diagonal)")
-	fs.StringVar(&matLOD, "material-lod", "", fmt.Sprintf("material LOD `spec` level[:size],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-%d), else half the previous level's, %d for the first", scenecore3.MaxTextureSize, scenelod.DefaultMaterialAtlasSize))
+	fs.StringVar(&matLOD, "material-lod", lodgenMaterialAuto, fmt.Sprintf("material LOD `spec` auto, none or level[:size],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-%d), else half the previous level's, %d for the first; auto does so for the levels of an unskinned model without textures that lose its relief, from the one lit about %d degrees off LOD0 on", scenecore3.MaxTextureSize, scenelod.DefaultMaterialAtlasSize, lodgenReliefDegrees))
 	visibleFrom := climesh.DefineVisibleFrom(fs, "from the model, before LOD0 and so from every level, the triangles")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -234,7 +236,8 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-bone-lod-min-weight must be at least 0 and below 1, got %v", minWeight)
 		}
 		var matSizes []int
-		if strings.TrimSpace(matLOD) != "" {
+		matLOD = strings.TrimSpace(matLOD)
+		if matLOD != "" && matLOD != lodgenMaterialAuto && matLOD != lodgenMaterialNone {
 			var err error
 			if matSizes, err = parseMaterialLOD(matLOD, nLevels); err != nil {
 				return err
@@ -361,6 +364,10 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 
+		lodgenShading(sc.Built, chain, matSizes)
+		if matLOD == lodgenMaterialAuto {
+			matSizes, doc.ReliefBaked = lodgenReliefSizes(sc.Built, chain)
+		}
 		if matSizes != nil {
 			mds, err := sceneperf.BakeLODMaterials(sc.Built, chain, matSizes)
 			if err != nil {
@@ -520,6 +527,11 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f%s): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s%s%s\n",
 					lv.Level, lv.Ratio, reached, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, lodPopText(lv), aoText, lodMaterialText(lv), climesh.ShellText(lv.Shells))
+			}
+			if lv := doc.ReliefBaked; lv > 0 {
+				fmt.Fprintf(a.Stdout, "from LOD%d on LOD0's relief and colour are baked into maps, without which those levels would look smoother or more crumpled; -material-lod none leaves them plain\n", lv)
+			} else if hint := lodgenReliefHint(doc.Levels); hint != "" {
+				fmt.Fprintln(a.Stdout, hint)
 			}
 			if r := doc.VertexAO; r != nil {
 				how := "written as a VEC4 attribute, COLOR_0 kept"
@@ -682,6 +694,84 @@ func lodgenClose(file string, levels []scenelod.LODGenLevelReport) []diag.Diagno
 		})
 	}
 	return out
+}
+
+// The values of -material-lod besides a list of levels: auto bakes where lodgenReliefSizes finds relief lost, none bakes nothing.
+const (
+	lodgenMaterialAuto = "auto"
+	lodgenMaterialNone = "none"
+)
+
+// lodgenReliefDegrees is the shading error from which on a level visibly looks smoother, or more crumpled, than LOD0: a rock at a twentieth of its triangles comes to about twice that, turned and boxy parts to a few degrees.
+const lodgenReliefDegrees = 10
+
+// lodgenShading measures the ShadingError of the levels of chain, built from b, that could have lost LOD0's relief and get no atlas in matSizes, whose normal map would carry it.
+func lodgenShading(b *scenemodel.Built, chain *scenelod.LODGenChain, matSizes []int) {
+	base := chain.Levels[0]
+	for i := 1; i < len(chain.Levels); i++ {
+		lv := &chain.Levels[i]
+		if 3*lv.Report.Triangles > base.Report.Triangles || i < len(matSizes) && matSizes[i] > 0 {
+			continue
+		}
+		var sum, area float64
+		for _, d := range b.Drawables {
+			parts := lv.Parts[d]
+			for pi := range parts {
+				if pi >= len(base.Parts[d]) {
+					break
+				}
+				deg, a := scenemesh.ShadingError(base.Parts[d][pi].Mesh, parts[pi].Mesh)
+				sum, area = sum+deg*a, area+a
+			}
+		}
+		if area > 0 {
+			lv.Report.ShadingError = scenelod.RoundTo(sum/area, 1)
+			chain.Reports[i].ShadingError = lv.Report.ShadingError
+		}
+	}
+}
+
+// lodgenReliefSizes returns the atlas widths, as parseMaterialLOD does, that -material-lod auto bakes the levels of chain with, and the first level it bakes, or nil and 0 when no level lost enough of LOD0's relief or a bake would cost more than it gives: a skinned model, or one that has textures, vertex colours or transparency, keeps its materials.
+// The bake starts at the first level half as far off as the one that calls for it, so no plain level lies between two that look like LOD0.
+func lodgenReliefSizes(b *scenemodel.Built, chain *scenelod.LODGenChain) ([]int, int) {
+	if lodgenReliefHint(chain.Reports) == "" || lodgenSkinned(b) {
+		return nil, 0
+	}
+	for _, d := range b.Drawables {
+		for _, p := range chain.Levels[0].Parts[d] {
+			if len(p.Mesh.Colors) > 0 || len(p.VertexColors) > 0 || p.Material.AlphaMode != render3d.AlphaOpaque {
+				return nil, 0
+			}
+		}
+	}
+	scenelod.MeasureLODMaterials(b, chain)
+	if len(chain.Reports[0].Textures) > 0 {
+		return nil, 0
+	}
+	sizes := make([]int, len(chain.Levels))
+	first, width := 0, scenelod.DefaultMaterialAtlasSize
+	for i := range chain.Levels {
+		if first == 0 && chain.Reports[i].ShadingError < lodgenReliefDegrees/2 {
+			continue
+		}
+		if first == 0 {
+			first = i
+		}
+		sizes[i], width = width, max(width/2, lodgenMinAtlas)
+		// The level's normal map now carries what its vertices lost.
+		chain.Reports[i].ShadingError, chain.Levels[i].Report.ShadingError = 0, 0
+	}
+	return sizes, first
+}
+
+// lodgenReliefHint tells how to keep the relief the levels lost, or is empty when none lost much.
+func lodgenReliefHint(levels []scenelod.LODGenLevelReport) string {
+	for _, lv := range levels {
+		if lv.ShadingError >= lodgenReliefDegrees {
+			return fmt.Sprintf("LOD%d is lit %.0f degrees off LOD0 on average, so it looks smoother or more crumpled: -material-lod %d bakes LOD0's relief and colour into a normal map and one material for it and every coarser level", lv.Level, lv.ShadingError, lv.Level)
+		}
+	}
+	return ""
 }
 
 // lodPopText is the text report of what -pixel-pop measured for lv against the screen size its surface deviation gives.
