@@ -1,0 +1,13 @@
+version: 1
+name: sand
+size: 512
+color: '#ffffff'
+roughness: .97
+metallic: 1
+bump: 1
+occlusion: .3
+layers:
+  - {name: bend, pattern: perlin, period: 2, octaves: 3}
+  - {name: ripple, pattern: wave, period: [6, 6], angle: 1.5708, warp: bend, warpAmount: 2, height: 0.5, color: ['#efe9de', '#ffffff'], blend: multiply, opacity: 0.3}
+  - {name: tone, pattern: perlin, period: 2, octaves: 3, color: ['#e4ddd0', '#ffffff'], blend: multiply, opacity: 0.6, height: 0.3}
+  - {name: grains, pattern: perlin, period: 120, octaves: 2, color: ['#b9ab94', '#ffffff'], blend: multiply, opacity: 0.55, height: 0.25}

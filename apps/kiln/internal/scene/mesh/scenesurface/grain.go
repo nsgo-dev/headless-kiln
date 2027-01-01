@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"sort"
 )
 
 // Grain is the way boards, fibres and courses run on a material.
@@ -30,10 +31,19 @@ type Turn struct {
 }
 
 // unit counts of the surfaces laid in courses and of bark: how many stones a repeat holds from side to side and how many courses on top of each other. What closes round a post holds whole ones.
-var courses = map[Surface][2]float64{Brick: {4, 12}, Masonry: {3, 6}}
+var courses = map[Surface][2]float64{Brick: {4, 12}, Masonry: {3, 6}, Tiles: {4, 4}, Roof: {8, 6}, Slate: {8, 8}, Shingle: {6, 8}, Thatch: {1, 6}}
 
 // coursed reports whether s is laid in level courses.
 func coursed(s Surface) bool { return courses[s] != [2]float64{} }
+
+// level reports whether s is the courses of a wall, whose height fits that of the wall.
+func level(s Surface) bool { return s == Brick || s == Masonry }
+
+// roofed reports whether s covers the slopes of a roof.
+func roofed(s Surface) bool { return s == Roof || s == Slate || s == Shingle || s == Thatch }
+
+// loose is what a piece of each of these surfaces that is no larger than one of their stones, boards or tiles is made of.
+var loose = map[Surface]Surface{planks: Wood, Brick: Stone, Masonry: Stone, Tiles: Paint, Roof: Terracotta, Slate: Stone, Shingle: Wood, Thatch: Thatch}
 
 // walled reports whether the piece is large enough to be a wall of s, whose repeat covers repeat metres, and not one of its bricks or stones.
 func (o *shell) walled(s Surface, repeat float64) bool {
@@ -69,7 +79,7 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 	for i, ts := range of {
 		w := wrap{pos: pos, face: face, tris: ts, o: &shells[i], out: &out, repeat: repeat, units: [2]float64{1, 1}}
 		if n := courses[s]; coursed(s) {
-			w.units = n
+			w.units, w.roof = n, roofed(s)
 			if bonds != nil {
 				w.bond = bonds[i]
 			}
@@ -95,6 +105,9 @@ const capped = 0.8
 // roundest is how well the faces round an axis must point away from it for the piece to be a post or a tower.
 const roundest = 0.93
 
+// roundLooks is how many places along each side of a triangle round looks at.
+const roundLooks = 4
+
 // wrap lays one shell round an axis: one direction of the tile runs along the axis and the other round it.
 type wrap struct {
 	pos  []vec
@@ -108,6 +121,8 @@ type wrap struct {
 	repeat float64
 	units  [2]float64
 	bond   bond
+	// roof is set for what covers only slopes, and dome for a round shell that curves in over itself and has courses almost to its top.
+	roof, dome bool
 }
 
 // turn finds the axis.
@@ -178,7 +193,7 @@ func (w *wrap) round(a vec) (centre vec, round, share float64) {
 		n := cross(sub(w.pos[3*t+1], w.pos[3*t]), sub(w.pos[3*t+2], w.pos[3*t]))
 		l := length(n)
 		whole += l
-		if l == 0 || math.Abs(dot(n, a)) > capped*l {
+		if !w.sided(n, a, l) {
 			continue
 		}
 		sides += l
@@ -196,12 +211,39 @@ func (w *wrap) round(a vec) (centre vec, round, share float64) {
 	for _, t := range w.tris {
 		n := cross(sub(w.pos[3*t+1], w.pos[3*t]), sub(w.pos[3*t+2], w.pos[3*t]))
 		l := length(n)
-		if l == 0 || math.Abs(dot(n, a)) > capped*l {
+		if !w.sided(n, a, l) {
 			continue
 		}
-		round += l * math.Abs(dot(flat(n, a), flat(sub(w.middle(t), centre), a)))
+		// A wall of two large triangles faces away from the axis in their middles only, so they are looked at all over.
+		c, out := w.pos[3*t:3*t+3], flat(n, a)
+		for i := range roundLooks {
+			for j := range roundLooks - i {
+				x, y := (float64(i)+1.0/3)/roundLooks, (float64(j)+1.0/3)/roundLooks
+				var p vec
+				for k := range p {
+					p[k] = c[0][k] + x*(c[1][k]-c[0][k]) + y*(c[2][k]-c[0][k]) - centre[k]
+				}
+				round += l * math.Abs(dot(out, flat(p, a))) / (roundLooks * (roundLooks + 1) / 2)
+			}
+		}
 	}
 	return centre, round / sides, sides / whole
+}
+
+// sided reports whether a face with the normal n of length l stands round the axis a and not across it. A roof's sides are all its slopes.
+func (w *wrap) sided(n, a vec, l float64) bool {
+	up := dot(n, a)
+	if w.roof {
+		least := wallSteep
+		if w.dome {
+			least = domeSteep
+		}
+		return up >= least*l && up <= roofFlat*l && l > 0
+	}
+	if w.dome {
+		return l > 0 && math.Abs(up) <= roofFlat*l
+	}
+	return l > 0 && math.Abs(up) <= capped*l
 }
 
 func (w *wrap) middle(t int) vec {
@@ -218,12 +260,24 @@ func flat(v, a vec) vec {
 // lay places every face of the shell.
 func (w *wrap) lay() {
 	a := w.axis
+	if w.dome = w.domed(); w.dome {
+		w.bond = bond{}
+	}
+	if w.roof {
+		// The foot of a round roof stands nearly upright and has its courses too.
+		_, r, share := w.round(a)
+		w.dome = r > roundest && share >= leastRoof
+	}
 	var sides []int
 	tops := map[bool][]int{}
 	for _, t := range w.tris {
-		if n := unit(w.face[t]); math.Abs(dot(n, a)) <= capped && n != (vec{}) {
+		n := unit(w.face[t])
+		switch {
+		case w.sided(n, a, length(n)):
 			sides = append(sides, t)
-		} else {
+		case w.roof:
+			w.bare(t)
+		default:
 			w.end(t, n)
 			tops[dot(n, a) > 0] = append(tops[dot(n, a) > 0], t)
 		}
@@ -236,10 +290,24 @@ func (w *wrap) lay() {
 		return
 	}
 	around := make([][3]float64, len(sides)) // metres round the axis
-	if centre, r, _ := w.round(a); r > roundest {
+	centre, r, share := w.round(a)
+	if w.roof && share < leastRoof {
+		for _, t := range sides {
+			w.bare(t)
+		}
+		return
+	}
+	var up meridian
+	if r > roundest {
 		w.turned(sides, around, centre)
+		if w.bond.rise == 0 {
+			up = w.meridian(sides, centre)
+		}
 	} else {
 		w.unrolled(sides, around)
+	}
+	if !w.roof {
+		centre = vec{}
 	}
 	// Two walls that meet keep their courses in line, so a shell is moved by whole stones and by pairs of courses.
 	off := w.o.offset
@@ -252,7 +320,7 @@ func (w *wrap) lay() {
 		// On a slope the tile lies in the face and not upright behind it.
 		lean, base, steep := dot(n, a), 0.0, 1.0
 		if math.Abs(lean) > 0.35 {
-			base, steep = lean*dot(w.middle(t), n), math.Sqrt(1-lean*lean)
+			base, steep = lean*dot(sub(w.middle(t), centre), n), math.Sqrt(1-lean*lean)
 		}
 		rise := unit(sub(a, vec{n[0] * lean, n[1] * lean, n[2] * lean}))
 		w.out.u[t], w.out.v[t] = tan, vec{-rise[0], -rise[1], -rise[2]}
@@ -261,6 +329,9 @@ func (w *wrap) lay() {
 		}
 		for k := range 3 {
 			h := (dot(w.pos[3*t+k], a) - base) / steep
+			if up != nil {
+				h = up.length(dot(w.pos[3*t+k], a))
+			}
 			if w.bond.rise > 0 {
 				h = (h*w.bond.rise + w.bond.foot) * w.repeat / w.units[1]
 			}
@@ -270,6 +341,95 @@ func (w *wrap) lay() {
 			}
 			w.out.uv[3*t+k] = [2]float64{uv[0] + off[0], uv[1] + off[1]}
 		}
+	}
+}
+
+// domed reports whether the shell is a dome or a cone of courses: round about its axis, with a good part of its sides leaning.
+func (w *wrap) domed() bool {
+	if w.roof || w.swap || w.units[0] <= 1 {
+		return false
+	}
+	lean, whole := 0.0, 0.0
+	for _, t := range w.tris {
+		l := length(w.face[t])
+		whole += l
+		if up := math.Abs(dot(w.face[t], w.axis)); up > 0.35*l && up < roofFlat*l {
+			lean += l
+		}
+	}
+	if lean < 0.3*whole {
+		return false
+	}
+	_, r, _ := w.round(w.axis)
+	return r > roundest
+}
+
+// The cosines between which a face turns up enough to be the slope of a roof and not its gable, its eaves or its flat top.
+const (
+	wallSteep = 0.17
+	domeSteep = 0.03
+	roofFlat  = 0.985
+)
+
+// leastRoof is the share of a shell's surface its slopes take at least for it to be a roof: less is the bevel of a flat slab.
+const leastRoof = 0.2
+
+// meridian is the way up the outside of a round shell, for each height along its axis that has corners, lowest first. On a cone or a dome the courses are laid by it, so that they meet from face to face.
+type meridian []struct{ height, radius, length float64 }
+
+// length is how far up the height h lies.
+func (m meridian) length(h float64) float64 {
+	i := sort.Search(len(m), func(i int) bool { return m[i].height >= h })
+	if i == 0 {
+		return m[0].length + h - m[0].height
+	}
+	if i == len(m) {
+		return m[i-1].length + h - m[i-1].height
+	}
+	lo, hi := m[i-1], m[i]
+	return lo.length + (h-lo.height)/(hi.height-lo.height)*(hi.length-lo.length)
+}
+
+// meridian returns the way up the faces sides of the shell about centre, or nil where they are upright and heights say it.
+func (w *wrap) meridian(sides []int, centre vec) meridian {
+	leans := false
+	type corner struct{ height, radius float64 }
+	var cs []corner
+	for _, t := range sides {
+		leans = leans || math.Abs(dot(unit(w.face[t]), w.axis)) > 0.35
+		for _, p := range w.pos[3*t : 3*t+3] {
+			d := sub(p, centre)
+			k := dot(d, w.axis)
+			cs = append(cs, corner{dot(p, w.axis), length(vec{d[0] - w.axis[0]*k, d[1] - w.axis[1]*k, d[2] - w.axis[2]*k})})
+		}
+	}
+	if !leans {
+		return nil
+	}
+	slices.SortFunc(cs, func(a, b corner) int { return cmp.Or(cmp.Compare(a.height, b.height), cmp.Compare(a.radius, b.radius)) })
+	var m meridian
+	near := 1e-4 * w.o.size[2]
+	for i := 0; i < len(cs); {
+		j, r := i, 0.0
+		for ; j < len(cs) && cs[j].height-cs[i].height <= near; j++ {
+			r = max(r, cs[j].radius)
+		}
+		at := struct{ height, radius, length float64 }{cs[i].height, r, cs[i].height}
+		if k := len(m) - 1; k >= 0 {
+			at.length = m[k].length + math.Hypot(at.height-m[k].height, at.radius-m[k].radius)
+		}
+		m, i = append(m, at), j
+	}
+	return m
+}
+
+// bare lays the face t within the middle of one tile, so that it has the colour of the roof and no courses.
+func (w *wrap) bare(t int) {
+	u, v := w.o.side(w.face[t])
+	w.out.u[t], w.out.v[t] = u, v
+	for k := range 3 {
+		p := sub(w.pos[3*t+k], w.pos[w.tris[0]*3])
+		w.out.uv[3*t+k] = [2]float64{0.5/w.units[0] + 1e-3*dot(p, u)/w.repeat, 0.5/w.units[1] + 1e-3*dot(p, v)/w.repeat}
 	}
 }
 
@@ -310,7 +470,8 @@ func (w *wrap) cap(ts []int) {
 				near, far = min(near, r), max(far, r)
 			}
 		}
-		if near < 0.3*far {
+		// A lid cut into triangles from rim to rim has no ring to lay them in.
+		if near < 0.3*far || far-near < 0.01*far {
 			return
 		}
 		e1 := flat(w.o.axes[0], w.axis)
@@ -419,8 +580,26 @@ func (w *wrap) turned(sides []int, around [][3]float64, centre vec) {
 			return math.Atan2(dot(d, e2), dot(d, e1))
 		}
 		mid := angle(w.middle(t))
+		// The tip of a cone faces every way: there the face's own tiles narrow towards their middle.
+		tip, wide, stone := mid, 0.0, w.stone()/metre[inside[i]]
+		var turns [3]float64
+		var onAxis [3]bool
 		for k := range 3 {
-			turn := math.Remainder(angle(w.pos[3*t+k])-mid, 2*math.Pi)
+			d := sub(w.pos[3*t+k], centre)
+			onAxis[k] = math.Hypot(dot(d, e1), dot(d, e2)) < 1e-3*w.o.size[2]
+			if turns[k] = math.Remainder(angle(w.pos[3*t+k])-mid, 2*math.Pi); onAxis[k] {
+				turns[k] = 0
+			}
+			wide = max(wide, 2*math.Abs(turns[k]))
+		}
+		if wide < stone {
+			tip = (math.Floor(mid/stone) + 0.5) * stone
+		}
+		for k := range 3 {
+			turn := turns[k]
+			if onAxis[k] {
+				turn = tip - mid
+			}
 			around[i][k] = (mid + turn) * metre[inside[i]]
 			if inside[i] == 1 {
 				around[i][k] = -around[i][k]

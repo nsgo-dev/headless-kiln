@@ -13,7 +13,7 @@ import (
 )
 
 func TestGlazeNames(t *testing.T) {
-	for name, want := range map[string]Surface{"blue_glaze": Glaze, "CeramicWhite": Glaze, "porcelain": Glaze, "celadon-body": Glaze, "glazed clay": Glaze, "window_glass": Plain, "clay": Stone, "glazed_window_glass": Plain} {
+	for name, want := range map[string]Surface{"blue_glaze": Glaze, "CeramicWhite": Glaze, "porcelain": Glaze, "celadon-body": Glaze, "glazed clay": Glaze, "window_glass": Plain, "clay": Terracotta, "glazed_window_glass": Plain} {
 		m := &scenemodel.Material{Name: name}
 		m.BaseColor, m.Roughness = math3d.Vec4{X: 0.1, Y: 0.2, Z: 0.5, W: 1}, 0.2
 		if got := Classify(m); got != want {

@@ -102,15 +102,15 @@ const Plain = "plain"
 // kinds lists the surfaces in the order messages name them.
 var kinds = []Kind{
 	{Name: "stone", Doc: "mottled, chipped rock", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone},
-	{Name: "cracked-stone", Doc: "rock with dark cracks and pale lichen", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.42}}},
+	{Name: "cracked-stone", Doc: "rock with dark cracks and pale lichen", Color: "#8b8880", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.38}}},
 	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#7a7871", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.27}, {Name: "moss", Amount: 0.56}}},
 	{Name: "hide", Doc: "thick creased animal skin", Color: "#74664f", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
 	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
 	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},
 	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#a8946f", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
 	{Name: "bone", Doc: "ivory, stained in the creases", Color: "#d8caa6", Roughness: 0.5, AODarken: 0.45, Vary: 0.3, Grain: true, size: girth(0.5), draw: drawBone},
-	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: girth(0.21), draw: drawBark},
-	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: girth(0.16), draw: drawWood},
+	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: grained(0.21, 15), draw: drawBark},
+	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: grained(0.16, 32), draw: drawWood},
 	{Name: "moss", Doc: "tufts of moss", Color: "#4c6128", Roughness: 0.97, AODarken: 0.6, Vary: 0.4, size: fine(26, 3), draw: drawMoss},
 	{Name: "leather", Doc: "grained leather, creased where it bends", Color: "#6b4329", Roughness: 0.5, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather},
 	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: woven(260, 45), draw: drawCloth},
@@ -191,6 +191,11 @@ func glazed(span, _ float64) float64 { return span / 9 }
 
 func girth(share float64) func(span, part float64) float64 {
 	return func(span, part float64) float64 { return max(span/160, part*share) }
+}
+
+// grained is girth, but no coarser than a share of the span, for the grain and the bark of a thick block are those of a thinner one beside it and do not grow with it.
+func grained(share, ofSpan float64) func(span, part float64) float64 {
+	return func(span, part float64) float64 { return max(span/160, min(part*share, span/ofSpan)) }
 }
 
 // tangents are two unit vectors across the unit vector n.

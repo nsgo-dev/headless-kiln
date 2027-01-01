@@ -1,0 +1,11 @@
+version: 1
+name: twill
+size: 512
+color: '#ffffff'
+roughness: .95
+metallic: 1
+bump: .9
+occlusion: .4
+layers:
+  - {name: twill, pattern: wave, period: [40, 40], output: bands, angle: 0.7854, height: 0.8, color: ['#8f949b', '#ffffff'], blend: multiply, opacity: 0.75}
+  - {name: warps, pattern: perlin, period: [110, 5], octaves: 2, color: ['#c4c8ce', '#ffffff'], blend: multiply, opacity: 0.6, height: 0.15}

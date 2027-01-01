@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
-// suits are the surfaces of the shells of a material of s: a piece of wood too broad to be one board is planks, and one of brick or masonry no larger than a stone of it is that stone. Of a stone that walls are built of, a piece with the shape of a wall is masonry.
+// suits are the surfaces of the shells of a material of s: a piece of wood too broad to be one board is planks, and one of brick, masonry or tiles no larger than one of them is that one. Of a stone that walls are built of, a piece with the shape of a wall is masonry.
 func (o *Options) suits(s Surface, quarried bool, e float64, pos []vec, tri []int, shells []shell) []Surface {
 	out := make([]Surface, len(shells))
 	var walls []bool
@@ -20,7 +20,7 @@ func (o *Options) suits(s Surface, quarried bool, e float64, pos []vec, tri []in
 		case s == Wood && shells[i].broad():
 			out[i] = planks
 		case coursed(s) && !shells[i].walled(s, o.repeat(s, e)):
-			out[i] = Stone
+			out[i] = loose[s]
 		case walls != nil && walls[i] && shells[i].walled(Masonry, o.repeat(Masonry, e)):
 			out[i] = Masonry
 		}
@@ -67,10 +67,7 @@ func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options
 			if !ok || len(p.Mesh.Positions) == 0 {
 				continue
 			}
-			small := Wood
-			if built != planks {
-				small = Stone
-			}
+			small := loose[built]
 			world := math3d.Mat4Identity()
 			if d.Node != nil {
 				world = d.Node.WorldMatrix()
@@ -105,9 +102,9 @@ func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options
 			p := &d.Parts[i]
 			out[p] = was[i]
 			switch was[i] {
-			case Wood, Stone:
+			case Wood, Stone, Terracotta, Paint:
 				narrow[p.MaterialID] = true
-			case planks, Brick, Masonry:
+			case planks, Brick, Masonry, Tiles, Roof, Slate, Shingle:
 				boarded = append(boarded, p)
 			}
 		}
@@ -144,7 +141,7 @@ func coursesOf(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Opt
 		for i := range d.Parts {
 			p := &d.Parts[i]
 			s := surface[p]
-			if g := pick.turn(name(p), s); !coursed(s) || g != "" && g != Level {
+			if g := pick.turn(name(p), s); !level(s) || g != "" && g != Level {
 				continue
 			}
 			pos, tri, n := corners(p.Mesh, world)

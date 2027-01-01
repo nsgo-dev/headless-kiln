@@ -1,0 +1,13 @@
+version: 1
+name: concrete
+size: 512
+color: '#ffffff'
+roughness: .93
+metallic: 1
+bump: 1
+occlusion: .4
+layers:
+  - {name: tone, pattern: perlin, period: 3, octaves: 3, color: ['#dcdad6', '#ffffff'], blend: multiply, opacity: 0.55, height: 0.15}
+  - {name: fine, pattern: perlin, period: 80, octaves: 2, color: ['#cfccc7', '#ffffff'], blend: multiply, opacity: 0.45, height: 0.14, roughness: [1, 0.9]}
+  - {name: few, pattern: perlin, period: 9, octaves: 2, levels: [0.42, 0.66]}
+  - {name: pores, pattern: voronoi, period: 42, output: f1, levels: [0.04, 0.14], invert: true, mask: few, height: -0.7, color: '#8b8780', blend: multiply, opacity: 0.6}

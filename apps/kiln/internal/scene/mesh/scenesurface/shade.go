@@ -16,6 +16,7 @@ import (
 // wear is how much lighter use leaves a surface's edges, and how much darker dirt and shade leave its joints, as fractions of its colour.
 var wear = map[Surface][2]float64{
 	Wood: {0.3, 0.5}, PolishedWood: {0.1, 0.3}, planks: {0.3, 0.5}, Stone: {0.3, 0.5}, Brick: {0, 0.5}, Masonry: {0.3, 0.5}, Bark: {0, 0.45}, Leather: {0.1, 0.35}, Paint: {0.2, 0.4}, PaintedWood: {0.2, 0.45}, Cloth: {0.08, 0.3}, Velvet: {0, 0.25}, Rope: {0, 0.45}, Foliage: {0, 0.45}, Moss: {0, 0.45}, Soil: {0, 0.45},
+	Marble: {0.06, 0.35}, Concrete: {0.15, 0.4}, Plaster: {0.08, 0.35}, Terracotta: {0.12, 0.4}, Sand: {0, 0.4}, Tiles: {0.1, 0.4}, Roof: {0.1, 0.5}, Slate: {0.2, 0.5}, Shingle: {0.2, 0.5}, Thatch: {0, 0.5}, Twill: {0.12, 0.3}, Knit: {0, 0.35}, Wicker: {0.1, 0.5},
 	Polished: {0.12, 0.3}, Brushed: {0.25, 0.4}, Cast: {0.35, 0.5}, Worn: {0.4, 0.55},
 }
 
