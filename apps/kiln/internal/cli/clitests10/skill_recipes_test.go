@@ -317,8 +317,8 @@ func buildCoarse(t *testing.T, p string) string {
 	out := strings.TrimSuffix(file, ".sculpt.yaml") + ".glb"
 	args := []string{"sculpt", file, "-o", out}
 	if strings.Contains(text, "ornament:") {
-		// Fine ornament asks for the largest maps, which cost far more than the shape.
-		args = append(args, "-color-texture", "512")
+		// Fine ornament asks for the largest maps, which cost far more than the shape. On smaller ones than these the charts of the lantern's ribs do not fit.
+		args = append(args, "-color-texture", "1024")
 	}
 	runSkill(t, args...)
 	return out

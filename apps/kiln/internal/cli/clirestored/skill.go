@@ -103,8 +103,8 @@ func skillPath(name string) (string, error) {
 	}
 	hits, _ := fs.Glob(skill, "recipes/"+clean+".*")
 	if len(hits) > 1 {
-		// Beside the script that makes its parts, the file of the thing itself is meant.
-		hits = slices.DeleteFunc(hits, func(p string) bool { return path.Ext(p) != ".yaml" })
+		// Beside the script that makes its parts and the clip that moves it, the file of the thing itself is meant.
+		hits = slices.DeleteFunc(hits, func(p string) bool { return path.Ext(p) != ".yaml" || strings.HasSuffix(p, ".tween.yaml") })
 	}
 	if len(hits) == 1 {
 		return hits[0], nil
