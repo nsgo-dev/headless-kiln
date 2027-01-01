@@ -31,9 +31,9 @@ func roughField(n int) render3d.Mesh {
 	}
 	fan := newCornerFans(len(flat.Indices))
 	for _, e := range meshEdges(flat) {
-		if len(e) == 2 && flat.Normals[e[0][0]].Dot(flat.Normals[e[1][0]]) > .866 {
-			fan.join(e[0][0], e[1][0])
-			fan.join(e[0][1], e[1][1])
+		if e.faces == 2 && flat.Normals[e.at[0][0]].Dot(flat.Normals[e.at[1][0]]) > .866 {
+			fan.join(e.at[0][0], e.at[1][0])
+			fan.join(e.at[0][1], e.at[1][1])
 		}
 	}
 	var m render3d.Mesh
@@ -85,7 +85,7 @@ func areaNormalError(src, m render3d.Mesh) float64 {
 func hardEdges(m render3d.Mesh) int {
 	n := 0
 	for _, e := range meshEdges(m) {
-		if len(e) == 2 && (!alike(m, e[0][0], e[1][0]) || !alike(m, e[0][1], e[1][1])) {
+		if e.faces == 2 && (!alike(m, e.at[0][0], e.at[1][0]) || !alike(m, e.at[0][1], e.at[1][1])) {
 			n++
 		}
 	}
@@ -231,5 +231,54 @@ func TestShadingError(t *testing.T) {
 	t.Logf("%.2f degrees, %.2f reshaded", was, is)
 	if is < 2 || is > was {
 		t.Errorf("the decimation is %.2f degrees off, %.2f reshaded", was, is)
+	}
+}
+
+// TestMeshEdgesAgainstMap holds the edges to a map of them, on a surface that welds, one that does not and one whose edges three triangles share.
+func TestMeshEdgesAgainstMap(t *testing.T) {
+	field := roughField(24)
+	fan := render3d.Mesh{}
+	for i := range 40 {
+		sin, cos := math.Sincos(float64(i%7) * .9)
+		fan.Positions = append(fan.Positions, math3d.Vec3{}, math3d.Vec3{Y: 1}, math3d.Vec3{X: float32(cos), Z: float32(sin)})
+		fan.Indices = append(fan.Indices, uint32(3*i), uint32(3*i+1+i%2), uint32(3*i+2-i%2))
+	}
+	for name, m := range map[string]render3d.Mesh{"field": field, "fan": fan} {
+		type key [2]math3d.Vec3
+		var order []key
+		want := map[key][][2]int32{}
+		first := map[math3d.Vec3]int{}
+		for i, p := range m.Positions {
+			if _, ok := first[p]; !ok {
+				first[p] = i
+			}
+		}
+		for c := range m.Indices {
+			d := c + 1
+			if c%3 == 2 {
+				d = c - 2
+			}
+			p, q, at := m.Positions[m.Indices[c]], m.Positions[m.Indices[d]], [2]int32{int32(c), int32(d)}
+			if p == q {
+				continue
+			}
+			if first[p] > first[q] {
+				p, q, at = q, p, [2]int32{int32(d), int32(c)}
+			}
+			if want[key{p, q}] == nil {
+				order = append(order, key{p, q})
+			}
+			want[key{p, q}] = append(want[key{p, q}], at)
+		}
+		got := meshEdges(m)
+		if len(got) != len(order) {
+			t.Fatalf("%s: %d edges, want %d", name, len(got), len(order))
+		}
+		for i, e := range got {
+			w := want[order[i]]
+			if int(e.faces) != len(w) || !slices.Equal(e.at[:min(len(w), 2)], w[:min(len(w), 2)]) {
+				t.Fatalf("%s: edge %d is %v, want %v", name, i, e, w)
+			}
+		}
 	}
 }

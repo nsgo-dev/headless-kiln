@@ -2,6 +2,7 @@ package scenemesh
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -126,4 +127,27 @@ func TestQuadPairingRejections(t *testing.T) {
 			t.Errorf("non-convex dart should be rejected, got %+v", res)
 		}
 	})
+}
+
+// TestQuadPairingIsTheSameEachTime pairs a surface whose many faces meet at angles about as far apart as the pairing tells them, where the pairs must not depend on the order a map gives the edges in.
+func TestQuadPairingIsTheSameEachTime(t *testing.T) {
+	const n = 40
+	var m render3d.Mesh
+	for j := range n + 1 {
+		for i := range n + 1 {
+			m.Positions = append(m.Positions, math3d.Vec3{X: float32(i), Y: float32(3e-6 * math.Sin(float64(7*i*i+11*j*j+5*i*j))), Z: float32(j)})
+		}
+	}
+	for j := range n {
+		for i := range n {
+			a := uint32(j*(n+1) + i)
+			m.Indices = append(m.Indices, a, a+n+1, a+1, a+1, a+n+1, a+n+2)
+		}
+	}
+	want := PairTrisToQuads(m, 40)
+	for range 8 {
+		if got := PairTrisToQuads(m, 40); got.Quads != want.Quads || !slices.Equal(got.HiddenTriEdges, want.HiddenTriEdges) {
+			t.Fatalf("%d quads, then %d others", want.Quads, got.Quads)
+		}
+	}
 }

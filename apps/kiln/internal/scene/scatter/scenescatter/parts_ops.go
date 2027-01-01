@@ -5,7 +5,6 @@ import (
 	"math"
 	"path"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -473,70 +472,62 @@ func MeshLooseIslands(m render3d.Mesh) [][]int {
 	tol := max(diag*1e-5, 1e-6)
 	invTol := 1.0 / tol
 
-	vertKey := make([]WeldPosKey, nPos)
+	// corner is the first vertex at the place of each vertex, and up joins the places a triangle joins, each to one before it or to itself.
+	corner, up := make([]int32, nPos), make([]int32, nPos)
+	first := make(map[WeldPosKey]int32, nPos)
 	for i, p := range m.Positions {
-		vertKey[i] = WeldPosKey{
+		k := WeldPosKey{
 			X: int64(math.Round(float64(p.X) * invTol)),
 			Y: int64(math.Round(float64(p.Y) * invTol)),
 			Z: int64(math.Round(float64(p.Z) * invTol)),
 		}
+		at, ok := first[k]
+		if !ok {
+			at = int32(i)
+			first[k] = at
+		}
+		corner[i], up[i] = at, int32(i)
 	}
-
+	root := func(c int32) int32 {
+		for up[c] != c {
+			up[c] = up[up[c]]
+			c = up[c]
+		}
+		return c
+	}
 	indexed := len(m.Indices) >= 3
-	triKeys := make([][3]WeldPosKey, triCount)
-	triValid := make([]bool, triCount)
-	keyToTris := make(map[WeldPosKey][]int, nPos)
-
-	for t := range triCount {
-		var i0, i1, i2 int
+	// at is the first corner of triangle t, or -1 when it names a vertex that is not there.
+	at := make([]int32, triCount)
+	for t := range at {
+		i := [3]int{3 * t, 3*t + 1, 3*t + 2}
 		if indexed {
-			i0 = int(m.Indices[t*3])
-			i1 = int(m.Indices[t*3+1])
-			i2 = int(m.Indices[t*3+2])
-		} else {
-			i0, i1, i2 = t*3, t*3+1, t*3+2
+			i = [3]int{int(m.Indices[3*t]), int(m.Indices[3*t+1]), int(m.Indices[3*t+2])}
 		}
-		if i0 < 0 || i1 < 0 || i2 < 0 || i0 >= nPos || i1 >= nPos || i2 >= nPos {
+		if at[t] = -1; max(i[0], i[1], i[2]) >= nPos {
 			continue
 		}
-		k0, k1, k2 := vertKey[i0], vertKey[i1], vertKey[i2]
-		triKeys[t] = [3]WeldPosKey{k0, k1, k2}
-		triValid[t] = true
-		keyToTris[k0] = append(keyToTris[k0], t)
-		if k1 != k0 {
-			keyToTris[k1] = append(keyToTris[k1], t)
-		}
-		if k2 != k0 && k2 != k1 {
-			keyToTris[k2] = append(keyToTris[k2], t)
-		}
-	}
-
-	visited := make([]bool, triCount)
-	var islands [][]int
-	queue := make([]int, 0, 64)
-
-	for start := range triCount {
-		if !triValid[start] || visited[start] {
-			continue
-		}
-		visited[start] = true
-		queue = append(queue[:0], start)
-		var comp []int
-		for len(queue) > 0 {
-			cur := queue[0]
-			queue = queue[1:]
-			comp = append(comp, cur)
-			for _, k := range triKeys[cur] {
-				for _, nb := range keyToTris[k] {
-					if !visited[nb] {
-						visited[nb] = true
-						queue = append(queue, nb)
-					}
-				}
+		at[t] = corner[i[0]]
+		for _, v := range i[1:] {
+			if a, b := root(at[t]), root(corner[v]); a != b {
+				up[max(a, b)] = min(a, b)
 			}
 		}
-		sort.Ints(comp)
-		islands = append(islands, comp)
+	}
+
+	var islands [][]int
+	number := make(map[int32]int)
+	for t, c := range at {
+		if c < 0 {
+			continue
+		}
+		r := root(c)
+		n, ok := number[r]
+		if !ok {
+			n = len(islands)
+			number[r] = n
+			islands = append(islands, nil)
+		}
+		islands[n] = append(islands[n], t)
 	}
 	return islands
 }
