@@ -91,8 +91,6 @@ func LoadRenderInputs(scenePath string, c *clicore.Common) (*climesh.RenderInput
 		switch {
 		case clip.Frames < 1:
 			return nil, clicore.Usagef("%s is %v long, less than one frame at -fps %d", name, length, c.Fps)
-		case c.Loop && !clip.FramesExact():
-			return nil, clicore.Usagef("-loop needs a length that is a whole number of frames: %s is %v long, %.4g frames at -fps %d; change its length or -fps", name, length, length.Seconds()*float64(c.Fps), c.Fps)
 		}
 	}
 	return in, nil

@@ -36,6 +36,8 @@ type EngineClip struct {
 	Curves   []EngineCurve
 	// Import is the clip's loop and root motion analysis, which import settings write; nil keeps each engine's defaults.
 	Import *animcore.ClipImport
+	// Loop is whether the clip repeats when there is no Import to say so, nil when it is not known.
+	Loop *bool
 	// Sync is the clip's foot-plant sync markers and sync group, nil for none.
 	Sync *ClipSync
 }
@@ -311,7 +313,7 @@ func writeUnityClips(b *strings.Builder, clips []EngineClip, o EngineEventsOptio
 		b.WriteString("      internalID: 0\n      firstFrame: 0\n")
 		fmt.Fprintf(b, "      lastFrame: %s\n", engf(c.Duration*fps))
 		b.WriteString("      wrapMode: 0\n      orientationOffsetY: 0\n      level: 0\n")
-		b.WriteString(unityClipFlags(c.Import))
+		b.WriteString(unityClipFlags(c))
 		b.WriteString("      heightFromFeet: 0\n      mirror: 0\n")
 		fmt.Fprintf(b, "      bodyMask: %s\n", unityBodyMask)
 		if len(c.Curves) == 0 {
@@ -413,6 +415,9 @@ func encodeUnrealSidecar(clips []EngineClip, o EngineEventsOptions, rootBone str
 			continue
 		}
 		s := unrealSequence{Name: c.Name, Length: json.Number(engf(c.Duration)), Notifies: []unrealNotify{}, Curves: []unrealCurve{}}
+		if !withImport {
+			s.Loop = c.Loop
+		}
 		if withImport {
 			loop := c.Import.Loop
 			enable, force := unrealRootMotion(c.Import, rootBone)
@@ -526,6 +531,9 @@ func encodeGodotEvents(clips []EngineClip) []byte {
 	fmt.Fprintf(&b, "[gd_resource type=\"AnimationLibrary\" load_steps=%d format=3]\n\n", len(kept)+1)
 	for ci, c := range kept {
 		fmt.Fprintf(&b, "[sub_resource type=\"Animation\" id=\"Animation_%d\"]\nresource_name = %s\nlength = %s\n", ci, godotStr(c.Name), godotFloat(c.Duration))
+		if c.Loop != nil && *c.Loop {
+			b.WriteString("loop_mode = 1\n")
+		}
 		track := 0
 		if len(c.Events) > 0 {
 			godotTrack(&b, track, "method", ".")

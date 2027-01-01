@@ -18,6 +18,8 @@ type GLBNodeAnimation struct {
 	Channels []scenecore2.GLBNodeChannel
 	// Events are written to the animation's extras as NSGo Game clip events, which anim3d.ClipFromGLTF attaches to the clip.
 	Events []scenecore2.GLBClipEvent
+	// Loop is whether the clip repeats, written to the animation's extras as "loop", which engine import files follow; nil writes none, and keeps that of a clip it replaces.
+	Loop *bool
 }
 
 // SetGLBExtension sets the root extension name of the binary glTF glb to value and lists it in extensionsUsed, leaving every other part of the file as it was.

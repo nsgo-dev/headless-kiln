@@ -118,7 +118,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-look look` |  | color management contrast look: none, punchy, high-contrast, medium-high or low-contrast |
 | `-look-at x,y,z` |  | aim the camera at world point x,y,z in metres; -orbit circles it |
 | `-lookdev-balls` |  | composite Blender-style lookdev calibration spheres (chrome mirror and 18% middle-grey matte) and a 6-chip Color Checker strip into the bottom-right corner |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-lut file` |  | apply a 3D .cube LUT file with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
 | `-mist-depth metres` |  | depth range in metres over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds) |
@@ -258,7 +258,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-look look` |  | color management contrast look: none, punchy, high-contrast, medium-high or low-contrast |
 | `-look-at x,y,z` |  | aim the camera at world point x,y,z in metres; -orbit circles it |
 | `-lookdev-balls` |  | composite Blender-style lookdev calibration spheres (chrome mirror and 18% middle-grey matte) and a 6-chip Color Checker strip into the bottom-right corner |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-lut file` |  | apply a 3D .cube LUT file with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
 | `-mist-depth metres` |  | depth range in metres over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds) |
@@ -345,7 +345,7 @@ kiln storyboard [flags] <scene.yaml>
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o file` |  | storyboard sheet PNG file (default out/\<scene name>-storyboard.png) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
@@ -378,7 +378,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
 | `-moments moments` | `6` | with -clip, how many evenly spaced moments of the clip a row shows, 1-24 |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
@@ -418,7 +418,7 @@ kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing what an earlier run made of the same files with the same flags and kiln binary |
 | `-o file` |  | output sheet PNG file (default out/\<name>-review.png) |
@@ -507,7 +507,7 @@ kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.asse
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-look look` | `none` | contrast look for the hero panel: none, punchy, high-contrast, medium-high or low-contrast |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-matcap preset` | `pearl` | MatCap preset (pearl, clay, chrome, normal) or PNG/JPEG sphere-map file for the lookdev panel |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing what an earlier run made of the same files with the same flags and kiln binary |
@@ -588,7 +588,7 @@ kiln sprite [flags] [<scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usd
 | `-impostor-mode mode` | `hemi` | octahedral mapping mode for -impostor: hemi (upper hemisphere) or full (full unit sphere) |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once |
+| `-loop` |  | mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once. A looping -clip that travels, as a walk with root motion does, stays in the middle of its cells, and a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
 | `-mask-map` |  | bake a pixel-aligned companion mask spritesheet (\<out>\_mask.png) packing R = metallic, G = roughness, B = material id (the index + 1 of the material among those of its scene file, 0 where nothing is drawn, at most 255) and A = the beauty sprite's alpha, and record maskAtlas and maskChannels in the atlas JSON |
 | `-mirror` |  | render only the directions left of the front and record those right of it as flipX frames that reuse the mirrored pixels; for subjects symmetric left to right |
@@ -2847,6 +2847,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|guard|attack|attack1
 | `-ease-in seconds` |  | layer: overlay ease-in duration in seconds |
 | `-ease-out seconds` |  | layer: overlay ease-out duration in seconds |
 | `-engine engines` |  | import-settings: comma-separated engines: unity (\<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (\<stem>.import.unreal.json and the editor .py that applies it, and for a humanoid or quadruped rig \<stem>.ikrig.unreal.json and the editor .py that builds its IK Rig and IK Retargeter), godot (the model's .import, and \<stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar); events: write the clips' events for an engine's importer to -o instead of editing them: unity (a ModelImporter clipAnimations fragment for the model's .meta), unreal (a sidecar JSON and the editor Python script that applies it) or godot (an AnimationLibrary .tres), for every clip or the -clip one; aimoffset: the one engine the clips and blend space are written for: nsgo (default, \<stem>.aimoffset.animgraph.yaml), unreal (\<stem>.aimoffset.py, building an Aim Offset), unity (\<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (\<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D) |
+| `-equip model.glb` |  | a generated clip: first put this model.glb in the right hand, or model.glb:bone in another, as kiln socket -attach does: the clips carry it by its handle, off the body and the ground, and the fingers close round it; repeatable, and left out when the hand already holds it |
 | `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or with clip face alone or over -clip |
 | `-feet joints` |  | events: comma-separated foot joints -auto-footsteps tracks, any nodes, marking each where it is lowest and nearly still horizontally (default: the rig's left and right feet) |
 | `-flat-feet` |  | walk, run, start, stop, pivot: keep each foot flat for its whole contact instead of rolling it heel to toe |
@@ -2897,6 +2898,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|guard|attack|attack1
 | `-ref name` | `idle` | aimoffset: reference pose the grid turns and its clips add to, a clip name or 0-based index with an optional @seconds, or rest |
 | `-remove names` |  | events: comma-separated event names to remove |
 | `-repeat repeats` | `1` | layer: number of consecutive overlay repeats; 0 loops the overlay until the -clip one ends |
+| `-rig auto` | `auto` | a generated clip: the skeleton a model without one gets first, as kiln rig -template does it: auto, by the clips asked for (a humanoid's fingers too, with -equip), humanoid, quadruped, bird, serpent, hexapod, spider, or none to refuse such a model |
 | `-rig-a file` |  | pair: character A's rig file (.glb), which stands at the origin facing +Z |
 | `-rig-b file` |  | pair: character B's rig file (.glb), which faces A from the distance the pair needs (default -rig-a) |
 | `-rule rule` |  | constrain: inline bone constraint rule (repeatable), e.g. floor:LeftFoot:0.02 or copy\_rotation:Weapon:RightHand:1.0 |
@@ -3112,13 +3114,13 @@ kiln grip [flags] <rig.glb>
 | `-clip clip` |  | also hold the hand pose over the rig's clip, a name or 0-based index, replacing its finger curves, and write the rig to -glb |
 | `-glb file` |  | output file (.glb) of -clip (default \<stem>.grip.glb) |
 | `-hand hand` | `right` | the hand to pose: left, right, or both (presets only) |
-| `-in-place` |  | keep a prop .glb where it is instead of putting its socket\_grip node in the palm |
+| `-in-place` |  | keep a prop .glb where it is instead of putting it in the palm |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-curl factor` | `1` | scale each finger joint's range of curl by factor (0-2\] |
 | `-name name` |  | the pose's name (default the preset, or grip) |
 | `-o file` |  | output file (.pose.yaml) (default \<stem>.\<preset or grip>-\<hand>.pose.yaml) |
 | `-preset name` |  | a hand shape without a prop, by name: fist, relaxed, point, pinch, pistol, rifle\_foregrip, sword, torch |
-| `-prop prop` |  | the held prop: a .glb file, put in the palm by its socket\_grip node or else kept in the rig's model space, or the name of a node of the rig |
+| `-prop prop` |  | the held prop: a .glb file, put in the palm by its socket\_grip node or, without one, by its handle unless it already lies in the hand, or the name of a node of the rig |
 | `-skin metres` | `0.002` | the gap in metres the fingers stop at from the prop |
 
 ## kiln vrm
@@ -3411,7 +3413,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-isolate ids` |  | comma-separated object ids to isolate during inspection |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-look-at x,y,z` |  | aim the camera at world point x,y,z in metres; -orbit circles it |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-measure idA,idB` |  | two comma-separated object idA,idB whose closest world-space surface distance is measured |
 | `-min-clearance length` |  | with -print, the gap separate parts printed in place need, a length in metres or with a unit such as 0.4mm, instead of the process's |
 | `-min-wall length` |  | count each object's wall thickness samples thinner than length, in metres or with a unit such as 0.8mm; implies -thickness |
@@ -3468,7 +3470,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lightmap-res N` |  | hold a model's meshes, or a scene's lightmap-static objects, to a lightmap of N texels per side (8-4096) in TEXCOORD\_1: gutters, charts sharing texels, charts outside \[0,1\] and charts under a texel (0 disables) |
-| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; a length that is not a whole number of frames is shared evenly by the nearest number of them |
 | `-margin metres` | `0.01` | with -anim-penetration, the clearance in metres a limb keeps from the body |
 | `-max-bones N` |  | fail if total skin bone count exceeds N (overrides -budget) |
 | `-max-draw-calls N` |  | fail if visible mesh parts, one draw call each, exceed N (overrides -budget) |
@@ -3709,8 +3711,9 @@ kiln socket [flags] <model.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add name[:parent][:x,y,z[:rx,ry,rz]]` |  | insert or update a named socket empty node as name\[:parent\]\[:x,y,z\[:rx,ry,rz\]\] (positions in metres, rotations in XYZ degrees); repeatable |
-| `-attach model.glb:node` |  | attach model.glb:node, a weapon, shield, hat or other model to hang from the bone or socket node, so it follows that in every clip; repeatable. The input's skins, clips, morph targets, LODs and extras stay as they are, and the model keeps its size, materials and textures. A hand bone, such as RightHand, holds it by its socket\_grip node, or its origin when it has none, with that node's +Y toward the index finger: in the palm where the hand has finger bones, as kiln grip -prop puts it, else through the middle of the hand. A socket or any other bone takes that point at its own place and axes. A model's own skin and clips come along, its clips after the input's. Runs after -auto, -add and -remove |
+| `-attach model.glb:node` |  | attach model.glb:node, a weapon, shield, hat or other model to hang from the bone or socket node, so it follows that in every clip; repeatable. The input's skins, clips, morph targets, LODs and extras stay as they are, but for the fingers (see -fingers), and the model keeps its size, materials and textures. A hand bone, such as RightHand, holds it by its socket\_grip node, or its origin when it has none, with that node's +Y toward the index finger: in the palm where the hand has finger bones, as kiln grip -prop puts it, else through the middle of the hand. A socket or any other bone takes that point at its own place and axes. A model's own skin and clips come along, its clips after the input's. Runs after -auto, -add and -remove |
 | `-auto preset` |  | auto-place standard game-engine hardpoints for preset: character, weapon, vehicle, prop |
+| `-fingers mode` | `close` | mode of the finger bones of a hand that takes an -attach model, in every clip of the input: close, round what it holds, or keep, as the clips have them |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-list` |  | list all empty/socket nodes with their parent bone/node, local TRS and world position/forward/up vectors |
 | `-manifest file` |  | export an engine-ready JSON socket manifest to file |

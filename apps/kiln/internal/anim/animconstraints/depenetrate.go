@@ -75,7 +75,7 @@ func Depenetrate(doc *gltf.Document, o PenetrationOptions) ([]scenecore4.GLBNode
 			}
 			lm := r.limbs[li]
 			joints := []int{lm.upper, lm.lower}
-			if lm.leg {
+			if lm.leg || lm.holds {
 				joints = append(joints, lm.end)
 			}
 			for _, j := range joints {
@@ -112,7 +112,7 @@ func (r *penRig) correctLimb(frames [][]math3d.Transform, li, blend int) ([]int,
 			offending[k] = true
 		}
 	}
-	deltas := make([]math3d.Vec3, n)
+	deltas := make([]penFix, n)
 	solved := make([]bool, n)
 	var result [][]math3d.Transform
 	var weights []float32
@@ -125,7 +125,7 @@ func (r *penRig) correctLimb(frames [][]math3d.Transform, li, blend int) ([]int,
 			}
 		}
 		weights = make([]float32, n)
-		eased := make([]math3d.Vec3, n)
+		eased := make([]penFix, n)
 		for k := range n {
 			if offending[k] {
 				weights[k], eased[k] = 1, deltas[k]
@@ -144,7 +144,7 @@ func (r *penRig) correctLimb(frames [][]math3d.Transform, li, blend int) ([]int,
 				}
 				x := 1 - float32(d)/float32(blend+1)
 				weights[k] = x * x * (3 - 2*x)
-				eased[k] = deltas[src].Scale(weights[k])
+				eased[k] = penFix{deltas[src].move.Scale(weights[k]), deltas[src].turn.Scale(weights[k])}
 				break
 			}
 		}
@@ -179,33 +179,62 @@ func (r *penRig) correctLimb(frames [][]math3d.Transform, li, blend int) ([]int,
 	return changed, offset
 }
 
-// solveLimb returns the offset that, given to applyLimb, moves limb li clear of every body capsule by the margin in the pose local, pushing again from wherever the last push left it; a limb that cannot reach clear gets the offset of its last push.
-func (r *penRig) solveLimb(local []math3d.Transform, li int) math3d.Vec3 {
+// penFix corrects a limb: its hand, or a leg's knee, moved by move, and a hand that holds a prop turned by the rotation vector turn, both in model space.
+type penFix struct {
+	move, turn math3d.Vec3
+}
+
+// maxPropTurn is the most in radians a correction turns a hand to swing its prop clear.
+const maxPropTurn = 1.0
+
+// solveLimb returns the correction that, given to applyLimb, moves limb li clear of every body capsule by the margin in the pose local, pushing again from wherever the last push left it; a prop in the way is swung clear about the hand more than the hand is moved. A limb that cannot reach clear gets the correction of its last push.
+func (r *penRig) solveLimb(local []math3d.Transform, li int) penFix {
 	target := r.margin + depenetrateSlack
-	var delta math3d.Vec3
+	var fix penFix
 	for range depenetrateIterations {
-		w, ok := r.worst(r.rp.Globals(r.applyLimb(local, li, delta)), li)
+		g := r.rp.Globals(r.applyLimb(local, li, fix))
+		w, ok := r.worst(g, li)
 		if !ok || w.clearance >= target {
 			break
 		}
-		delta = delta.Add(w.n.Scale(target - w.clearance))
+		short := target - w.clearance
+		if !w.prop {
+			fix.move = fix.move.Add(w.n.Scale(short))
+			continue
+		}
+		lever := w.at.Sub(g[r.limbs[li].end].Pos)
+		axis := lever.Cross(w.n)
+		if axis.Len() < 0.2*lever.Len() || lever.Len() < 1e-3 {
+			fix.move = fix.move.Add(w.n.Scale(short))
+			continue
+		}
+		fix.turn = fix.turn.Add(axis.Norm().Scale(0.75 * short / lever.Len()))
+		if l := fix.turn.Len(); l > maxPropTurn {
+			fix.turn = fix.turn.Scale(maxPropTurn / l)
+		}
+		fix.move = fix.move.Add(w.n.Scale(0.3 * short))
 	}
-	return delta
+	return fix
 }
 
-// applyLimb returns local with limb li solved by the two-bone IK of clip constrain: an arm's hand moved by delta, its elbow kept in the plane the arm bends in; a leg's knee pulled toward its place moved by delta, the foot kept where it is and turned as it was. A zero delta still solves, so it is only called on frames being changed.
-func (r *penRig) applyLimb(local []math3d.Transform, li int, delta math3d.Vec3) []math3d.Transform {
+// applyLimb returns local with limb li solved by the two-bone IK of clip constrain: an arm's hand moved by fix and turned by it, its elbow kept in the plane the arm bends in; a leg's knee pulled toward its place moved by fix, the foot kept where it is and turned as it was. A zero delta still solves, so it is only called on frames being changed.
+func (r *penRig) applyLimb(local []math3d.Transform, li int, fix penFix) []math3d.Transform {
 	out := slices.Clone(local)
 	lm := r.limbs[li]
 	g := r.rp.Globals(out)
 	rc := resolvedConstraint{typ: ConstraintTwoBoneIK, upper: lm.upper, lower: lm.lower, end: lm.end, target: -1, pole: -1, influence: 1}
 	if !lm.leg {
-		t := g[lm.end].Pos.Add(delta)
+		t := g[lm.end].Pos.Add(fix.move)
 		rc.targetPos = &t
 		evaluateConstraint(r.rp, out, rc)
+		if a := fix.turn.Len(); a > 1e-7 {
+			g = r.rp.Globals(out)
+			q := math3d.QuatFromAxisAngle(fix.turn.Scale(1/a), a).Mul(g[lm.end].Rot)
+			out[lm.end].Rot = r.rp.ParentG(g, lm.end).Rot.Inverse().Mul(q).Norm()
+		}
 		return out
 	}
-	t, pole := g[lm.end].Pos, g[lm.lower].Pos.Add(delta)
+	t, pole := g[lm.end].Pos, g[lm.lower].Pos.Add(fix.move)
 	rc.targetPos, rc.polePos = &t, &pole
 	foot := g[lm.end].Rot
 	evaluateConstraint(r.rp, out, rc)

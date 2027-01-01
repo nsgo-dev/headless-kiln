@@ -1,8 +1,11 @@
 package cliassemble2
 
 import (
+	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"maps"
 	"math"
 	"os"
@@ -18,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -72,6 +76,8 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		ikTarget                          string
 		penMargin                         float64
 		sheet                             string
+		hold                              clispatial.HeldModels
+		rigAs                             string
 		asJSON                            bool
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or with clip face alone or over -clip")
@@ -130,6 +136,8 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&g.Weapon, "weapon", "auto", "guard, attack, attack1, attack2: the `kind` of weapon the hand strikes with, "+strings.Join(animbvh.StrikeWeapons, ", ")+": auto measures the model hung from or skinned to the hand, and an empty hand swings as if it held a one-handed sword, for a weapon the game attaches; two-hand and spear put the other hand on the grip")
 	fs.StringVar(&g.Style, "style", "", "attack, attack1, attack2: how it `strikes`, "+strings.Join(animbvh.StrikeStyles, ", ")+": a diagonal cut down from the weapon's shoulder, a level cut, one back from the other side, a chop from overhead, a lunge with the point (a straight punch unarmed) or three strikes in a row (default slash for attack, thrust with a spear or unarmed, horizontal for attack1 and overhead for attack2)")
 	fs.StringVar(&sheet, "sheet", "", "a generated clip: also write its moments to this .png `file`, each a labelled tile seen from the side, the front and three quarters: an attack's guard, wind-up, cut, hit, follow-through and recovery, else eight spread over the clip")
+	fs.Var(&hold, "equip", "a generated clip: first put this `model.glb` in the right hand, or model.glb:bone in another, as kiln socket -attach does: the clips carry it by its handle, off the body and the ground, and the fingers close round it; repeatable, and left out when the hand already holds it")
+	fs.StringVar(&rigAs, "rig", "auto", "a generated clip: the skeleton a model without one gets first, as kiln rig -template does it: `auto`, by the clips asked for (a humanoid's fingers too, with -equip), "+strings.Join(autorig.Templates, ", ")+", or none to refuse such a model")
 	fs.StringVar(&g.Dir, "dir", "front", "hit, stagger, knockdown: the side the blow comes from, `front`, back, left or right, which the body recoils, stumbles or falls away from; getup: the -dir of the knockdown it rises from, back getting up from lying on the face and the others from lying on the back")
 	fs.StringVar(&g.Land, "land", "both", "jump: `both` feet land together, or one, the -side foot first and the other a few frames later")
 	fs.Float64Var(&g.Height, "height", 0, "jump: `metres` the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air")
@@ -156,7 +164,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 		if len(args) != 2 {
-			return clicore.Usagef("clip takes an operation (%s) and a rig .glb, got %q", strings.Join(ops, ", "), args)
+			return clicore.Usagef("clip takes a clip or an operation, such as walk or idle,walk,run,attack, and a rig .glb, got %q; kiln clip -h lists them", args)
 		}
 		op, in := args[0], args[1]
 		if msg, ok := clispatial.ClipRemoved[op]; ok {
@@ -167,7 +175,14 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			if len(args) > 1 && slices.Contains(ops, args[1]) {
 				return clicore.Usagef("the operation comes before the model: kiln clip %s %s", args[1], op)
 			}
-			return clicore.Usagef("unknown clip operation %q: want %s", op, strings.Join(ops, ", "))
+			if args[1] == op || !strings.EqualFold(filepath.Ext(args[1]), ".glb") && strings.EqualFold(filepath.Ext(op), ".glb") {
+				return clispatial.UnknownClip(args[1])
+			}
+		}
+		if list, err := planClipList(fs, op, in, lf.gait, hold, rigAs); err != nil {
+			return err
+		} else if list != nil {
+			return list.run(a, fs, op, in, out, sheet, asJSON)
 		}
 		var wrong []string
 		var travelSpeedSet, durationSet, fpsSet, addRefSet bool
@@ -569,6 +584,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		case creature:
 			var rep animclipedit.CreatureReport
+			if creatureGait == animclipedit.CreatureSway && !durationSet {
+				g.Duration = 0
+			}
 			an, rep, err = animclipedit.Creature(model, animclipedit.CreatureOptions{Gait: creatureGait, Map: bm, FPS: fps, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration})
 			if err != nil {
 				return fail(err)
@@ -589,6 +607,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			if rep.Frequency > 0 {
 				summary += fmt.Sprintf(", %.3g wingbeats/s", rep.Frequency)
+			}
+			if rep.Limbs > 0 {
+				summary += fmt.Sprintf(", %d limbs", rep.Limbs)
 			}
 		case gen:
 			g.Kind, g.Map, g.FPS, g.Cycles = op, bm, fps, cycles
@@ -663,6 +684,12 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 					doc.Diagnostics = append(doc.Diagnostics, clispatial.BentRunDiag(in, rep.PushKnee))
 				}
 			}
+			for _, c := range rep.Carry {
+				summary += clispatial.CarrySummary(c)
+				if d, ok := clispatial.CarryClipsDiag(in, op, c); ok {
+					doc.Diagnostics = append(doc.Diagnostics, d)
+				}
+			}
 			if rep.Strike != nil {
 				summary += clispatial.StrikeSummary(rep.Strike)
 				if d, ok := clispatial.WeaponClipsDiag(in, rep.Strike); ok {
@@ -716,12 +743,11 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		if springs != animbvh.SpringsOff {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {
-				switch op {
-				case clispatial.ClipQuadruped, clispatial.ClipCreature, animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animbvh.GaitGuard, animbvh.GaitCrouch, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitClimb, animbvh.GaitStun, animbvh.GaitSit, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitShimmy, animbvh.GaitSwim, animbvh.GaitTread, animbvh.GaitCrawl, animbvh.GaitProne, animbvh.GaitCarry, animbvh.GaitPush, animbvh.GaitPull:
-					loop = g.Ground == nil
-				case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animcore.GaitCast, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitGuardSalute, animbvh.GaitPickupGround, animbvh.GaitVault, animbvh.GaitMantle, animbvh.GaitLedgeHang:
-				default:
+				var known bool
+				if loop, known = clispatial.ClipLoop(op); !known {
 					loop = animbvh.ClipLoops(model, an)
+				} else if g.Ground != nil {
+					loop = false
 				}
 			}
 			var rep *animbvh.SpringReport
@@ -763,6 +789,10 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		if doc.Graph != nil {
 			doc.Graph.RestoreCurves(&an, model, doc.Springs != nil, expressions != "")
 		}
+		if loop, known := clispatial.ClipLoop(op); known {
+			loop = loop && g.Ground == nil
+			an.Loop, doc.Loop = &loop, &loop
+		}
 		outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
 		if err != nil {
 			return fail(err)
@@ -779,6 +809,9 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			summary += ", sheet " + sheet
 		}
 		doc.Output, doc.Clip, doc.Replaced = out, name, replaced
+		if a.ClipLine != nil {
+			*a.ClipLine = name + ": " + summary
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%s: %s)\n", out, name, summary)
 		}
@@ -815,4 +848,281 @@ func clipLabel(doc *gltf.Document, selector string) string {
 		return animslice.ClipOrIndexName(doc.Animations[ai].Name, ai)
 	}
 	return selector
+}
+
+// RigModel gives the model at in the skeleton kiln rig -template template fits, with finger bones when fingers is set, and writes it to out. The package of kiln rig, which builds on this one, sets it.
+var RigModel func(a *App, in, out, template string, fingers bool) ([]diag.Diagnostic, error)
+
+// clipList is a run of kiln clip that makes several clips, or first rigs the model or puts something in its hands.
+type clipList struct {
+	steps    []clispatial.ClipStep
+	template string
+	hold     clispatial.HeldModels
+}
+
+// planClipList returns the steps of a call whose operation is a list of clips, a gait's name or a humanoid's clip on another rig, or that needs a skeleton or a weapon first, and nil for one plain operation.
+func planClipList(fs *flag.FlagSet, op, in, gait string, hold clispatial.HeldModels, rigAs string) (*clipList, error) {
+	names := clispatial.ClipNames(op)
+	gaits := clispatial.ClipNames(gait)
+	byGait := op == clispatial.ClipQuadruped || op == clispatial.ClipCreature
+	if byGait {
+		names = nil
+		if clicore.FlagSet(fs, "gait") {
+			names = gaits
+		}
+	}
+	if !byGait {
+		if len(names) == 0 {
+			return nil, clispatial.UnknownClip(op)
+		}
+		if _, ok := clispatial.ClipFlags[op]; ok && !clispatial.GeneratesClip(op) {
+			if len(hold) > 0 || clicore.FlagSet(fs, "rig") {
+				return nil, clicore.Usagef("clip %s edits clips; -equip and -rig go with the clips kiln clip makes, such as walk", op)
+			}
+			return nil, nil
+		}
+		for _, n := range names {
+			if _, err := clispatial.ResolveClip(n, clispatial.BodyHumanoid); err != nil {
+				if _, _, ok := bodyWith(n); !ok {
+					return nil, err
+				}
+			}
+		}
+	}
+	if rigAs != "auto" && rigAs != "none" && !slices.Contains(autorig.Templates, rigAs) {
+		return nil, clicore.Usagef("-rig must be auto, %s or none, got %q", strings.Join(autorig.Templates, ", "), rigAs)
+	}
+	if !strings.EqualFold(filepath.Ext(in), ".glb") {
+		return nil, clicore.Usagef("%q must be a .glb, which clip adds the clips to; kiln rig %s -o rig.glb makes one", in, in)
+	}
+	glb, err := os.ReadFile(in)
+	if err != nil {
+		// The operation reports it, as JSON when that is asked for.
+		return nil, nil
+	}
+	model, err := gltf.Load(glb, nil)
+	if err != nil {
+		return nil, nil
+	}
+	l := &clipList{hold: hold}
+	body := clispatial.RigBody(model)
+	if body == "" && len(model.Skins) == 0 {
+		if rigAs == "none" {
+			return nil, clicore.Usagef("%s has no skeleton; rig it first with kiln rig %s -o rig.glb", in, in)
+		}
+		if body = rigAs; body == "auto" {
+			if body = clispatial.UnriggedBody(names); body == "" && op == clispatial.ClipQuadruped {
+				body = clispatial.BodyQuadruped
+			}
+		}
+		if body == "" {
+			return nil, clicore.Usagef("%s has no skeleton, and %s does not say which it needs; give -rig %s", in, op, strings.Join(autorig.Templates, ", "))
+		}
+		l.template = body
+	}
+	if clicore.FlagSet(fs, "map") {
+		// The map says what the bones are, whatever their names.
+		body = clispatial.BodyHumanoid
+		if op == clispatial.ClipQuadruped {
+			body = clispatial.BodyQuadruped
+		}
+	}
+	if op == clispatial.ClipCreature && len(names) == 0 && body == clispatial.BodyHumanoid {
+		return nil, clicore.Usagef("the rig is a humanoid, which clip walk, idle and the like animate; clip creature -gait sway moves its limbs like an octopus'")
+	}
+	if byGait {
+		if len(names) == 0 {
+			l.steps = []clispatial.ClipStep{{Op: op}}
+		}
+		for _, n := range names {
+			l.steps = append(l.steps, clispatial.ClipStep{Op: op, Gait: n})
+		}
+	} else {
+		for _, n := range names {
+			s, err := clispatial.ResolveClip(n, body)
+			if err != nil {
+				return nil, err
+			}
+			l.steps = append(l.steps, s)
+		}
+	}
+	if len(l.steps) == 1 && l.template == "" && len(hold) == 0 && l.steps[0].Op == op {
+		return nil, nil
+	}
+	return l, nil
+}
+
+// bodyWith returns a step that makes the clip name and the body it is for.
+func bodyWith(name string) (clispatial.ClipStep, string, bool) {
+	for _, body := range []string{clispatial.BodyQuadruped, animclipedit.CreatureHexapod, animclipedit.CreatureSpider, animclipedit.CreatureBird, animclipedit.CreatureSerpent, animclipedit.CreatureLimbs} {
+		if s, err := clispatial.ResolveClip(name, body); err == nil {
+			return s, body, true
+		}
+	}
+	return clispatial.ClipStep{}, "", false
+}
+
+// run rigs the model, puts what it holds in its hands and makes each clip, and writes the result to out only when all of it worked.
+func (l *clipList) run(a *App, fs *flag.FlagSet, op, in, out, sheet string, asJSON bool) error {
+	if out == "" {
+		out = strings.TrimSuffix(in, filepath.Ext(in)) + ".clips.glb"
+	}
+	if !strings.EqualFold(filepath.Ext(out), ".glb") {
+		return clicore.Usagef("-o %q must end with .glb", out)
+	}
+	if sheet != "" && !strings.EqualFold(filepath.Ext(sheet), ".png") {
+		return clicore.Usagef("-sheet %q must end with .png", sheet)
+	}
+	if len(l.steps) > 1 && clicore.FlagSet(fs, "name") {
+		return clicore.Usagef("-name names one clip, and %s makes %d", op, len(l.steps))
+	}
+	var flags []*flag.Flag
+	var lost []string
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "o", "json", "sheet", "gait", "equip", "rig":
+			return
+		}
+		if !slices.ContainsFunc(l.steps, func(s clispatial.ClipStep) bool { return clispatial.StepTakes(s, f.Name) }) {
+			lost = append(lost, "-"+f.Name)
+		}
+		flags = append(flags, f)
+	})
+	if len(lost) > 0 {
+		return clicore.Usagef("clip %s does not take %s", op, strings.Join(lost, ", "))
+	}
+	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: op, Input: in}
+	fail := func(err error) error { return a.Fail(asJSON, &doc, &doc.JSONResult, err) }
+	add := func(ds []diag.Diagnostic) {
+		for _, d := range ds {
+			if !slices.ContainsFunc(doc.Diagnostics, func(o diag.Diagnostic) bool { return o.Code == d.Code && o.Message == d.Message }) {
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
+		}
+	}
+	dir, err := os.MkdirTemp("", "kiln-clip-*")
+	if err != nil {
+		return fail(err)
+	}
+	defer os.RemoveAll(dir)
+	work := filepath.Join(dir, filepath.Base(in))
+	from := in
+	if l.template != "" {
+		if RigModel == nil {
+			return fail(fmt.Errorf("%s has no skeleton; rig it first with kiln rig", in))
+		}
+		fingers := len(l.hold) > 0 && l.template == clispatial.BodyHumanoid
+		ds, err := RigModel(a, in, work, l.template, fingers)
+		if err != nil && fingers {
+			// A hand modelled as a fist has no fingers to find.
+			ds, err = RigModel(a, in, work, l.template, false)
+		}
+		if err != nil {
+			return fail(fmt.Errorf("rig %s: %w", in, err))
+		}
+		add(ds)
+		from, doc.Rigged = work, l.template
+	}
+	if len(l.hold) > 0 {
+		glb, err := os.ReadFile(from)
+		if err != nil {
+			return fail(err)
+		}
+		held, reps, err := clispatial.HoldModels(glb, l.hold)
+		if err != nil {
+			return fail(err)
+		}
+		if err := mediaexr.WriteFile(work, held); err != nil {
+			return fail(err)
+		}
+		from, doc.Held = work, reps
+	}
+	var lines []string
+	for _, s := range l.steps {
+		args := []string{"-json", "-o", work}
+		if s.Gait != "" {
+			args = append(args, "-gait="+s.Gait)
+		}
+		if s.Name != "" && !clicore.FlagSet(fs, "name") {
+			args = append(args, "-name="+s.Name)
+		}
+		for _, f := range flags {
+			if clispatial.StepTakes(s, f.Name) {
+				args = append(args, "-"+f.Name+"="+f.Value.String())
+			}
+		}
+		if sheet != "" {
+			file := sheet
+			if len(l.steps) > 1 {
+				file = strings.TrimSuffix(sheet, filepath.Ext(sheet)) + "-" + s.Label() + ".png"
+			}
+			args = append(args, "-sheet="+file)
+		}
+		one, line, err := clipStep(a, append(args, s.Op, from))
+		if err != nil {
+			return fail(fmt.Errorf("clip %s: %w", s.Label(), err))
+		}
+		for i := range one.Diagnostics {
+			if one.Diagnostics[i].File == from {
+				one.Diagnostics[i].File = in
+			}
+		}
+		add(one.Diagnostics)
+		if one.Error != "" || diag.HasErrors(one.Diagnostics) {
+			doc.Error = one.Error
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		one.JSONResult, one.Input, one.Output = clicore.JSONResult{}, "", ""
+		doc.Clips, lines = append(doc.Clips, one), append(lines, line)
+		from = work
+	}
+	glb, err := os.ReadFile(work)
+	if err != nil {
+		return fail(err)
+	}
+	if err := mediaexr.WriteFile(out, glb); err != nil {
+		return fail(err)
+	}
+	doc.Output = out
+	if !asJSON {
+		head := fmt.Sprintf("%s: %d clips", out, len(lines))
+		if len(lines) == 1 {
+			head = out + ": 1 clip"
+		}
+		if doc.Rigged != "" {
+			head += ", rigged as a " + doc.Rigged
+		}
+		for _, h := range doc.Held {
+			head += ", " + h.Summary()
+		}
+		fmt.Fprintln(a.Stdout, head)
+		for _, line := range lines {
+			fmt.Fprintln(a.Stdout, "  "+line)
+		}
+	}
+	return a.Finish(asJSON, &doc, &doc.JSONResult)
+}
+
+// clipStep runs kiln clip with args in this process and returns its report and what it would have printed of the clip.
+func clipStep(a *App, args []string) (clispatial.ClipResult, string, error) {
+	var doc clispatial.ClipResult
+	var buf bytes.Buffer
+	var line string
+	inner := *a
+	inner.Stdout, inner.Stderr, inner.OnResult = &buf, io.Discard, nil
+	inner.ClipLine = &line
+	fs := flag.NewFlagSet("kiln clip", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	run := defineClip(&inner, fs)
+	if err := fs.Parse(args); err != nil {
+		return doc, "", err
+	}
+	err := run(fs.Args())
+	if jerr := json.Unmarshal(buf.Bytes(), &doc); jerr != nil {
+		if err == nil {
+			err = jerr
+		}
+		return doc, "", err
+	}
+	return doc, line, nil
 }

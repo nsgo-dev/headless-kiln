@@ -405,3 +405,62 @@ func TestClipDepenetrateLegs(t *testing.T) {
 		}
 	}
 }
+
+// TestClipDepenetrateHeldBlade hangs the arm of a figure with a sword at its side and turns it until the blade goes through the thighs: check names the sword, and clip depenetrate brings it out of them.
+func TestClipDepenetrateHeldBlade(t *testing.T) {
+	dir := t.TempDir()
+	rigged, _ := clitest4.RigModel(t, dir, clitest2.RigHuman)
+	sword := filepath.Join(dir, "sword.glb")
+	for _, args := range [][]string{{"gen", "mesh", "sword", "-o", sword}, {"socket", rigged, "-attach", sword + ":RightHand", "-o", rigged}} {
+		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s", args, code, stderr)
+		}
+	}
+	doc := clitest1.LoadGLTF(t, rigged)
+	ua := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "RightUpperArm" })
+	parent := math3d.QuatIdentity()
+	for j := doc.Nodes[ua].Parent; j >= 0; j = doc.Nodes[j].Parent {
+		parent = doc.Nodes[j].Rotation.Mul(parent)
+	}
+	an := scenecore4.GLBNodeAnimation{Name: "swing"}
+	ch := scenecore2.GLBNodeChannel{Node: ua, Path: "rotation"}
+	for k := range 31 {
+		an.Times = append(an.Times, float32(k)/30)
+		// The arm hangs with the blade ahead, and turns it into the legs and back.
+		in := -reachAngle(k) / 155 * 120
+		d := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, float32(in*math.Pi/180)).Mul(math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, float32(75*math.Pi/180)))
+		q := parent.Inverse().Mul(d).Mul(parent).Mul(doc.Nodes[ua].Rotation).Norm()
+		ch.Values = append(ch.Values, q.X, q.Y, q.Z, q.W)
+	}
+	an.Channels = []scenecore2.GLBNodeChannel{ch}
+	glb, err := os.ReadFile(rigged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if glb, _, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an}); err != nil {
+		t.Fatal(err)
+	}
+	in, out := filepath.Join(dir, "swing.glb"), filepath.Join(dir, "fixed.glb")
+	if err := os.WriteFile(in, glb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ofSword := func(rep *animconstraints.PenetrationReport) (worst float64) {
+		for _, c := range rep.Clips {
+			for _, h := range c.Hits {
+				if strings.HasPrefix(h.Limb, "sword") {
+					worst = min(worst, h.Clearance)
+				}
+			}
+		}
+		return worst
+	}
+	if _, rep := penetrationFindings(t, in); ofSword(rep) > -0.03 {
+		t.Fatalf("report before = %+v, want the sword well inside the legs", rep.Clips)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "clip", "depenetrate", in, "-o", out); code != clicore.ExitOK {
+		t.Fatalf("depenetrate: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if _, rep := penetrationFindings(t, out); ofSword(rep) < 0 {
+		t.Errorf("report after = %+v, want the sword out of the body", rep.Clips)
+	}
+}

@@ -74,8 +74,6 @@ func Load2DInputs(scenePath string, c *Common) (*inputs2D, error) {
 		switch {
 		case clip.Frames < 1:
 			return nil, Usagef("%s is %v long, less than one frame at -fps %d", c.Anim, length, c.Fps)
-		case c.Loop && !clip.FramesExact():
-			return nil, Usagef("-loop needs a length that is a whole number of frames: %s is %v long, %.4g frames at -fps %d; change its length or -fps", c.Anim, length, length.Seconds()*float64(c.Fps), c.Fps)
 		}
 	}
 	return in, nil

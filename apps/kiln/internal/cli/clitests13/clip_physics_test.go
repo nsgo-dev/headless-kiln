@@ -358,3 +358,21 @@ func TestClipPhysicsUsage(t *testing.T) {
 		t.Errorf("text report: exit %d\n%s\n%s", code, st, stderr)
 	}
 }
+
+// TestClipArmsHangAlike holds a jump that starts at ease to arms that hang alike: autorig's skeleton stands a few millimetres off the middle of the body, which must not hang one arm farther out than the other.
+func TestClipArmsHangAlike(t *testing.T) {
+	rp, _, frames, _ := physicsFrames(t, physicsRig(t, "jump"), "jump")
+	g := rp.Globals(frames[0])
+	lean := func(from, to string, side float64) float64 {
+		a, _ := rp.Rig.BoneIndex(from)
+		b, _ := rp.Rig.BoneIndex(to)
+		d := g[b].Pos.Sub(g[a].Pos)
+		return math.Atan2(side*float64(d.X), -float64(d.Y)) * 180 / math.Pi
+	}
+	for _, part := range [][2]string{{"UpperArm", "LowerArm"}, {"LowerArm", "Hand"}} {
+		l, r := lean("Left"+part[0], "Left"+part[1], 1), lean("Right"+part[0], "Right"+part[1], -1)
+		if l < 7 || l > 15 || math.Abs(l-r) > 0.5 {
+			t.Errorf("%s leans out %.2f degrees on the left and %.2f on the right, want the same and close to the body", part[0], l, r)
+		}
+	}
+}

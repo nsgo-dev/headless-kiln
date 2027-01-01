@@ -708,8 +708,6 @@ func validateClipLength(animPath string, clip *animimport.Clip, fps int, loop bo
 	switch {
 	case clip.Frames < 1:
 		return authorcore.UsageErrf("%s is %v long, less than one frame at -fps %d", animPath, length, fps)
-	case loop && !clip.FramesExact():
-		return authorcore.UsageErrf("-loop needs a length that is a whole number of frames: %s is %v long, %.4g frames at -fps %d; change its length or -fps", animPath, length, length.Seconds()*float64(fps), fps)
 	}
 	return nil
 }

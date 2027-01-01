@@ -230,8 +230,9 @@ func Typo(s, name string) (edits int, ok bool) {
 	return edits, edits <= len(s)/4
 }
 
-// editDistance is the Levenshtein distance between a and b, in bytes.
+// editDistance is how many letters must be put in, left out, changed or swapped with the next to turn a into b, in bytes.
 func editDistance(a, b string) int {
+	older := make([]int, len(b)+1)
 	prev := make([]int, len(b)+1)
 	cur := make([]int, len(b)+1)
 	for j := range prev {
@@ -245,8 +246,11 @@ func editDistance(a, b string) int {
 				cost = 0
 			}
 			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+			if i > 1 && j > 1 && a[i-1] == b[j-2] && a[i-2] == b[j-1] {
+				cur[j] = min(cur[j], older[j-2]+1)
+			}
 		}
-		prev, cur = cur, prev
+		older, prev, cur = prev, cur, older
 	}
 	return prev[len(b)]
 }

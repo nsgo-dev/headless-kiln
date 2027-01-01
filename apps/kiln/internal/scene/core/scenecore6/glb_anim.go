@@ -59,13 +59,21 @@ func AppendGLBAnimations(glb []byte, anims []scenecore4.GLBNodeAnimation) ([]byt
 		newNames[a.Name] = true
 	}
 	var replaced []string
+	loops := map[string]*bool{}
 	kept := animations[:0]
 	for _, raw := range animations {
 		var a struct {
-			Name string `json:"name"`
+			Name   string          `json:"name"`
+			Extras json.RawMessage `json:"extras"`
 		}
 		if err := json.Unmarshal(raw, &a); err == nil && a.Name != "" && newNames[a.Name] {
 			replaced = append(replaced, a.Name)
+			var old struct {
+				Loop *bool `json:"loop"`
+			}
+			if json.Unmarshal(a.Extras, &old) == nil {
+				loops[a.Name] = old.Loop
+			}
 			continue
 		}
 		kept = append(kept, raw)
@@ -185,11 +193,16 @@ func AppendGLBAnimations(glb []byte, anims []scenecore4.GLBNodeAnimation) ([]byt
 			channels = append(channels, channel{Sampler: len(samplers) - 1, Target: target{Node: ch.Node, Path: ch.Path}})
 		}
 		type extras struct {
-			Events []scenecore2.GLBClipEvent `json:"events"`
+			Events []scenecore2.GLBClipEvent `json:"events,omitempty"`
+			Loop   *bool                     `json:"loop,omitempty"`
 		}
 		var ex *extras
-		if len(a.Events) > 0 {
-			ex = &extras{a.Events}
+		loop := a.Loop
+		if loop == nil {
+			loop = loops[a.Name]
+		}
+		if len(a.Events) > 0 || loop != nil {
+			ex = &extras{a.Events, loop}
 		}
 		ab, err := json.Marshal(struct {
 			Name     string    `json:"name"`

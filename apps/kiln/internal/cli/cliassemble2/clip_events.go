@@ -262,6 +262,9 @@ func (f *clipEventsFlags) runExport(a *App, in, out, src, mapFile string, fps in
 	if err != nil {
 		return fail(err)
 	}
+	if err := animimport.MarkLoops(glb, clips); err != nil {
+		return fail(err)
+	}
 	// EngineClipsFromGLTF keeps the file's order, so clip i is animation i.
 	only := -1
 	if src != "" {

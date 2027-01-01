@@ -34,6 +34,7 @@ var animGuides = map[string]*clikit.Guide{
 	"clip": {
 		About: "Make animation clips for a rigged model, or edit the clips it has. The operation comes first. Humanoid motions: walk, run, idle, attack, jump, hit, death, interact, climb, wave, sit, talk, dodge, block, crouch, vault, swim, carry, turn, start, stop and more; quadruped and creature for other rigs. Edits: layer, tween, events, springs, physics, constrain, aimoffset, face and more",
 		Examples: []string{
+			"kiln clip idle,walk,run,attack hero.glb -equip sword.glb -sheet clips.png -o hero-anim.glb   # rigs hero.glb if it has no bones, puts the sword in its hand and makes four clips",
 			"kiln clip walk hero.glb -in-place -o hero.glb              # adds the clip walk to the rig",
 			"kiln clip quadruped wolf.glb -gait trot -o wolf.glb",
 			"kiln clip attack hero.glb -intensity 1.3 -side right -o hero.glb",
@@ -47,6 +48,7 @@ var animGuides = map[string]*clikit.Guide{
 			"fps", "travel-speed: speed over the ground in m/s", "gait: quadruped: walk, trot, canter, gallop",
 			"side: left or right, for one-sided motions", "intensity: how large the motion is, 1 as made",
 			"style: attack: slash, horizontal, backhand, overhead, thrust or combo", "sheet: also render the clip as tiles from three sides to this PNG file",
+			"equip: a weapon or shield .glb to put in the hand first, sword.glb or shield.glb:LeftHand", "rig: the skeleton a model without one gets first, auto unless given",
 			"map: a boneMap file, when the bones are not found by name", "spec: tween: the *.tween.yaml with the poses", "json",
 		},
 		Groups: []clikit.FlagGroup{

@@ -250,7 +250,6 @@ func TestFramesUsageErrors(t *testing.T) {
 		{"bad size", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-size", "0x5"}, "invalid value"},
 		{"fps zero", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-fps", "0"}, "-fps"},
 		{"fps too high", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-fps", "241"}, "-fps"},
-		{"loop with a fractional frame count", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-fps", "10", "-loop"}, "-loop needs a length that is a whole number of frames"},
 		{"less than a frame", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-fps", "1"}, "less than one frame at -fps 1"},
 	}
 	for _, tt := range tests {

@@ -8,7 +8,7 @@ One `*.sculpt.yaml` holds body, painted markings, hard parts and, for unusual bo
 - `creature/drake.sculpt.yaml`: winged dragon with scales, horns, claws, back plates and its own joints. For anything with wings and legs.
 - `creature/crab.sculpt.yaml`: six legs, claws, eye stalks, spiral shell. For insects, spiders, crabs, snails.
 - `creature/tortoise.sculpt.yaml`: heavy legs, beak, its own joints and a mossy shell of stone plates laid by `cover`. For anything plated or scaled.
-- `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs and writes a swaying clip.
+- `creature/octopus.sculpt.yaml`: eight limbs all round, with their joints; `creature/limbs.py` rewrites the joints for other limbs.
 - `creature/lantern.sculpt.yaml`: a thing come alive, lit from inside: paper lantern with ribs, hoops, caps, tassel, painted face, arms and legs; `creature/lantern.tween.yaml` is its idle clip. For lamps, teapots, pumpkins, mushrooms, cushions with a face.
 
 Take the closest, read it, make every edit you already know of, and shape it on drafts of a few seconds:
@@ -30,12 +30,12 @@ Look at both pictures; aim `-look-at` at the head. For half the size and time wh
 
 ```sh
 kiln rig fox.glb -template quadruped -o fox-rig.glb -preview weights.png -view 60,10 >/dev/null
-for g in idle walk trot; do kiln clip quadruped -gait $g fox-rig.glb -o fox-rig.glb; done
+kiln clip idle,walk,trot fox-rig.glb -o fox-rig.glb
 kiln clip quadruped -gait gallop -travel-speed 4 fox-rig.glb -o fox-rig.glb
 kiln frames fox-rig.glb -clip walk -fps 10 -orbit 50,12,2.2 -size 360x300 -o frames 2>/dev/null
 ```
 
-**Six or eight legs**: `-template hexapod` or `spider`, then `for g in idle tripod; do kiln clip creature -gait $g crab-rig.glb -o crab-rig.glb; done` (eight legs: `tetrapod`; an error about the leg's reach asks for a smaller `-stride`, which excludes `-travel-speed`). Templates `bird` with the gaits `flap`, `glide` and `serpent` with `undulate` work the same way.
+**Six or eight legs**: `-template hexapod` or `spider`, then `kiln clip idle,tripod crab-rig.glb -o crab-rig.glb` (eight legs: `tetrapod`; both also `wave`, slower). Templates `bird` with the gaits `flap`, `glide` and `serpent` with `undulate` work the same way.
 
 **Drake**, which brings its joints: the quadruped gaits as above on `drake.glb` (the tortoise's `idle` and `walk` too), then the wings, and one clip over another:
 
@@ -44,7 +44,7 @@ for g in flap glide; do kiln clip creature -gait $g drake.glb -o drake.glb; done
 kiln clip layer drake.glb -clip gallop -overlay flap -mask LeftWingUpper,RightWingUpper -name takeoff -repeat 0 -o drake.glb
 ```
 
-**Limbs all round**: `python3 limbs.py octopus.sculpt.yaml` after every change of the limbs and before the build, then `kiln clip tween octopus.glb -spec sway.tween.yaml -o octopus.glb`.
+**Limbs all round**, or any other chains of bones: `kiln clip idle,sway octopus.glb -o octopus.glb`. After a change of the number of limbs or their shape, `python3 limbs.py octopus.sculpt.yaml` before the build.
 
 **Thing come alive**: `kiln clip tween lantern.glb -spec lantern.tween.yaml -o lantern.glb`; the clip names the file's bones.
 

@@ -15,7 +15,7 @@ import (
 )
 
 // withSeparate lifts surfaces that share a plane with another material's off it in every .glb file the generator c writes to -o or -out-dir, so that no part of a stock model z-fights.
-func withSeparate(c *cliassemble2.Command) {
+func withSeparate(c *cliassemble2.Command, grip gripper) {
 	define := c.Define
 	c.Define = func(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		out := &heldWriter{w: a.Stdout}
@@ -54,6 +54,9 @@ func withSeparate(c *cliassemble2.Command) {
 				}
 				for _, p := range made {
 					was, is, serr := separateFile(p)
+					if serr == nil && grip != nil {
+						is, serr = grip(p, is, fs)
+					}
 					if serr != nil {
 						err = serr
 						break

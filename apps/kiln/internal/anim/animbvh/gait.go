@@ -11,7 +11,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -103,61 +102,38 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	}
 	rep.LegLength = animcore.R6(S)
 
-	// Estimate the hanging skirt's lateral envelope from its fitted joints, in the same space as the shoulders.
-	skirtRadius := 0.0
-	if scenegarments.HasOutfitSkirt(doc) {
-		for _, chain := range RigChains(rig) {
-			if chain.kind == "Skirt" {
-				for _, j := range chain.Joints {
-					skirtRadius = max(skirtRadius, math.Abs(float64(rp.RestG[j].Pos.X-rp.RestG[hips].Pos.X)))
-				}
-			}
-		}
-	}
 	var arms []animcore.GaitArm
 	for _, side := range []string{"Left", "Right"} {
 		up, ok := idx[side+"UpperArm"]
 		if !ok {
 			continue
 		}
-		a := animcore.GaitArm{Side: 1, Upper: up, Shoulder: -1, Lower: -1, Hand: -1, Hang: math3d.QuatIdentity()}
+		a := animcore.GaitArm{Side: 1, Upper: up, Shoulder: -1, Lower: -1, Hand: -1, Hang: math3d.QuatIdentity(), Fore: math3d.QuatIdentity()}
 		if p := rp.Parents[up]; p >= 0 && rp.Rig.BoneName(p) == side+"Shoulder" {
 			a.Shoulder = p
 		}
 		if side == "Right" {
 			a.Side = -1
 		}
-		aim := -1
 		if j, ok := idx[side+"LowerArm"]; ok {
-			a.Lower, aim = j, j
-		} else if j, ok := idx[side+"Hand"]; ok {
-			aim = j
+			a.Lower = j
 		}
 		if j, ok := idx[side+"Hand"]; ok && a.Lower >= 0 && rig.IsDescendant(a.Lower, j) {
 			a.Hand = j
 			a.Length = float64(rp.RestG[a.Lower].Pos.Sub(rp.RestG[up].Pos).Len() + rp.RestG[j].Pos.Sub(rp.RestG[a.Lower].Pos).Len())
 		}
-		if aim >= 0 {
-			dir := rp.RestG[aim].Pos.Sub(rp.RestG[up].Pos)
-			tilt := 8 * math.Pi / 180
-			if hand, ok := idx[side+"Hand"]; ok && skirtRadius > 0 {
-				shoulder := rp.RestG[up].Pos
-				reach := float64(rp.RestG[hand].Pos.Sub(shoulder).Len())
-				// Allow for the hand, flounces and sway. Cap the correction at 30 degrees for small rigs.
-				gap := skirtRadius + .13*S - math.Abs(float64(shoulder.X-rp.RestG[hips].Pos.X))
-				if reach > 1e-6 && gap > 0 {
-					tilt = max(tilt, math.Asin(min(.5, gap/reach)))
-				}
-			}
-			hang := math3d.Vec3{X: float32(a.Side * math.Sin(tilt)), Y: float32(-math.Cos(tilt))}
-			// A T-pose arm, more than 55 degrees out from hanging, is first brought down to hang at the side; an A-pose arm keeps its rest angle, which suits the body it was modelled beside.
-			if dir.LenSq() > 1e-12 && float64(dir.Norm().Dot(hang)) < math.Cos(55*math.Pi/180) {
-				a.Hang = animcore.QuatFromTo(dir, hang)
-			}
-		}
 		arms = append(arms, a)
 	}
 
+	held := heldWeapons(doc, rp, arms)
+	relaxArms(doc, rp, arms, S, func(node, prim int) bool {
+		for _, w := range held {
+			if w != nil && w.carries(doc, node, prim) {
+				return true
+			}
+		}
+		return false
+	})
 	for i := range legs {
 		animclipedit.FootPivots(doc, rp, &legs[i], S)
 	}
@@ -306,6 +282,8 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 			return none, nil, rep, err
 		}
 	}
+	g.carries = newCarries(doc, rp, arms, held, o.Kind)
+	closeFingers(doc, g, held)
 	if o.Stairs {
 		if o.Ground == nil {
 			return none, nil, rep, errors.New("clip: stairs require a ground mesh")
@@ -330,6 +308,9 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	}
 	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape. A traversal plans its hips to reach each held contact and lets the feet in the air tuck.
 	maxDrop := math.Inf(1)
+	if act != nil && act.strike != nil {
+		act.strike.fitStance(g, times)
+	}
 	for _, t := range times {
 		if act != nil && (act.Trav != nil || act.Move != nil) {
 			break
@@ -363,9 +344,24 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 	if o.Ground != nil && g.drop >= maxDrop {
 		return none, nil, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
 	}
-	rep.HipDrop = animcore.R6(g.drop + p.KneeBend - g.shape.mean())
+	rep.HipDrop = animcore.R6(g.drop - g.shape.mean())
+	if act == nil && p.Idle {
+		low := 0.0
+		for _, t := range times {
+			b, _, err := g.Pose(t, g.drop)
+			if err != nil {
+				return none, nil, rep, err
+			}
+			low = max(low, float64(rp.RestG[g.hips].Pos.Y-b.HipsPos.Y))
+		}
+		rep.HipDrop = animcore.R6(low)
+	}
 	if act != nil && act.strike != nil {
 		act.strike.plan(doc, act, g, times)
+	}
+	for _, c := range g.carries {
+		c.plan(doc, g, times)
+		rep.Carry = append(rep.Carry, c.rep)
 	}
 	return g, times, rep, nil
 }
@@ -406,6 +402,9 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		}
 		g.SolveLegs(local, feet)
 		g.det.Apply(local, g.state)
+		for _, c := range g.carries {
+			c.solve(g, local, g.blades[animcore.HandIndex(c.arm)])
+		}
 		if g.Act != nil && g.Act.Trav != nil {
 			rep.HandError = max(rep.HandError, g.solveHands(local, t))
 		}
@@ -497,8 +496,11 @@ type gaitPose struct {
 	state      animcore.DetailState
 	// shape is the planned hip height and leg swing of a walk or run whose parameters have a Shape, nil without.
 	shape *gaitShape
-	// drop is how far below its rest height, past the idle's knee bend, the hips are lowered so every foot placement is in reach.
+	// drop is how far below its rest height the hips are lowered so every foot placement is in reach.
 	drop float64
+	// carries are the weapons in the hands of a clip that does not strike with them, and blades where each points in the pose body last returned.
+	carries []*carry
+	blades  [2][2]float64
 }
 
 // body returns the local transforms of the pose at t with the hips drop metres lower and the legs still at rest, and where each foot is.
@@ -507,6 +509,10 @@ func (g *gaitPose) Body(t, drop float64) ([]math3d.Transform, [2]animcore.FootPo
 	if err != nil {
 		return nil, feet, err
 	}
+	for _, c := range g.carries {
+		c.adjust(&b)
+	}
+	g.blades = b.Blade
 	return g.Apply(b), feet, nil
 }
 
@@ -518,20 +524,23 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 	}
 	if g.Act != nil {
 		b, feet := g.Act.Pose(g, t, drop)
+		b.Blade = g.planned()
 		return b, feet, nil
 	}
 	p, S := g.p, g.S
 	var feet [2]animcore.FootPose
 	var travelZ [2]float64
 	var b animcore.BodyPose
+	b.Blade = g.planned()
 	hips0 := g.rp.RestG[g.hips].Pos
 	if p.Idle {
 		// Idle: weight shifts side to side once, settling on each leg for a moment, and the chest rises with two breaths, the upper chest most.
 		tau := t / p.Duration
 		breath := (1 - math.Cos(4*math.Pi*tau)) / 2
 		shift := animcore.IdleShift(tau)
-		b.HipsPos = hips0.Add(math3d.Vec3{X: float32(p.Sway * shift), Y: float32(-p.KneeBend - drop - 0.003*S*breath)})
+		b.HipsPos = hips0.Add(math3d.Vec3{X: float32(p.Sway * shift), Y: float32(-drop - 0.0015*S*breath)})
 		b.HipsRot = animcore.RotZ(p.Roll * shift)
+		b.HipsPos.Y += float32(g.standTall(b))
 		b.Spine = animcore.RotX(-0.4 * p.Breath * breath).Mul(animcore.RotZ(-0.5 * p.Roll * shift))
 		b.Chest = animcore.RotX(-p.Breath * breath)
 		b.UpperChest = animcore.RotX(-1.8 * p.Breath * breath)
@@ -657,6 +666,14 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 		}
 	}
 	return b, feet, nil
+}
+
+// planned is where each hand's weapon points through the clip.
+func (g *gaitPose) planned() (blades [2][2]float64) {
+	for _, c := range g.carries {
+		blades[animcore.HandIndex(c.arm)] = c.blade
+	}
+	return blades
 }
 
 // followTerrain tilts the entire rolling pose about a fixed point under the resting ankle. Moving the reference with the rolling ankle instead would slide the planted heel and toe.
@@ -801,7 +818,7 @@ func (g *gaitPose) Apply(b animcore.BodyPose) []math3d.Transform {
 		}
 		set[a.Upper] = delta{turn, false}
 		if a.Lower >= 0 {
-			set[a.Lower] = delta{a.Hang.Inverse().Mul(animcore.RotX(-b.ElbowOf(a))).Mul(a.Hang), false}
+			set[a.Lower] = delta{a.Hang.Inverse().Mul(animcore.RotX(-b.ElbowOf(a))).Mul(a.Fore).Mul(a.Hang), false}
 		}
 	}
 	rp := g.rp

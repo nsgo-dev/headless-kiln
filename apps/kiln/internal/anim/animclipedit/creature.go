@@ -21,6 +21,8 @@ const (
 	CreatureHexapod = "hexapod"
 	CreatureSpider  = "spider"
 	CreatureBird    = "bird"
+	// CreatureLimbs is any other body: chains of bones of any number and name, such as an octopus's arms, a jellyfish's tentacles or a plant's stalks.
+	CreatureLimbs = "limbs"
 )
 
 // Creature gaits. A serpent undulates; a hexapod walks in alternating tripods and a spider in alternating tetrapods, either in a slower metachronal wave; a bird flaps, glides or hops; each idles.
@@ -33,10 +35,11 @@ const (
 	CreatureGlide    = "glide"
 	CreatureHop      = "hop"
 	CreatureIdle     = "idle"
+	CreatureSway     = "sway"
 )
 
 // CreatureGaits lists the gaits Creature takes.
-var CreatureGaits = []string{CreatureUndulate, CreatureTripod, CreatureTetrapod, CreatureWave, CreatureFlap, CreatureGlide, CreatureHop, CreatureIdle}
+var CreatureGaits = []string{CreatureUndulate, CreatureTripod, CreatureTetrapod, CreatureWave, CreatureFlap, CreatureGlide, CreatureHop, CreatureIdle, CreatureSway}
 
 // CreatureBodyGaits lists each body plan's gaits, the one an empty gait picks first.
 var CreatureBodyGaits = map[string][]string{
@@ -44,6 +47,7 @@ var CreatureBodyGaits = map[string][]string{
 	CreatureHexapod: {CreatureTripod, CreatureWave, CreatureIdle},
 	CreatureSpider:  {CreatureTetrapod, CreatureWave, CreatureIdle},
 	CreatureBird:    {CreatureFlap, CreatureGlide, CreatureHop, CreatureIdle},
+	CreatureLimbs:   {CreatureSway, CreatureIdle},
 }
 
 // creatureBodies lists the body plans in the order errors name them.
@@ -63,7 +67,7 @@ type CreatureOptions struct {
 	Stride, TravelSpeed, StepHeight, Bounce float64
 	// InPlace keeps the root over the origin, for engines that move the creature themselves.
 	InPlace bool
-	// Duration is an idle's or glide's length in seconds.
+	// Duration is an idle's, sway's or glide's length in seconds.
 	Duration float64
 }
 
@@ -73,7 +77,7 @@ type CreatureReport struct {
 	Gait     string  `json:"gait"`
 	Duration float64 `json:"duration"`
 	Frames   int     `json:"frames"`
-	// Size is what the defaults scale with: a serpent's body length, a hexapod's or spider's mean leg reach, a bird's wingspan.
+	// Size is what the defaults scale with: a serpent's body length, a hexapod's or spider's mean leg reach, a bird's wingspan, a limbs body's mean limb length.
 	Size float64 `json:"size"`
 	// Cycle is one cycle in seconds, Stride the metres travelled in it and Speed the travel in metres per second (also when InPlace, where the engine moves the creature at it).
 	Cycle  float64 `json:"cycle,omitempty"`
@@ -98,8 +102,10 @@ type CreatureReport struct {
 	Clearance  float64             `json:"clearance,omitempty"`
 	Bones      []animcore.GaitBone `json:"bones"`
 	// Unmapped lists the optional roles the rig has no bone for, which the clip leaves at rest.
-	Unmapped []string             `json:"unmapped,omitempty"`
-	Events   []animcore.GaitEvent `json:"events,omitempty"`
+	Unmapped []string `json:"unmapped,omitempty"`
+	// Limbs is how many bone chains a limbs body moves.
+	Limbs  int                  `json:"limbs,omitempty"`
+	Events []animcore.GaitEvent `json:"events,omitempty"`
 }
 
 // creatureLeg is one leg: its IK joints, the joint it stands on, the rest geometry and when in the cycle it lands.
@@ -168,6 +174,39 @@ func put(set map[int]quadDelta, j int, q math3d.Quat, abs bool) {
 
 // Creature generates a bird's, serpent's, hexapod's or spider's locomotion or idle clip on a rig fitted by kiln rig -template bird, serpent, hexapod or spider, its bones named as that template names them or mapped by its custom bone map profile. A serpent undulates: a wave travels down its spine as fast as it moves forward, so each point of the body follows the path the head traces, the swing growing toward the tail. A hexapod walks in alternating tripods (left front, right middle and left hind legs against the other three), a spider in alternating tetrapods, either in a metachronal wave from the hind legs forward instead; each foot is held by two-bone IK where it lands, the body bobbing over the stances. A bird flaps, its wings sweeping down spread and up folded with the primaries spread on the downstroke, glides with its wings held out and correcting, or hops on both feet. Speeds and strides default from the creature's size. A travelling clip's first key is its first footfall, wave crest or the top of the stroke, and its last key equals the first but for the root's travel of Cycles strides. Each landing marks a footstep event payloaded with its foot, each downstroke a wingbeat event. The rig faces +Z or the way its head is from its tail, and stands up along +Y.
 func Creature(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnimation, CreatureReport, error) {
+	an, rep, err := creatureClip(doc, o)
+	if o.Stride > 0 {
+		return an, rep, err
+	}
+	shortenStride(rep.Stride, err, func(stride float64) (float64, error) {
+		o.Stride = stride
+		an, rep, err = creatureClip(doc, o)
+		return rep.HipDrop, err
+	})
+	return an, rep, err
+}
+
+// reachError is a planted foot out of its leg's reach; height is how high that leg's upper joint stands at rest.
+type reachError struct {
+	error
+	height float64
+}
+
+// shortenStride runs clip with ever shorter strides, from the default stride that failed with err, until no foot lands out of reach and the body need not sink by more than a third of its height. It does nothing for any other error or none.
+func shortenStride(stride float64, err error, clip func(stride float64) (drop float64, err error)) {
+	var out reachError
+	if !errors.As(err, &out) {
+		return
+	}
+	for range 24 {
+		stride *= 0.92
+		if drop, err := clip(stride); err == nil && drop <= out.height/3 {
+			return
+		}
+	}
+}
+
+func creatureClip(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnimation, CreatureReport, error) {
 	var none scenecore4.GLBNodeAnimation
 	rep := CreatureReport{Gait: o.Gait}
 	if o.FPS <= 0 {
@@ -182,6 +221,12 @@ func Creature(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnimatio
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
 		return none, rep, fmt.Errorf("clip creature: %w", err)
+	}
+	if o.Map == nil && o.Gait == "" && IsQuadruped(rig) {
+		return none, rep, errors.New("clip creature: the body plan is unknown: the rig is a quadruped, which clip quadruped animates; -gait sway moves its limbs one by one")
+	}
+	if o.Map == nil && (o.Gait == CreatureSway || CreatureBody(rig) == CreatureLimbs) {
+		return limbsClip(rig, o)
 	}
 	c, err := newCreaturePose(rig, o.Map, &rep)
 	if err != nil {
@@ -217,7 +262,7 @@ func Creature(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnimatio
 			dy := float64(d.Dot(c.up))
 			dh := math.Sqrt(max(0, float64(d.LenSq())-dy*dy))
 			if dh >= l.reach {
-				return none, rep, fmt.Errorf("clip creature %s: the %s foot lands %.3g m from its hip, beyond the leg's %.3g m reach; lower -stride or -travel-speed", c.gait, strings.ReplaceAll(l.name, "_", " "), dh, l.reach)
+				return none, rep, reachError{fmt.Errorf("clip creature %s: the %s foot lands %.3g m from its hip, beyond the leg's %.3g m reach; lower -stride or -travel-speed", c.gait, strings.ReplaceAll(l.name, "_", " "), dh, l.reach), float64(c.rp.RestG[l.upper].Pos.Sub(l.contact).Dot(c.up))}
 			}
 			c.drop = max(c.drop, -dy-math.Sqrt(l.reach*l.reach-dh*dh))
 		}
@@ -332,19 +377,7 @@ func newCreaturePose(rig *anim3d.Rig, m *anim3d.BoneMap, rep *CreatureReport) (*
 		}
 		body = m.Profile
 	} else {
-		has := func(role string) bool { _, ok := bone(role); return ok }
-		switch {
-		case has("Left4UpperLeg"):
-			body = CreatureSpider
-		case has("Left3UpperLeg"):
-			body = CreatureHexapod
-		case has("LeftWingUpper") || has("LeftWingHand"):
-			body = CreatureBird
-		case has("Spine1") && has("Spine2"):
-			body = CreatureSerpent
-		default:
-			return nil, errors.New("clip creature: the rig has none of the bones kiln rig -template bird, serpent, hexapod or spider names, so its body plan is unknown; pass the bone map kiln rig -map-out wrote with -map")
-		}
+		body = CreatureBody(rig)
 	}
 	rep.Body = body
 	c := &creaturePose{rp: NewRigPose(rig), body: body, joint: map[string]int{}, up: math3d.Vec3{Y: 1}}

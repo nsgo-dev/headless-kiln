@@ -18,6 +18,8 @@ type Detail struct {
 	Hands [2]animcore.HandRig `json:"-" yaml:"-" xml:"-"`
 	// face is the node whose mesh has a blink morph target, -1 without one; targets is its mesh's target count and blink the target's index.
 	face, targets, blink int
+	// Grip is how each finger joint of a hand that holds something is turned from its rest, as Turn takes it, whatever the pose's own curl; nil for an empty hand.
+	Grip [2]map[int]math3d.Quat `json:"-" yaml:"-" xml:"-"`
 }
 
 // newDetail finds the detail layer's joints on rp's rig and the blink shape on doc's meshes.
@@ -149,6 +151,16 @@ func (d *Detail) Apply(local []math3d.Transform, s animcore.DetailState) {
 		}
 		if s.Wrist[i] != 0 {
 			d.Turn(local, h.Hand, h.Hang.Inverse().Mul(animcore.RotX(s.Wrist[i])).Mul(h.Hang))
+		}
+		if grip := d.Grip[i]; grip != nil {
+			for _, fr := range h.Fingers {
+				for _, j := range fr.Joints {
+					if q, ok := grip[j]; ok {
+						d.Turn(local, j, q)
+					}
+				}
+			}
+			continue
 		}
 		c := s.Hand[i]
 		open := min(1, max(0, -c/0.15))
