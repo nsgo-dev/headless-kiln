@@ -191,6 +191,7 @@ type csgTri struct {
 	Tag       string
 	Material  string
 	Smooth    bool
+	Twisted   bool
 	Surface   *Surface
 	Origin    int
 	Source    int     // 0 = A, 1 = B
@@ -306,6 +307,7 @@ func meshToCSGTris(m *PolyMesh, src int, w *pointWelder) ([]csgTri, []BVHTri) {
 				Tag:      f.Tag,
 				Material: f.Material,
 				Smooth:   f.Smooth,
+				Twisted:  f.Twisted,
 				Surface:  f.Surface,
 				Origin:   f.Origin,
 				Source:   src,
@@ -474,7 +476,7 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 			continue
 		}
 		vs := [3]int{v0, v1, v2}
-		out.Faces = append(out.Faces, Face{Verts: corners.copyOf(vs[:]), Tag: t.Tag, Material: t.Material, Smooth: t.Smooth, Surface: t.Surface, Origin: t.Origin})
+		out.Faces = append(out.Faces, Face{Verts: corners.copyOf(vs[:]), Tag: t.Tag, Material: t.Material, Smooth: t.Smooth, Twisted: t.Twisted, Surface: t.Surface, Origin: t.Origin})
 		bit := uint8(1) << t.Source
 		for e := range 3 {
 			a, b := vs[e], vs[(e+1)%3]
@@ -603,6 +605,7 @@ func closeCracks(m *PolyMesh, eps float64) *PolyMesh {
 		fi := out.AddFace(vs, f.Tag, f.Smooth)
 		out.Faces[fi].Material = f.Material
 		out.Faces[fi].Surface = f.Surface
+		out.Faces[fi].Twisted = f.Twisted
 		out.Faces[fi].Origin = f.Origin
 	}
 	for k, sw := range m.SharpEdges {
@@ -1361,6 +1364,7 @@ func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder, sea
 				Tag:      t.Tag,
 				Material: t.Material,
 				Smooth:   t.Smooth,
+				Twisted:  t.Twisted,
 				Surface:  t.Surface,
 				Origin:   t.Origin,
 				Source:   t.Source,

@@ -352,7 +352,7 @@ func (s *Surface) normalAt(p, like Vec3) Vec3 {
 	return n
 }
 
-// folds returns the edges at which two faces that are flat by design, not Smooth, meet at less than realEdgeDeg and yet in no curve: a low ridge, a step or the slopes of a raised panel. Only the walls of an extruded outline are flat facets of a curve, so such an edge is part of one when one of its faces turns the same way at another edge parallel to it, both to walls like itself. flat gives the face that stands for the flat a face is a piece of.
+// folds returns the edges at which two faces that are flat by design, not Smooth, meet at less than realEdgeDeg and yet in no curve: a low ridge, a step or the slopes of a raised panel. The strips a twist cut a flat face into make one curve. Else only the walls of an extruded outline are flat facets of a curve, so such an edge is part of one when one of its faces turns the same way at another edge parallel to it, both to walls like itself. flat gives the face that stands for the flat a face is a piece of.
 func (m *PolyMesh) folds(unit []Vec3, edgeFaces map[EdgeKey][]int, flat func(int) int) map[EdgeKey]bool {
 	// turn returns the direction of e and whether the faces turn away from each other there, when f and g may be facets of one curve.
 	turn := func(f, g int, e EdgeKey) (dir Vec3, convex, ok bool) {
@@ -399,7 +399,7 @@ func (m *PolyMesh) folds(unit []Vec3, edgeFaces map[EdgeKey][]int, flat func(int
 	}
 	out := make(map[EdgeKey]bool)
 	for e, fs := range edgeFaces {
-		if len(fs) == 2 && !m.Faces[fs[0]].Smooth && !m.Faces[fs[1]].Smooth && !curved[e] && unit[fs[0]].Dot(unit[fs[1]]) <= bevelFlatCos {
+		if len(fs) == 2 && !m.Faces[fs[0]].Smooth && !m.Faces[fs[1]].Smooth && !(m.Faces[fs[0]].Twisted && m.Faces[fs[1]].Twisted) && !curved[e] && unit[fs[0]].Dot(unit[fs[1]]) <= bevelFlatCos {
 			out[e] = true
 		}
 	}

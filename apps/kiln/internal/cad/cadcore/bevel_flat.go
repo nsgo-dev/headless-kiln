@@ -195,7 +195,7 @@ func (m *PolyMesh) flatten(sel []EdgeKey) *flatOutlines {
 		}
 		src := m.Faces[l.face]
 		fi := d.AddFace(ring, src.Tag, src.Smooth)
-		d.Faces[fi].Material, d.Faces[fi].Surface = src.Material, src.Surface
+		d.Faces[fi].Material, d.Faces[fi].Surface, d.Faces[fi].Twisted = src.Material, src.Surface, src.Twisted
 		o.region = append(o.region, l.region)
 		o.outer = append(o.outer, d.FaceNormalArea(ring).Dot(norms[i]) > 0)
 	}
@@ -677,7 +677,7 @@ func (o *flatOutlines) fillFlat(out *PolyMesh, rings []flatRing) error {
 		src := o.mesh.Faces[p.rings[0].outline]
 		add := func(vs ...int) {
 			fi := out.AddFace(vs, src.Tag, src.Smooth)
-			out.Faces[fi].Material, out.Faces[fi].Surface = src.Material, src.Surface
+			out.Faces[fi].Material, out.Faces[fi].Surface, out.Faces[fi].Twisted = src.Material, src.Surface, src.Twisted
 		}
 		if o.whole[p.region] {
 			add(p.rings[0].verts...)

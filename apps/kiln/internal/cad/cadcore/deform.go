@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sort"
 	"strings"
 )
 
@@ -83,132 +84,212 @@ func perpAxes(ax int) (int, int) {
 	}
 }
 
-// sliceMeshAlongAxis triangulates m and splits all triangles by segments-1 evenly spaced planes
-// perpendicular to ax so non-linear deformations (bend, twist) curve smoothly while staying watertight.
-func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int, frame *BBox) *PolyMesh {
-	tri := NewPolyMesh()
-	tri.Verts = slices.Clone(m.Verts)
-	for k, w := range m.SharpEdges {
-		tri.SharpEdges[k] = w
+// sliceMeshAlongAxis cuts every face of m by segments-1 evenly spaced planes perpendicular to ax and triangulates the strips, so non-linear deformations (bend, twist) curve smoothly while staying watertight. Each edge is cut once for both its faces, and a face gets one strip a slab, whose cuts run straight across it: a plane perpendicular to ax stays flat under both deformations, so points inside a face add nothing to a bend. A twist turns a strip into a saddle, and one diagonal would sink or raise all of a wide face alike, so twist marks the strips of a flat face as Twisted and gives every cut longer than a slab is high a point in its middle, from which the strip is split alike to both sides.
+func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int, frame *BBox, twist bool) *PolyMesh {
+	own := m.Bounds()
+	b := frameOr(frame, own)
+	lo := b.Min.Axis(ax)
+	span := b.Max.Axis(ax) - lo
+	eps := 1e-9 * span
+	var planes []float64
+	if span >= 1e-12 {
+		for s := 1; s < segments; s++ {
+			if plane := lo + span*float64(s)/float64(segments); plane > own.Min.Axis(ax) && plane < own.Max.Axis(ax) {
+				planes = append(planes, plane)
+			}
+		}
+	}
+
+	out := NewPolyMesh()
+	out.Verts = slices.Clone(m.Verts)
+	at := func(v int) float64 { return out.Verts[v].Axis(ax) }
+	// between returns the range of planes a stretch of the axis crosses, leaving out those within eps of its ends.
+	between := func(from, to float64) (int, int) {
+		first := sort.Search(len(planes), func(i int) bool { return planes[i] > from+eps })
+		last := sort.Search(len(planes), func(i int) bool { return planes[i] >= to-eps })
+		return first, max(first, last)
+	}
+	cuts := make(map[EdgeKey][]int)
+	// cut returns the points the planes put on an edge, from its lower end up.
+	cut := func(v0, v1 int) []int {
+		if at(v0) > at(v1) {
+			v0, v1 = v1, v0
+		}
+		first, last := between(at(v0), at(v1))
+		if first == last {
+			return nil
+		}
+		k := MakeEdgeKey(v0, v1)
+		if pts, ok := cuts[k]; ok {
+			return pts
+		}
+		p0, p1 := out.Verts[v0], out.Verts[v1]
+		pts := make([]int, 0, last-first)
+		for _, plane := range planes[first:last] {
+			p := p0.Lerp(p1, (plane-p0.Axis(ax))/(p1.Axis(ax)-p0.Axis(ax)))
+			p.SetAxis(ax, plane)
+			pts = append(pts, out.AddVert(p))
+		}
+		cuts[k] = pts
+		return pts
+	}
+	addPiece := func(vs []int, f Face) {
+		for _, t := range out.TriangulateFace(vs) {
+			fi := out.AddFace(t[:], f.Tag, f.Smooth)
+			out.Faces[fi].Material, out.Faces[fi].Twisted = f.Material, f.Twisted
+		}
+	}
+
+	slab := span / float64(max(segments, 1))
+	// middle adds the point halfway along a strip's side on a plane, or returns -1 when that side is no longer than a slab is high.
+	middle := func(vs []int, plane float64) int {
+		a, b := -1, -1
+		for _, v := range vs {
+			if math.Abs(at(v)-plane) <= eps {
+				a, b = b, v
+			}
+		}
+		if a < 0 || out.Verts[a].Sub(out.Verts[b]).Len() <= slab {
+			return -1
+		}
+		p := out.Verts[a].Lerp(out.Verts[b], 0.5)
+		p.SetAxis(ax, plane)
+		return out.AddVert(p)
+	}
+	// addSplit fans a strip out from the middle of its lower side, or of its upper one when only that has a middle.
+	addSplit := func(vs []int, below, above int, from, to float64, f Face) {
+		var fan []int
+		for i, v := range vs {
+			fan = append(fan, v)
+			w := vs[(i+1)%len(vs)]
+			for _, side := range []struct {
+				mid   int
+				plane float64
+			}{{below, from}, {above, to}} {
+				if side.mid >= 0 && math.Abs(at(v)-side.plane) <= eps && math.Abs(at(w)-side.plane) <= eps {
+					fan = append(fan, side.mid)
+				}
+			}
+		}
+		hub := below
+		if hub < 0 {
+			hub = above
+		}
+		i := slices.Index(fan, hub)
+		fan = append(slices.Clone(fan[i:]), fan[:i]...)
+		for j := 1; j+1 < len(fan); j++ {
+			fi := out.AddFace([]int{fan[0], fan[j], fan[j+1]}, f.Tag, f.Smooth)
+			out.Faces[fi].Material, out.Faces[fi].Twisted = f.Material, f.Twisted
+		}
+	}
+
+	var ring, strip []int
+	slice := func(vs []int, f Face) {
+		bottom, top := at(vs[0]), at(vs[0])
+		for _, v := range vs[1:] {
+			bottom, top = min(bottom, at(v)), max(top, at(v))
+		}
+		first, last := between(bottom, top)
+		if first == last {
+			addPiece(vs, f)
+			return
+		}
+		f.Twisted = f.Twisted || twist && !f.Smooth
+		ring = ring[:0]
+		for i, v := range vs {
+			w := vs[(i+1)%len(vs)]
+			ring = append(ring, v)
+			pts := cut(v, w)
+			if at(v) <= at(w) {
+				ring = append(ring, pts...)
+			} else {
+				for _, p := range slices.Backward(pts) {
+					ring = append(ring, p)
+				}
+			}
+		}
+		below := -1
+		for s := first; s <= last; s++ {
+			from, to := bottom, top
+			if s > first {
+				from = planes[s-1]
+			}
+			if s < last {
+				to = planes[s]
+			}
+			strip = strip[:0]
+			for _, v := range ring {
+				if y := at(v); y >= from-eps && y <= to+eps {
+					strip = append(strip, v)
+				}
+			}
+			// Start at the strip's lower left, so neighbouring strips are split along the same diagonal.
+			start := 0
+			for i, v := range strip {
+				if prev := strip[(i+len(strip)-1)%len(strip)]; at(v) <= from+eps && at(prev) > from+eps {
+					start = i
+				}
+			}
+			piece := append(slices.Clone(strip[start:]), strip[:start]...)
+			above := -1
+			if twist && s < last {
+				above = middle(piece, to)
+			}
+			if below < 0 && above < 0 {
+				addPiece(piece, f)
+			} else {
+				addSplit(piece, below, above, from, to, f)
+			}
+			below = above
+		}
 	}
 	for _, f := range m.Faces {
-		for _, t := range m.TriangulateFace(f.Verts) {
-			fi := tri.AddFace(t[:], f.Tag, f.Smooth)
-			tri.Faces[fi].Material = f.Material
-		}
-	}
-	if segments <= 1 {
-		return tri
-	}
-	own := tri.Bounds()
-	b := frameOr(frame, own)
-	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
-	span := hi - lo
-	if span < 1e-12 {
-		return tri
-	}
-	eps := 1e-9 * span
-
-	cur := tri
-	for s := 1; s < segments; s++ {
-		plane := lo + span*float64(s)/float64(segments)
-		if frame != nil && (plane <= own.Min.Axis(ax) || plane >= own.Max.Axis(ax)) {
+		if m.flatConvexQuad(f.Verts) {
+			slice(f.Verts, f)
 			continue
 		}
-		next := NewPolyMesh()
-		next.Verts = slices.Clone(cur.Verts)
-		edgeSplit := make(map[EdgeKey]int)
-		splitEdge := func(a, b int) int {
-			ek := MakeEdgeKey(a, b)
-			if idx, ok := edgeSplit[ek]; ok {
-				return idx
-			}
-			pa, pb := cur.Verts[a], cur.Verts[b]
-			va, vb := pa.Axis(ax), pb.Axis(ax)
-			t := (plane - va) / (vb - va)
-			p := pa.Lerp(pb, t)
-			p.SetAxis(ax, plane)
-			idx := next.AddVert(p)
-			edgeSplit[ek] = idx
-			if w := cur.EdgeCrease(a, b); w > 0 {
-				next.SetEdgeSharp(a, idx, w)
-				next.SetEdgeSharp(idx, b, w)
-			}
-			return idx
+		for _, t := range m.TriangulateFace(f.Verts) {
+			slice(t[:], f)
 		}
-		for k, w := range cur.SharpEdges {
-			next.SharpEdges[k] = w
-		}
-
-		addTri := func(v0, v1, v2 int, f Face) {
-			fi := next.AddFace([]int{v0, v1, v2}, f.Tag, f.Smooth)
-			next.Faces[fi].Material = f.Material
-		}
-
-		for _, f := range cur.Faces {
-			if len(f.Verts) != 3 {
-				fi := next.AddFace(f.Verts, f.Tag, f.Smooth)
-				next.Faces[fi].Material = f.Material
-				continue
-			}
-			vs := [3]int{f.Verts[0], f.Verts[1], f.Verts[2]}
-			var side [3]int
-			neg, pos := 0, 0
-			for i := range 3 {
-				d := cur.Verts[vs[i]].Axis(ax) - plane
-				if d < -eps {
-					side[i] = -1
-					neg++
-				} else if d > eps {
-					side[i] = 1
-					pos++
-				}
-			}
-			if neg == 0 || pos == 0 {
-				addTri(vs[0], vs[1], vs[2], f)
-				continue
-			}
-			if neg == 1 && pos == 1 {
-				// One vertex is on the plane; rotate indices so vs[0] is on the plane.
-				rot := 0
-				for i := range 3 {
-					if side[i] == 0 {
-						rot = i
-						break
-					}
-				}
-				a, b, c := vs[rot], vs[(rot+1)%3], vs[(rot+2)%3]
-				mid := splitEdge(b, c)
-				addTri(a, b, mid, f)
-				addTri(a, mid, c, f)
-				continue
-			}
-			// One vertex is alone on one side (neg==1, pos==2 or neg==2, pos==1).
-			soloSide := 1
-			if neg == 1 {
-				soloSide = -1
-			}
-			rot := 0
-			for i := range 3 {
-				if side[i] == soloSide {
-					rot = i
-					break
-				}
-			}
-			a, b, c := vs[rot], vs[(rot+1)%3], vs[(rot+2)%3]
-			mab := splitEdge(a, b)
-			mac := splitEdge(a, c)
-			addTri(a, mab, mac, f)
-			addTri(mab, b, c, f)
-			addTri(mab, c, mac, f)
-		}
-		// Remove superseded sharp edges that were split.
-		for ek := range edgeSplit {
-			delete(next.SharpEdges, ek)
-		}
-		cur = next
 	}
-	return cur
+
+	for k, w := range m.SharpEdges {
+		pts, ok := cuts[k]
+		if !ok {
+			out.SharpEdges[k] = w
+			continue
+		}
+		prev, end := k.A, k.B
+		if at(prev) > at(end) {
+			prev, end = end, prev
+		}
+		for _, p := range pts {
+			out.SetEdgeSharp(prev, p, w)
+			prev = p
+		}
+		out.SetEdgeSharp(prev, end, w)
+	}
+	return out
+}
+
+// flatConvexQuad reports whether vs is a flat, convex four-sided face.
+func (m *PolyMesh) flatConvexQuad(vs []int) bool {
+	if len(vs) != 4 {
+		return false
+	}
+	n := m.FaceNormalArea(vs)
+	size := n.Len()
+	if size == 0 {
+		return false
+	}
+	n = n.Scale(1 / size)
+	for i := range vs {
+		p, q, r := m.Verts[vs[i]], m.Verts[vs[(i+1)%4]], m.Verts[vs[(i+2)%4]]
+		if q.Sub(p).Cross(r.Sub(q)).Dot(n) <= 1e-9*size || math.Abs(q.Sub(p).Dot(n)) > 1e-9*math.Sqrt(size) {
+			return false
+		}
+	}
+	return true
 }
 
 // Bend bends m along opts.Axis toward opts.Dir by opts.Angle radians.
@@ -241,7 +322,7 @@ func Bend(m *PolyMesh, opts BendOptions) (*PolyMesh, error) {
 		return nil, fmt.Errorf("bend: segments must be at most 256, got %d", segs)
 	}
 
-	out := sliceMeshAlongAxis(m, ax, segs, opts.Frame)
+	out := sliceMeshAlongAxis(m, ax, segs, opts.Frame, false)
 	b := frameOr(opts.Frame, out.Bounds())
 	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
 	span := hi - lo
@@ -298,7 +379,7 @@ func Twist(m *PolyMesh, opts TwistOptions) (*PolyMesh, error) {
 		return nil, fmt.Errorf("twist: segments must be at most 256, got %d", segs)
 	}
 
-	out := sliceMeshAlongAxis(m, ax, segs, opts.Frame)
+	out := sliceMeshAlongAxis(m, ax, segs, opts.Frame, true)
 	b := frameOr(opts.Frame, out.Bounds())
 	lo, hi := b.Min.Axis(ax), b.Max.Axis(ax)
 	span := hi - lo

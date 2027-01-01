@@ -914,6 +914,7 @@ func bevelEdges(m *PolyMesh, opts BevelOptions, outlines *flatOutlines) (*PolyMe
 		idx := out.AddFace(newVerts, f.Tag, f.Smooth)
 		out.Faces[idx].Material = f.Material
 		out.Faces[idx].Surface = f.Surface
+		out.Faces[idx].Twisted = f.Twisted
 	}
 
 	if outlines != nil {
