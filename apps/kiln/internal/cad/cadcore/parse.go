@@ -133,13 +133,15 @@ type AlignSpec struct {
 	Span   Span
 }
 
-// PatternSpec describes linear or radial repetition of a part or group.
+// PatternSpec describes one repetition of a part or group.
 type PatternSpec struct {
-	Set           bool
-	Kind          string // linear, radial, grid or points
+	Kind          string // linear, radial, grid, points, along or mirror
 	Count         Expr
 	Counts        Vec3Expr // grid: copies along x, y and z
 	Points        []Vec3Expr
+	PointScales   []Expr // points: each one's scale, unset for 1
+	Path          []Vec3Expr
+	PathCurve     CurveSpec
 	Step          Vec3Expr
 	CenterLinear  bool
 	CenterPoint   Vec3Expr
@@ -150,7 +152,45 @@ type PatternSpec struct {
 	Angle         Expr
 	AngleDeg      Expr
 	Rotate        *bool
+	Scale         Expr
+	Jitter        JitterSpec
+	Materials     []string
+	Skip          []SkipSpec
+	With          []CopyParam
 	Span          Span
+}
+
+// CoverSpec lays pieces over the surface of an earlier part (package cadlay).
+type CoverSpec struct {
+	Set                              bool
+	On, Form, Face, Bond, Along      string
+	Size                             Vec2Expr // Y unset for a length alone
+	Gap, Thickness, Jitter, From, To Expr
+	Materials, Except                []string
+	Seed                             int
+	Span                             Span
+}
+
+// JitterSpec is how far each copy of a pattern may stray from its place, turn and size, either way.
+type JitterSpec struct {
+	Set                        bool
+	Offset, Rot, RotDeg, Scale Vec3Expr
+	Seed                       int
+	Span                       Span
+}
+
+// SkipSpec names a copy a pattern leaves out, by its number from 0 or its cell in a grid.
+type SkipSpec struct {
+	Index Expr
+	Cell  Vec3Expr
+}
+
+// CopyParam is a parameter whose value differs from copy to copy: an expression over i, n and t, or a list of values, one per copy and begun again when it ends.
+type CopyParam struct {
+	Name string
+	Expr Expr
+	List []Expr
+	Span Span
 }
 
 // EdgesDecl is an edges entry: whether, and how wide, the real edges of a part or of every part are bevelled once it is built (Finish).
@@ -175,6 +215,8 @@ type PartDecl struct {
 	With []ParamDecl
 	// Nested group children.
 	Parts []PartDecl
+	// Cover makes the part the pieces that cover another.
+	Cover CoverSpec
 
 	// Primitive / builder parameters.
 	Size             Vec3Expr
@@ -234,6 +276,9 @@ type PartDecl struct {
 	File   string
 	Repair bool
 
+	// From, To and Dir stand the part between two points or along a direction instead of upright.
+	From, To, Dir Vec3Expr
+
 	// Transforms.
 	Move   Vec3Expr
 	Rot    Vec3Expr
@@ -242,9 +287,9 @@ type PartDecl struct {
 	Mirror [3]bool
 
 	// Relational placement & repetition.
-	On      OnSpec
-	Align   AlignSpec
-	Pattern PatternSpec
+	On       OnSpec
+	Align    AlignSpec
+	Patterns []PatternSpec
 
 	// Sequential hard-surface modifiers & manifold booleans.
 	Ops []OpDecl
@@ -1348,17 +1393,7 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 				}
 			}
 		case "path":
-			if vn.Kind == yaml.MappingNode {
-				part.PathCurve = p.parseCurve(vn, kf)
-			} else if vn.Kind != yaml.SequenceNode {
-				p.schemaErr(vn, kf, "path must be a sequence of [x, y, z] points or a smooth, arc, ellipse or helix mapping", "")
-			} else {
-				for pi, pn := range vn.Content {
-					if pt, ok := p.parseVec3Expr(pn, loaderr.Join(kf, pi)); ok {
-						part.Path = append(part.Path, pt)
-					}
-				}
-			}
+			part.Path, part.PathCurve = p.parsePath(vn, kf)
 		case "closed":
 			part.Closed, _ = p.parseBool(vn, kf)
 		case "angle":
@@ -1469,15 +1504,14 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Rot, _ = p.parseVec3Expr(vn, kf)
 		case "rotDeg":
 			part.RotDeg, _ = p.parseVec3Expr(vn, kf)
+		case "from":
+			part.From, _ = p.parseVec3Expr(vn, kf)
+		case "to":
+			part.To, _ = p.parseVec3Expr(vn, kf)
+		case "dir":
+			part.Dir, _ = p.parseVec3Expr(vn, kf)
 		case "scale":
-			if vn.Kind == yaml.ScalarNode {
-				e := p.parseExpr(vn, kf)
-				if e.Set {
-					part.Scale = Vec3Expr{X: e, Y: e, Z: e, Set: true, Span: e.Span}
-				}
-			} else {
-				part.Scale, _ = p.parseVec3Expr(vn, kf)
-			}
+			part.Scale = p.parseScale(vn, kf)
 		case "mirror":
 			part.Mirror = p.parseMirror(vn, kf)
 		case "on":
@@ -1485,7 +1519,15 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		case "align":
 			part.Align = p.parseAlign(vn, kf)
 		case "pattern":
-			part.Pattern = p.parsePattern(vn, kf)
+			if vn.Kind != yaml.SequenceNode {
+				part.Patterns = []PatternSpec{p.parsePattern(vn, kf)}
+				continue
+			}
+			for pi, pn := range vn.Content {
+				part.Patterns = append(part.Patterns, p.parsePattern(pn, loaderr.Join(kf, pi)))
+			}
+		case "cover":
+			part.Cover = p.parseCover(vn, kf)
 		case "ops", "modifiers":
 			part.Ops = p.parseOps(vn, kf)
 		}
@@ -1520,10 +1562,13 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 	if len(part.Parts) > 0 {
 		kinds++
 	}
+	if part.Cover.Set {
+		kinds++
+	}
 	if kinds == 0 {
-		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), or nested parts", "write what the part is, as in primitive: box, size: [4, 2, 1]")
+		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), cover, or nested parts", "write what the part is, as in primitive: box, size: [4, 2, 1]")
 	} else if kinds > 1 {
-		p.schemaErr(n, field, "part may only specify one of primitive, use, or nested parts", "")
+		p.schemaErr(n, field, "part may only specify one of primitive, use, cover, or nested parts", "")
 	}
 	return part, true
 }
@@ -1703,8 +1748,175 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 	return ax
 }
 
+// parseScale reads one factor or one per axis.
+func (p *yamlParser) parseScale(n *yaml.Node, field string) Vec3Expr {
+	if n.Kind != yaml.ScalarNode {
+		v, _ := p.parseVec3Expr(n, field)
+		return v
+	}
+	e := p.parseExpr(n, field)
+	return Vec3Expr{X: e, Y: e, Z: e, Set: e.Set, Span: e.Span}
+}
+
+// parsePath reads a path: points joined by straight lines, or a curve.
+func (p *yamlParser) parsePath(n *yaml.Node, field string) (pts []Vec3Expr, curve CurveSpec) {
+	switch n.Kind {
+	case yaml.MappingNode:
+		curve = p.parseCurve(n, field)
+	case yaml.SequenceNode:
+		for i, pn := range n.Content {
+			if pt, ok := p.parseVec3Expr(pn, loaderr.Join(field, i)); ok {
+				pts = append(pts, pt)
+			}
+		}
+	default:
+		p.schemaErr(n, field, "path must be a sequence of [x, y, z] points or a smooth, arc, ellipse or helix mapping", "")
+	}
+	return pts, curve
+}
+
+func (p *yamlParser) parseJitter(n *yaml.Node, field string) JitterSpec {
+	spec := JitterSpec{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "jitter must be a YAML mapping", "write how far each copy may stray, as in jitter: {offset: [.01, 0, .01], rotDeg: [0, 5, 0], scale: .1}")
+		return spec
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadJitterObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown jitter key %q", key), formspec.UnknownKeyFix(key, cadJitterObj.Keys(), "cad"))
+			continue
+		}
+		switch key {
+		case "offset":
+			spec.Offset, _ = p.parseVec3Expr(vn, kf)
+		case "rot":
+			spec.Rot, _ = p.parseVec3Expr(vn, kf)
+		case "rotDeg":
+			spec.RotDeg, _ = p.parseVec3Expr(vn, kf)
+		case "scale":
+			spec.Scale = p.parseScale(vn, kf)
+		case "seed":
+			spec.Seed, _ = p.parseInt(vn, kf)
+		}
+	}
+	if spec.Rot.Set && spec.RotDeg.Set {
+		p.schemaErr(n, field, "cannot set both rot and rotDeg in jitter", "use rot (radians) or rotDeg (degrees)")
+	}
+	return spec
+}
+
+func (p *yamlParser) parseCover(n *yaml.Node, field string) CoverSpec {
+	spec := CoverSpec{Set: true, Form: "brick", Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "cover must be a YAML mapping", "as in cover: {on: wall, form: brick, size: [22, 7]}")
+		return spec
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadCoverObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown cover key %q", key), formspec.UnknownKeyFix(key, cadCoverObj.Keys(), "cad"))
+			continue
+		}
+		name := func(known []string) string {
+			s, ok := p.parseString(vn, kf)
+			s = strings.ToLower(strings.TrimSpace(s))
+			if ok && !slices.Contains(known, s) {
+				p.schemaErr(vn, kf, fmt.Sprintf("%s must be one of %s, got %q", key, strings.Join(known, ", "), s), formspec.ValueFix(key, s, known, ""))
+			}
+			return s
+		}
+		switch key {
+		case "on":
+			spec.On, _ = p.parseString(vn, kf)
+		case "form":
+			spec.Form = name(coverForms)
+		case "face":
+			spec.Face = name(coverFaces)
+		case "bond":
+			spec.Bond = name(coverBonds)
+		case "along":
+			spec.Along = name([]string{"x", "y", "z", "-x", "-y", "-z"})
+		case "size":
+			if vn.Kind == yaml.ScalarNode {
+				spec.Size.X = p.parseExpr(vn, kf)
+			} else {
+				spec.Size, _ = p.parseVec2Expr(vn, kf)
+			}
+		case "gap":
+			spec.Gap = p.parseExpr(vn, kf)
+		case "thickness":
+			spec.Thickness = p.parseExpr(vn, kf)
+		case "jitter":
+			spec.Jitter = p.parseExpr(vn, kf)
+		case "from":
+			spec.From = p.parseExpr(vn, kf)
+		case "to":
+			spec.To = p.parseExpr(vn, kf)
+		case "materials":
+			spec.Materials = p.stringList(vn, kf)
+		case "except":
+			spec.Except = p.stringList(vn, kf)
+		case "seed":
+			spec.Seed, _ = p.parseInt(vn, kf)
+		}
+	}
+	if spec.On == "" {
+		p.schemaErr(n, loaderr.Join(field, "on"), "cover needs on: the name of an earlier part to lie on", "")
+	}
+	return spec
+}
+
+// parseCopyParams reads the parameters a pattern gives each copy.
+func (p *yamlParser) parseCopyParams(n *yaml.Node, field string) []CopyParam {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "expected a mapping of parameter names to expressions or lists of values", "as in with: {h: [3, 5, 4], r: 1 + i * .2}")
+		return nil
+	}
+	var out []CopyParam
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		kf := loaderr.Join(field, kn.Value)
+		cp := CopyParam{Name: strings.TrimSpace(kn.Value), Span: Span{Line: kn.Line, Col: kn.Column}}
+		if vn.Kind == yaml.SequenceNode {
+			for k, en := range vn.Content {
+				if e := p.parseExpr(en, loaderr.Join(kf, k)); e.Set {
+					cp.List = append(cp.List, e)
+				}
+			}
+		} else {
+			cp.Expr = p.parseExpr(vn, kf)
+		}
+		if cp.Name == "" || len(cp.List) == 0 && !cp.Expr.Set {
+			p.schemaErr(kn, kf, "a parameter needs a name and a value", "")
+			continue
+		}
+		out = append(out, cp)
+	}
+	return out
+}
+
+// stringList reads a list of names.
+func (p *yamlParser) stringList(n *yaml.Node, field string) []string {
+	if n.Kind != yaml.SequenceNode || len(n.Content) == 0 {
+		p.schemaErr(n, field, "expected a list of names", "as in [brick_a, brick_b]")
+		return nil
+	}
+	var out []string
+	for i, en := range n.Content {
+		if s, ok := p.parseString(en, loaderr.Join(field, i)); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
-	spec := PatternSpec{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	spec := PatternSpec{Span: Span{Line: n.Line, Col: n.Column}}
 	if n.Kind != yaml.MappingNode {
 		p.schemaErr(n, field, "pattern must be a YAML mapping", "")
 		return spec
@@ -1714,7 +1926,7 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadPatternObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, points, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: "+strings.Join(cadPatternObj.Keys(), ", "))
 			continue
 		}
 		switch key {
@@ -1732,10 +1944,17 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 				continue
 			}
 			for pi, pn := range vn.Content {
+				var size Expr
+				if pn.Kind == yaml.SequenceNode && len(pn.Content) == 4 {
+					size = p.parseExpr(pn.Content[3], loaderr.Join(loaderr.Join(kf, pi), 3))
+					pn = &yaml.Node{Kind: yaml.SequenceNode, Content: pn.Content[:3], Line: pn.Line, Column: pn.Column}
+				}
 				if pt, ok := p.parseVec3Expr(pn, loaderr.Join(kf, pi)); ok {
-					spec.Points = append(spec.Points, pt)
+					spec.Points, spec.PointScales = append(spec.Points, pt), append(spec.PointScales, size)
 				}
 			}
+		case "along":
+			spec.Path, spec.PathCurve = p.parsePath(vn, kf)
 		case "step", "offset":
 			spec.Step, _ = p.parseVec3Expr(vn, kf)
 		case "center":
@@ -1768,14 +1987,44 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 			if b, ok := p.parseBool(vn, kf); ok {
 				spec.Rotate = &b
 			}
+		case "scale":
+			spec.Scale = p.parseExpr(vn, kf)
+		case "jitter":
+			spec.Jitter = p.parseJitter(vn, kf)
+		case "materials":
+			spec.Materials = p.stringList(vn, kf)
+		case "skip":
+			if vn.Kind != yaml.SequenceNode {
+				p.schemaErr(vn, kf, "skip must be a list of the copies to leave out", "as in skip: [0, 3]")
+				continue
+			}
+			for si, sn := range vn.Content {
+				var sk SkipSpec
+				if sn.Kind == yaml.SequenceNode {
+					sk.Cell, _ = p.parseVec3Expr(sn, loaderr.Join(kf, si))
+				} else {
+					sk.Index = p.parseExpr(sn, loaderr.Join(kf, si))
+				}
+				spec.Skip = append(spec.Skip, sk)
+			}
+		case "with":
+			spec.With = p.parseCopyParams(vn, kf)
 		}
 	}
 	kind := strings.ToLower(strings.TrimSpace(spec.Kind))
+	along := len(spec.Path) > 0 || spec.PathCurve.Set
+	switch {
+	case kind != "":
+	case along:
+		kind = "along"
+	case len(spec.Points) > 0:
+		kind = "points"
+	}
 	if kind == "circular" || kind == "polar" {
 		kind = "radial"
 	}
 	if !slices.Contains(patternKinds, kind) {
-		p.schemaErr(n, loaderr.Join(field, "kind"), fmt.Sprintf("pattern kind must be linear, radial, grid or points, got %q", spec.Kind), "")
+		p.schemaErr(n, loaderr.Join(field, "kind"), fmt.Sprintf("pattern kind must be linear, radial, grid, points, along or mirror, got %q", spec.Kind), "")
 	} else {
 		spec.Kind = kind
 	}
@@ -1791,6 +2040,10 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		if !spec.Counts.Set {
 			p.schemaErr(n, loaderr.Join(field, "count"), "pattern kind grid requires count: [nx, ny, nz]", "")
 		}
+	case spec.Kind == "mirror":
+		if spec.Count.Set || spec.Counts.Set {
+			p.schemaErr(n, loaderr.Join(field, "count"), "pattern kind mirror makes one copy on the other side, not count", "remove count")
+		}
 	case spec.Counts.Set:
 		p.schemaErr(n, loaderr.Join(field, "count"), "a count list is for kind: grid", "use a single count, or kind: grid")
 	case !spec.Count.Set:
@@ -1798,6 +2051,9 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 	}
 	if len(spec.Points) > 0 && spec.Kind != "points" {
 		p.schemaErr(n, loaderr.Join(field, "points"), "points is for kind: points", "")
+	}
+	if along != (spec.Kind == "along") {
+		p.schemaErr(n, loaderr.Join(field, "along"), "pattern kind along goes with along: the points or the curve to follow", "as in along: {smooth: [[0, 0, 0], [5, 2, 0], [9, 0, 0]]}, count: 8")
 	}
 	if spec.StartAngle.Set && spec.StartAngleDeg.Set {
 		p.schemaErr(n, field, "cannot set both startAngle and startAngleDeg", "")
