@@ -15,7 +15,12 @@ type meshRef struct {
 
 func (r *meshRef) Hits(o, d V3, maxT float64) []Hit {
 	var out []Hit
-	for _, t := range r.tris {
+	for i := range r.tris {
+		t := &r.tris[i]
+		// The fitter's rays are level, and a level ray only meets triangles at its height.
+		if d[1] == 0 && (o[1] < t.lo[1] || o[1] > t.hi[1]) {
+			continue
+		}
 		if s, ok := rayTri(o, d, t.a, t.b, t.c); ok && s > 0 && s <= maxT {
 			out = append(out, Hit{T: s, N: norm(cross(sub(t.b, t.a), sub(t.c, t.a))), Color: r.color})
 		}
