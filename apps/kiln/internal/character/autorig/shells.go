@@ -38,8 +38,10 @@ type dressed struct {
 	// body is the solid findBody found, and whole whether everything else is worn on it.
 	body  int
 	whole bool
-	// head is the solid that is the head (see headOn), -1 for none; refine finds it.
-	head int
+	// head is the solid that is the head (see headOn), -1 for none; refine finds it. helm is the helmet that is one (see headGear), or -1.
+	head, helm int
+	// shod is the boot each piece is a part of, nil for one of no boot in several solids (see shoes).
+	shod []*Piece
 	// allow is the bones each piece may follow, nil for one that lies on another and takes its weights, on[i] then; garment marks those that hang from the trunk clear of it.
 	allow   [][]bool
 	garment []bool
@@ -102,6 +104,8 @@ func dress(m Mesh, pm *pieceMesh, names []PartName) *dressed {
 			}
 		}
 	}
+	d.headGear()
+	d.shoes()
 	d.findBody()
 	return d
 }

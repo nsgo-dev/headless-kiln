@@ -317,7 +317,7 @@ func TestKindOfNames(t *testing.T) {
 		"cap": partHead, "mushroom_hat": partHead, "Eyebrows": partHead, "tunic/forearm": partTorso, "robeBody": partTorso,
 		"boots": partFoot, "bootcuffs": partBand, "bootLeg": partLegs, "shoelaces": partFoot, "belt buckle": partBelt, "bag/flap": partBelt, "shoulder_bag": partBelt,
 		"backpack": partPack, "straps": partBelt, "sleeveCuff": partBand, "plate/pauldron": partPlate, "plate/tasset": partPlate, "plate/plume": partHead, "kneeCap": partPlate, "socks/leg": partLegs,
-		"hoodcape": partCape, "gauntlets": partHand, "left hand": partHand, "staff/orb": partHeld, "blob": partUnknown, "": partUnknown, "mat_01": partUnknown,
+		"hoodcape": partCape, "gauntlets": partHand, "left hand": partHand, "staff/orb": partHeld, "blob": partUnknown, "gear": partUnknown, "gear/hose": partUnknown, "headgear": partHead, "elbow": partUnknown, "": partUnknown, "mat_01": partUnknown,
 	} {
 		if got := kindOf(strings.Split(name, partNameSep)); got != want {
 			t.Errorf("%q is kind %d, want %d", name, got, want)

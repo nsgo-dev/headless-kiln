@@ -60,7 +60,7 @@ func (d *dressed) assign(held []int) {
 			}
 			thigh, shin, foot := d.bone[side+"UpperLeg"], d.bone[side+"LowerLeg"], d.bone[side+"Foot"]
 			if set[foot] && set[shin] && !set[thigh] {
-				if width, instep := d.boot(i); d.pieces[i].Max[1]-instep < shortShaft*width {
+				if width, instep := d.boot(&d.pieces[i]); d.pieces[i].Max[1]-instep < shortShaft*width {
 					set[shin] = false
 				}
 			}
@@ -467,7 +467,7 @@ func (d *dressed) flexBoots(infl []Influence) {
 			if !d.allow[i][shin] || !d.allow[i][foot] {
 				continue
 			}
-			width, _ := d.boot(i)
+			width, _ := d.boot(&d.pieces[i])
 			ankle, toe := d.bones[foot].Head, d.bones[foot].Tail
 			fx, fz := toe[0]-ankle[0], toe[2]-ankle[2]
 			if n := math.Hypot(fx, fz); n > 0 {
@@ -609,9 +609,21 @@ func (d *dressed) ride(bones []Bone, infl []Influence) {
 	}
 	// The bulky before the slight: a trim lies on its plate, not on what the plate lies on.
 	slices.SortStableFunc(left, func(a, b int) int { return cmp.Compare(boxVolume(&d.pieces[b]), boxVolume(&d.pieces[a])) })
+	crew := d.gear()
 	for reach := touchReach * d.height; len(left) > 0 && reach <= 4*d.height; {
 		var on []int
 		for _, i := range left {
+			if l := crew[i]; l != i {
+				// The bulkiest of its crew comes first.
+				if !done[l] {
+					continue
+				}
+				if d.follow(i, l, infl) {
+					done[i] = true
+					on = append(on, i)
+					continue
+				}
+			}
 			if h := d.host(i, reach, done); h >= 0 {
 				d.rideOn(i, h, bones, infl)
 				d.on[i] = h
@@ -813,7 +825,7 @@ func (d *dressed) rideOn(i, host int, bones []Bone, infl []Influence) {
 			// A buckle above where a chain hangs from does not swing with it.
 			j = hips
 		}
-		one(j)
+		one(d.chestward(i, j))
 		return
 	}
 	byPlace := make(map[int32]Influence, len(order))

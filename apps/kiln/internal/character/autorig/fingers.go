@@ -315,7 +315,7 @@ func (h *hand) find() bool {
 		mid := (thumb.top + thumb.root) / 2
 		bend, _ := h.centre(thumb.comps[mid], mid)
 		own(thumb, len(h.fingers))
-		root := scale(web, 0.35)
+		root := h.inward(scale(web, 0.35), web)
 		if length(sub(tip, web)) < 0.3*length(web) {
 			// Most of a short thumb lies in the palm.
 			web, bend = lerp(root, tip, 0.4), lerp(root, tip, 0.7)
@@ -367,6 +367,18 @@ func (h *hand) find() bool {
 	return true
 }
 
+// inward is p, or where the way from it to q, which is in the hand, gets into the hand: the wrist of a glove lies in the hollow its sleeve goes into.
+func (h *hand) inward(p, q [3]float64) [3]float64 {
+	g := h.f.g
+	const steps = 12
+	for k := range steps {
+		if at := lerp(p, q, float64(k)/steps); h.f.body[g.idx(g.cell(at))] {
+			return at
+		}
+	}
+	return p
+}
+
 // innerThumb is a thumb for a hand that shows none, such as a mitten or a fist, along the palm's edge beside the index finger and a little to the side the palm faces, by which kiln grip tells the palm: toward the body and down, as the hands of a figure standing with its arms out or hanging face.
 func (h *hand) innerThumb() finger {
 	f := h.f
@@ -380,7 +392,10 @@ func (h *hand) innerThumb() finger {
 	if dot(in, h.axes[2]) < 0 {
 		side = -side
 	}
-	at := func(y float64) [3]float64 { return [3]float64{mid[0] + 0.8*wide, y * h.length, mid[2] + side} }
+	at := func(y float64) [3]float64 {
+		// The root of a thumb that stands out from a narrow palm is beside it.
+		return h.inward([3]float64{mid[0] + 0.8*wide, y * h.length, mid[2] + side}, [3]float64{mid[0], y * h.length, mid[2]})
+	}
 	return finger{name: "Thumb", joints: [3][3]float64{at(0.2), at(0.32), at(0.42)}, tip: at(0.52), web: at(0.32), radius: 0.3 * wide}
 }
 
