@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -236,7 +237,7 @@ func CollectSolidsBy(b *scenemodel.Built, names map[uint32]string, hints map[*sc
 
 // material interns part p's base colour, named by names or else by its colour, and returns its index.
 func (s *Solids) Material(index map[solidMaterial]int, p *scenemodel.Part, names map[uint32]string) int {
-	c := p.Material.BaseColor
+	c := glassvolume.Tint(&p.Material)
 	m := solidMaterial{Rgba: [4]uint8{
 		scenesculpt.LinearToSRGBByte(float64(c.X)), scenesculpt.LinearToSRGBByte(float64(c.Y)), scenesculpt.LinearToSRGBByte(float64(c.Z)),
 		uint8(math.Round(math.Max(0, math.Min(1, float64(c.W))) * 255)),

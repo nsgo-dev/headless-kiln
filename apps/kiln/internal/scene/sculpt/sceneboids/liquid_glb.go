@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -121,6 +122,7 @@ func (s *liquidSim) waterMaterial() scenemodel.Material {
 	}
 	size := s.h * math.Cbrt(float64(s.nx)*float64(s.ny)*float64(s.nz))
 	clamp := render3d.SamplerOptions{MinFilter: gpu.FilterLinear, MagFilter: gpu.FilterLinear, AddressU: gpu.AddressClampToEdge, AddressV: gpu.AddressClampToEdge}
+	tint, clear := glassvolume.Medium(waterTint, max(waterClear*size, waterClearLeast))
 	return scenemodel.Material{
 		Name:         s.opts.Name + "_water",
 		BaseColor:    math3d.Vec4{X: 0.92, Y: 0.97, Z: 1, W: 1},
@@ -129,8 +131,8 @@ func (s *liquidSim) waterMaterial() scenemodel.Material {
 		IOR:          1.33,
 		Volume: scenemodel.MaterialVolume{
 			ThicknessFactor:     float32(s.deepest()),
-			AttenuationDistance: float32(max(waterClear*size, waterClearLeast)),
-			AttenuationColor:    waterTint,
+			AttenuationDistance: clear,
+			AttenuationColor:    tint,
 		},
 		ThicknessTexture: &scenemodel.Texture{Name: s.opts.Name + "_depth", Image: ramp, Sampler: clamp},
 	}
@@ -302,6 +304,7 @@ func clearGlass(m scenemodel.Material) scenemodel.Material {
 	if m.Transmission <= 0 {
 		return m
 	}
+	m.BaseColor = glassvolume.Tint(&m)
 	m.BaseColor.W *= 1 - glassClear*m.Transmission
 	m.AlphaMode = render3d.AlphaBlend
 	m.Transmission, m.TransmissionTexture = 0, nil

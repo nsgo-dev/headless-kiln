@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -176,7 +177,8 @@ func encodeMTL(lib string, mats []objMaterial) ([]MeshFile, error) {
 	for _, om := range mats {
 		m := om.mat
 		fmt.Fprintf(&buf, "\nnewmtl %s\n", om.name)
-		fmt.Fprintf(&buf, "Kd %.6g %.6g %.6g\n", m.BaseColor.X, m.BaseColor.Y, m.BaseColor.Z)
+		tint := glassvolume.Tint(m)
+		fmt.Fprintf(&buf, "Kd %.6g %.6g %.6g\n", tint.X, tint.Y, tint.Z)
 		if m.Emissive != (math3d.Vec3{}) {
 			fmt.Fprintf(&buf, "Ke %.6g %.6g %.6g\n", m.Emissive.X, m.Emissive.Y, m.Emissive.Z)
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -152,5 +153,114 @@ parts:
 		if len(bad) != 1 || bad[0].Field != tc.field || !strings.Contains(bad[0].Message, tc.want) {
 			t.Errorf("%s: diags = %+v, want one on %s containing %q", tc.material, bad, tc.field, tc.want)
 		}
+	}
+}
+
+// TestCompileGlass keeps the color of glass in the glass: the surface is clear and light takes the color over the way it goes through the parts, half as far again as a line goes through on average for window glass, or over colorDepth.
+func TestCompileGlass(t *testing.T) {
+	src := `version: 1
+units: mm
+materials:
+  bottle: {color: '#2f8040', transmission: 1}
+  ruby: {color: '#c01838', transmission: 1, ior: 1.77, colorDepth: 5, roughness: 0.1}
+  spare: {color: '#c01838', transmission: 1}
+  milk: {color: '#808080', transmission: 0.5}
+  window_glass: {color: '#88aacc'}
+  glass_lamp: {color: '#88aacc'}
+  glass: {color: '#88aacc', emissive: '#ffffff'}
+parts:
+  - {name: a, primitive: box, size: [30, 30, 30], material: bottle, edges: false}
+  - {name: b, primitive: box, size: [30, 30, 30], material: ruby, edges: false, move: [50, 0, 0]}
+  - {name: c, primitive: box, size: [30, 30, 30], material: milk, edges: false, move: [100, 0, 0]}
+`
+	doc, ds := cadcore.Parse("glass.cad.yaml", []byte(src))
+	if len(ds) != 0 {
+		t.Fatalf("parse: %+v", ds)
+	}
+	asm, cds := Compile(doc)
+	if len(cds) != 0 {
+		t.Fatalf("compile: %+v", cds)
+	}
+	near := func(a float32, b float64) bool { return math.Abs(float64(a)-b) < 1e-6 }
+	of := func(name string) scenemodel.Material { return asm.MaterialMap[name].Material }
+	green, err := parseHexColorLinear("#2f8040")
+	if err != nil {
+		t.Fatal(err)
+	}
+	red, err := parseHexColorLinear("#c01838")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := of("bottle"); m.BaseColor.X != 1 || m.BaseColor.Y != 1 || m.Roughness > 0.05 || !near(m.Volume.ThicknessFactor, 0.03) || math.Abs(float64(glassvolume.After(&m, 0.03).Y-green.Y)) > 1e-4 {
+		t.Errorf("bottle: %+v", m)
+	}
+	if m := of("ruby"); !near(m.IOR, 1.77) || !near(m.Roughness, 0.1) || math.Abs(float64(m.Volume.ThicknessFactor)-0.02*1.77*1.77/1.5) > 1e-6 || math.Abs(float64(glassvolume.After(&m, 0.005).X-red.X)) > 1e-4 {
+		t.Errorf("ruby: %+v", m)
+	}
+	if m := of("milk"); m.BaseColor.X < 0.5 || m.BaseColor.X > 0.7 {
+		t.Errorf("half of the light goes through milk: its surface has the color %v", m.BaseColor)
+	}
+	if m := of("window_glass"); m.Transmission != 1 || m.Roughness > 0.05 {
+		t.Errorf("a material named window_glass: %+v", m)
+	}
+	for _, name := range []string{"glass_lamp", "glass"} {
+		if m := of(name); m.Transmission != 0 {
+			t.Errorf("%s, a lamp, is glass: %+v", name, m)
+		}
+	}
+	for src, want := range map[string]string{
+		"{ior: 1.5}":                          "add transmission",
+		"{transmission: 1, ior: 0.5}":         "window glass",
+		"{transmission: 1, colorDepth: 0}":    "",
+		"{transmission: 0, colorDepth: 0.01}": "add transmission",
+	} {
+		_, ds := cadcore.Parse("bad.cad.yaml", []byte("version: 1\nmaterials:\n  m: "+src+"\nparts:\n  - {name: a, primitive: box, size: [1, 1, 1]}\n"))
+		if len(ds) != 1 || !strings.Contains(ds[0].Fix, want) {
+			t.Errorf("%s: %+v, want one error whose fix says %q", src, ds, want)
+		}
+	}
+}
+
+// TestCompileGlassOnWall checks that glass by name is glass only where there is something to see through it: a pane on a wall and a lamp let into one stay what they were, a pane in front of a dial or an opening does not, and a file that says transmission always gets it.
+func TestCompileGlassOnWall(t *testing.T) {
+	src := `version: 1
+materials:
+  wall: {color: '#e6ddcc'}
+  window_glass: {color: '#1a2530'}
+  glass: {color: '#dfeeee'}
+  shop_glass: {color: '#dfeeee'}
+  clear_glass: {color: '#dfeeee', transmission: 1}
+  plain_glass: {color: '#dfeeee', ior: 1.5}
+parts:
+  - {name: house, primitive: box, size: [6, 3, 5], material: wall, move: [0, 1.5, 0]}
+  - {name: frame, primitive: box, size: [1.3, 1.2, 0.08], material: wall, move: [-1.8, 1.7, 2.52]}
+  - {name: pane, primitive: box, size: [1.1, 1, 0.06], material: window_glass, move: [-1.8, 1.7, 2.56]}
+  - {name: gap, primitive: box, size: [1.1, 1, 0.02], material: window_glass, move: [1.8, 1.7, 2.58]}
+  - {name: said, primitive: box, size: [1.1, 1, 0.06], material: clear_glass, move: [-1.8, 0.6, 2.52]}
+  - {name: bent, primitive: box, size: [1.1, 1, 0.06], material: plain_glass, move: [1.8, 0.6, 2.52]}
+  - {name: dial, primitive: cylinder, radius: 0.5, height: 0.04, material: wall, move: [10, 0, 0]}
+  - {name: cover, primitive: cylinder, radius: 0.45, height: 0.02, material: glass, move: [10, 0.06, 0]}
+  - {name: back, primitive: box, size: [3, 2, 0.2], material: wall, move: [20, 1, 0]}
+  - {name: front, primitive: box, size: [3, 2, 0.02], material: shop_glass, move: [20, 1, 1]}
+`
+	doc, ds := cadcore.Parse("glass.cad.yaml", []byte(src))
+	if len(ds) != 0 {
+		t.Fatalf("parse: %+v", ds)
+	}
+	asm, cds := Compile(doc)
+	if len(cds) != 0 {
+		t.Fatalf("compile: %+v", cds)
+	}
+	for name, want := range map[string]float32{"window_glass": 0, "glass": 1, "shop_glass": 1, "clear_glass": 1, "plain_glass": 1} {
+		if got := asm.MaterialMap[name].Material; got.Transmission != want {
+			t.Errorf("%s: %+v, want transmission %g", name, got, want)
+		}
+	}
+	dark, err := parseHexColorLinear("#1a2530")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := asm.MaterialMap["window_glass"].Material; got.BaseColor != dark || got.Roughness != 0.45 || got.Volume != (scenemodel.MaterialVolume{}) {
+		t.Errorf("the window on the wall: %+v, want its own color", got)
 	}
 }

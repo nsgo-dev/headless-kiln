@@ -12,7 +12,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -108,6 +110,123 @@ func CompileSculpt(doc *scenesculpt.SculptDoc, resOverride int) (*SculptField, e
 	return CompileSculptCtx(context.Background(), doc, resOverride)
 }
 
+// CompleteSculpt is doc with what its author left unsaid about its eyes, its clothes and its glass, for the field CompileSculpt compiles at resOverride.
+func CompleteSculpt(doc *scenesculpt.SculptDoc, resOverride int) *scenesculpt.SculptDoc {
+	doc, _ = completeGlass(context.Background(), scenetailor.Complete(scenefeather.Complete(doc)), resOverride)
+	return doc
+}
+
+// completeGlass is doc with its glass completed, and its field when that had to be compiled to tell whether it is glass: what is so by its name alone stays opaque when it lies on something, as the glass eyes of a head and the visor of a helmet do, since it would show that and not itself.
+func completeGlass(ctx context.Context, doc *scenesculpt.SculptDoc, resOverride int) (*scenesculpt.SculptDoc, *SculptField) {
+	done, named := sceneglass.Complete(doc)
+	if len(named) == 0 {
+		return done, nil
+	}
+	f, err := CompileSculptCtx(ctx, done, resOverride)
+	if err != nil {
+		return done, nil // the caller compiles it and gets the same error
+	}
+	var sealed []string
+	for again := true; again; {
+		again = false
+		for _, name := range named {
+			if !slices.Contains(sealed, name) && f.glassLies(doc, name, sealed) {
+				sealed, again = append(sealed, name), true
+			}
+		}
+	}
+	if len(sealed) == 0 {
+		return done, f
+	}
+	done, _ = sceneglass.Complete(sceneglass.Opaque(doc, sealed))
+	return done, nil
+}
+
+// glassLies reports whether the glass doc names name lies on something nearly everywhere, sealed being those found to. Glass in the skin of a body, which shares a group with it, does.
+func (f *SculptField) glassLies(doc *scenesculpt.SculptDoc, name string, sealed []string) bool {
+	if f.deform != nil {
+		return false
+	}
+	material := func(i int) string { return strings.TrimSpace(doc.Primitives[f.Srcs[i]].Material) }
+	adds := func(i int) bool { return f.Prims[i].Op == "union" }
+	var glass, opaque scenesculpt.SculptKeep
+	var pieces []glassdepth.Piece
+	var others []int
+	keep := func(k *scenesculpt.SculptKeep, members []int32) {
+		k.Prims, k.Span = append(k.Prims, members...), append(k.Span, make([][2]int32, len(members))...)
+	}
+	sort := func(members []int32) bool {
+		own, clear := 0, 0
+		solid := 0
+		for _, m := range members {
+			if i := int(m); adds(i) {
+				solid++
+				if material(i) == name {
+					own++
+				} else if f.Materials[f.Prims[i].Mat].Mat.Transmission > 0 && !slices.Contains(sealed, material(i)) {
+					clear++
+				}
+			}
+		}
+		switch {
+		case own > 0 && own < solid:
+			return false
+		case own > 0:
+			keep(&glass, members)
+			for _, m := range members {
+				if i := int(m); adds(i) {
+					lo, hi := scenesculpt.PrimBounds(&f.Prims[i])
+					pieces = append(pieces, glassdepth.Piece{Box: glassdepth.Box{lo, hi}, At: func(p [3]float64) float64 {
+						return f.PrimDistanceOf(i, nil, p[0], p[1], p[2])
+					}})
+				}
+			}
+		case clear == 0:
+			keep(&opaque, members)
+			for _, m := range members {
+				if adds(int(m)) {
+					others = append(others, int(m))
+				}
+			}
+		}
+		return true
+	}
+	seen := make([]bool, len(f.Groups))
+	for i := range f.Prims {
+		members := []int32{int32(i)}
+		if g := f.Prims[i].Group; g >= 0 {
+			if seen[g] {
+				continue
+			}
+			seen[g], members = true, f.Groups[g].Members
+		}
+		if !sort(members) {
+			return true
+		}
+	}
+	if len(pieces) == 0 || len(others) == 0 {
+		return false
+	}
+	at := func(k *scenesculpt.SculptKeep) func(p [3]float64) float64 {
+		return func(p [3]float64) float64 { return f.SdfOf(k, p[0], p[1], p[2]) }
+	}
+	on, all := glassdepth.Field{Glass: at(&glass), Opaque: at(&opaque), Whose: func(p [3]float64) glassdepth.Box {
+		best, least, mirrored := others[0], math.Inf(1), false
+		for _, i := range others {
+			if d, m := f.PrimDistance(i, p[0], p[1], p[2]); d < least {
+				best, least, mirrored = i, d, m
+			}
+		}
+		lo, hi := scenesculpt.PrimBounds(&f.Prims[best])
+		if mirrored {
+			ax := scenesculpt.AxisIdx(f.Prims[best].MirrorAxis)
+			lo[ax], hi[ax] = -hi[ax], -lo[ax]
+		}
+		return glassdepth.Box{lo, hi}
+	}}.Sealed(pieces)
+	return all > 0 && on >= glassdepth.Share*all
+}
+
 // CompileSculptCtx is CompileSculpt that stops promptly when ctx is cancelled.
 func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverride int) (*SculptField, error) {
 	draft := doc != nil && doc.Draft
@@ -120,7 +239,11 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc = scenesculpt.WithTubeFlows(scenetailor.Complete(scenefeather.Complete(doc)))
+	doc, done := completeGlass(ctx, scenetailor.Complete(scenefeather.Complete(doc)), resOverride)
+	if done != nil {
+		return done, nil
+	}
+	doc = scenesculpt.WithTubeFlows(doc)
 	res := doc.Resolution
 	if resOverride > 0 {
 		res = resOverride

@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneworldmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewrinkle"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -202,6 +203,7 @@ func SculptBuildFindings(ctx context.Context, path string, cs *CompiledSculpt, d
 		return ds, err
 	}
 	sceneclinic.NameSculptMaterials(cs.Scene, paint)
+	glassdepth.Apply(cs.Scene.Built)
 	paint.Textured = true
 	ds = append(ds, scenesculpt.SculptPaintDiagnostics(path, raw, paint)...)
 	if f.HasBones() {

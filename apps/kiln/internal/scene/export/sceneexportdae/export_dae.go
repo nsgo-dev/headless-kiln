@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/collada"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportfbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -351,9 +352,10 @@ func (e *encoder) material(p *scenemodel.Part) (int, error) {
 	e.names[name] = true
 	src := p.Material
 	_, roughness := sceneexportmesh.WrittenFactors(&src, sceneexportmesh.WrittenMaps("dae", "")(&src))
+	base := glassvolume.Tint(&src)
 	m := &collada.Material{
 		Name:        name,
-		BaseColor:   [4]float64{float64(src.BaseColor.X), float64(src.BaseColor.Y), float64(src.BaseColor.Z), 1},
+		BaseColor:   [4]float64{float64(base.X), float64(base.Y), float64(base.Z), 1},
 		Emissive:    vec3(src.Emissive),
 		Roughness:   float64(roughness),
 		Unlit:       src.Unlit,

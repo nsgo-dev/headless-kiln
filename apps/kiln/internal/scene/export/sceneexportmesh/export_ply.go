@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/ply"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -273,7 +274,7 @@ func plyColors(p *scenemodel.Part) []math3d.Vec4 {
 
 // plyBase is the colour factor a material lends its vertices: its base colour, alpha 1 unless it blends or masks.
 func plyBase(m scenemodel.Material) math3d.Vec4 {
-	c := m.BaseColor
+	c := glassvolume.Tint(&m)
 	if m.AlphaMode == render3d.AlphaOpaque {
 		c.W = 1
 	}

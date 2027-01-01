@@ -67,8 +67,8 @@ func usdDigest(layer []byte, files []sceneexportmesh.MeshFile) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// mtlxPreviewDigest is usdDigest of mtlxScene's USDA as Kiln wrote it before -usd-material existed.
-const mtlxPreviewDigest = "c8679afcf51544e8ef7e02d5bec34255ffb964640966c11370ea26d2549cc9e5"
+// mtlxPreviewDigest is usdDigest of mtlxScene's USDA as Kiln wrote it before -usd-material existed, but for the color of its glass, which a preview surface takes from the volume.
+const mtlxPreviewDigest = "1a50e4abd1bee7b870befe96abb94a1ba197d3fb30f280710a16e904f86a3983"
 
 // TestEncodeUSDAPreviewUnchanged holds the UsdPreviewSurface output byte-identical to the layer written before MaterialX export, with the mode unset and set to preview.
 func TestEncodeUSDAPreviewUnchanged(t *testing.T) {

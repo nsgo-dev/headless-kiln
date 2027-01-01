@@ -142,11 +142,15 @@ type SculptMaterial struct {
 	// Fur is the fur that grows where the material is worn, or false for none; without it the document's fur does, unless the material looks bare.
 	Fur *SculptFur `yaml:"fur"`
 	// Alpha is the material's opacity from 0 to 1; below 1 the material blends over what is behind it. DoubleSided draws back faces too, for open-looking thin parts seen from inside such as a skirt's lining. Unlit draws the base colour plus emissive without lighting, for eye highlights and flat anime fills. Emissive is the sRGB colour the surface gives off, times EmissiveStrength (1 when nil). Clearcoat, Sheen and Subsurface are a material file's keys of the same names. The pinned NSGo Game writes each of these to the .glb. Toon, outline, rim and anisotropy settings remain on the scene.
-	Alpha              *float64          `yaml:"alpha"`
-	DoubleSided        bool              `yaml:"doubleSided"`
-	Unlit              bool              `yaml:"unlit"`
-	Emissive           string            `yaml:"emissive"`
-	EmissiveStrength   *float64          `yaml:"emissiveStrength"`
+	Alpha            *float64 `yaml:"alpha"`
+	DoubleSided      bool     `yaml:"doubleSided"`
+	Unlit            bool     `yaml:"unlit"`
+	Emissive         string   `yaml:"emissive"`
+	EmissiveStrength *float64 `yaml:"emissiveStrength"`
+	// Transmission is the share of the light that goes through the material, 1 for glass; IOR is its index of refraction, and ColorDepth how far light goes through it before it has the color, in metres, by default as far as it goes through the parts made of it (glassvolume).
+	Transmission       *float64          `yaml:"transmission"`
+	IOR                *float64          `yaml:"ior"`
+	ColorDepth         *float64          `yaml:"colorDepth"`
 	Clearcoat          *float64          `yaml:"clearcoat"`          // optional 0..1
 	ClearcoatRoughness *float64          `yaml:"clearcoatRoughness"` // optional 0..1
 	Sheen              *SculptSheen      `yaml:"sheen"`

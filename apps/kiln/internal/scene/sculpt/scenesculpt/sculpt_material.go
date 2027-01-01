@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -11,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// compileSculptMaterialLook validates the alpha, sidedness, unlit, emissive, clearcoat, sheen and subsurface keys of material m and sets them on mat. field gives the path of one of m's keys.
+// compileSculptMaterialLook validates the alpha, glass, sidedness, unlit, emissive, clearcoat, sheen and subsurface keys of material m and sets them on mat. field gives the path of one of m's keys.
 func compileSculptMaterialLook(field func(key string) string, m *SculptMaterial, mat *scenemodel.Material) error {
 	if m.Alpha != nil {
 		a, err := SculptUnit(field("alpha"), m.Alpha, 1)
@@ -21,6 +22,43 @@ func compileSculptMaterialLook(field func(key string) string, m *SculptMaterial,
 		mat.BaseColor.W = a
 		if a < 1 {
 			mat.AlphaMode = render3d.AlphaBlend
+		}
+	}
+	t, err := SculptUnit(field("transmission"), m.Transmission, 0)
+	if err != nil {
+		return err
+	}
+	for _, k := range []struct {
+		key      string
+		v        *float64
+		from, to float64
+		fix      string
+	}{
+		{"ior", m.IOR, 1, 4, "window glass is 1.5, water 1.33, sapphire 1.77, diamond 2.42"},
+		{"colorDepth", m.ColorDepth, 1e-6, 1e6, "it is how far light goes through the glass before it has the color, in metres"},
+	} {
+		switch {
+		case k.v == nil:
+		case !(*k.v >= k.from && *k.v <= k.to):
+			return SculptFieldErrFix(field(k.key), k.fix, "must be between %g and %g, got %v", k.from, k.to, *k.v)
+		case t == 0:
+			return SculptFieldErrFix(field(k.key), "add transmission: 1, or drop "+k.key, "%s says how light goes through the material, which lets none through", k.key)
+		}
+	}
+	if t > 0 {
+		if m.DoubleSided {
+			return SculptFieldErrFix(field("doubleSided"), "drop doubleSided", "light goes through both sides of glass already")
+		}
+		ior, depth := 0.0, 0.0
+		if m.IOR != nil {
+			ior = *m.IOR
+		}
+		if m.ColorDepth != nil {
+			depth = *m.ColorDepth
+		}
+		glassvolume.Fill(mat, float64(t), ior, depth)
+		if m.Roughness == nil {
+			mat.Roughness = glassvolume.Roughness
 		}
 	}
 	mat.DoubleSided = m.DoubleSided
@@ -48,7 +86,6 @@ func compileSculptMaterialLook(field func(key string) string, m *SculptMaterial,
 			return SculptFieldErr(field("emissiveStrength"), "is too large, got %v", strength)
 		}
 	}
-	var err error
 	if mat.Clearcoat, err = SculptUnit(field("clearcoat"), m.Clearcoat, 0); err != nil {
 		return err
 	}

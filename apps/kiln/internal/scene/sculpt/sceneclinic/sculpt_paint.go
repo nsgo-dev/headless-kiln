@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
@@ -37,6 +38,13 @@ func PaintSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sceneclot
 	out, err := paintSculpt(ctx, sc, f, toWorld, split)
 	if err == nil && f.HasLight() {
 		err = meanSculptLight(ctx, sc, f, toWorld)
+	}
+	if err == nil {
+		for i := range sc.Built.Drawables[0].Parts {
+			if p := &sc.Built.Drawables[0].Parts[i]; glassvolume.Filled(&p.Material) {
+				glassvolume.Fit(&p.Material, glassvolume.MeshThrough(p.Mesh.Positions, p.Mesh.Indices))
+			}
+		}
 	}
 	return out, err
 }

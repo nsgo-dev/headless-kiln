@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -705,7 +706,7 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 		}
 		if anyColor {
 			// A vertex-coloured material reads displayColor and displayOpacity in place of its base colour factor, which they therefore carry, as the renderer multiplies the two.
-			bc := p.Material.BaseColor
+			bc := glassvolume.Tint(&p.Material)
 			vc := sceneexportusd.PartColors(p)
 			for v := range n {
 				c := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
@@ -806,7 +807,7 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 		s.Line(`    interpolation = "vertex"`)
 		s.Line(")")
 	} else if len(g.Parts) > 0 {
-		c := d.Parts[g.Parts[0]].Material.BaseColor
+		c := glassvolume.Tint(&d.Parts[g.Parts[0]].Material)
 		s.Line("color3f[] primvars:displayColor = [(%s, %s, %s)] (", scenecore.UsdFloat(c.X), scenecore.UsdFloat(c.Y), scenecore.UsdFloat(c.Z))
 		s.Line(`    interpolation = "constant"`)
 		s.Line(")")
@@ -952,7 +953,7 @@ func (s *usdStage) writePreviewSurface(um sceneexportusd.UsdMaterial, path strin
 		maps = append(maps, sceneexportusd.UsdTexMap{Slot: slot, ColorSpace: cs, Tex: *t, UV: sceneuvsets.FileUV(m, uv, true), Scale: scale, Bias: bias})
 		return true
 	}
-	bc := m.BaseColor
+	bc := glassvolume.Tint(m)
 	hasBase := add("baseColor", "sRGB", sceneuvsets.BaseColor, &m.BaseColorTexture, [4]float32{bc.X, bc.Y, bc.Z, bc.W}, [4]float32{})
 	vertexColored := !hasBase && um.Vc
 	hasMR := add("metallicRoughness", "raw", sceneuvsets.MetallicRoughness, &m.MetallicRoughnessTexture, [4]float32{1, m.Roughness, m.Metallic, 1}, [4]float32{})

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportfbx"
@@ -630,7 +631,8 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	node.Add("ShadingModel", "Phong")
 	node.Add("MultiLayer", int32(0))
 	rgb := func(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
-	base := rgb(math3d.Vec3{X: m.BaseColor.X, Y: m.BaseColor.Y, Z: m.BaseColor.Z})
+	tint := glassvolume.Tint(&m)
+	base := rgb(math3d.Vec3{X: tint.X, Y: tint.Y, Z: tint.Z})
 	pr := scenefbx.NewProps70(node)
 	pr.Color("DiffuseColor", base)
 	pr.Number("DiffuseFactor", 1)
