@@ -6,15 +6,18 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorsolidify"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -39,6 +42,34 @@ type BevelResult struct {
 	authorsolidify.BevelReport
 }
 
+// materialIDs is the Part.MaterialIDs of sc's visible materials called name.
+func materialIDs(sc *sceneclothedit1.Scene, name string) ([]uint32, error) {
+	var ids []uint32
+	var names []string
+	for _, d := range sc.Built.Drawables {
+		if d == nil || d.Node == nil || !authoruv.UvNodeChainVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			n := sceneexportmesh.MaterialName(p, sc.MaterialNames)
+			if n == name {
+				ids = append(ids, p.MaterialID)
+			} else if n != "" && !slices.Contains(names, n) {
+				names = append(names, n)
+			}
+		}
+	}
+	if len(ids) > 0 {
+		return ids, nil
+	}
+	if len(names) == 0 {
+		return nil, clicore.Usagef("-material %q: the model's materials have no names", name)
+	}
+	slices.Sort(names)
+	return nil, clicore.Usagef("-material: no material is called %q; the model has %s", name, strings.Join(names, ", "))
+}
+
 func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out             string
@@ -55,6 +86,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		weights         bool
 		profileStr      string
 		selectStr       string
+		material        string
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-beveled.glb)")
@@ -63,7 +95,8 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.IntVar(&segments, "segments", authorsolidify.DefaultBevelSegments, fmt.Sprintf("bevel profile segments `N` (1-%d: 1 flat chamfer, 2-%d follow -profile)", authorsolidify.MaxBevelSegments, authorsolidify.MaxBevelSegments))
 	fs.Float64Var(&angleDeg, "angle", authorsolidify.DefaultBevelAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which sharp manifold edges are beveled")
 	fs.StringVar(&profileStr, "profile", string(authorsolidify.BevelProfileCircle), "edge bevel cross-section `shape`: circle, superellipse[:shape] (Blender's Superellipse: shape 0-1, 0.25 a straight chamfer, 0.5 the default quarter ellipse, 1 a square corner, below 0.25 a concave cove) or custom:<file> (u v points from (1, 0) on one face to (0, 1) on the other, the edge at (1, 1), as JSON or text lines)")
-	fs.StringVar(&selectStr, "select", "angle", "comma-separated edge `sources` to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet, beveling its parts as one mesh), vgroup:<name> (both ends in a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute) and edges:<file> (listed edges, the format kiln uv -seams edges:<file> reads)")
+	fs.StringVar(&selectStr, "select", "angle", "comma-separated edge `sources` to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet), vgroup:<name> (both ends in a vertex group: a joint, color:r|g|b|a or a _CUSTOM attribute) and edges:<file> (listed edges, the format kiln uv -seams edges:<file> reads)")
+	fs.StringVar(&material, "material", "", "the material `name` the new faces take where it meets another one (default the one of the two that covers more of the surface)")
 	fs.BoolVar(&clampOverlap, "clamp-overlap", true, "clamp the width of beveled edges that hang together so they never self-intersect on short edges or cross other bevels")
 	fs.BoolVar(&weightedNormals, "weighted-normals", true, "apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly")
 	fs.BoolVar(&flatNormals, "flat-normals", false, "shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals)")
@@ -157,6 +190,12 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
+		var materials []uint32
+		if material != "" {
+			if materials, err = materialIDs(sc, material); err != nil {
+				return err
+			}
+		}
 
 		rep, outMarks, err := authorsolidify.BevelBuiltMarks(sc.Built, authorsolidify.BevelOptions{
 			Width:           width,
@@ -173,6 +212,7 @@ func defineBevel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Marks:           marks,
 			Profile:         profile,
 			Select:          sel,
+			Materials:       materials,
 		})
 		if err != nil {
 			return err

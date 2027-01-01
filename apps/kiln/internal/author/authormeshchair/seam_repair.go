@@ -142,6 +142,8 @@ type SeamMesh struct {
 	Tris         [][3]uint32          `json:"-" yaml:"-" xml:"-"`
 	// Faces holds the polygons Tris was split from, as render3d.Mesh.Faces does. Code that adds, drops or reorders Tris must do the same to it or clear it.
 	Faces []uint32 `json:"-" yaml:"-" xml:"-"`
+	// Parts holds the part each vertex belongs to where the mesh is several parts joined (authorpartjoin), nil for a mesh of one part.
+	Parts []int32 `json:"-" yaml:"-" xml:"-"`
 }
 
 func (sm *SeamMesh) ToMesh() (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin) {
@@ -188,6 +190,9 @@ func (sm *SeamMesh) CloneVertex(idx uint32) uint32 {
 	}
 	if len(sm.VertexColors) > 0 {
 		sm.VertexColors = append(sm.VertexColors, sm.VertexColors[idx])
+	}
+	if len(sm.Parts) > 0 {
+		sm.Parts = append(sm.Parts, sm.Parts[idx])
 	}
 	if sm.Skin != nil {
 		sm.Skin.Joints = append(sm.Skin.Joints, sm.Skin.Joints[idx])
@@ -302,6 +307,9 @@ func (sm *SeamMesh) InternalAppendAveragedVertex(loop []uint32, fallbackNormal m
 			X: float32(x / k), Y: float32(y / k), Z: float32(z / k), W: float32(w / k),
 		})
 	}
+	if len(sm.Parts) > 0 {
+		sm.Parts = append(sm.Parts, sm.Parts[loop[0]])
+	}
 	if sm.Skin != nil {
 		sm.Skin.Joints = append(sm.Skin.Joints, sm.Skin.Joints[loop[0]])
 		sm.Skin.Weights = append(sm.Skin.Weights, sm.Skin.Weights[loop[0]])
@@ -365,6 +373,13 @@ func (sm *SeamMesh) RemapVertices(keepOrder []uint32) {
 			dst[i] = sm.VertexColors[old]
 		}
 		sm.VertexColors = dst
+	}
+	if len(sm.Parts) > 0 {
+		dst := make([]int32, newN)
+		for i, old := range keepOrder {
+			dst[i] = sm.Parts[old]
+		}
+		sm.Parts = dst
 	}
 	if sm.Skin != nil {
 		joints := make([][4]uint16, newN)

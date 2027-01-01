@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorpartjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
@@ -37,7 +38,7 @@ type SolidifyOptions struct {
 	Rim bool
 	// OnlyRim emits only the boundary rim strip, omitting the outer and inner shells.
 	OnlyRim bool
-	// FlipNormals inverts the emitted triangle winding and recomputed outward normals.
+	// FlipNormals inverts the emitted triangle winding and the normals.
 	FlipNormals bool
 	// Complex selects Blender's Complex mode, which splits each vertex into the regions the faces around it bound so edges shared by three or more faces keep the wall thickness and stay closed; Even is implied.
 	Complex bool
@@ -126,16 +127,20 @@ func SolidifyBuilt(b *scenemodel.Built, opts SolidifyOptions) (SolidifyReport, e
 			continue
 		}
 		wm := d.Node.WorldMatrix()
+		var pis []int
 		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			if len(p.Mesh.Positions) == 0 {
-				continue
+			if len(d.Parts[pi].Mesh.Positions) > 0 {
+				pis = append(pis, pi)
 			}
-			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := SolidApplySeamMesh(&sm, opts)
-			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+		}
+		for _, group := range authorpartjoin.Groups(d, pis) {
+			// The parts of an object are its materials, and where they meet the surface goes on, so there is no rim there.
+			j := authorpartjoin.Join(d, group)
+			sm := &j.Mesh
+			rep := SolidApplySeamMesh(sm, opts)
+			j.Write(d)
 
-			total.Parts++
+			total.Parts += len(group)
 			total.VerticesBefore += rep.VerticesBefore
 			total.VerticesAfter += rep.VerticesAfter
 			total.TrianglesBefore += rep.TrianglesBefore
@@ -155,6 +160,19 @@ func SolidifyBuilt(b *scenemodel.Built, opts SolidifyOptions) (SolidifyReport, e
 				}
 			}
 		}
+	}
+
+	if opts.OnlyRim {
+		if total.RimQuads == 0 {
+			return SolidifyReport{}, errors.New("solidify: the surface is closed, so there is no rim to keep alone")
+		}
+		// A material that reaches no open border has no rim, and a part without triangles cannot be written.
+		for _, d := range b.Drawables {
+			if d != nil {
+				d.Parts = slices.DeleteFunc(d.Parts, func(p scenemodel.Part) bool { return len(p.Mesh.Positions) == 0 })
+			}
+		}
+		b.Drawables = slices.DeleteFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return d != nil && len(d.Parts) == 0 })
 	}
 
 	if hasBounds {
@@ -275,6 +293,13 @@ func SolidApplySeamMesh(sm *authormeshchair.SeamMesh, opts SolidifyOptions) Soli
 	bEdges := SolidFindBoundaryEdges(origTris, posID)
 	rep.BoundaryEdges = len(bEdges)
 
+	keep := make([]math3d.Vec3, 2*origN)
+	if len(sm.Normals) == origN {
+		for i, n := range sm.Normals {
+			keep[i], keep[origN+i] = n, n.Neg()
+		}
+	}
+
 	// Displace outer shell vertices [0 .. origN-1] and clone inner shell vertices [origN .. 2*origN-1].
 	origPos := slices.Clone(sm.Positions)
 	for i := range origN {
@@ -340,8 +365,9 @@ func SolidApplySeamMesh(sm *authormeshchair.SeamMesh, opts SolidifyOptions) Soli
 		}
 	}
 
-	// Recompute outward unit normals per shell and rim before compacting unused vertices.
+	// Shade the rim, and what the source has no normals for, before compacting unused vertices.
 	solidRecomputeNormals(sm, outerEnd, innerEnd, posID, numPos)
+	solidKeepNormals(sm, keep, opts.FlipNormals)
 
 	// When emitting only the rim, compact away the unused outer and inner shell vertices.
 	if opts.OnlyRim {
@@ -468,6 +494,30 @@ func solidRecomputeNormals(sm *authormeshchair.SeamMesh, outerEnd, innerEnd int,
 	}
 }
 
+// solidKeepNormals gives vertex i the source's normal keep[i], so hard edges stay hard and smooth ones smooth on both shells, turned round with flip. A zero normal, or one turned away from the vertex's own faces, leaves the normal computed for it.
+func solidKeepNormals(sm *authormeshchair.SeamMesh, keep []math3d.Vec3, flip bool) {
+	facing := make([][3]float64, len(keep))
+	for _, t := range sm.Tris {
+		fn, area := solidTriNormal(sm.Positions[t[0]], sm.Positions[t[1]], sm.Positions[t[2]])
+		for _, v := range t {
+			if int(v) < len(keep) {
+				for c := range 3 {
+					facing[v][c] += fn[c] * area
+				}
+			}
+		}
+	}
+	for v, n := range keep {
+		if flip {
+			n = n.Neg()
+		}
+		d := [3]float64{float64(n.X), float64(n.Y), float64(n.Z)}
+		if l := math.Sqrt(solidDot(d, d)); l > 1e-6 && solidDot(d, facing[v]) >= 0 {
+			sm.Normals[v] = math3d.Vec3{X: float32(d[0] / l), Y: float32(d[1] / l), Z: float32(d[2] / l)}
+		}
+	}
+}
+
 func solidCompactUsedVertices(sm *authormeshchair.SeamMesh) {
 	n := len(sm.Positions)
 	used := make([]bool, n)
@@ -544,6 +594,13 @@ func solidCompactUsedVertices(sm *authormeshchair.SeamMesh) {
 			dst[i] = sm.VertexColors[old]
 		}
 		sm.VertexColors = dst
+	}
+	if len(sm.Parts) == n {
+		dst := make([]int32, newN)
+		for i, old := range kept {
+			dst[i] = sm.Parts[old]
+		}
+		sm.Parts = dst
 	}
 	if sm.Skin != nil && len(sm.Skin.Joints) == n && len(sm.Skin.Weights) == n {
 		joints := make([][4]uint16, newN)

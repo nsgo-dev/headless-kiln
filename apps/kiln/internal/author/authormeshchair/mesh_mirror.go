@@ -261,6 +261,9 @@ func (sm *SeamMesh) InternalAppendMirroredVertex(src uint32, mirroredPos math3d.
 	if len(sm.VertexColors) > 0 {
 		sm.VertexColors = append(sm.VertexColors, sm.VertexColors[src])
 	}
+	if len(sm.Parts) > 0 {
+		sm.Parts = append(sm.Parts, sm.Parts[src])
+	}
 	if sm.Skin != nil {
 		sm.Skin.Joints = append(sm.Skin.Joints, sm.Skin.Joints[src])
 		sm.Skin.Weights = append(sm.Skin.Weights, sm.Skin.Weights[src])
@@ -353,6 +356,9 @@ func (sm *SeamMesh) appendInterpolatedVertex(a, b uint32, t float64, axisIdx int
 			Z: float32(u*float64(ca.Z) + t*float64(cb.Z)),
 			W: float32(u*float64(ca.W) + t*float64(cb.W)),
 		})
+	}
+	if len(sm.Parts) > 0 {
+		sm.Parts = append(sm.Parts, sm.Parts[a])
 	}
 	if sm.Skin != nil {
 		pick := a

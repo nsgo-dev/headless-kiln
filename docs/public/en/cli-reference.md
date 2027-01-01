@@ -4721,12 +4721,13 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flat-normals` |  | shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` |  | the material name the new faces take where it meets another one (default the one of the two that covers more of the surface) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-beveled.glb) |
 | `-offset f` | `-1` | solidify offset bias f in \[-1, 1\] (-1 inward, 0 centered, 1 outward) |
 | `-profile shape` | `circle` | edge bevel cross-section shape: circle, superellipse\[:shape\] (Blender's Superellipse: shape 0-1, 0.25 a straight chamfer, 0.5 the default quarter ellipse, 1 a square corner, below 0.25 a concave cove) or custom:\<file> (u v points from (1, 0) on one face to (0, 1) on the other, the edge at (1, 1), as JSON or text lines) |
 | `-rim` | `true` | with -thickness, stitch open boundary loops with UV-mapped rim quads |
 | `-segments N` | `1` | bevel profile segments N (1-16: 1 flat chamfer, 2-16 follow -profile) |
-| `-select sources` | `angle` | comma-separated edge sources to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet, beveling its parts as one mesh), vgroup:\<name> (both ends in a vertex group: a joint, color:r\|g\|b\|a or a \_CUSTOM attribute) and edges:\<file> (listed edges, the format kiln uv -seams edges:\<file> reads) |
+| `-select sources` | `angle` | comma-separated edge sources to bevel, any of them selecting an edge: angle (sharper than -angle), material (where an object's materials meet), vgroup:\<name> (both ends in a vertex group: a joint, color:r\|g\|b\|a or a \_CUSTOM attribute) and edges:\<file> (listed edges, the format kiln uv -seams edges:\<file> reads) |
 | `-thickness metres` |  | solidify shell thickness in metres (0 disables; > 0 thickens open sheets into closed solid volumes before beveling) |
 | `-weighted-normals` | `true` | apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly |
 | `-weights` |  | bevel only the edges with a bevel weight in the edge marks, each -width times its weight wide, whatever -angle says (Blender's Weight limit method) |
@@ -5238,7 +5239,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.ab
 | --- | --- | --- |
 | `-even` | `true` | Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-flip-normals` |  | invert output triangle winding and recomputed outward normals |
+| `-flip-normals` |  | invert output triangle winding and normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `simple` | Blender Solidify mode: simple offsets each vertex along its averaged normal; complex splits vertices where three or more faces meet, solving each wedge's offset planes so every face keeps the thickness and the shell stays closed (implies -even) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-solidify.glb) |
@@ -6217,7 +6218,7 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc
 | `-near x,y,z` |  | cut the ring of the quad edge closest to this world x,y,z point |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>-loopcut.glb) |
 | `-offset-sharp distance` |  | instead of picking a ring, insert holding loops this distance in world units from every sharp quad edge, on both sides, so subdiv keeps the edges crisp (Blender Offset Edge Loops) |
-| `-seams` |  | with -offset-sharp, also hold UV seams and open boundaries, where materials meet |
+| `-seams` |  | with -offset-sharp, also hold UV seams, open boundaries and the edges where two materials meet |
 | `-sharp-angle degrees` | `30` | with -offset-sharp, dihedral angle in degrees (above 0, up to 180) past which an edge is sharp |
 | `-slide [-1, 1]` |  | slide the loops along the ring edges in \[-1, 1\]; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near |
 | `-smoothness factor` |  | bend new vertices off the straight edges along the surface curvature by this factor (0 keeps them on the edges) |

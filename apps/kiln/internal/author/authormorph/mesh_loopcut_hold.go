@@ -15,7 +15,7 @@ type lcHoldRing struct {
 	sharpA, sharpB bool
 }
 
-// sharpEdges returns the position edges that hold loops: manifold edges past the dihedral angle and, with seams, UV seams and open or non-manifold edges.
+// sharpEdges returns the position edges that hold loops: manifold edges past the dihedral angle and, with seams, UV seams, the edges between two parts and open or non-manifold edges.
 func (p *lcPart) sharpEdges(angleDeg float64, seams bool) map[[2]uint32]bool {
 	type ref struct{ tri, k int }
 	refs := make(map[[2]uint32][]ref, len(p.sm.Tris)*3/2)
@@ -47,6 +47,10 @@ func (p *lcPart) sharpEdges(angleDeg float64, seams bool) map[[2]uint32]bool {
 		n0, a0 := authormeshchair.TriNormal64(p.sm.Positions[t0[0]], p.sm.Positions[t0[1]], p.sm.Positions[t0[2]])
 		n1, a1 := authormeshchair.TriNormal64(p.sm.Positions[t1[0]], p.sm.Positions[t1[1]], p.sm.Positions[t1[2]])
 		if a0 > 0 && a1 > 0 && authormeshchair.Dot64(n0, n1) < cosThresh {
+			sharp[e] = true
+			continue
+		}
+		if seams && len(p.sm.Parts) > 0 && p.sm.Parts[t0[0]] != p.sm.Parts[t1[0]] {
 			sharp[e] = true
 			continue
 		}

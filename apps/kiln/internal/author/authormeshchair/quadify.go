@@ -25,6 +25,9 @@ func (sm *SeamMesh) InternalAppendVertexFrom(src *SeamMesh, idx uint32) uint32 {
 	if len(sm.VertexColors) > 0 {
 		sm.VertexColors = append(sm.VertexColors, src.VertexColors[idx])
 	}
+	if len(sm.Parts) > 0 {
+		sm.Parts = append(sm.Parts, src.Parts[idx])
+	}
 	if sm.Skin != nil {
 		sm.Skin.Joints = append(sm.Skin.Joints, src.Skin.Joints[idx])
 		sm.Skin.Weights = append(sm.Skin.Weights, src.Skin.Weights[idx])
