@@ -105,7 +105,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	)
 	fs.StringVar(&out, "o", "", "output labelled sheet PNG `file` (default out/<scene name>-views.png)")
 	fs.StringVar(&dir, "tiles-dir", "", "optional `directory` to also save each individual <view>.png tile")
-	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "the tiles, comma-separated: `names` (front, back, right, left, top, bottom, iso, isometric, dimetric) and cameras in quotes, mixed freely, such as front,iso,'orbit=35,20 on=Head','orbit=35,20,0.4 look=0,1.6,0'. A camera takes orbit=azimuth,elevation[,metres] in degrees, on=a node or material to frame, look=x,y,z to aim at, zoom=N to come closer and fov=degrees")
+	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "the tiles, comma-separated: `names` (front, back, right, left, top, bottom, iso, isometric, dimetric) and cameras in quotes, mixed freely, such as front,iso,'orbit=35,20 on=Head','orbit=35,20,0.4 look=0,1.6,0'. A camera takes orbit=azimuth,elevation[,metres] in degrees, on=a node or material to frame, look=x,y,z[,radius] to aim at and how far around it to show, zoom=N to come closer and fov=degrees")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
 	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw")

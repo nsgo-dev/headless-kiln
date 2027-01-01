@@ -250,6 +250,27 @@ func TestSculptPanelConform(t *testing.T) {
 	}
 }
 
+// TestSculptPanelConformsToGroup lays a panel on a separate group, as a patch on a hat, where the main solid is out of its reach.
+func TestSculptPanelConformsToGroup(t *testing.T) {
+	src := strings.NewReplacer("%R%", "0.11", "%ROLL%", "").Replace(conformSculpt)
+	onGroup := strings.Replace(src, "primitives:\n  - {shape: sphere, radius: 0.1}\n", "groups:\n  - {name: far, surface: separate}\n  - {name: hat, surface: separate}\nprimitives:\n  - {shape: sphere, radius: 0.1, pos: [0, -1, 0]}\n  - {shape: sphere, radius: 0.1, pos: [0, 1, 0], group: far}\n  - {shape: sphere, radius: 0.1, group: hat}\n", 1)
+	if onGroup == src {
+		t.Fatal("the source has no sphere to put in a group")
+	}
+	want, got := &compileSculptYAML(t, src).Prims[1], &compileSculptYAML(t, onGroup).Prims[3]
+	for k := range 32 {
+		a := 2 * math.Pi * float64(k) / 32
+		x, z := 0.106*math.Sin(a), 0.106*math.Cos(a)
+		if d, w := scenesculpt.EvalPrim(got, x, 0.02, z), scenesculpt.EvalPrim(want, x, 0.02, z); math.Abs(d-w) > 1e-9 {
+			t.Fatalf("at angle %.2f the sheet on the group is %.5f away, on the main solid %.5f", a, d, w)
+		}
+	}
+	none := strings.ReplaceAll(strings.ReplaceAll(onGroup, "radius: 0.1, group: hat", "radius: 0.1, pos: [0, 0.6, 0], group: hat"), "0.11", "0.12")
+	if msg := compileSculptErr(t, none); !strings.Contains(msg, `the nearest group, "hat"`) {
+		t.Errorf("a panel out of reach of everything says %q", msg)
+	}
+}
+
 // TestSculptTrim checks a trim's band: on a ribbon it colours from inset to inset plus width in from the edge its side vector points to and not the middle, on a panel the same distance inside its outline, and a sphere refuses one.
 func TestSculptTrim(t *testing.T) {
 	f := compileSculptYAML(t, `version: 1

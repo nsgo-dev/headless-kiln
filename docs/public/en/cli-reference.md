@@ -395,7 +395,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-tiles-dir directory` |  | optional directory to also save each individual \<view>.png tile |
-| `-views names` | `front,right,back,left,top,iso` | the tiles, comma-separated: names (front, back, right, left, top, bottom, iso, isometric, dimetric) and cameras in quotes, mixed freely, such as front,iso,'orbit=35,20 on=Head','orbit=35,20,0.4 look=0,1.6,0'. A camera takes orbit=azimuth,elevation\[,metres\] in degrees, on=a node or material to frame, look=x,y,z to aim at, zoom=N to come closer and fov=degrees |
+| `-views names` | `front,right,back,left,top,iso` | the tiles, comma-separated: names (front, back, right, left, top, bottom, iso, isometric, dimetric) and cameras in quotes, mixed freely, such as front,iso,'orbit=35,20 on=Head','orbit=35,20,0.4 look=0,1.6,0'. A camera takes orbit=azimuth,elevation\[,metres\] in degrees, on=a node or material to frame, look=x,y,z\[,radius\] to aim at and how far around it to show, zoom=N to come closer and fov=degrees |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each view |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 

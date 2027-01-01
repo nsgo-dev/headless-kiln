@@ -617,6 +617,8 @@ func Loft(sections [][]Vec3, closed bool) (*PolyMesh, error) {
 	}
 
 	m.EnsureOutwardWinding()
+	// Winding decides where a face of many sides is cut, so the ends are looked at last.
+	m.easeCaps()
 	return m, nil
 }
 

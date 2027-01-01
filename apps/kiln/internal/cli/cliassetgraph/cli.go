@@ -82,8 +82,9 @@ var verbCommands = map[string][]string{
 	"show":       {"render", "views"},
 	"preview":    {"render", "views"},
 	"screenshot": {"render", "views"},
-	"simplify":   {"meshdecimate"},
-	"decimate":   {"meshdecimate"},
+	"simplify":   {"mesh"},
+	"decimate":   {"mesh"},
+	"reduce":     {"mesh"},
 	"unwrap-uv":  {"uv"},
 	"animate":    {"clip"},
 	"union":      {"boolean"},
@@ -118,6 +119,16 @@ func unknownCommand(name string, args []string) error {
 	msg := fmt.Sprintf("unknown command %q", name)
 	if names := cligen.OfKind(name); len(names) > 0 {
 		return cligen.RunInstead(msg, names)
+	}
+	if slices.Equal(verbCommands[name], []string{"mesh"}) {
+		in := "in.glb"
+		for _, arg := range args {
+			if strings.HasSuffix(strings.ToLower(arg), ".glb") {
+				in = arg
+				break
+			}
+		}
+		return cligen.UnknownName("mesh", nil, "%s; for fewer triangles run kiln mesh %s -target-tris 15000 -o small.glb, which keeps UVs, materials, skin and clips", msg, in)
 	}
 	if names := verbFor(name, args); len(names) > 0 {
 		return cligen.RunInstead(msg, names)

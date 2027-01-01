@@ -427,7 +427,7 @@ func TestUnknownNameJSON(t *testing.T) {
 		{[]string{"barrel", "-style", "oak", "-json=true"}, "barrel", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
 		{[]string{"meshbarel", "-json"}, "meshbarel", "", "gen mesh barrel", "did you mean kiln gen mesh barrel"},
 		{[]string{"turntabel", "-json"}, "turntabel", "", "turntable", "did you mean kiln turntable"},
-		{[]string{"decimate", "-json"}, "decimate", "meshdecimate", "", "kiln meshdecimate"},
+		{[]string{"decimate", "-json"}, "decimate", "mesh", "", `unknown command "decimate"; for fewer triangles run kiln mesh in.glb -target-tris 15000 -o small.glb`},
 		{[]string{"build", "a.cad.yaml", "-json"}, "build", "cad", "", `unknown command "build"; did you mean kiln cad?`},
 		{[]string{"build", "-json"}, "build", "", "cad", `unknown command "build"; did you mean kiln cad or kiln sculpt or kiln assemble?`},
 		{[]string{"info", "a.glb", "-json"}, "info", "inspect", "", `unknown command "info"; did you mean kiln inspect?`},

@@ -33,7 +33,7 @@ import (
 
 const (
 	viewNamesHelp  = "front, back, right, left, top, bottom, iso, isometric or dimetric"
-	viewCameraHelp = "'orbit=az,el[,dist] look=x,y,z on=part zoom=N fov=degrees'"
+	viewCameraHelp = "'orbit=az,el[,dist] look=x,y,z[,radius] on=part zoom=N fov=degrees'"
 )
 
 // tileView is one tile of kiln views: a named view, or a camera of its own.
@@ -42,11 +42,12 @@ type tileView struct {
 	name string
 	// az and el are the camera's bearing in degrees and dist its distance in metres, 0 to fit what it looks at.
 	az, el, dist float32
-	// look is the point it aims at, nil for the middle of what it frames, on the node or material it frames instead of the whole, and zoom how much closer than a fit it stands.
-	look *math3d.Vec3
-	on   string
-	zoom float32
-	fov  float32
+	// look is the point it aims at, nil for the middle of what it frames, radius how far around it to show, 0 to leave that to dist, on the node or material it frames instead of the whole, and zoom how much closer than a fit it stands.
+	look   *math3d.Vec3
+	radius float32
+	on     string
+	zoom   float32
+	fov    float32
 	// at is how far through the clip, from 0 to 1, the tile shows it.
 	at float64
 }
@@ -274,9 +275,20 @@ func parseTileView(item string) (string, tileView, error) {
 		switch last {
 		case "orbit":
 			v.az, v.el, v.dist, err = climesh.ParseOrbit(value)
-		case "look":
+		case "look", "at":
+			// A place may bring how far around it to show, as -at of kiln review takes it, and at= may name a part.
+			if _, e := strconv.ParseFloat(strings.Split(value, ",")[0], 64); e != nil && last == "at" && value != "" {
+				v.on, last = value, "on"
+				break
+			}
+			if i := strings.LastIndex(value, ","); strings.Count(value, ",") == 3 {
+				if v.radius, err = positiveField("the radius of "+key, value[i+1:]); err != nil {
+					break
+				}
+				value = value[:i]
+			}
 			var p math3d.Vec3
-			p, err = climesh.ParseVec3Flag("look", value)
+			p, err = climesh.ParseVec3Flag(key, value)
 			v.look = &p
 		case "on":
 			if v.on = value; value == "" {
@@ -294,6 +306,9 @@ func parseTileView(item string) (string, tileView, error) {
 		if err != nil {
 			return "", v, clicore.Usagef("-views %q: %v", item, err)
 		}
+	}
+	if v.radius > 0 && v.dist <= 0 {
+		v.dist = v.radius / float32(math.Sin(float64(math3d.DegToRad(v.fov))/2))
 	}
 	switch {
 	case v.on != "":

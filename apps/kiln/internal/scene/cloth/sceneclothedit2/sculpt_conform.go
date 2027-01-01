@@ -1,6 +1,7 @@
 package sceneclothedit2
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -16,12 +17,45 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
-// conformPanel samples the solid before cp (through snapper's target, the main solid without detail) over cp's panel's box widened by the margin, then shrinks the box to the cells the sheet can reach.
+// conformPanel lays cp's panel on the main solid before it or, where that is out of its reach, on the nearest separate group before it, so that a patch lies on a hat as it does on a coat.
 func conformPanel(cp *scenesculpt.CompiledPrim, snapper *snapContext, field string, gap float64) error {
+	first := conformTo(cp, snapper, field, gap, -1)
+	if first == nil {
+		return nil
+	}
+	pn := cp.Panel
+	mid := cp.World([3]float64{(pn.Lo[0] + pn.Hi[0]) / 2, (pn.Lo[1] + pn.Hi[1]) / 2, (pn.Lo[2] + pn.Hi[2]) / 2})
+	type body struct {
+		group int
+		dist  float64
+	}
+	var near []body
+	for g := range snapper.groups {
+		if !snapper.groups[g].Separate || int32(g) == cp.Group {
+			continue
+		}
+		if t, err := snapper.Target(&scenesculpt.ResolvedSnap{Field: field, To: g}); err == nil {
+			near = append(near, body{g, math.Abs(t.Sdf(mid))})
+		}
+	}
+	slices.SortStableFunc(near, func(a, b body) int { return cmp.Compare(a.dist, b.dist) })
+	for _, b := range near {
+		if conformTo(cp, snapper, field, gap, b.group) == nil {
+			return nil
+		}
+	}
+	if len(near) > 0 {
+		return scenesculpt.SculptFieldErrFix(field, "move the panel's pos or wrap onto the body it lies on", "the sheet %v m off the solid built so far never meets the panel's outline; the nearest group, %q, is %.3g m from the panel's middle", gap, snapper.groups[near[0].group].Name, near[0].dist)
+	}
+	return first
+}
+
+// conformTo samples the solid before cp (through snapper's target to, without detail) over cp's panel's box widened by the margin, then shrinks the box to the cells the sheet can reach.
+func conformTo(cp *scenesculpt.CompiledPrim, snapper *snapContext, field string, gap float64, to int) error {
 	if err := scenesculpt.CheckFinite(field, gap); err != nil {
 		return err
 	}
-	t, err := snapper.Target(&scenesculpt.ResolvedSnap{Field: field, To: -1})
+	t, err := snapper.Target(&scenesculpt.ResolvedSnap{Field: field, To: to})
 	if err != nil {
 		return err
 	}

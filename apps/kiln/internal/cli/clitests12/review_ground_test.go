@@ -44,7 +44,11 @@ primitives:
 			}
 		}
 	}
-	code, doc := reviewJSON(t, src, "-o", sheet, "-at", "spout")
+	code, doc := reviewJSON(t, src, "-o", sheet, "-at", "orbit=75,10 at=0,.42,0,.06", "-at", "orbit=20,5 at=crest")
+	if code != clicore.ExitOK || slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeReviewAtUnknown }) {
+		t.Errorf("a camera with at=: exit %d %+v", code, doc.Diagnostics)
+	}
+	code, doc = reviewJSON(t, src, "-o", sheet, "-at", "spout")
 	if code != clicore.ExitOK || !slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool {
 		return d.Code == diag.CodeReviewAtUnknown && strings.Contains(d.Message, "belly, handles, grip, crest")
 	}) {

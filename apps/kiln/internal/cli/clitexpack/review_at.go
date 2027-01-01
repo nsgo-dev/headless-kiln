@@ -92,7 +92,9 @@ func (l *reviewAts) Set(s string) error {
 			sinE, cosE := math.Sincos(float64(v.el) * math.Pi / 180)
 			a.from = math3d.Vec3{X: float32(sinA * cosE), Y: float32(sinE), Z: float32(cosA * cosE)}
 		}
-		if v.dist > 0 {
+		if v.radius > 0 {
+			a.radius = v.radius
+		} else if v.dist > 0 {
 			a.radius = v.dist * float32(math.Sin(float64(math3d.DegToRad(spotFOV))/2))
 		}
 	default:

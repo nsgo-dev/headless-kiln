@@ -102,6 +102,7 @@ func TestMistakes(t *testing.T) {
 		{"", "", "clip good.glb walk", []string{"kiln clip walk good.glb"}},
 		{"", "", "build good.sculpt.yaml", []string{"did you mean kiln sculpt?"}},
 		{"", "", "info good.glb", []string{"did you mean kiln inspect?"}},
+		{"", "", "simplify good.glb", []string{"kiln mesh good.glb -target-tris 15000 -o small.glb"}},
 		{"", "", "inspect god.sculpt.yaml", []string{"there is good.sculpt.yaml"}},
 		{"", "", "remesh good.glb -o a.glb", []string{"good.glb was not built: build it with kiln sculpt good.sculpt.yaml -o good.glb"}},
 		{"", "", "texture -auto built/good.glb", []string{"built/good.glb was not built: build it with kiln sculpt good.sculpt.yaml -o built/good.glb"}},

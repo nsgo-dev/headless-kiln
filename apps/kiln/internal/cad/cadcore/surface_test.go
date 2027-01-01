@@ -62,6 +62,30 @@ func TestSurfacesFollowFaces(t *testing.T) {
 }
 
 // TestSelfIntersectionsSeesOverlappingShells checks the detector on two overlapping cubes in one mesh, which cross along a loop, and on a single cube, which never crosses itself.
+// TestLoftEndsThatBend lofts a thin plate that curves with both of its ends out of any plane, which cut as if flat would reach out through its walls.
+func TestLoftEndsThatBend(t *testing.T) {
+	m, err := Loft([][]Vec3{
+		{{0, 0, 0}, {-0.5, 0.4, -0.6}, {-2.4, 0.7, -0.8}, {-4.4, 0.9, -1}, {-6.4, 1, -1.1}, {-8.4, 1.1, -1.1}, {-10.3, 1, -1.1}, {-12.3, 0.9, -1}, {-14.3, 0.7, -0.8}, {-16.3, 0.4, -0.6}, {-16.7, 0, 0}, {-16.2, -1.4, 2.1}, {-12.3, -0.8, 1.8}, {-8.4, -0.6, 1.6}, {-4.4, -0.8, 1.8}, {-0.6, -1.4, 2.1}},
+		{{-0.1, 0.6, 0.3}, {-0.7, 0.7, 0.3}, {-2.6, 1, 0}, {-4.5, 1.2, -0.1}, {-6.4, 1.3, -0.2}, {-8.4, 1.3, -0.2}, {-10.3, 1.3, -0.2}, {-12.2, 1.2, -0.1}, {-14.1, 1, 0}, {-16, 0.7, 0.3}, {-16.6, 0.6, 0.3}, {-16.1, -0.8, 2.5}, {-12.2, -0.2, 2.1}, {-8.4, 0, 2}, {-4.5, -0.2, 2.1}, {-0.7, -0.8, 2.5}},
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, at := m.SelfIntersections(); n != 0 {
+		t.Errorf("the plate passes through itself %d times, near %+v", n, at)
+	}
+	if rep := m.CheckTopology(); !rep.Watertight || rep.OrientationErrors != 0 || rep.Volume <= 0 {
+		t.Errorf("the plate is no solid: %+v", rep)
+	}
+	flat, err := Loft([][]Vec3{{{0, 0, 0}, {4, 0, 0}, {4, 1, 0}, {2, 2, 0}, {0, 1, 0}}, {{0, 0, 3}, {4, 0, 3}, {4, 1, 3}, {2, 2, 3}, {0, 1, 3}}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(flat.Faces) != 7 {
+		t.Errorf("flat ends stay whole: %d faces, want 7", len(flat.Faces))
+	}
+}
+
 func TestSelfIntersectionsSeesOverlappingShells(t *testing.T) {
 	a, _ := Box(1, 1, 1)
 	if n, _ := a.SelfIntersections(); n != 0 {
