@@ -44,8 +44,8 @@ type Finding struct {
 type Spot struct {
 	At, From math3d.Vec3
 	Radius   float32
-	// Finding is the 1-based number of the finding it shows, 0 for a place that is only full of detail.
-	Finding int
+	// Finding is the 1-based number of the finding it shows and Place that of the Options.Places it shows; both are 0 for a place that is only full of detail.
+	Finding, Place int
 }
 
 // Report is what Look saw.
@@ -65,6 +65,12 @@ type Options struct {
 	// Source is the finer model this one was reduced from, or nil, and SourcePath its file.
 	Source     *scenemodel.Built
 	SourcePath string
+	// Places are the close-ups to take whatever else there is to show.
+	Places []Place
+	// AuthoredAt is the source file, with its unit, of what the model has at a point, for a model of several files; nil when Authored made all of it.
+	AuthoredAt func(math3d.Vec3) (path string, unit float64)
+	// Rebuilt says that Path is written anew from its sources each time, so that a fix made in the source holds and one made in the file is lost.
+	Rebuilt bool
 	// Quote writes a file name as a shell takes it, in the commands of the fixes; nil leaves names as they are.
 	Quote func(string) string
 }
@@ -76,7 +82,15 @@ func (o Options) quote(path string) string {
 	return o.Quote(path)
 }
 
-// spots is how many close-ups a report asks for.
+// at is o for what the model has at p.
+func (o Options) at(p math3d.Vec3) Options {
+	if o.AuthoredAt != nil {
+		o.Authored, o.Unit = o.AuthoredAt(p)
+	}
+	return o
+}
+
+// spots is how many close-ups a report asks for: a row of them, or as many rows as Options.Places fill.
 const spots = 4
 
 // Look examines what b draws at its current pose. It fails only when b draws no surface.
@@ -119,19 +133,25 @@ func Look(b *scenemodel.Built, o Options) (*Report, error) {
 	slices.SortStableFunc(rep.Findings, func(a, b Finding) int {
 		return cmp.Compare(slices.Index(order, a.Code), slices.Index(order, b.Code))
 	})
+	wanted := max(1, (len(o.Places)+spots-1)/spots) * spots
+	for i, p := range o.Places {
+		spot := s.placeSpot(sides, p)
+		spot.Place = i + 1
+		rep.Spots = append(rep.Spots, spot)
+	}
 	for i := range rep.Findings {
 		f := &rep.Findings[i]
 		if f.spot == nil {
 			continue
 		}
 		f.At = [3]float32{f.spot.At.X, f.spot.At.Y, f.spot.At.Z}
-		if len(rep.Spots) < spots {
+		if len(rep.Spots) < wanted {
 			spot := *f.spot
 			spot.Finding = i + 1
 			rep.Spots = append(rep.Spots, spot)
 		}
 	}
-	rep.Spots = append(rep.Spots, s.busySpots(sides, rep.Spots, spots-len(rep.Spots))...)
+	rep.Spots = append(rep.Spots, s.busySpots(sides, rep.Spots, wanted-len(rep.Spots))...)
 	return rep, nil
 }
 
@@ -641,7 +661,7 @@ func sharpEdges(s *surface, sides []side, o Options) *Finding {
 	return &Finding{
 		Code:    CodeSharpEdges,
 		Message: fmt.Sprintf("%s of the outer edges of the metal and glossy parts are razor-sharp, so none catches the light", percent(sharp/(sharp+soft))),
-		Fix:     bevelFix(o, width),
+		Fix:     bevelFix(o.at(worst.mid(s)), width),
 		spot:    s.spotOn(sides, worst.mid(s), f.normal.Add(h.normal).Norm(), max(worst.length*0.7, s.diag*0.08)),
 	}
 }
@@ -697,9 +717,15 @@ func visibleFacets(s *surface, sides []side, o Options) *Finding {
 		return nil
 	}
 	f := &s.faces[worst.f[0]]
+	o = o.at(worst.mid(s))
 	fix := onFile(o, "kiln wnormals %s -sharp-angle 35 -o %s")
 	if strings.HasSuffix(o.Authored, ".cad.yaml") {
-		fix += ", or more segments on its curved shapes in " + o.Authored
+		segments := "more segments on its curved shapes in " + o.Authored
+		if o.Rebuilt {
+			fix = segments + ", or after the last build " + fix
+		} else {
+			fix += ", or " + segments
+		}
 	}
 	return &Finding{
 		Code:    CodeFacets,

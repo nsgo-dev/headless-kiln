@@ -1,0 +1,172 @@
+package clitests12
+
+import (
+	"bytes"
+	"image"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+)
+
+const (
+	reviewPlinth = `version: 1
+name: plinth
+materials:
+  oak_wood: {color: '#8a5a32', roughness: 0.7}
+  body: {color: '#b08d3c', roughness: 0.3, metallic: 1}
+parts:
+  - {name: block, material: oak_wood, primitive: box, size: [0.4, 0.2, 0.4], pos: [0, 0.1, 0]}
+  - {name: plate, material: body, primitive: box, size: [0.2, 0.05, 0.01], pos: [0, 0.1, 0.205]}
+`
+	reviewEgg = `version: 1
+name: egg
+resolution: 24
+materials:
+  - {name: shell, color: '#3c6e8a', roughness: 0.6}
+primitives:
+  - {name: egg, shape: ellipsoid, radii: [0.1, 0.14, 0.1], pos: [0, 0.33, 0], material: shell}
+`
+)
+
+// reviewJSON runs kiln review on small tiles and returns its report.
+func reviewJSON(t *testing.T, args ...string) (int, clitexpack.ReviewResult) {
+	t.Helper()
+	code, stdout, stderr := clitest1.RunCapture(t, append([]string{"review", "-size", "40", "-device", "cpu", "-json"}, args...)...)
+	var doc clitexpack.ReviewResult
+	if stdout == "" {
+		t.Fatalf("review %q: exit %d, no report\n%s", args, code, stderr)
+	}
+	clitest1.DecodeOne(t, stdout, &doc)
+	return code, doc
+}
+
+// TestReviewBuildsOneModel makes one .glb of a CAD file and a sculpt, shows what was asked for from close by, and gives one file the bytes that the commands for each step give it.
+func TestReviewBuildsOneModel(t *testing.T) {
+	dir := t.TempDir()
+	plinth, egg := filepath.Join(dir, "plinth.cad.yaml"), filepath.Join(dir, "egg.sculpt.yaml")
+	clitest2.WriteFile(t, plinth, reviewPlinth)
+	clitest2.WriteFile(t, egg, reviewEgg)
+	glb, sheet := filepath.Join(dir, "thing.glb"), filepath.Join(dir, "look.png")
+	code, doc := reviewJSON(t, plinth, egg, "-glb", glb, "-o", sheet, "-maps", "64", "-as", "body=brushed,nothing=stone", "-skip", "plat*,oak*", "-at", "plate", "-at", "egg", "-at", "0,0.2,0.2,0.05", "-at", "orbit=180,10 on=block zoom=2", "-at", "lampshade", "-at", "oak_wood")
+	if code != clicore.ExitOK || doc.Model != glb || doc.File != sheet || len(doc.Files) != 2 {
+		t.Fatalf("review of two files: exit %d, %+v", code, doc)
+	}
+	// One draw call for each of the three materials.
+	if doc.Parts != 3 {
+		t.Errorf("the model has %d parts, want one for each of 3 materials", doc.Parts)
+	}
+	var warned []string
+	for _, d := range doc.Diagnostics {
+		if d.Code == diag.CodeReviewAtUnknown || d.Code == diag.CodeTextureAsUnused {
+			warned = append(warned, d.Code)
+			if !strings.Contains(d.Message, "oak_wood") {
+				t.Errorf("%s does not say what there is: %s", d.Code, d.Message)
+			}
+		}
+	}
+	slices.Sort(warned)
+	if want := []string{diag.CodeReviewAtUnknown, diag.CodeTextureAsUnused, diag.CodeTextureAsUnused}; !slices.Equal(warned, want) {
+		t.Errorf("warnings %q, want %q", warned, want)
+	}
+	// Five close-ups take a second row.
+	if got := clitest1.ReadPNG(t, sheet).Bounds().Size(); got != image.Pt(4*40+6, 4*40+6) {
+		t.Errorf("the sheet is %v", got)
+	}
+	code, stdout, stderr := clitest1.RunCapture(t, "review", plinth, egg, "-glb", glb, "-maps", "64", "-o", sheet, "-size", "40", "-device", "cpu", "-at", "lampshade")
+	if lines := strings.Split(strings.TrimSpace(stdout), "\n"); code != clicore.ExitOK || len(lines) > 15 || !strings.Contains(stdout, glb+" written: ") || !strings.Contains(stdout, "review-at-unknown") {
+		t.Errorf("review printed, exit %d\n%s%s", code, stdout, stderr)
+	}
+
+	plain, dressed, one := filepath.Join(dir, "plain", "plinth.glb"), filepath.Join(dir, "dressed.glb"), filepath.Join(dir, "one.glb")
+	hatched, alone := filepath.Join(dir, "hatched.glb"), filepath.Join(dir, "alone.glb")
+	for _, args := range [][]string{
+		{"cad", plinth, "-o", plain},
+		{"texture", "-auto", plain, "-wear", "0.3", "-o", dressed},
+		{"review", plinth, "-glb", one, "-wear", "0.3", "-o", sheet, "-size", "40", "-device", "cpu"},
+		{"sculpt", egg, "-o", hatched},
+		{"review", egg, "-glb", alone, "-maps", "auto", "-o", sheet, "-size", "40"},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s", args[0], code, stderr)
+		}
+	}
+	for _, pair := range [][2]string{{dressed, one}, {hatched, alone}} {
+		a, errA := os.ReadFile(pair[0])
+		b, errB := os.ReadFile(pair[1])
+		if errA != nil || errB != nil || !bytes.Equal(a, b) {
+			t.Errorf("%s has %d bytes and %s %d (%v, %v), want the same", filepath.Base(pair[0]), len(a), filepath.Base(pair[1]), len(b), errA, errB)
+		}
+	}
+}
+
+// TestReviewFailedBuild deletes the sheet that would pass for a new one, keeps the last good model and says so, and leaves both alone when the call itself is wrong.
+func TestReviewFailedBuild(t *testing.T) {
+	dir := t.TempDir()
+	plinth, egg := filepath.Join(dir, "plinth.cad.yaml"), filepath.Join(dir, "egg.sculpt.yaml")
+	clitest2.WriteFile(t, plinth, reviewPlinth)
+	clitest2.WriteFile(t, egg, strings.Replace(reviewEgg, "material: shell}", "material: yolk}", 1))
+	glb, sheet := filepath.Join(dir, "thing.glb"), filepath.Join(dir, "look.png")
+	if code, _, stderr := clitest1.RunCapture(t, "review", plinth, "-glb", glb, "-o", sheet, "-size", "40", "-device", "cpu"); code != clicore.ExitOK {
+		t.Fatalf("exit %d\n%s", code, stderr)
+	}
+	good, err := os.ReadFile(glb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"-wear", "2"}, {"-as", "body=cheese"}, {"-at", "1,2"}, {"-texture", "off", "-wear", "0.5"}, {"-maps", "100"}, {"-skip", "["}, {"-glb", plinth}} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"review", plinth, egg, "-glb", glb, "-o", sheet}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("review %q: exit %d, want ExitUsage", args, code)
+		}
+		if _, err := os.Stat(sheet); err != nil {
+			t.Fatalf("review %q deleted the sheet: %v", args, err)
+		}
+	}
+	code, stdout, stderr := clitest1.RunCapture(t, "review", plinth, egg, "-glb", glb, "-o", sheet, "-size", "40", "-device", "cpu")
+	if code != clicore.ExitFailed || stdout != "" || !strings.HasPrefix(stderr, "kiln review: "+glb+" was not written; the file of that name is from an earlier run\n"+egg+":") || !strings.Contains(stderr, "yolk") {
+		t.Errorf("a build that fails: exit %d\n%s%s", code, stdout, stderr)
+	}
+	if _, err := os.Stat(sheet); !os.IsNotExist(err) {
+		t.Errorf("the sheet of the earlier run is still there: %v", err)
+	}
+	if now, err := os.ReadFile(glb); err != nil || !bytes.Equal(now, good) {
+		t.Errorf("the last good model changed: %v", err)
+	}
+	// -o names a file that is no picture by mistake.
+	if clitest1.RunCapture(t, "review", egg, "-o", plinth); !fileThere(plinth) {
+		t.Error("a failed review deleted a file that is no picture")
+	}
+}
+
+func fileThere(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// TestReviewShowsClips gives each of the first three clips of a model a row, on a sheet that stays within what an agent reads at once.
+func TestReviewShowsClips(t *testing.T) {
+	dir := clitest3.ClipRig(t)
+	for _, kind := range []string{"idle", "walk", "run", "jump"} {
+		clitest3.ClipRun(t, dir, kind)
+	}
+	rig, sheet := filepath.Join(dir, "rig.glb"), filepath.Join(dir, "look.png")
+	code, stdout, stderr := clitest1.RunCapture(t, "review", rig, "-o", sheet, "-size", "40", "-device", "cpu")
+	if code != clicore.ExitOK || !strings.Contains(stdout, "clips not shown: ") || !strings.Contains(stdout, "kiln frames -clip") {
+		t.Fatalf("review of a rig: exit %d\n%s%s", code, stdout, stderr)
+	}
+	img := clitest1.ReadPNG(t, sheet)
+	if got := img.Bounds().Size(); got != image.Pt(4*40+6, 6*40+10) {
+		t.Errorf("the sheet is %v, want three rows for the clips", got)
+	}
+	if code, doc := reviewJSON(t, rig, "-o", sheet); code != clicore.ExitOK || len(doc.Clips) != 3 {
+		t.Errorf("clips %q, exit %d", doc.Clips, code)
+	}
+}

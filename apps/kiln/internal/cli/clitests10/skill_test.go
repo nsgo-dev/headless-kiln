@@ -95,6 +95,31 @@ func TestSkillPrintsRecipes(t *testing.T) {
 	}
 }
 
+// TestSkillStart prints what a first model needs in one call: the recipe, the example and the whole reference of its format, or the brief one of a format whose reference is long.
+func TestSkillStart(t *testing.T) {
+	_, cad, _ := clitest1.RunCapture(t, "spec", "cad", "-full")
+	_, scene, _ := clitest1.RunCapture(t, "spec", "scene")
+	recipe, _ := fs.ReadFile(skills.Kiln(), "recipes/hard-surface.md")
+	lamp, _ := fs.ReadFile(skills.Kiln(), "recipes/hard-surface/lamp.cad.yaml")
+	want := "==> recipes/hard-surface.md <==\n" + string(recipe) + "\n==> recipes/hard-surface/lamp.cad.yaml <==\n" + string(lamp) + "\n==> kiln spec cad <==\n" + cad
+	if code, stdout, stderr := clitest1.RunCapture(t, "skill", "-start", "hard-surface/lamp"); code != clicore.ExitOK || stdout != want {
+		t.Errorf("kiln skill -start hard-surface/lamp: exit %d, %d bytes, want %d\nstderr: %s", code, len(stdout), len(want), stderr)
+	}
+	code, stdout, stderr := clitest1.RunCapture(t, "skill", "-start", "hard-surface/lamp", "hard-surface/radio", "scene/camp")
+	if code != clicore.ExitOK || strings.Count(stdout, "==> recipes/hard-surface.md <==") != 1 || strings.Count(stdout, "==> kiln spec ") != 2 || !strings.HasSuffix(stdout, "\n==> kiln spec scene <==\n"+scene) {
+		t.Errorf("kiln skill -start of three examples: exit %d, %d bytes\nstderr: %s", code, len(stdout), stderr)
+	}
+	// A recipe alone comes with the keys of what its examples are.
+	if code, stdout, _ := clitest1.RunCapture(t, "skill", "-start", "creature"); code != clicore.ExitOK || strings.Count(stdout, "==> ") != 2 || !strings.Contains(stdout, "==> kiln spec sculpt <==") {
+		t.Errorf("kiln skill -start creature: exit %d, %d bytes", code, len(stdout))
+	}
+	for _, args := range [][]string{{"-start"}, {"-start", "hard-surface/nothing"}, {"-start", "-install", "agents"}} {
+		if code, stdout, _ := clitest1.RunCapture(t, append([]string{"skill"}, args...)...); code != clicore.ExitUsage || stdout != "" {
+			t.Errorf("kiln skill %q: exit %d, %d bytes", args, code, len(stdout))
+		}
+	}
+}
+
 // TestSkillNamesExamples holds the examples in the skill's table to those there are.
 func TestSkillNamesExamples(t *testing.T) {
 	text, err := clirestored.SkillText()

@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
 )
@@ -23,7 +24,7 @@ import (
 var SkillCommand = &cliassemble2.Command{
 	Name:    "skill",
 	Args:    "[recipe | recipe/file]...",
-	Summary: "Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change, or several of them in one go, each under its name; -install writes the whole skill where Claude Code, Codex and other agents load skills from",
+	Summary: "Print the agent skill that teaches the Kiln workflow: SKILL.md, which names a recipe for each kind of task, or with an argument such as character that recipe, or with character/hero.sculpt.yaml one of its example files, to redirect into a file and change, or several of them in one go, each under its name; -start hard-surface/lamp prints all that a first model needs, the recipe, that example and the keys of its format; -install writes the whole skill where Claude Code, Codex and other agents load skills from",
 	Define:  defineSkill,
 }
 
@@ -32,9 +33,24 @@ const skillName = "kiln"
 
 func defineSkill(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	install := fs.String("install", "", "install the skill as a directory named kiln in each of the comma-separated skills `dirs`, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln")
+	start := fs.Bool("start", false, "print all that a first model needs in one go, for each recipe/example: the recipe, the example and the keys of the example's file format; for a recipe alone, the recipe and the keys of the format its examples have")
 	return func(args []string) error {
 		if *install != "" && len(args) != 0 {
 			return clicore.Usagef("-install installs the whole skill; leave out %s", args[0])
+		}
+		if *start {
+			if *install != "" {
+				return clicore.Usagef("-start and -install cannot be used together")
+			}
+			if len(args) == 0 {
+				return clicore.Usagef("-start needs a recipe and its example, such as kiln skill -start hard-surface/lamp; kiln skill lists them")
+			}
+			text, err := skillStart(args)
+			if err != nil {
+				return err
+			}
+			_, err = a.Stdout.Write(text)
+			return err
 		}
 		if *install == "" {
 			if len(args) == 0 {
@@ -73,6 +89,61 @@ func defineSkill(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		return nil
 	}
+}
+
+// startSpec is how long the whole reference of a format may be for skillStart to print it; of a longer one it prints the summary that kiln spec does.
+const startSpec = 12000
+
+// skillStart is the recipe of each of names, the example it names and the keys of that example's format, each once and under its name.
+func skillStart(names []string) ([]byte, error) {
+	var out bytes.Buffer
+	seen := map[string]bool{}
+	section := func(name string, text []byte) {
+		if seen[name] {
+			return
+		}
+		if seen[name] = true; out.Len() > 0 {
+			out.WriteByte('\n')
+		}
+		fmt.Fprintf(&out, "==> %s <==\n", name)
+		out.Write(text)
+	}
+	var formats []string
+	for _, name := range names {
+		p, err := skillPath(name)
+		if err != nil {
+			return nil, err
+		}
+		recipe, example := p, p
+		if dir := path.Dir(strings.TrimPrefix(p, "recipes/")); dir != "." {
+			recipe = "recipes/" + dir + ".md"
+		} else if files, _ := fs.Glob(skills.Kiln(), strings.TrimSuffix(p, ".md")+"/*.yaml"); len(files) > 0 {
+			example = files[0]
+		}
+		for _, f := range []string{recipe, p} {
+			text, err := fs.ReadFile(skills.Kiln(), f)
+			if err != nil {
+				return nil, err
+			}
+			section(f, text)
+		}
+		for _, format := range clibakemaps.FormatNames {
+			if strings.HasSuffix(example, "."+format+".yaml") && !slices.Contains(formats, format) {
+				formats = append(formats, format)
+			}
+		}
+	}
+	for _, format := range formats {
+		text, err := clibakemaps.FormatSpec(format)
+		if err == nil && len(text) > startSpec {
+			text, err = clibakemaps.FormatSections(format, nil)
+		}
+		if err != nil {
+			return nil, err
+		}
+		section("kiln spec "+format, []byte(text))
+	}
+	return out.Bytes(), nil
 }
 
 // SkillText is the kiln skill's SKILL.md.

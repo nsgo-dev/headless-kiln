@@ -32,52 +32,59 @@ func LoadModelGLB(path string, vars clicore.ModelVars) (sc *sceneclothedit1.Scen
 	}
 	modelPath := path
 	var buildDiags []diag.Diagnostic
-	if kind, define := ModelBuilder(path); define != nil {
+	if kind, _ := ModelBuilder(path); kind != "" {
 		dir, err := os.MkdirTemp("", "kiln-model-*")
 		if err != nil {
 			return nil, nil, "", err
 		}
 		defer os.RemoveAll(dir)
 		modelPath = filepath.Join(dir, clicore.SanitizeFilePart(clicore.SceneBase(path))+".glb")
-		var cache *clicore.BuildCache
-		if !vars.NoCache {
-			cache = clicore.OpenBuildCache(path, kind, vars.Args())
+		if buildDiags, use, err = BuildModelFile(path, modelPath, vars); err != nil || diag.HasErrors(buildDiags) {
+			return nil, buildDiags, use, err
 		}
-		use = climesh.BuildCacheOff
-		if cache != nil {
-			use = climesh.BuildCacheMiss
-		}
-		if glb, ds, ok := cache.Lookup(); ok {
-			if err := os.WriteFile(modelPath, glb, 0o644); err != nil {
-				return nil, nil, "", err
-			}
-			sc, ds, err := clibakemaps.LoadBuiltGLB(path, modelPath, ds)
-			return sc, ds, climesh.BuildCacheHit, err
-		}
-		var out bytes.Buffer
-		fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
-		fs.SetOutput(io.Discard)
-		exec := define(&App{Stdin: bytes.NewReader(nil), Stdout: &out, Stderr: io.Discard, ForCache: true}, fs)
-		args := append([]string{"-o", modelPath, "-json"}, vars.Args()...)
-		if err := fs.Parse(args); err != nil {
-			return nil, nil, use, err
-		}
-		runErr := exec([]string{path})
-		var built clicore.JSONResult
-		if err := json.Unmarshal(out.Bytes(), &built); err != nil {
-			return nil, nil, use, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err), runErr)
-		}
-		if runErr != nil || diag.HasErrors(built.Diagnostics) {
-			if !diag.HasErrors(built.Diagnostics) {
-				return nil, built.Diagnostics, use, fmt.Errorf("kiln %s %s: %v", kind, path, runErr)
-			}
-			return nil, built.Diagnostics, use, nil
-		}
-		buildDiags = built.Diagnostics
-		cache.Store(modelPath, buildDiags)
 	}
 	sc, ds, err = clibakemaps.LoadBuiltGLB(path, modelPath, buildDiags)
 	return sc, ds, use, err
+}
+
+// BuildModelFile writes the .glb that the *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file at path builds with the flags vars and extra to out, from the build cache when nothing changed since an earlier run. A failed build writes nothing: its diagnostics say why, and the error is set when they do not.
+func BuildModelFile(path, out string, vars clicore.ModelVars, extra ...string) ([]diag.Diagnostic, climesh.BuildCacheUse, error) {
+	kind, define := ModelBuilder(path)
+	if define == nil {
+		return nil, "", fmt.Errorf("%s is no file that kiln builds a model from", path)
+	}
+	flags := append(vars.Args(), extra...)
+	var cache *clicore.BuildCache
+	if !vars.NoCache {
+		cache = clicore.OpenBuildCache(path, kind, flags)
+	}
+	use := climesh.BuildCacheOff
+	if cache != nil {
+		use = climesh.BuildCacheMiss
+	}
+	if glb, ds, ok := cache.Lookup(); ok {
+		return ds, climesh.BuildCacheHit, os.WriteFile(out, glb, 0o644)
+	}
+	var stdout bytes.Buffer
+	fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	exec := define(&App{Stdin: bytes.NewReader(nil), Stdout: &stdout, Stderr: io.Discard, ForCache: true}, fs)
+	if err := fs.Parse(append([]string{"-o", out, "-json"}, flags...)); err != nil {
+		return nil, use, err
+	}
+	runErr := exec([]string{path})
+	var built clicore.JSONResult
+	if err := json.Unmarshal(stdout.Bytes(), &built); err != nil {
+		return nil, use, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err), runErr)
+	}
+	if runErr != nil || diag.HasErrors(built.Diagnostics) {
+		if !diag.HasErrors(built.Diagnostics) {
+			return built.Diagnostics, use, fmt.Errorf("kiln %s %s: %v", kind, path, runErr)
+		}
+		return built.Diagnostics, use, nil
+	}
+	cache.Store(out, built.Diagnostics)
+	return built.Diagnostics, use, nil
 }
 
 // modelBuilder returns the command that builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file into a mesh, and nil for anything else. It names the define functions rather than the commands, which would close an initialization cycle through the command table.
