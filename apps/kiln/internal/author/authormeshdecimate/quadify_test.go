@@ -2,6 +2,7 @@ package authormeshdecimate
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -47,7 +48,7 @@ func qfTestSplitSquare(uvShift float32, n1 math3d.Vec3) render3d.Mesh {
 
 func TestQuadifyTwoTriangleSquare(t *testing.T) {
 	b := qfTestBuilt(scenemodel.Part{Mesh: qfTestGrid(1)})
-	rep, layout, err := QuadifyBuilt(b, DefaultQuadifyOptions())
+	rep, err := QuadifyBuilt(b, DefaultQuadifyOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,8 +56,8 @@ func TestQuadifyTwoTriangleSquare(t *testing.T) {
 		t.Fatalf("report = %+v", rep)
 	}
 	p := &b.Drawables[0].Parts[0]
-	if layout[p] != 1 {
-		t.Fatalf("layout = %v", layout)
+	if !slices.Equal(p.Mesh.Faces, []uint32{4}) {
+		t.Fatalf("faces = %v", p.Mesh.Faces)
 	}
 	idx := p.Mesh.Indices
 	quad := []uint32{idx[0], idx[5], idx[1], idx[2]}
@@ -75,7 +76,7 @@ func TestQuadifyTwoTriangleSquare(t *testing.T) {
 func TestQuadifyGridBestFirstAndDeterministic(t *testing.T) {
 	run := func() (QuadifyReport, []uint32) {
 		b := qfTestBuilt(scenemodel.Part{Mesh: qfTestGrid(4)})
-		rep, _, err := QuadifyBuilt(b, DefaultQuadifyOptions())
+		rep, err := QuadifyBuilt(b, DefaultQuadifyOptions())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +99,7 @@ func TestQuadifyFoldRespectsFaceAngle(t *testing.T) {
 		Indices:   []uint32{0, 1, 2, 1, 0, 3},
 	}
 	b := qfTestBuilt(scenemodel.Part{Mesh: m})
-	rep, _, err := QuadifyBuilt(b, DefaultQuadifyOptions())
+	rep, err := QuadifyBuilt(b, DefaultQuadifyOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func TestQuadifyFoldRespectsFaceAngle(t *testing.T) {
 	opts := DefaultQuadifyOptions()
 	opts.FaceAngleDeg = 100
 	b = qfTestBuilt(scenemodel.Part{Mesh: m})
-	rep, _, err = QuadifyBuilt(b, opts)
+	rep, err = QuadifyBuilt(b, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +133,7 @@ func TestQuadifyDelimits(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			rep, _, err := QuadifyBuilt(qfTestBuilt(scenemodel.Part{Mesh: c.mesh}), DefaultQuadifyOptions())
+			rep, err := QuadifyBuilt(qfTestBuilt(scenemodel.Part{Mesh: c.mesh}), DefaultQuadifyOptions())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +142,7 @@ func TestQuadifyDelimits(t *testing.T) {
 			}
 			opts := DefaultQuadifyOptions()
 			c.set(&opts)
-			rep, _, err = QuadifyBuilt(qfTestBuilt(scenemodel.Part{Mesh: c.mesh}), opts)
+			rep, err = QuadifyBuilt(qfTestBuilt(scenemodel.Part{Mesh: c.mesh}), opts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -169,7 +170,7 @@ func TestQuadifyMaterialBoundary(t *testing.T) {
 	opts := DefaultQuadifyOptions()
 	opts.CompareMaterials = true
 	b := qfTestBuilt(parts()...)
-	rep, _, err := QuadifyBuilt(b, opts)
+	rep, err := QuadifyBuilt(b, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +179,7 @@ func TestQuadifyMaterialBoundary(t *testing.T) {
 	}
 
 	b = qfTestBuilt(parts()...)
-	rep, layout, err := QuadifyBuilt(b, DefaultQuadifyOptions())
+	rep, err = QuadifyBuilt(b, DefaultQuadifyOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,14 +187,35 @@ func TestQuadifyMaterialBoundary(t *testing.T) {
 	if rep.Quads != 1 || rep.CrossPartJoins != 1 || len(ps) != 1 || ps[0].MaterialID != 1 {
 		t.Fatalf("without -materials: %+v, %d parts", rep, len(ps))
 	}
-	if layout[&ps[0]] != 1 || len(ps[0].Mesh.Indices) != 6 || len(ps[0].Mesh.Positions) != 6 || len(ps[0].Mesh.UVs) != 6 {
-		t.Fatalf("merged part: layout %v, mesh %+v", layout, ps[0].Mesh)
+	if !slices.Equal(ps[0].Mesh.Faces, []uint32{4}) || len(ps[0].Mesh.Indices) != 6 || len(ps[0].Mesh.Positions) != 6 || len(ps[0].Mesh.UVs) != 6 {
+		t.Fatalf("merged part: %+v", ps[0].Mesh)
+	}
+}
+
+func TestQuadifyKeepsPolygons(t *testing.T) {
+	// A pentagon of three triangles beside two loose ones, which make the only new quad.
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {X: 2, Y: 1}, {X: 1, Y: 2}, {Y: 2}, {X: -1}, {X: -1, Y: 2}},
+		Indices:   []uint32{0, 4, 6, 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 6, 5},
+		Faces:     []uint32{3, 5, 3},
+	}
+	b := qfTestBuilt(scenemodel.Part{Mesh: m})
+	rep, err := QuadifyBuilt(b, DefaultQuadifyOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Kept != 1 || rep.TrianglesIn != 2 || rep.Quads != 1 || rep.TrianglesLeft != 0 || rep.Faces != 2 {
+		t.Errorf("report = %+v", rep)
+	}
+	got := b.Drawables[0].Parts[0].Mesh
+	if !slices.Equal(got.Faces, []uint32{5, 4}) || !slices.Equal(got.Indices[:9], m.Indices[3:12]) {
+		t.Errorf("faces %v of %v, want the pentagon and a quad", got.Faces, got.Indices)
 	}
 }
 
 func TestQuadifyRejectsBadAngles(t *testing.T) {
 	for _, o := range []QuadifyOptions{{FaceAngleDeg: -1, ShapeAngleDeg: 40}, {FaceAngleDeg: 40, ShapeAngleDeg: 181}} {
-		if _, _, err := QuadifyBuilt(qfTestBuilt(), o); err == nil {
+		if _, err := QuadifyBuilt(qfTestBuilt(), o); err == nil {
 			t.Fatalf("options %+v accepted", o)
 		}
 	}

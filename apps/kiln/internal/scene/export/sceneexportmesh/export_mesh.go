@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -123,23 +124,13 @@ func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 					fmt.Fprintf(&buf, "vn %.6g %.6g %.6g\n", c[0], c[1], c[2])
 				}
 			}
-			indexed := len(m.Indices) >= 3
-			triCount := len(m.Positions) / 3
-			if indexed {
-				triCount = len(m.Indices) / 3
-			}
-			corner := func(ti, k int) int {
-				if indexed {
-					return int(m.Indices[ti*3+k])
-				}
-				return ti*3 + k
-			}
-			face := func(idx ...int) {
+			meshfaces.Each(&m, func(idx []uint32) {
 				if flip {
 					slices.Reverse(idx[1:])
 				}
 				buf.WriteString("f")
-				for _, i := range idx {
+				for _, c := range idx {
+					i := int(c)
 					switch {
 					case hasUV && hasNorm:
 						fmt.Fprintf(&buf, " %d/%d/%d", vBase+i, vtBase+i, vnBase+i)
@@ -152,25 +143,8 @@ func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 					}
 				}
 				buf.WriteString("\n")
-			}
-			quads := min(opts.Quads[&d.Parts[pi]], triCount/2)
-			for qi := range quads {
-				t0, t1 := 2*qi, 2*qi+1
-				q := []int{corner(t0, 0), corner(t1, 2), corner(t0, 1), corner(t0, 2)}
-				if slices.ContainsFunc(q, func(i int) bool { return i >= len(m.Positions) }) {
-					continue
-				}
-				face(q...)
-				totalTris += 2
-			}
-			for ti := 2 * quads; ti < triCount; ti++ {
-				i0, i1, i2 := corner(ti, 0), corner(ti, 1), corner(ti, 2)
-				if i0 >= len(m.Positions) || i1 >= len(m.Positions) || i2 >= len(m.Positions) {
-					continue
-				}
-				face(i0, i1, i2)
-				totalTris++
-			}
+				totalTris += len(idx) - 2
+			})
 			vBase += len(m.Positions)
 			if hasUV {
 				vtBase += len(m.UVs)

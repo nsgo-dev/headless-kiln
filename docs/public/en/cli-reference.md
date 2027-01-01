@@ -1439,7 +1439,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|
 | `-octree-scale fraction` | `0.9` | -mode blocks, smooth or sharp: the input's largest extent over the octree's fraction (above 0, at most 0.99) |
 | `-pin-boundaries` | `true` | -mode isotropic: keep open boundary vertices fixed during collapses and relaxation |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
-| `-quads` |  | write the surface's faces as quads instead of triangle pairs, to an .obj, .fbx, .usda, .usdc or .usdz file; not with -mode isotropic, -target-tris or -unwrap-uv |
+| `-quads` | `true` | keep the quads the surface is made of; -quads=false makes it triangles. -mode isotropic and -target-tris leave none |
 | `-recalc-normals` | `true` | -mode isotropic: recompute smooth normals after remeshing |
 | `-relax weight` | `0.25` | -mode isotropic: tangential relaxation weight per pass (0-0.8) |
 | `-remove-disconnected fraction` |  | -mode blocks, smooth or sharp: drop each piece whose face count plus one is below this fraction of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default) |
@@ -4752,7 +4752,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|
 | `-pin-boundaries` |  | keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders |
 | `-poke-offset metres` |  | move each centre -scheme poke adds along its face normal by metres (negative pushes it in) |
 | `-recalc-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
-| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (Catmull-Clark on the polygons of an .obj or .ply, or on quads found in the triangles), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre) |
+| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (Catmull-Clark on the quads and n-gons the model keeps, or on quads found in the triangles of one that keeps none), simple (exact 1-to-4 midpoint split) or poke (a triangle from each side of a face to its centre) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
 ## kiln multires
@@ -8901,10 +8901,10 @@ kiln hull [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3
 
 ## kiln inset
 
-Inset triangle faces toward their centroids, or regions picked by a face selector inside their outline, with optional normal depth extrusion or open wireframe rims.
+Inset faces toward their centroids, or regions picked by a face selector inside their outline, with optional normal depth extrusion or open wireframe rims.
 
 ```sh
-kiln inset [flags] <input.glb|.gltf|.obj|.stl>
+kiln inset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |
@@ -8913,11 +8913,11 @@ kiln inset [flags] <input.glb|.gltf|.obj|.stl>
 | `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, joint:\<name>\[@min\], color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); insets by -width and refuses -thickness and -recalc-tangents, regenerating tangents whenever the input has them |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material index` | `-1` | optional material index (>= 0) to inset; -1 insets all primitives |
-| `-o .glb` |  | output .glb file (required) |
-| `-open-inner` |  | omit the inner triangle to leave a hollow polygonal rim/lattice frame |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (required) |
+| `-open-inner` |  | omit the inner face to leave a hollow polygonal rim/lattice frame |
 | `-recalc-tangents` | `true` | recompute glTF tangents after inset |
 | `-region` |  | inset each connected patch of selected faces as one region, with the ring only along its outline (implies -faces all when -faces is not set) |
-| `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each triangle vertex toward its centroid |
+| `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each corner of a face toward its centroid |
 | `-width metres` |  | with -faces or -region, how far in metres the outline moves inward along the surface (required there) |
 
 ## kiln slopemat

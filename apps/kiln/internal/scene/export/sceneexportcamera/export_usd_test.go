@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// usdCubeMesh is a unit cube of six faces with four vertices each, its two triangles per face laid out as author.QuadLayout pairs them: triangle 2k is (a, c, d) and 2k+1 is (c, a, b) for the face's corners a, b, c, d.
+// usdCubeMesh is a unit cube of six faces with four vertices each and two triangles.
 func usdCubeMesh() render3d.Mesh {
 	type face struct{ n, u, v math3d.Vec3 }
 	faces := []face{
@@ -216,7 +217,8 @@ func equalFloats(a, b []float64) bool {
 func TestEncodeUSDAWritesQuadPairs(t *testing.T) {
 	b := usdCubeScene(scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}})
 	p := &b.Drawables[0].Parts[0]
-	data, _, tris, err := EncodeUSDA(b, sceneexportsolid.SolidOptions{Quads: map[*scenemodel.Part]int{p: 6}})
+	p.Mesh.Faces = slices.Repeat([]uint32{4}, 6)
+	data, _, tris, err := EncodeUSDA(b, sceneexportsolid.SolidOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

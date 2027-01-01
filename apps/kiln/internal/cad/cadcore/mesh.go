@@ -761,6 +761,8 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 		positions []math3d.Vec3
 		normals   []math3d.Vec3
 		indices   []uint32
+		faces     []uint32
+		polygon   bool
 		surfaces  []*Surface
 		curved    bool
 		dedup     map[cornerKey]uint32
@@ -783,6 +785,10 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 			buckets = append(buckets, b)
 		}
 		tris := m.TriangulateFace(f.Verts)
+		if len(tris) > 0 {
+			b.faces = append(b.faces, uint32(len(tris)+2))
+			b.polygon = b.polygon || len(tris) > 1
+		}
 		for _, t := range tris {
 			b.surfaces = append(b.surfaces, f.Surface)
 			b.curved = b.curved || f.Surface != nil
@@ -818,6 +824,9 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 				Normals:   b.normals,
 				Indices:   b.indices,
 			},
+		}
+		if b.polygon {
+			tp.Mesh.Faces = b.faces
 		}
 		if b.curved {
 			tp.Surfaces = b.surfaces

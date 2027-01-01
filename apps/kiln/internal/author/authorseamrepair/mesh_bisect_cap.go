@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -439,7 +440,7 @@ func (c *bisectCapper) cap(outer bisectCapPoly, holes []bisectCapPoly) int {
 	for _, h := range holes {
 		keys, pts = bisectBridgeHole(keys, pts, h.keys, h.pts)
 	}
-	added := 0
+	added, before := 0, len(sm.Tris)
 	for _, t := range bisectEarClip2D(pts) {
 		va, vb, vc := c.vert(keys[t[0]]), c.vert(keys[t[1]]), c.vert(keys[t[2]])
 		if va == vb || vb == vc || vc == va {
@@ -455,6 +456,12 @@ func (c *bisectCapper) cap(outer bisectCapPoly, holes []bisectCapPoly) int {
 		}
 		sm.Tris = append(sm.Tris, [3]uint32{va, vb, vc})
 		added++
+	}
+	// Bridges to holes run twice along one edge, so only a cap without them is one polygon.
+	if len(holes) == 0 && added > 0 {
+		sm.Faces = meshfaces.Extend(sm.Faces, before, uint32(added+2))
+	} else {
+		sm.Faces = meshfaces.Extend(sm.Faces, before, slices.Repeat([]uint32{3}, added)...)
 	}
 	return added
 }

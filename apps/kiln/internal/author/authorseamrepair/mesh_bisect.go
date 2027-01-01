@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -620,6 +621,9 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 		}
 	}
 
+	of := meshfaces.Of(src.Faces, len(src.Tris))
+	diagonals := meshfaces.Diagonals(src.Positions, src.Tris, src.Faces)
+	onDiagonal := make(map[uint32]bool)
 	edgeCut := make(map[[2]uint32]uint32)
 	cutEdge := func(a, b uint32) uint32 {
 		lo, hi := a, b
@@ -637,10 +641,15 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 		}
 		idx := bisectAppendInterpolatedVertex(&dst, lo, hi, t, planePoint, planeNormal)
 		edgeCut[key] = idx
+		if diagonals[key] {
+			onDiagonal[idx] = true
+		}
 		return idx
 	}
 
 	kept := make([][3]uint32, 0, len(src.Tris))
+	var cuts []meshfaces.Cut
+	from := 0
 	appendTri := func(a, b, c uint32) {
 		if a == b || b == c || c == a {
 			return
@@ -649,10 +658,14 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 			return
 		}
 		kept = append(kept, [3]uint32{a, b, c})
+		if of != nil {
+			cuts = append(cuts, meshfaces.Cut{Tri: [3]uint32{a, b, c}, Face: of[from], Piece: from})
+		}
 	}
 
 	clipped := 0
 	for ti, tri := range src.Tris {
+		from = ti
 		v0, v1, v2 := tri[0], tri[1], tri[2]
 		if int(v0) >= origN || int(v1) >= origN || int(v2) >= origN {
 			continue
@@ -735,6 +748,9 @@ func bisectClipHalf(src *authormeshchair.SeamMesh, planePoint, planeNormal [3]fl
 	}
 
 	dst.Tris = kept
+	if of != nil {
+		dst.Tris, dst.Faces, _ = meshfaces.Rejoin(cuts, dst.Positions, func(v uint32) bool { return onDiagonal[v] })
+	}
 
 	return dst, clipped
 }
@@ -1319,6 +1335,7 @@ func bisectMergeSeamMeshes(a, b *authormeshchair.SeamMesh) authormeshchair.SeamM
 		out.Skin.Joints = append(out.Skin.Joints, b.Skin.Joints...)
 		out.Skin.Weights = append(out.Skin.Weights, b.Skin.Weights...)
 	}
+	out.Faces = meshfaces.Append(out.Faces, len(out.Tris), b.Faces, len(b.Tris))
 	for _, t := range b.Tris {
 		out.Tris = append(out.Tris, [3]uint32{t[0] + base, t[1] + base, t[2] + base})
 	}

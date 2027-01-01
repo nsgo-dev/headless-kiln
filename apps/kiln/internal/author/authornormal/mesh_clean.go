@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -583,6 +584,7 @@ func mcleanRemoveDuplicateTriangles(m *render3d.Mesh) (dups int) {
 	n := uint32(len(m.Positions))
 	triCount := len(m.Indices) / 3
 	kept := make([]uint32, 0, len(m.Indices))
+	picked := make([]int, 0, triCount)
 	seen := make(map[[3]uint32]struct{}, triCount)
 
 	for t := range triCount {
@@ -597,7 +599,9 @@ func mcleanRemoveDuplicateTriangles(m *render3d.Mesh) (dups int) {
 		}
 		seen[key] = struct{}{}
 		kept = append(kept, a, b, c)
+		picked = append(picked, t)
 	}
+	m.Faces = meshfaces.Pick(m.Faces, len(m.Indices)/3, picked)
 	m.Indices = kept
 	return dups
 }

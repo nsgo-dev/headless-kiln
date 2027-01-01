@@ -157,7 +157,8 @@ func TestReadFBXCubeRoundTrip(t *testing.T) {
 		t.Run(fmt.Sprintf("quads=%d", quads), func(t *testing.T) {
 			b := fbxCubeScene(t)
 			part := &b.Drawables[0].Parts[0]
-			data, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{MaterialNames: map[uint32]string{7: "clay"}, Quads: map[*scenemodel.Part]int{part: quads}})
+			part.Mesh.Faces = slices.Repeat([]uint32{4}, quads)
+			data, _, _, err := EncodeFBX(b, nil, sceneexportsolid.SolidOptions{MaterialNames: map[uint32]string{7: "clay"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,6 +173,9 @@ func TestReadFBXCubeRoundTrip(t *testing.T) {
 				t.Errorf("Hausdorff distance %v", d)
 			}
 			got := sc.Built.Drawables[0].Parts[0]
+			if !slices.Equal(got.Mesh.Faces, part.Mesh.Faces) {
+				t.Errorf("faces %v, want %v", got.Mesh.Faces, part.Mesh.Faces)
+			}
 			// Every corner keeps its normal and UV: match them through the corner's position and normal.
 			type corner struct{ p, n math3d.Vec3 }
 			uv := map[corner]math3d.Vec2{}

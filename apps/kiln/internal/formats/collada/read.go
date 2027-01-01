@@ -93,6 +93,8 @@ type UVSet struct {
 type Group struct {
 	Symbol  string
 	Indices []uint32
+	// Faces holds the corner count of each polygon Indices was split from, in order: a polygon of n corners is the next n-2 triangles.
+	Faces []uint32
 }
 
 // Skin is a skin controller bound to a skeleton.

@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1049,6 +1050,7 @@ func mbrgBridgePairIntoPart(
 
 	// Build bridge triangle indices between consecutive rings.
 	var newTris [][3]uint32
+	var newFaces []uint32
 	for r := 0; r < segs; r++ {
 		ring0 := rings[r]
 		ring1 := rings[r+1]
@@ -1067,11 +1069,13 @@ func mbrgBridgePairIntoPart(
 					[3]uint32{a0, b0, b1},
 					[3]uint32{a0, b1, a1},
 				)
+				newFaces = append(newFaces, 4)
 			}
 		} else {
 			// Advance along normalized arc-length parameter t to stitch mismatched ring counts cleanly.
 			i0, i1 := 0, 0
 			for i0 < len0 || i1 < len1 {
+				newFaces = append(newFaces, 3)
 				a0 := base0 + uint32(i0)
 				b0 := base1 + uint32(i1)
 				if i0 == len0 {
@@ -1130,6 +1134,9 @@ func mbrgBridgePairIntoPart(
 	}
 	for _, tri := range newTris {
 		outIndices = append(outIndices, tri[0], tri[1], tri[2])
+	}
+	if len(origTris) == meshfaces.Triangles(m) {
+		m.Faces = meshfaces.Extend(m.Faces, len(origTris), newFaces...)
 	}
 	m.Indices = outIndices
 	return len(newTris)

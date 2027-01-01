@@ -95,7 +95,7 @@ func defineQuadify(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, layout, err := authormeshdecimate.QuadifyBuilt(sc.Built, opts)
+		rep, err := authormeshdecimate.QuadifyBuilt(sc.Built, opts)
 		if err != nil {
 			return err
 		}
@@ -116,7 +116,7 @@ func defineQuadify(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, Quads: layout})
+			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
@@ -140,8 +140,12 @@ func defineQuadify(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		doc.Bytes = len(outBytes)
 
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (tris %d -> quads %d + tris %d, %d bytes)\n",
-				out, rep.TrianglesIn, rep.Quads, rep.TrianglesLeft, doc.Bytes)
+			kept := ""
+			if rep.Kept > 0 {
+				kept = fmt.Sprintf(", kept %d quads and n-gons it had", rep.Kept)
+			}
+			fmt.Fprintf(a.Stdout, "%s (tris %d -> quads %d + tris %d%s, %d bytes)\n",
+				out, rep.TrianglesIn, rep.Quads, rep.TrianglesLeft, kept, doc.Bytes)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}

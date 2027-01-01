@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -308,6 +309,7 @@ func ProjectBuiltTriplanarUV(b *scenemodel.Built, opts TriplanarUVOptions) (Trip
 
 			rep.VerticesBefore += nPos
 			rep.VerticesAfter += len(out.Positions)
+			meshfaces.Carry(&out, &src)
 			p.Mesh = out
 
 			if hasVertColors {

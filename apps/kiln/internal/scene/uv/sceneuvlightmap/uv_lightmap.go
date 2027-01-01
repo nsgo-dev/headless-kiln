@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
@@ -447,6 +448,7 @@ func applyProjectedUV2(m render3d.Mesh, cornerUV2 [][2]float64, triChart []int) 
 			out.Indices = append(out.Indices, uint32(len(out.Positions)-1))
 		}
 	}
+	meshfaces.Carry(&out, &m)
 	return out, srcIdx, vertChart, hadUV0
 }
 

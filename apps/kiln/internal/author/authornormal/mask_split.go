@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -608,6 +609,7 @@ func mskpCompactPart(src *scenemodel.Part, tris [][3]uint32, mat scenemodel.Mate
 		dst.LinearColors = dstVertColors
 	}
 
+	meshfaces.Carry(&dst, &src.Mesh)
 	return scenemodel.Part{
 		Mesh:         dst,
 		VertexColors: dstVertColors,

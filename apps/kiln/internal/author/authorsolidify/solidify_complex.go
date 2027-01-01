@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -202,18 +203,28 @@ func solidApplyComplex(sm *authormeshchair.SeamMesh, opts SolidifyOptions, origT
 
 	sm.Tris = make([][3]uint32, 0, nF*2+len(boundaries)*2)
 	var front, back [][3]uint32
+	var picked []int
 	for f := range nF {
 		if !live[f] {
 			continue
 		}
 		a, b, c := vertexFor(f, 0, 0), vertexFor(f, 1, 0), vertexFor(f, 2, 0)
 		front = append(front, [3]uint32{a, b, c})
+		picked = append(picked, f)
 		a, b, c = vertexFor(f, 0, 1), vertexFor(f, 1, 1), vertexFor(f, 2, 1)
 		back = append(back, [3]uint32{a, c, b})
 	}
 	if !opts.OnlyRim {
 		sm.Tris = append(sm.Tris, front...)
 		sm.Tris = append(sm.Tris, back...)
+		sm.Faces = meshfaces.Repeat(meshfaces.Pick(sm.Faces, nF, picked), 2)
+	} else {
+		sm.Faces = nil
+	}
+	addFace := func(corners uint32) {
+		if len(sm.Faces) > 0 || opts.OnlyRim {
+			sm.Faces = append(sm.Faces, corners)
+		}
 	}
 	shellEnd := len(sm.Positions)
 
@@ -226,6 +237,7 @@ func solidApplyComplex(sm *authormeshchair.SeamMesh, opts SolidifyOptions, origT
 			rb, ra, ria, rib := sm.CloneVertex(bf), sm.CloneVertex(af), sm.CloneVertex(ab), sm.CloneVertex(bb)
 			solidRimUVs(sm, origTris[f][k], origTris[f][k2], rb, ra, ria, rib, opts.Thickness)
 			sm.Tris = append(sm.Tris, [3]uint32{rb, ra, ria}, [3]uint32{rb, ria, rib})
+			addFace(4)
 			rep.RimQuads++
 			spokes = append(spokes,
 				solidComplexSpoke{from: find(solidComplexSide(f, k, 0)), to: find(solidComplexSide(f, k, 1))},
@@ -238,6 +250,7 @@ func solidApplyComplex(sm *authormeshchair.SeamMesh, opts SolidifyOptions, origT
 				sm.Tris = append(sm.Tris, [3]uint32{a, b, c})
 				rep.RimCaps++
 			}
+			addFace(uint32(max(len(loop), 3)))
 		}
 	}
 

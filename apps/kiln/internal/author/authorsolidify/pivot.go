@@ -600,6 +600,7 @@ func pivCloneMesh(m render3d.Mesh) render3d.Mesh {
 	if len(m.Indices) > 0 {
 		out.Indices = append([]uint32(nil), m.Indices...)
 	}
+	out.Faces = append([]uint32(nil), m.Faces...)
 	return out
 }
 

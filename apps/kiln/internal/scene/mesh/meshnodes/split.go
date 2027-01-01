@@ -214,6 +214,7 @@ func (sh *shape) parts(s *source, faces []int32, lib *library) ([]newPart, error
 			if last-first < 3 {
 				continue
 			}
+			p.Mesh.Faces = append(p.Mesh.Faces, uint32(last-first))
 			for _, tri := range m.Triangles(int(f)) {
 				for _, c := range tri {
 					key = binary.LittleEndian.AppendUint32(key[:0], uint32(m.CornerVerts[c]))

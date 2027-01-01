@@ -68,6 +68,8 @@ type Mesh struct {
 type Group struct {
 	Material int
 	Indices  []uint32
+	// Faces holds the corner count of each polygon Indices was split from, in order: a polygon of n corners is the next n-2 triangles.
+	Faces []uint32
 }
 
 // Material is a UsdShade Material whose surface is a UsdPreviewSurface, its inputs at their values or their fallbacks.
@@ -675,6 +677,7 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 			m.Groups = append(m.Groups, Group{Material: faceMat[fi]})
 		}
 		g := &m.Groups[gi]
+		g.Faces = append(g.Faces, uint32(cnt))
 		for _, t := range polymesh.Triangulate(poly) {
 			if leftHanded {
 				t[1], t[2] = t[2], t[1]

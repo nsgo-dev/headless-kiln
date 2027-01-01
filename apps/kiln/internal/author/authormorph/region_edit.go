@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -29,7 +30,7 @@ const (
 	RegionInset = "inset"
 	// RegionModeRegion treats each edge-connected patch of selected faces as one region: walls or rings only along its outline.
 	RegionModeRegion = "region"
-	// RegionModeIndividual treats each selected triangle on its own, with walls or rings along all three edges.
+	// RegionModeIndividual treats each selected face on its own, a polygon the mesh keeps or a triangle, with walls or rings along all its edges.
 	RegionModeIndividual = "individual"
 
 	// rgnFlatRatio is the length of a patch's area-weighted normal sum, as a share of its area, below which the patch is treated as closed and each vertex moves along its own normal.
@@ -115,6 +116,8 @@ type rgnPart struct {
 	invM3 math3d.Mat3
 	flip  bool
 	tris  [][3]uint32
+	// faces is the polygon of each of tris, nil when the mesh keeps none.
+	faces []int32
 	vbase int
 	tbase int
 	// shown holds the edited positions at the default morph weights when the mesh was turned back into its morph base, for the report's bounds.
@@ -123,8 +126,10 @@ type rgnPart struct {
 
 // rgnTopo is the selection and region structure over the welded mesh of a set of parts.
 type rgnTopo struct {
-	sm     *SelectMesh
-	weld   []int
+	sm   *SelectMesh
+	weld []int
+	// face numbers the polygon each triangle is part of, over all parts, or is nil when none keeps any.
+	face   []int
 	comp   []int
 	ncomp  int
 	count  map[[3]int]int
@@ -241,8 +246,8 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 		return rep, err
 	}
 	rep.Primitives = len(parts)
-	for _, c := range topo.comp {
-		if c >= 0 {
+	for i, c := range topo.comp {
+		if c >= 0 && (i == 0 || topo.face == nil || topo.face[i] != topo.face[i-1]) {
 			rep.FacesSelected++
 		}
 	}
@@ -328,6 +333,9 @@ func rgnNewPart(d *scenemodel.Drawable, pi int, m *render3d.Mesh, vcols *[]math3
 		p.flip = m3.Det() < 0
 	}
 	p.tris = minsExtractTriangles(m)
+	if f := meshfaces.Read(m); f.Polygons > 0 && len(f.Of) == len(p.tris) {
+		p.faces = f.Of
+	}
 	return p
 }
 
@@ -360,7 +368,17 @@ func rgnBuildTopo(parts []*rgnPart, opts RegionEditOptions) (*rgnTopo, error) {
 	}
 	t := &rgnTopo{sm: &SelectMesh{Weights: map[string][]float64{}}}
 	t.weld = rgnWeld(world, mag, &t.sm.Pos)
+	kept := slices.ContainsFunc(parts, func(p *rgnPart) bool { return p.faces != nil })
+	faces := 0
 	for _, p := range parts {
+		if kept {
+			for ti := range p.tris {
+				if ti == 0 || p.faces == nil || p.faces[ti] != p.faces[ti-1] {
+					faces++
+				}
+				t.face = append(t.face, faces-1)
+			}
+		}
 		p.tbase = len(t.sm.Tris)
 		for _, tri := range p.tris {
 			w := [3]int{t.weld[p.vbase+int(tri[0])], t.weld[p.vbase+int(tri[1])], t.weld[p.vbase+int(tri[2])]}
@@ -410,6 +428,7 @@ func rgnBuildTopo(parts []*rgnPart, opts RegionEditOptions) (*rgnTopo, error) {
 			sel[i] = false
 		}
 	}
+	t.wholeFaces(sel)
 	t.components(sel, opts.Individual)
 	t.count = map[[3]int]int{}
 	for i, tri := range t.sm.Tris {
@@ -505,7 +524,30 @@ func rgnFinite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
 func rgnFiniteVec(p [3]float64) bool { return rgnFinite(p[0]) && rgnFinite(p[1]) && rgnFinite(p[2]) }
 
-// components numbers the selected triangles' regions in order of their first triangle: edge-connected patches, or one per triangle when individual.
+// wholeFaces selects a polygon as a whole when the larger part of its area is selected, and no part of it otherwise.
+func (t *rgnTopo) wholeFaces(sel []bool) {
+	for from := 0; from < len(t.face); {
+		to := from + 1
+		for to < len(t.face) && t.face[to] == t.face[from] {
+			to++
+		}
+		in, all := 0.0, 0.0
+		for i := from; i < to && to-from > 1; i++ {
+			tri := t.sm.Tris[i]
+			a := faceSelLen(faceSelCross(faceSelSub(t.sm.Pos[tri[1]], t.sm.Pos[tri[0]]), faceSelSub(t.sm.Pos[tri[2]], t.sm.Pos[tri[0]])))
+			all += a
+			if sel[i] {
+				in += a
+			}
+		}
+		for i := from; i < to && to-from > 1; i++ {
+			sel[i] = in > all/2
+		}
+		from = to
+	}
+}
+
+// components numbers the selected triangles' regions in order of their first triangle: edge-connected patches, or one per face when individual.
 func (t *rgnTopo) components(sel []bool, individual bool) {
 	n := len(t.sm.Tris)
 	t.comp = make([]int, n)
@@ -520,6 +562,11 @@ func (t *rgnTopo) components(sel []bool, individual bool) {
 			x = parent[x]
 		}
 		return x
+	}
+	for i := 1; individual && i < len(t.face); i++ {
+		if sel[i] && t.face[i] == t.face[i-1] {
+			parent[i] = find(i - 1)
+		}
 	}
 	if !individual {
 		first := map[[2]int]int{}
@@ -652,7 +699,9 @@ func (t *rgnTopo) checkFolds(opts RegionEditOptions, where string) error {
 		}
 		before := faceSelCross(faceSelSub(p[1], p[0]), faceSelSub(p[2], p[0]))
 		after := faceSelCross(faceSelSub(q[1], q[0]), faceSelSub(q[2], q[0]))
-		bad := !(faceSelDot(before, after) > 0)
+		// A triangle of a polygon may be flat between corners on one straight edge.
+		flat := t.face != nil && (i > 0 && t.face[i-1] == t.face[i] || i+1 < len(t.face) && t.face[i+1] == t.face[i]) && faceSelLen(before) <= 1e-6*faceSelLen(faceSelSub(p[1], p[0]))*faceSelLen(faceSelSub(p[2], p[0]))
+		bad := !flat && !(faceSelDot(before, after) > 0)
 		// An inset past a face's middle mirrors it through the middle, which keeps its normal but reverses its outline edges and so crosses the ring.
 		for e := range 3 {
 			if !bad && t.boundary(tri[e], tri[(e+1)%3], c) {
@@ -713,17 +762,31 @@ func rgnEmit(p *rgnPart, t *rgnTopo, opts RegionEditOptions) (int, error) {
 	flatVert := func(src int, pos math3d.Vec3, nrm math3d.Vec3) uint32 {
 		return b.add(src, pos, nrm)
 	}
-	var idx []uint32
+	var out meshfaces.Builder
 	edges := 0
+	// face and walls hold the polygon being written and the quads around it, which follow it.
+	var face, walls []uint32
+	flush := func() {
+		if len(face) > 0 {
+			out.Keep(face...)
+		}
+		for q := 0; q < len(walls); q += 6 {
+			out.Keep(walls[q : q+6]...)
+		}
+		face, walls = face[:0], walls[:0]
+	}
 	for ti, tri := range p.tris {
+		if p.faces == nil || ti > 0 && p.faces[ti] != p.faces[ti-1] {
+			flush()
+		}
 		c := t.comp[p.tbase+ti]
 		if c < 0 {
-			idx = append(idx, tri[0], tri[1], tri[2])
+			face = append(face, tri[0], tri[1], tri[2])
 			continue
 		}
 		top := [3]uint32{movedIdx(c, tri[0]), movedIdx(c, tri[1]), movedIdx(c, tri[2])}
 		if opts.Operation != RegionInset || !opts.OpenInner {
-			idx = append(idx, top[0], top[1], top[2])
+			face = append(face, top[0], top[1], top[2])
 		}
 		for e := range 3 {
 			la, lb := tri[e], tri[(e+1)%3]
@@ -733,7 +796,7 @@ func rgnEmit(p *rgnPart, t *rgnTopo, opts RegionEditOptions) (int, error) {
 			edges++
 			ta, tb := top[e], top[(e+1)%3]
 			if opts.Operation == RegionInset && opts.Depth == 0 {
-				idx = append(idx, la, lb, tb, la, tb, ta)
+				walls = append(walls, la, lb, tb, la, tb, ta)
 				continue
 			}
 			pa, pb, pta, ptb := m.Positions[la], m.Positions[lb], b.pos[ta], b.pos[tb]
@@ -742,12 +805,15 @@ func rgnEmit(p *rgnPart, t *rgnTopo, opts RegionEditOptions) (int, error) {
 			b0 := flatVert(int(lb), pb, wn)
 			b1 := flatVert(int(lb), ptb, wn)
 			a1 := flatVert(int(la), pta, wn)
-			idx = append(idx, a0, b0, b1, a0, b1, a1)
+			walls = append(walls, a0, b0, b1, a0, b1, a1)
 		}
 	}
-	if err := b.write(p, idx, hasNorm); err != nil {
+	flush()
+	kept := out.KeptIf(m.Faces)
+	if err := b.write(p, out.Indices, hasNorm); err != nil {
 		return 0, err
 	}
+	p.mesh.Faces = kept
 	return edges, nil
 }
 

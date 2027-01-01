@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
@@ -314,6 +315,7 @@ func DeformMeshAlongCurve(src *sceneclothedit1.Scene, spec scenescatter.CurveMes
 			if hasVC {
 				outVC = append(outVC, sp.VertexColors...)
 			}
+			outMesh.Faces = meshfaces.Append(outMesh.Faces, len(outMesh.Indices)/3, srcM.Faces, len(srcIdx)/3)
 			for _, idx := range srcIdx {
 				outMesh.Indices = append(outMesh.Indices, base+idx)
 			}

@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -305,6 +306,9 @@ func SolidApplySeamMesh(sm *authormeshchair.SeamMesh, opts SolidifyOptions) Soli
 		for _, t := range origTris {
 			sm.Tris = append(sm.Tris, [3]uint32{off + t[0], off + t[2], off + t[1]})
 		}
+		sm.Faces = meshfaces.Repeat(sm.Faces, 2)
+	} else {
+		sm.Faces = nil
 	}
 
 	emitRim := opts.Rim || opts.OnlyRim
@@ -323,6 +327,9 @@ func SolidApplySeamMesh(sm *authormeshchair.SeamMesh, opts SolidifyOptions) Soli
 
 			sm.Tris = append(sm.Tris, [3]uint32{rb, ra, ria})
 			sm.Tris = append(sm.Tris, [3]uint32{rb, ria, rib})
+			if len(sm.Faces) > 0 || opts.OnlyRim {
+				sm.Faces = append(sm.Faces, 4)
+			}
 			rep.RimQuads++
 		}
 	}

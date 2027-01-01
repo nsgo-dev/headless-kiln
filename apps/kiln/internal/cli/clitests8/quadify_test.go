@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,12 @@ import (
 func TestQuadifyCLIObjQuadsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "grid.glb")
-	clitest2.WriteTransformedTestGLB(t, in, "grid", clitest2.MakeCLISubdivFlatGrid(3, 3), math3d.TransformIdentity())
+	grid := clitest2.MakeCLISubdivFlatGrid(3, 3)
+	quads := filepath.Join(dir, "quads.glb")
+	clitest2.WriteTransformedTestGLB(t, quads, "grid", grid, math3d.TransformIdentity())
+	// Named as 18 triangles, the grid is written without the quads it is built from.
+	grid.Faces = slices.Repeat([]uint32{3}, 18)
+	clitest2.WriteTransformedTestGLB(t, in, "grid", grid, math3d.TransformIdentity())
 
 	run := func(out string) clitintmask.QuadifyResult {
 		var stdout, stderr bytes.Buffer
@@ -81,6 +87,12 @@ func TestQuadifyCLIObjQuadsAndDeterminism(t *testing.T) {
 	glb := filepath.Join(dir, "c.glb")
 	if doc := run(glb); doc.Quads != 9 || doc.Format != "glb" || doc.Bytes == 0 {
 		t.Fatalf("GLB report = %+v", doc)
+	}
+
+	// Quads the model comes with stay as they are.
+	in = quads
+	if doc := run(filepath.Join(dir, "kept.obj")); doc.Kept != 9 || doc.Faces != 9 || doc.TrianglesIn != 0 || doc.Quads != 0 {
+		t.Fatalf("report on a grid of quads = %+v", doc)
 	}
 }
 

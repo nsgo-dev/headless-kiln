@@ -45,6 +45,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 
 - Dependencies are acyclic. `cli` may import every internal package; `pkg/kiln` and `cli` share one check, spec and build implementation through `author`.
 - `meshrepair`, `fx/motionvec`, `character/autorig`, `game2d/parallax`, `game2d/rotsprite`, `game2d/colorcycle`, most of `formats` and `previewipc` import only the standard library, so any package may use them.
+- A model's quads and n-gons are `render3d.Mesh.Faces`, nil for one of triangles, and `scene/mesh/meshfaces` is the one package that reads and rebuilds them. An edit that drops, moves or adds triangles updates them with its `Builder`, `Pick`, `Rejoin` or, where no corner moves, `Carry`, and leaves a mesh without polygons without; what an edit forgets, `Read` and the `.glb` exporter take for triangles.
 - When a lower package needs a higher one, the caller passes a loader instead of importing it: `cad` reads mesh parts through `scene.LoadMeshTriangles`, and `spritesheet` loads scenes through its caller.
 - Command engines such as `assets`, `gen`, `strokes` and `localize` never import `cli`; `cli` reaches other commands through the command table and generators through `cligen`'s catalog, not their packages.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; errors and lints return as Go errors and `[]Diagnostic`.

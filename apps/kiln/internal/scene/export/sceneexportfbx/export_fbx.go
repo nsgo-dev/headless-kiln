@@ -2,7 +2,6 @@ package sceneexportfbx
 
 import (
 	"math"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -10,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -51,41 +51,23 @@ func FbxGroups(b *scenemodel.Built) []FbxGroup {
 	return out
 }
 
-// fbxPolygons returns the polygons of m as vertex index lists: the first quads triangle pairs as quads, as EncodeOBJ writes them, then the remaining triangles; polygons naming a vertex past the mesh are dropped.
-func FbxPolygons(m render3d.Mesh, quads int) [][]int {
-	indexed := len(m.Indices) >= 3
-	triCount := len(m.Positions) / 3
-	if indexed {
-		triCount = len(m.Indices) / 3
-	}
-	corner := func(ti, k int) int {
-		if indexed {
-			return int(m.Indices[ti*3+k])
-		}
-		return ti*3 + k
-	}
-	n := len(m.Positions)
-	inRange := func(q []int) bool { return !slices.ContainsFunc(q, func(i int) bool { return i >= n }) }
-	quads = min(quads, triCount/2)
+// FbxPolygons returns the polygons of m as vertex index lists, leaving out those naming a vertex past the mesh.
+func FbxPolygons(m render3d.Mesh) [][]int {
 	var out [][]int
-	for qi := range quads {
-		t0, t1 := 2*qi, 2*qi+1
-		if q := []int{corner(t0, 0), corner(t1, 2), corner(t0, 1), corner(t0, 2)}; inRange(q) {
-			out = append(out, q)
+	meshfaces.Each(&m, func(corners []uint32) {
+		poly := make([]int, len(corners))
+		for i, v := range corners {
+			poly[i] = int(v)
 		}
-	}
-	for ti := 2 * quads; ti < triCount; ti++ {
-		if t := []int{corner(ti, 0), corner(ti, 1), corner(ti, 2)}; inRange(t) {
-			out = append(out, t)
-		}
-	}
+		out = append(out, poly)
+	})
 	return out
 }
 
-func (g FbxGroup) Triangles(quads map[*scenemodel.Part]int) int {
+func (g FbxGroup) Triangles() int {
 	n := 0
 	for _, pi := range g.Parts {
-		for _, poly := range FbxPolygons(g.D.Parts[pi].Mesh, quads[&g.D.Parts[pi]]) {
+		for _, poly := range FbxPolygons(g.D.Parts[pi].Mesh) {
 			n += len(poly) - 2
 		}
 	}

@@ -32,10 +32,9 @@ func TestSubdivLimitSameSizeAtEveryLevel(t *testing.T) {
 	}
 }
 
-// TestSubdivUsesFilePolygons checks that the polygons of a file are subdivided rather than quads guessed from its triangles: a bent quad, which no coplanar pair gives, and a pentagon.
-func TestSubdivUsesFilePolygons(t *testing.T) {
+// TestSubdivUsesFaces checks that the polygons a mesh keeps are subdivided rather than quads guessed from its triangles: a bent quad, which no coplanar pair gives, and a pentagon.
+func TestSubdivUsesFaces(t *testing.T) {
 	pos := [][3]float32{{0, 0, 0}, {1, 0, 0}, {1, 1, 0.6}, {0, 1, 0}, {2, 0, 0}, {2.5, 0.5, 0}, {2, 1, 0}}
-	offsets, corners := []int32{0, 4, 9}, []int32{0, 1, 2, 3, 1, 4, 5, 6, 2}
 	m := render3d.Mesh{Indices: []uint32{0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 6, 1, 6, 2}}
 	for _, p := range pos {
 		m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
@@ -45,7 +44,7 @@ func TestSubdivUsesFilePolygons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.Polygons = NewPolygonEdges(pos, offsets, corners)
+	m.Faces = []uint32{4, 5}
 	exact, rep, err := SubdivMesh(m, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -57,18 +56,28 @@ func TestSubdivUsesFilePolygons(t *testing.T) {
 	if len(guessed.Indices) == len(exact.Indices) {
 		t.Error("the guess finds the file's polygons, so this no longer tests them")
 	}
-	moved := slices.Clone(m.Positions)
-	moved[3].X = -1
-	m.Positions = moved
-	other, _, err := SubdivMesh(m, opts)
+	if !slices.Equal(exact.Faces, slices.Repeat([]uint32{4}, 9)) {
+		t.Errorf("faces %v, want nine quads", exact.Faces)
+	}
+	opts.Scheme = SubdivSimple
+	simple, _, err := SubdivMesh(m, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(other.Indices) == len(exact.Indices) {
-		t.Error("a mesh that is not the file's was joined by the file's polygons")
+	places := map[math3d.Vec3]bool{}
+	for _, p := range simple.Positions {
+		places[p] = true
 	}
-	if NewPolygonEdges(pos, []int32{0, 3}, []int32{0, 1, 2}) != nil {
-		t.Error("a file of triangles alone has polygon edges")
+	if !slices.Equal(simple.Faces, slices.Repeat([]uint32{4}, 9)) || len(places) != 7+8+2 {
+		t.Errorf("simple: faces %v between %d points, want nine quads between 17", simple.Faces, len(places))
+	}
+	opts.Scheme = SubdivPoke
+	poked, _, err := SubdivMesh(m, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if poked.Faces != nil || len(poked.Indices) != 3*9 {
+		t.Errorf("poke: faces %v and %d triangles, want 9 triangles", poked.Faces, len(poked.Indices)/3)
 	}
 }
 

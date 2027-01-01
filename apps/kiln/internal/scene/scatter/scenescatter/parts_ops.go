@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -601,6 +602,7 @@ func ExtractSubMeshRemap(p scenemodel.Part, triIndices []int) (scenemodel.Part, 
 	}
 
 	dst.Indices = make([]uint32, 0, len(triIndices)*3)
+	kept := make([]int, 0, len(triIndices))
 	for _, t := range triIndices {
 		var i0, i1, i2 int
 		if indexed {
@@ -614,7 +616,9 @@ func ExtractSubMeshRemap(p scenemodel.Part, triIndices []int) (scenemodel.Part, 
 			continue
 		}
 		dst.Indices = append(dst.Indices, addVert(i0), addVert(i1), addVert(i2))
+		kept = append(kept, t)
 	}
+	dst.Faces = meshfaces.Pick(src.Faces, meshfaces.Triangles(&src), kept)
 
 	out := p
 	out.Mesh = dst

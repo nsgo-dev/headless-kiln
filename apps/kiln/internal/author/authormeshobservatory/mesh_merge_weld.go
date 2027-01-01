@@ -3,6 +3,7 @@ package authormeshobservatory
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -147,6 +148,7 @@ func mmergeWeldDeduplicatePart(p *scenemodel.Part, eps float64) {
 	}
 
 	newIdx := make([]uint32, 0, len(m.Indices))
+	picked := make([]int, 0, len(m.Indices)/3)
 	for i := 0; i+2 < len(m.Indices); i += 3 {
 		i0, i1, i2 := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
 		if int(i0) >= n || int(i1) >= n || int(i2) >= n {
@@ -157,6 +159,7 @@ func mmergeWeldDeduplicatePart(p *scenemodel.Part, eps float64) {
 			continue
 		}
 		newIdx = append(newIdx, r0, r1, r2)
+		picked = append(picked, i/3)
 	}
 
 	m.Positions = newPos
@@ -166,6 +169,7 @@ func mmergeWeldDeduplicatePart(p *scenemodel.Part, eps float64) {
 	m.Tangents = newTan
 	m.LinearColors = newLin
 	m.Colors = newPacked
+	m.Faces = meshfaces.Pick(m.Faces, len(m.Indices)/3, picked)
 	m.Indices = newIdx
 	p.VertexColors = newLin
 }

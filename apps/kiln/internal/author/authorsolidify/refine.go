@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshselect"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -374,6 +375,7 @@ func subMesh(sm *authormeshchair.SeamMesh, tris []int, pid []uint32) (authormesh
 		sub.Skin = &scenemodel.PartSkin{Joints: sm.Skin.Joints, Weights: sm.Skin.Weights}
 	}
 	sub.Tris = make([][3]uint32, len(tris))
+	sub.Faces = meshfaces.Pick(sm.Faces, len(sm.Tris), tris)
 	remap := make(map[uint32]uint32, len(tris)*2)
 	var keep, ids []uint32
 	for i, ti := range tris {
@@ -405,6 +407,7 @@ func appendMesh(dst, src *authormeshchair.SeamMesh) {
 		dst.Skin.Joints = append(dst.Skin.Joints, src.Skin.Joints...)
 		dst.Skin.Weights = append(dst.Skin.Weights, src.Skin.Weights...)
 	}
+	dst.Faces = meshfaces.Append(dst.Faces, len(dst.Tris), src.Faces, len(src.Tris))
 	for _, t := range src.Tris {
 		dst.Tris = append(dst.Tris, [3]uint32{t[0] + start, t[1] + start, t[2] + start})
 	}

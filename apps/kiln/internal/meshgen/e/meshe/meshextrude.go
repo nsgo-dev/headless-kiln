@@ -13,8 +13,8 @@ import (
 
 var MeshextrudeCommand = &clikit.Command{
 	Name:    "meshextrude",
-	Args:    "<input.glb|.gltf|.obj|.stl>",
-	Summary: "Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector",
+	Args:    "<model" + clikit.ModelArgExts + ">",
+	Summary: "Extrude mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector",
 	Define:  mextDefine,
 }
 
@@ -61,11 +61,11 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("meshextrude takes one input GLB file, got %d arguments", len(args))
+			return clikit.Usagef("meshextrude takes one model file, got %d arguments", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("meshextrude needs -o <output.glb>")
+			return clikit.Usagef("meshextrude needs -o <file>")
 		}
 		if math.IsNaN(distance) || math.IsInf(distance, 0) || distance == 0 {
 			return clikit.Usagef("-distance must be finite and non-zero, got %v", distance)
@@ -105,11 +105,16 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		defer model.Close()
-		rep, err := authormeshfiretruck.ExtrudeMeshGLB(args[0], model.GLB, opts)
+		glb, done, err := a.ModelGLB("meshextrude", args[0])
 		if err != nil {
 			return err
 		}
-		rep.Output = model.Path
+		defer done()
+		rep, err := authormeshfiretruck.ExtrudeMeshGLB(glb, model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Input, rep.Output = args[0], model.Path
 
 		doc := mextResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude", Diagnostics: rep.Warnings},
@@ -152,7 +157,12 @@ func mextRunRegion(a *clikit.IO, fs *flag.FlagSet, in, out, faces string, region
 		return err
 	}
 	defer model.Close()
-	rep, err := authormorph.RegionEditGLB(in, model.GLB, authormorph.RegionEditOptions{
+	glb, done, err := a.ModelGLB("meshextrude", in)
+	if err != nil {
+		return err
+	}
+	defer done()
+	rep, err := authormorph.RegionEditGLB(glb, model.GLB, authormorph.RegionEditOptions{
 		Operation:  authormorph.RegionExtrude,
 		Faces:      sel,
 		Individual: !region,
@@ -161,7 +171,7 @@ func mextRunRegion(a *clikit.IO, fs *flag.FlagSet, in, out, faces string, region
 	if err != nil {
 		return err
 	}
-	rep.Output = model.Path
+	rep.Input, rep.Output = in, model.Path
 	doc := mextRegionResult{
 		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude", Diagnostics: rep.Warnings},
 		Faces:            faces,

@@ -291,10 +291,10 @@ kiln meshflatten [flags] <input.glb|.gltf|.obj|.stl>
 
 ## kiln meshextrude
 
-Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector.
+Extrude mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector.
 
 ```sh
-kiln meshextrude [flags] <input.glb|.gltf|.obj|.stl>
+kiln meshextrude [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map|.vrm>
 ```
 
 | Flag | Default | Description |

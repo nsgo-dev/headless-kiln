@@ -140,6 +140,8 @@ type SeamMesh struct {
 	VertexColors []math3d.Vec4
 	Skin         *scenemodel.PartSkin `json:"-" yaml:"-" xml:"-"`
 	Tris         [][3]uint32          `json:"-" yaml:"-" xml:"-"`
+	// Faces holds the polygons Tris was split from, as render3d.Mesh.Faces does. Code that adds, drops or reorders Tris must do the same to it or clear it.
+	Faces []uint32 `json:"-" yaml:"-" xml:"-"`
 }
 
 func (sm *SeamMesh) ToMesh() (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin) {
@@ -158,6 +160,7 @@ func (sm *SeamMesh) ToMesh() (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin
 		LinearColors: sm.LinearColors,
 		Tangents:     sm.Tangents,
 		Indices:      indices,
+		Faces:        sm.Faces,
 	}
 	return m, sm.VertexColors, sm.Skin
 }

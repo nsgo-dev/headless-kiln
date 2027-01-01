@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -460,6 +461,7 @@ func UnwrapBuiltUV(b *scenemodel.Built, opts UVUnwrapOptions) (UVUnwrapReport, e
 
 		rep.VerticesBefore += nPos
 		rep.VerticesAfter += len(out.Positions)
+		meshfaces.Carry(&out, &src)
 		p.Mesh = out
 
 		if hasVertColors {

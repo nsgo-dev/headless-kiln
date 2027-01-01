@@ -330,6 +330,7 @@ func (res *result) compact() {
 		res.tris[t] = [3]int{index[tri[0]], index[tri[1]], index[tri[2]]}
 		res.mesh.Indices = append(res.mesh.Indices, uint32(index[tri[0]]), uint32(index[tri[1]]), uint32(index[tri[2]]))
 	}
+	res.mesh.Faces = res.faces
 	// Part.VertexColors is the colour set of a part; a second copy in the mesh would say something else.
 	if res.colors != nil {
 		res.mesh.LinearColors, res.mesh.Colors = nil, nil

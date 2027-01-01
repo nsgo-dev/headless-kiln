@@ -57,7 +57,7 @@ func TestInsetCLI(t *testing.T) {
 	}
 	var resA clirestored.MinsInsetResult
 	clitest1.DecodeOne(t, stA, &resA)
-	if !resA.OK || resA.Command != "inset" || resA.TrianglesBefore != 12 || resA.TrianglesAfter != 84 {
+	if !resA.OK || resA.Command != "inset" || resA.TrianglesBefore != 12 || resA.TrianglesAfter != 60 {
 		t.Fatalf("unexpected inset result: %+v", resA)
 	}
 	if math.Abs(resA.BoundsMax[0]-0.6) > 1e-4 || math.Abs(resA.BoundsMin[0]+0.6) > 1e-4 {
@@ -101,7 +101,7 @@ func TestInsetCLI(t *testing.T) {
 	}
 	var resOpen clirestored.MinsInsetResult
 	clitest1.DecodeOne(t, stOpenJSON, &resOpen)
-	if !resOpen.OK || !resOpen.OpenInner || resOpen.TrianglesAfter != 72 {
+	if !resOpen.OK || !resOpen.OpenInner || resOpen.TrianglesAfter != 48 {
 		t.Fatalf("unexpected open-inner result: %+v", resOpen)
 	}
 
@@ -110,7 +110,7 @@ func TestInsetCLI(t *testing.T) {
 		{"inset"},
 		{"inset", boxPath, boxPath, "-o", outA},
 		{"inset", boxPath},
-		{"inset", boxPath, "-o", filepath.Join(dir, "bad.obj")},
+		{"inset", boxPath, "-o", filepath.Join(dir, "bad.png")},
 		{"inset", boxPath, "-thickness", "0.01", "-o", outA},
 		{"inset", boxPath, "-thickness", "0.99", "-o", outA},
 		{"inset", boxPath, "-material", "-2", "-o", outA},
@@ -135,7 +135,7 @@ func TestInsetCLIRegion(t *testing.T) {
 	}
 	var res clirestored.MinsRegionInsetResult
 	clitest1.DecodeOne(t, stdout, &res)
-	if !res.OK || res.Mode != "region" || res.FacesSelected != 2 || res.Regions != 1 || res.BoundaryEdges != 4 || res.TrianglesAfter != 20 || res.Bytes == 0 {
+	if !res.OK || res.Mode != "region" || res.FacesSelected != 1 || res.Regions != 1 || res.BoundaryEdges != 4 || res.TrianglesAfter != 20 || res.Bytes == 0 {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 	data, err := os.ReadFile(out)

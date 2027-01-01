@@ -167,6 +167,10 @@ func TestBooleanOverlappingParts(t *testing.T) {
 			if code != clicore.ExitOK || !doc.Watertight || doc.PartsOverlap != 0 || len(doc.Diagnostics) != 0 || math.Abs(doc.ResultVolume-volume) > 1e-4 {
 				t.Errorf("%s, %s: exit %d, %s, %+v, %+v; want a closed solid of %v m3", name, op, code, doc.Error, doc.MeshBooleanReport, doc.Diagnostics, volume)
 			}
+			// What joining the base's own parts cut is no face of the cutter, whose corner leaves three squares.
+			if op == "difference" && tc.cutter == corner && doc.CutFaceTriangles != 6 {
+				t.Errorf("%s, %s: %d triangles are the cutter's, want 6", name, op, doc.CutFaceTriangles)
+			}
 		}
 	}
 

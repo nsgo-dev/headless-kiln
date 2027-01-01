@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1263,6 +1264,7 @@ func extractSubMesh(p *scenemodel.Part, tris [][3]int, du, dv float32) (render3d
 	for _, tr := range tris {
 		out.Indices = append(out.Indices, addVert(tr[0]), addVert(tr[1]), addVert(tr[2]))
 	}
+	meshfaces.Carry(&out, &p.Mesh)
 	return out, outVC, outSkin
 }
 
@@ -1338,6 +1340,11 @@ func mergeUDIMTileBatches(batches []udimTileTriBatch, du, dv float32) (render3d.
 	if anyVC {
 		out.LinearColors = slices.Clone(outVC)
 	}
+	from := make([]*render3d.Mesh, len(batches))
+	for i := range batches {
+		from[i] = &batches[i].part.Mesh
+	}
+	meshfaces.Carry(&out, from...)
 	return out, outVC
 }
 

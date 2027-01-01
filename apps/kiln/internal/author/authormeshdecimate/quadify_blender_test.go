@@ -48,14 +48,17 @@ func TestQuadifyMatchesBlender(t *testing.T) {
 			opts := DefaultQuadifyOptions()
 			opts.FaceAngleDeg, opts.ShapeAngleDeg = c.FaceAngle, c.ShapeAngle
 			b := qfTestBuilt(scenemodel.Part{Mesh: render3d.Mesh{Positions: slices.Clone(mesh.Positions), Indices: slices.Clone(mesh.Indices)}})
-			rep, layout, err := QuadifyBuilt(b, opts)
+			rep, err := QuadifyBuilt(b, opts)
 			if err != nil {
 				t.Fatal(err)
 			}
 			p := &b.Drawables[0].Parts[0]
 			idx := p.Mesh.Indices
 			var got [][]uint32
-			for k := range layout[p] {
+			for k, n := range p.Mesh.Faces {
+				if n != 4 {
+					break
+				}
 				q := []uint32{idx[6*k], idx[6*k+1], idx[6*k+2], idx[6*k+3], idx[6*k+4], idx[6*k+5]}
 				slices.Sort(q)
 				got = append(got, slices.Compact(q))

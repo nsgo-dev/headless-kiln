@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -321,6 +323,18 @@ func mislCompactWorldPart(pd *mislPartData, tris [][3]uint32, shift [3]float32) 
 
 	if hasVertColors && hasLinColors {
 		dst.LinearColors = dstVertColors
+	}
+
+	if len(src.Mesh.Faces) > 0 {
+		moved := render3d.Mesh{Positions: make([]math3d.Vec3, nVerts), Indices: src.Mesh.Indices, Faces: src.Mesh.Faces}
+		for i, p := range pd.wPos {
+			moved.Positions[i] = math3d.Vec3{X: p.X - shift[0], Y: p.Y - shift[1], Z: p.Z - shift[2]}
+		}
+		if pd.flipWinding {
+			moved = scenecore2.CloneMesh(moved)
+			scenecore2.FlipMeshWinding(&moved, nil)
+		}
+		meshfaces.Carry(&dst, &moved)
 	}
 
 	return scenemodel.Part{

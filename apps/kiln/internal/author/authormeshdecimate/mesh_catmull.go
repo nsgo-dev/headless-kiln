@@ -18,37 +18,6 @@ import (
 // subdivQuality is the level semi-sharp creases are refined to at least before the limit is taken, Blender's default quality.
 const subdivQuality = 3
 
-// PolygonEdges are the edges of the polygons of a model file, by the positions of their ends, which tell the edges of its triangles from the diagonals triangulation added.
-type PolygonEdges struct {
-	points map[[3]float32]int32
-	edges  map[[2]int32]struct{}
-}
-
-// NewPolygonEdges returns the edges of the faces whose corners lie at positions[corners[offsets[f]:offsets[f+1]]], nil when they are all triangles, which have no diagonals to tell apart.
-func NewPolygonEdges(positions [][3]float32, offsets, corners []int32) *PolygonEdges {
-	if 3*(len(offsets)-1) == len(corners) {
-		return nil
-	}
-	e := &PolygonEdges{points: make(map[[3]float32]int32, len(positions)), edges: make(map[[2]int32]struct{}, len(corners)/2)}
-	at := make([]int32, len(positions))
-	for i, p := range positions {
-		k, ok := e.points[p]
-		if !ok {
-			k = int32(len(e.points))
-			e.points[p] = k
-		}
-		at[i] = k
-	}
-	for f := range len(offsets) - 1 {
-		loop := corners[offsets[f]:offsets[f+1]]
-		for i, v := range loop {
-			a, b := at[v], at[loop[(i+1)%len(loop)]]
-			e.edges[[2]int32{min(a, b), max(a, b)}] = struct{}{}
-		}
-	}
-	return e
-}
-
 // polyFaces are polygons as the attribute vertices of their corners and the places those stand at.
 type polyFaces struct {
 	offsets     []int32
@@ -63,17 +32,22 @@ func (f *polyFaces) add(posID []uint32, vs ...uint32) {
 	f.offsets = append(f.offsets, int32(len(f.verts)))
 }
 
-// subdivFaces is the polygons Catmull-Clark subdivides sm as: those of the file it came from, when polygons knows its places, or coplanar pairs of triangles joined into quads. It drops the diagonals inside the file's polygons from creases, since the polygons have no such edges. Triangles without area by position are left out.
-func subdivFaces(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks, polygons *PolygonEdges) polyFaces {
+// subdivFaces is the polygons Catmull-Clark subdivides sm as: kept, those it keeps, or coplanar pairs of triangles joined into quads where it keeps none. Triangles without area by position are left out.
+func subdivFaces(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdgeMarks, kept []authormeshchair.SeamFace) polyFaces {
 	f := polyFaces{offsets: []int32{0}}
+	if kept != nil {
+		for _, k := range kept {
+			if k.Tris > 1 || k.Pids[0] != k.Pids[1] && k.Pids[1] != k.Pids[2] && k.Pids[2] != k.Pids[0] {
+				f.add(posID, k.Verts...)
+			}
+		}
+		return f
+	}
 	tris := make([][3]uint32, 0, len(sm.Tris))
 	for _, t := range sm.Tris {
 		if a, b, c := posID[t[0]], posID[t[1]], posID[t[2]]; a != b && b != c && c != a {
 			tris = append(tris, t)
 		}
-	}
-	if polygons != nil && f.joinPolygons(sm.Positions, tris, posID, creases, polygons) {
-		return f
 	}
 	pairs, paired := PairTrianglesIntoQuads(sm.Positions, tris, posID, creases.marked(), subdivQuadCoplanar)
 	for _, c := range pairs {
@@ -85,111 +59,6 @@ func subdivFaces(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivEdg
 		}
 	}
 	return f
-}
-
-// joinPolygons fills f with the triangles joined across the edges polygons lacks, false when the mesh has a place polygons does not know, as a mesh that did not come from the file does. A group of triangles whose outline is not one loop stays triangles.
-func (f *polyFaces) joinPolygons(positions []math3d.Vec3, tris [][3]uint32, posID []uint32, creases subdivEdgeMarks, polygons *PolygonEdges) bool {
-	at := make([]int32, len(positions))
-	for i := range at {
-		at[i] = -1
-	}
-	for _, t := range tris {
-		for _, v := range t {
-			if at[v] >= 0 {
-				continue
-			}
-			p := positions[v]
-			k, ok := polygons.points[[3]float32{p.X, p.Y, p.Z}]
-			if !ok {
-				return false
-			}
-			at[v] = k
-		}
-	}
-	// diagonal joins the two triangles beside an edge that is no polygon's, when they run along it opposite ways. The two have the same corners of one polygon there, so attribute vertices that differ do so only by the flat normals an importer gives each triangle, and the group keeps the first of them.
-	root := make([]int32, len(tris))
-	for i := range root {
-		root[i] = int32(i)
-	}
-	find := func(i int32) int32 {
-		for root[i] != i {
-			root[i] = root[root[i]]
-			i = root[i]
-		}
-		return i
-	}
-	type side struct {
-		tri  int32
-		from int8
-	}
-	open := map[[2]int32]side{}
-	joined := make([][3]bool, len(tris))
-	for ti, t := range tris {
-		for k := range 3 {
-			a, b := at[t[k]], at[t[(k+1)%3]]
-			if _, ok := polygons.edges[[2]int32{min(a, b), max(a, b)}]; ok {
-				continue
-			}
-			if other, ok := open[[2]int32{b, a}]; ok {
-				delete(open, [2]int32{b, a})
-				i, j := find(int32(ti)), find(other.tri)
-				root[max(i, j)] = min(i, j)
-				joined[ti][k], joined[other.tri][other.from] = true, true
-				continue
-			}
-			open[[2]int32{a, b}] = side{int32(ti), int8(k)}
-		}
-	}
-	groups := make([][]int32, len(tris))
-	for ti := range tris {
-		r := find(int32(ti))
-		groups[r] = append(groups[r], int32(ti))
-	}
-	for _, g := range groups {
-		if len(g) == 0 {
-			continue
-		}
-		if len(g) == 1 {
-			f.add(posID, tris[g[0]][:]...)
-			continue
-		}
-		next, vert := make(map[int32]int32, len(g)+2), make(map[int32]uint32, len(g)+2)
-		sides, first := 0, at[tris[g[0]][0]]
-		for _, ti := range g {
-			for k, v := range tris[ti] {
-				a := at[v]
-				if _, ok := vert[a]; !ok {
-					vert[a] = v
-				}
-				if !joined[ti][k] {
-					next[a] = at[tris[ti][(k+1)%3]]
-					sides++
-				}
-			}
-		}
-		loop := make([]uint32, 0, len(g)+2)
-		for v, ok := first, true; ok && len(loop) < sides; {
-			loop = append(loop, vert[v])
-			if v, ok = next[v]; v == first {
-				break
-			}
-		}
-		if sides != len(g)+2 || len(loop) != sides {
-			for _, ti := range g {
-				f.add(posID, tris[ti][:]...)
-			}
-			continue
-		}
-		f.add(posID, loop...)
-		for _, ti := range g {
-			for k := range 3 {
-				if joined[ti][k] {
-					delete(creases, authormeshchair.U32EdgeKey(posID[tris[ti][k]], posID[tris[ti][(k+1)%3]]))
-				}
-			}
-		}
-	}
-	return true
 }
 
 // oneFan reports whether the faces around every place join edge to edge into one fan, so all of them share its normal: every edge has at most two faces and no two fans meet at a point.
@@ -298,6 +167,7 @@ func subdivCatmull(sm *authormeshchair.SeamMesh, posID []uint32, creases subdivE
 	})
 	quads := layout.Corners
 	sm.Tris = make([][3]uint32, len(quads)/2)
+	sm.Faces = slices.Repeat([]uint32{4}, len(quads)/4)
 	parallelRanges(len(quads)/4, func(lo, hi int) {
 		for q := lo; q < hi; q++ {
 			a, b, c, d := uint32(quads[4*q]), uint32(quads[4*q+1]), uint32(quads[4*q+2]), uint32(quads[4*q+3])

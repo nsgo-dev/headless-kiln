@@ -903,6 +903,9 @@ func (d *decoder) polyMesh(o *Object, path string, subd bool) (*PolyMesh, error)
 				m.Triangles = append(m.Triangles, face[t[0]], face[t[2]], face[t[1]])
 			}
 		}
+		if n >= 3 {
+			m.Faces = append(m.Faces, uint32(n))
+		}
 		start += n
 	}
 	if len(m.Triangles) == 0 {

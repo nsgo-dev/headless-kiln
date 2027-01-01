@@ -162,7 +162,7 @@ func (a Mat4) Finite() bool {
 	return true
 }
 
-// Triangulate splits the polygon whose corners lie at pts, in order, into triangles of corner indices wound as the polygon is: a triangle as it is, a convex polygon or one with a reflex corner by ear clipping in the plane of its Newell normal, and a degenerate one, or one ear clipping cannot finish, by a fan from its first corner. A polygon of n corners always gives n-2 triangles.
+// Triangulate splits the polygon whose corners lie at pts, in order, into triangles of corner indices wound as the polygon is: a triangle as it is, a quad along the diagonal from its first corner where that lies inside it, as the .obj and .fbx readers do, another polygon by ear clipping in the plane of its Newell normal, each triangle starting at the corner it cuts off, and a degenerate one, or one ear clipping cannot finish, by a fan from its first corner. A polygon of n corners always gives n-2 triangles.
 func Triangulate(pts [][3]float64) [][3]int {
 	n := len(pts)
 	if n < 3 {
@@ -206,6 +206,9 @@ func Triangulate(pts [][3]float64) [][3]int {
 	cross := func(a, b, c [2]float64) float64 {
 		return (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
 	}
+	if n == 4 && cross(p2[0], p2[1], p2[2]) > 0 && cross(p2[2], p2[3], p2[0]) > 0 {
+		return fan()
+	}
 	idx := make([]int, n)
 	for i := range idx {
 		idx[i] = i
@@ -232,7 +235,7 @@ func Triangulate(pts [][3]float64) [][3]int {
 			if inside {
 				continue
 			}
-			out = append(out, [3]int{a, b, c})
+			out = append(out, [3]int{b, c, a})
 			idx = append(idx[:i], idx[i+1:]...)
 			clipped = true
 			break

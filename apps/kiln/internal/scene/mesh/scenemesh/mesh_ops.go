@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -491,6 +492,7 @@ func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult, weld bo
 			out.Normals[i], out.Normals[i+1], out.Normals[i+2] = n, n, n
 		}
 	}
+	meshfaces.Carry(&out, &m)
 	return out, srcIdx
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -265,6 +266,7 @@ func DissolveSlivers(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, mi
 		class[i] = id
 	}
 	thin := false
+	var from []int // the triangle of m each of s.Tris is
 	for t := 0; t+2 < len(m.Indices); t += 3 {
 		a, b, c := m.Indices[t], m.Indices[t+1], m.Indices[t+2]
 		if int(a) >= n || int(b) >= n || int(c) >= n {
@@ -280,10 +282,11 @@ func DissolveSlivers(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, mi
 		thin = thin || area < minArea || p[0] == p[1] || p[1] == p[2] || p[2] == p[0]
 		s.Tris = append(s.Tris, p)
 		s.Verts = append(s.Verts, [3]int32{int32(a), int32(b), int32(c)})
+		from = append(from, t/3)
 	}
 	if !thin {
 		if removed > 0 {
-			setTriangles(m, s.Verts)
+			setTriangles(m, s.Verts, from)
 		}
 		return removed, 0
 	}
@@ -321,7 +324,11 @@ func DissolveSlivers(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, mi
 			}
 		}
 	}
-	setTriangles(m, r.Verts)
+	picked := make([]int, len(r.Verts))
+	for i, t := range r.Src {
+		picked[i] = from[t]
+	}
+	setTriangles(m, r.Verts, picked)
 	return removed + r.Removed, r.Kept
 }
 
@@ -359,7 +366,9 @@ func cloneVertices(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) {
 	}
 }
 
-func setTriangles(m *render3d.Mesh, tris [][3]int32) {
+// setTriangles gives m the triangles tris, each lying on that of its own triangles from says.
+func setTriangles(m *render3d.Mesh, tris [][3]int32, from []int) {
+	m.Faces = meshfaces.Pick(m.Faces, len(m.Indices)/3, from)
 	m.Indices = make([]uint32, 0, 3*len(tris))
 	for _, v := range tris {
 		m.Indices = append(m.Indices, uint32(v[0]), uint32(v[1]), uint32(v[2]))

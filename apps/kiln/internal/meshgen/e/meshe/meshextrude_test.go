@@ -101,8 +101,8 @@ func TestMeshExtrudeCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "meshextrude" || doc.Output != outPath ||
-		doc.PrimitivesProcessed != 1 || doc.TrianglesBefore != 12 || doc.TrianglesAfter != 24 ||
-		doc.FacesExtruded != 2 || doc.FacesUnchanged != 10 ||
+		doc.PrimitivesProcessed != 1 || doc.TrianglesBefore != 12 || doc.TrianglesAfter != 20 ||
+		doc.FacesExtruded != 1 || doc.FacesUnchanged != 5 ||
 		doc.Select != "up" || math.Abs(doc.Distance-0.25) > 1e-9 || math.Abs(doc.Inset-0.4) > 1e-9 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -185,7 +185,7 @@ func TestMeshExtrudeCLIRegion(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Faces != "normal:0,1,0" || doc.Mode != "region" || doc.FacesSelected != 2 || doc.Regions != 1 || doc.BoundaryEdges != 4 || doc.TrianglesBefore != 12 || doc.TrianglesAfter != 20 {
+	if !doc.OK || doc.Faces != "normal:0,1,0" || doc.Mode != "region" || doc.FacesSelected != 1 || doc.Regions != 1 || doc.BoundaryEdges != 4 || doc.TrianglesBefore != 12 || doc.TrianglesAfter != 20 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if math.Abs(doc.BoundsMax[1]-1.25) > 1e-4 {
@@ -204,7 +204,7 @@ func TestMeshExtrudeCLIRegion(t *testing.T) {
 	if code := Run([]string{"meshextrude", inPath, "-faces", "normal:0,1,0", "-distance", "0.25", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshextrude -faces exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "mode=individual") || !strings.Contains(stdout.String(), "12->24 tris") {
+	if !strings.Contains(stdout.String(), "mode=individual") || !strings.Contains(stdout.String(), "12->20 tris") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }

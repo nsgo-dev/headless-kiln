@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/meshfaces"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -148,7 +149,11 @@ func DrawWireframe(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera, op
 				triCount = len(m.Positions) / 3
 			}
 			var hiddenEdges []uint8
-			if opts.Quads {
+			switch {
+			case !opts.Quads:
+			case len(m.Faces) > 0:
+				hiddenEdges = meshfaces.Inside(&m)
+			default:
 				hiddenEdges = pairWireframeQuadDiagonals(m, quadAngleDeg)
 			}
 			for ti := range triCount {

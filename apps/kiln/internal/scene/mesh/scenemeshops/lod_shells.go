@@ -814,6 +814,9 @@ func (p *shellPlan) allowed(e float64) float64 {
 	return e
 }
 
+// solid reports whether u is a solid rather than a sheet.
+func (u *shellUnit) solid() bool { return u.extent[0] > shellSheet*u.extent[1] }
+
 // goes reports whether u may be left out at an error of err in the world.
 func (p *shellPlan) goes(u *shellUnit, err float64) bool {
 	if p.opts.MaxError > 0 {
@@ -848,7 +851,7 @@ func (p *shellPlan) at(ctx context.Context, g []*shellUnit, step int) error {
 		if u.rings == nil || !u.rings.Round() {
 			// A solid keeps the triangles of a box, below which it falls flat.
 			least := 1
-			if p.steps[step].shape < 0.5 && u.extent[0] > shellSheet*u.extent[1] {
+			if p.steps[step].shape < 0.5 && u.solid() {
 				least = min(scenelodshell.BoxTriangles, len(u.tris))
 			}
 			// Whole columns take as many triangles around the bore of a gear as around its teeth, so an outline spends a part of its error on losing columns and the rest on edge collapses.
@@ -1126,10 +1129,34 @@ func (p *shellPlan) level(ctx context.Context, budget int) (map[*scenemodel.Part
 	if err != nil {
 		return nil, nil, err
 	}
+	if sum > budget {
+		if sum, err = p.keepForms(ctx, pick, lo, sum); err != nil {
+			return nil, nil, err
+		}
+	}
 	if err = p.spend(ctx, pick, lo, sum, budget); err != nil {
 		return nil, nil, err
 	}
 	return p.assemble(pick), p.count(pick), nil
+}
+
+// keepForms gives the solid shells that make up the form of the model back the triangles of a box where the loosest steps took them, as pick has the shells at step, and returns the new sum. It is for a budget out of reach, which a body fallen flat, such as that of a crate, does not reach either.
+func (p *shellPlan) keepForms(ctx context.Context, pick map[*shellUnit]*shellLevel, step, sum int) (int, error) {
+	for _, g := range p.groups {
+		u := g[0]
+		if len(g) > 1 || pick[u].dropped || !u.solid() || u.extent[1] <= shellSmall*p.diag {
+			continue
+		}
+		had := pick[u].tris
+		for s := step + 1; s < len(p.steps) && pick[u].tris < min(scenelodshell.BoxTriangles, len(u.tris)); s++ {
+			if err := p.at(ctx, g, s); err != nil {
+				return 0, err
+			}
+			pick[u] = u.levels[s]
+		}
+		sum += pick[u].tris - had
+	}
+	return sum, nil
 }
 
 // price is what leaving out the shells of kind that may go costs.

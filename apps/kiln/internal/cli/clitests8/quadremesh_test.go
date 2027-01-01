@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,12 +79,9 @@ func TestQuadRemeshCLICubeObjQuadsGLBAndDeterminism(t *testing.T) {
 	if len(m.Indices) != 3*108 || len(m.Positions) != 56 {
 		t.Fatalf("reloaded GLB has %d triangles and %d vertices, want 108 and 56", len(m.Indices)/3, len(m.Positions))
 	}
-	// Each quad's triangles share its diagonal: triangle 2k starts with it and 2k+1 runs it backwards.
-	for k := 0; k < 54; k++ {
-		t0, t1 := m.Indices[6*k:6*k+3], m.Indices[6*k+3:6*k+6]
-		if t0[0] != t1[1] || t0[1] != t1[0] {
-			t.Fatalf("quad %d triangles %v %v do not share the leading diagonal", k, t0, t1)
-		}
+	// The file names the quads its triangles make.
+	if !slices.Equal(m.Faces, slices.Repeat([]uint32{4}, 54)) {
+		t.Fatalf("reloaded GLB has the faces %v, want 54 quads", m.Faces)
 	}
 }
 

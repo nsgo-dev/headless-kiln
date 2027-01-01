@@ -64,7 +64,7 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 	groups := sceneexportfbx.FbxGroups(b)
 	tris := 0
 	for _, g := range groups {
-		tris += g.Triangles(opts.Quads)
+		tris += g.Triangles()
 	}
 	if tris == 0 {
 		return nil, nil, 0, errors.New("scene has no visible triangles to export")
@@ -355,7 +355,7 @@ func (w *fbxWriter) writeGroup(g sceneexportfbx.FbxGroup) error {
 			mi = len(modelMats)
 			modelMats = append(modelMats, mat)
 		}
-		for _, poly := range sceneexportfbx.FbxPolygons(m, w.opts.Quads[p]) {
+		for _, poly := range sceneexportfbx.FbxPolygons(m) {
 			for k, v := range poly {
 				idx := int32(base + v)
 				uvIdx = append(uvIdx, idx)

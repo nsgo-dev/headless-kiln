@@ -403,7 +403,7 @@ func TestMeshExtrudeGLBRoundTrip(t *testing.T) {
 	if rep.Input != inPath || rep.Output != outPath {
 		t.Fatalf("unexpected paths in report: %+v", rep)
 	}
-	if rep.FacesExtruded != 2 || rep.TrianglesAfter != 24 {
+	if rep.FacesExtruded != 1 || rep.TrianglesAfter != 20 {
 		t.Fatalf("unexpected counts: %+v", rep)
 	}
 	if math.Abs(rep.BoundsMax[1]-1.25) > 1e-4 {

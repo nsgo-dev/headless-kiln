@@ -42,8 +42,6 @@ type SolidOptions struct {
 	MaterialNames map[uint32]string
 	// Surfaces gives the exact curved surfaces under the triangles of some drawables, which EncodeSTEP writes as analytic faces where it can.
 	Surfaces map[*scenemodel.Drawable]scenecore.DrawableSurfaces
-	// Quads gives, per part, how many leading triangle pairs EncodeOBJ, EncodeUSDA, EncodeUSDC and EncodeUSDZ write as one quad face each: triangle 2k starts with the pair's shared diagonal and 2k+1 runs it backwards, as author.QuadLayout describes.
-	Quads map[*scenemodel.Part]int
 	// Sidecar names the files EncodeUSDA and EncodeUSDC write beside their layer, Sidecar+"_"+material+"_"+map+".png", and the layer inside EncodeUSDZ's archive, Sidecar+".usdc".
 	Sidecar string
 	// Animation is the clip EncodeUSDA, EncodeUSDC and EncodeUSDZ write as time samples at FPS time codes per second (30 when FPS is 0); nil writes the scene as it stands.
@@ -65,7 +63,7 @@ type SolidOptions struct {
 
 // OneUVSet returns b, and o for it, with every map read at the first UV set as it is, for a format that has only that one.
 func (o SolidOptions) OneUVSet(b *scenemodel.Built) (*scenemodel.Built, SolidOptions) {
-	return o.on(b, sceneuvsets.OneSet(b, false))
+	return sceneuvsets.OneSet(b, false), o
 }
 
 // UVSets returns b, and o for it, with the texture coordinates of each part as f writes them (sceneuvsets.InFile), for a format that has both UV sets and a place for each map.
@@ -79,23 +77,6 @@ func (o SolidOptions) UVSets(b *scenemodel.Built, f sceneuvsets.File) (*scenemod
 	for i, v := range variants {
 		o.USDVariants[i].Built = v
 	}
-	return o.on(b, out)
-}
-
-// on returns out, which is b with parts of its own, and o for it.
-func (o SolidOptions) on(b, out *scenemodel.Built) (*scenemodel.Built, SolidOptions) {
-	if out == b || len(o.Quads) == 0 {
-		return out, o
-	}
-	quads := make(map[*scenemodel.Part]int, len(o.Quads))
-	for i, d := range b.Drawables {
-		for pi := 0; d != nil && pi < len(d.Parts); pi++ {
-			if n, ok := o.Quads[&d.Parts[pi]]; ok {
-				quads[&out.Drawables[i].Parts[pi]] = n
-			}
-		}
-	}
-	o.Quads = quads
 	return out, o
 }
 
