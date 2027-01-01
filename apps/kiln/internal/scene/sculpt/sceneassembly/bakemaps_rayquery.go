@@ -2,13 +2,15 @@ package sceneassembly
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// bakeRQWGSL traces the ray records bakeGPUWGSL takes with native ray queries, one BLAS per BVH, and answers them in the same 32-bit form as bakeGPUWGSL's hit texture: the index of the triangle it picks plus one in the low 24 bits, 0 for none, and a top byte of zero when another candidate lies within the tie slack of the closest hit. Every candidate reaches the shader, which keeps the closest itself, so it can leave out triangles facing away from the ray's ref and flag ties as bakeGPUWGSL does; a ray's tag picks its BVH's instance, whose root holds where its triangles start in tris, its slack, its tie slack and its instance mask. A triangle there is its face normal and its index into the BVH's Tris.
+// bakeRQWGSL traces the ray records bakeGPUWGSL takes with native ray queries, one BLAS per BVH, and answers them in the same 32-bit form as bakeGPUWGSL's hit texture: the index of the triangle it picks plus one in the low 24 bits, 0 for none, and a top byte of zero when another candidate lies within the tie slack of the closest hit. Every candidate reaches the shader, which keeps the closest itself, so it can leave out triangles facing away from the ray's ref and flag ties as bakeGPUWGSL does; a ray's tag picks its BVH's instance, whose root holds where its triangles start in tris, its slack, its tie slack and its instance mask. A triangle there is its face normal, as long as the triangle's smallest height, and its index into the BVH's Tris.
 const bakeRQWGSL = `enable wgpu_ray_query;
 
 struct BakeParams {
@@ -84,6 +86,7 @@ type bakeRQ struct {
 	layout  *gpu.BindGroupLayout
 	group   *gpu.BindGroup
 	pipe    *gpu.ComputePipeline
+	gather  *bakeGatherer
 }
 
 // newBakeRQ builds g's BVHs into acceleration structures on g's device and replaces g.roots with their instances, so g.pack tags each ray with its BVH's instance.
@@ -131,10 +134,10 @@ func newBakeRQ(g *bakeGPU, bvhs []*BakeBVH) (rq *bakeRQ, err error) {
 		for _, ti := range b.TriIndices {
 			t := &b.Tris[ti]
 			verts = f32(verts, t.V0[0]-c[0], t.V0[1]-c[1], t.V0[2]-c[2], t.V1[0]-c[0], t.V1[1]-c[1], t.V1[2]-c[2], t.V2[0]-c[0], t.V2[1]-c[1], t.V2[2]-c[2])
-			// The facing test reads the float32 cross product of the edges, as bakeGPUWGSL computes it.
-			e1 := [3]float32{float32(t.E1[0]), float32(t.E1[1]), float32(t.E1[2])}
-			e2 := [3]float32{float32(t.E2[0]), float32(t.E2[1]), float32(t.E2[2])}
-			triBytes = f32(triBytes, float64(e1[1]*e2[2]-e1[2]*e2[1]), float64(e1[2]*e2[0]-e1[0]*e2[2]), float64(e1[0]*e2[1]-e1[1]*e2[0]), float64(ti))
+			e1, e2, e3 := scenecore3.Sub3(t.V1, t.V0), scenecore3.Sub3(t.V2, t.V0), scenecore3.Sub3(t.V2, t.V1)
+			n := scenecore3.Cross3(e1, e2)
+			longest := math.Sqrt(max(scenecore3.Dot3(e1, e1), scenecore3.Dot3(e2, e2), scenecore3.Dot3(e3, e3)))
+			triBytes = f32(triBytes, n[0]/longest, n[1]/longest, n[2]/longest, float64(ti))
 		}
 		vb, verr := dev.CreateBuffer(nil, gpu.BufferDesc{Label: "kiln.bake.rq.verts", Usage: gpu.UsageVertex, Data: verts})
 		if verr != nil {
@@ -223,12 +226,18 @@ func newBakeRQ(g *bakeGPU, bvhs []*BakeBVH) (rq *bakeRQ, err error) {
 	}); err != nil {
 		return nil, err
 	}
+	if rq.gather, err = newBakeGatherer(dev, rq); err != nil {
+		return nil, err
+	}
 	g.roots = roots
 	return rq, nil
 }
 
 // close releases the acceleration structures and buffers; the renderer stays with the bakeGPU.
 func (rq *bakeRQ) close() {
+	if rq.gather != nil {
+		rq.gather.close()
+	}
 	if rq.pipe != nil {
 		rq.pipe.Close()
 	}
@@ -254,38 +263,38 @@ func (rq *bakeRQ) close() {
 	}
 }
 
-// dispatch traces the slots of input, already in g.rays, into out, four bytes per slot as bakeGPUPick reads them.
-func (rq *bakeRQ) dispatch(g *bakeGPU, slots int, out []byte) ([]byte, error) {
-	groups := uint32((slots + bakeRQWorkgroup - 1) / bakeRQWorkgroup)
-	var params [16]byte
-	binary.LittleEndian.PutUint32(params[0:], uint32(slots))
-	binary.LittleEndian.PutUint32(params[4:], groups*bakeRQWorkgroup)
-	g.dev.WriteBuffer(rq.params, 0, params[:])
+// dispatch traces the rays of d.input, already in g.rays, into d.out, four bytes per slot as bakeGPUPick reads them, and answers the gather records of d into d.found.
+func (rq *bakeRQ) dispatch(g *bakeGPU, d *bakeDispatch) error {
 	enc := g.dev.BeginEncoder()
-	pass := enc.BeginComputePass()
-	pass.SetPipeline(rq.pipe)
-	pass.SetBindGroup(0, rq.group)
-	if err := pass.Dispatch(groups, 1, 1); err != nil {
+	slots := len(d.input) / bakeGPURayBytes
+	if slots > 0 {
+		groups := uint32((slots + bakeRQWorkgroup - 1) / bakeRQWorkgroup)
+		var params [16]byte
+		binary.LittleEndian.PutUint32(params[0:], uint32(slots))
+		binary.LittleEndian.PutUint32(params[4:], groups*bakeRQWorkgroup)
+		g.dev.WriteBuffer(rq.params, 0, params[:])
+		pass := enc.BeginComputePass()
+		pass.SetPipeline(rq.pipe)
+		pass.SetBindGroup(0, rq.group)
+		err := pass.Dispatch(groups, 1, 1)
 		pass.End()
-		return out, err
+		if err != nil {
+			return err
+		}
 	}
-	pass.End()
+	if len(d.records) > 0 {
+		if err := rq.gather.encode(g.dev, enc, d); err != nil {
+			return err
+		}
+	}
 	g.dev.Submit(enc.Finish())
-	var readErr error
-	got := false
-	g.dev.ReadBuffer(rq.hits, 0, uint64(4*slots), func(data []byte, e error) {
-		readErr, got = e, true
-		out = append(out[:0], data...)
-	})
+	var hitErr, foundErr error
+	if slots > 0 {
+		readBakeWords(g.dev, rq.hits, 4*slots, &d.out, &hitErr)
+	}
+	if records := len(d.records) / bakeGatherBytes; records > 0 {
+		readBakeWords(g.dev, rq.gather.found, 8*records*((d.samples+31)/32), &d.found, &foundErr)
+	}
 	g.hw.WaitIdle()
-	if err := g.hw.LastError(); err != nil {
-		return out, err
-	}
-	if readErr != nil {
-		return out, readErr
-	}
-	if !got || len(out) != 4*slots {
-		return out, fmt.Errorf("GPU hit buffer read back %d bytes, want %d", len(out), 4*slots)
-	}
-	return out, nil
+	return errors.Join(g.hw.LastError(), hitErr, foundErr)
 }

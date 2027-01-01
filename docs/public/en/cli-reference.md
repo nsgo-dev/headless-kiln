@@ -1084,6 +1084,7 @@ kiln bake [flags] <scene.yaml>
 | `-no-probes` |  | skip baking a LightProbeGrid for dynamic objects; for a probe grid alone or reflection probes use kiln probes |
 | `-o file` |  | output \*.lightmaps.yaml sidecar file relative to the scene directory (defaults to scene lightmaps: or \<scene>.lightmaps.yaml) |
 | `-padding texels` | `2` | chart gutter padding in texels |
+| `-passes passes` |  | comma-separated light passes to also bake onto the lightmap atlases: glossy (light the surfaces mirror, seen from straight above) and transmission (light that comes through them), as \<atlas>\_\<pass> files beside the lightmaps with their -format, -samples and -bounces |
 | `-resolution texels` | `512` | lightmap atlas resolution in texels |
 | `-samples N` | `64` | path-tracing samples per texel N |
 | `-seed seed` | `1` | deterministic path-tracer RNG seed |
@@ -1116,10 +1117,12 @@ kiln bakemaps [flags] [high-poly-file]
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-id-mode mode` | `material` | what each flat colour of the material-id map stands for: mode material, part (high-poly object) or island (high-poly UV island) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-bounces N` | `3` | how many surfaces N may pass light on to the one the glossy and transmission maps show (0..32; 0 leaves the lights, the sky and glowing surfaces) |
+| `-light-samples N` | `64` | light paths per texel N of the glossy and transmission maps (1..4096) |
 | `-lod-layout layout` | `auto` | layout of a .glb -lods chain: msft lists each node's coarser levels as MSFT\_lod alternates the scene does not draw, which NSGo Game switches on every node; siblings keeps each level as a \<node>\_LOD\<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft; face decals switch with the body they lie on under msft |
 | `-lods ratios` |  | comma-separated, decreasing triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as \<node>\_LOD\<n> nodes (see -lod-layout) that share the baked atlas, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds |
 | `-low file` |  | explicit low-poly target mesh file (.glb\|.gltf\|.obj\|.stl\|.fbx\|.usda\|.usdc\|.usdz\|.dae\|.abc\|.3mf\|.blend\|.vox\|.ply\|.map\|.vrm, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
-| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
+| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, glossy (light the surface mirrors, seen from straight above), transmission (light that comes through it), or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
 | `-margin pixels` | `4` | UV island dilation bleed radius in pixels (0..64) |
 | `-margin-type type` | `extend` | how margin texels are filled: type extend (grow each island from its border) or adjacent (sample the face across a UV seam in 3D, like Blender's Adjacent Faces) |
@@ -1135,7 +1138,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-protect regions` |  | with the auto low-poly mesh, semicolon-separated regions whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after the modifiers that move or add geometry, such as -mirror, -bend and -array, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15 |
 | `-set-size name=size` |  | comma-separated name=size texel sizes of texture sets (material names or UDIM tiles, e.g. body=2048,hair=1024 or 1001=2048) overriding -size; needs -sets |
 | `-sets mode` |  | bake one texture set per low-poly mode: material (one per material) or udim (one per UDIM tile, its UVs moved into 0..1), each with its own \<set>\_\<map> maps and a low-poly material keeping the alpha mode and sidedness of the high-poly materials it samples |
-| `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..4096) |
+| `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..16384; above 4096 phones and WebGL scale it down) |
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
 | `-thickness-distance metres` |  | maximum inward ray length in metres for thickness maps (0 auto-computes 50% of diagonal) |
 | `-tile axes` |  | bake a tileable texture wrapping texture axes x (U), y (V) or xy: the high-poly geometry repeats across the wrapped edges onto a flat plane, -low or one facing +Y over -tile-bounds |

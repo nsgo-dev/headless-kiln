@@ -17,7 +17,7 @@ import (
 
 // TestBakeGPUShaderCompiles holds the traversal shaders to WGSL NSGo compiles, also on machines without a GPU.
 func TestBakeGPUShaderCompiles(t *testing.T) {
-	for _, src := range []string{bakeGPUWGSL, bakeRQWGSL} {
+	for _, src := range []string{bakeGPUWGSL, bakeRQWGSL, bakeGatherWGSL} {
 		if _, err := gpu.CompileWGSL(src); err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func testBakeGPURaysMatchCPU(t *testing.T, rayQuery bool, at math3d.Vec3) {
 	high := bakeTestBuilt([]string{"ball_high", "pillar_high", "pillar_dup", "pillar_near"},
 		bakeTestSphere(at, 1, 0.04, 9, 96, 48),
 		bakeTestBox(lo, hi), bakeTestBox(lo, hi), bakeTestBox(lo.Add(shift), hi.Add(shift)))
-	bvh := buildHighPolyBVH(high, BakeIDMaterial)
+	bvh := buildHighPolyBVH(high, BakeIDMaterial, AllBakeMaps)
 	g := openTestBakeGPU(t, rayQuery, bvh)
 
 	rng := rand.New(rand.NewPCG(1, 2))
@@ -116,7 +116,11 @@ func testBakeGPURaysMatchCPU(t *testing.T, rayQuery bool, at math3d.Vec3) {
 	}
 	for start := 0; start < n; start += bakeGPUCap {
 		batch := got[start:min(n, start+bakeGPUCap)]
-		d := &bakeDispatch{input: padBakeDispatch(g.pack(nil, bvh, batch))}
+		var input []byte
+		for i := range batch {
+			input = g.roots[bvh].pack(input, &batch[i])
+		}
+		d := &bakeDispatch{input: padBakeDispatch(input)}
 		if err := g.dispatch(d); err != nil {
 			t.Fatal(err)
 		}
@@ -175,7 +179,7 @@ func TestBakeMapsGPUMatchesCPU(t *testing.T) {
 // testBakeMapsGPUMatchesCPU runs TestBakeMapsGPUMatchesCPU with the traversal rayQuery picks.
 func testBakeMapsGPUMatchesCPU(t *testing.T, rayQuery bool) {
 	probe, _ := bakeTestScenes()
-	openTestBakeGPU(t, rayQuery, buildHighPolyBVH(probe, BakeIDMaterial))
+	openTestBakeGPU(t, rayQuery, buildHighPolyBVH(probe, BakeIDMaterial, AllBakeMaps))
 	maps := func(spec string) BakeMapSet {
 		m, err := ParseBakeMaps(spec)
 		if err != nil {

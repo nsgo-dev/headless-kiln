@@ -27,10 +27,10 @@ kiln render d.glb -orbit 40,15 -size 700x550 -o high.png && kiln render game.glb
 ```
 
 1. `pivot`: leave out the flag you do not need. Units: `mm-to-m`, `in-to-m`, `ft-to-m`; size simply wrong: `-fit-height 1.8` or `-fit-size 0.3`; facing away: `-rotate-y 180`; lying on its side: `-rotate 90,0,0`. The origin goes to the middle of the bottom; `-origin center` or `keep` otherwise. Rigged models keep skin and clips.
-2. `meshclean -all`: welds, drops doubled faces, fills holes, turns faces outward. Its line must say `boundary n->0, non-manifold n->0`. Raise `-max-hole-edges` for bigger holes; add `-fill-holes=false` when the openings are meant (a cup is fine, a cut-off bust, cloth and hair cards are not).
-3. `split`: drops loose crumbs under 200 triangles. Look at what it leaves out (drop the `tail`) when the model has small real parts such as eyes or buttons. `-largest-only` keeps a single shell.
-4. `smooth`: takes the jitter off a scan. Leave it out for a clean model or for hard edges.
-5. `bakemaps`: decimates, unwraps, and bakes normal, AO, roughness, metal and colour of the detailed mesh onto the light one, with all LODs in one file (leave out `-lods` for a single mesh). With sharp detail to keep take `-size 4096`. `-maps-dir maps` also writes the PNGs, `-normal-format directx` for Unreal.
+2. `meshclean -all`: welds, drops doubled faces, fills holes, turns faces outward. Its line must say `boundary n->0, non-manifold n->0`. Bigger holes: raise `-max-hole-edges`; add `-fill-holes=false` when openings are meant (a cup is fine; a cut-off bust, cloth, hair cards are not).
+3. `split`: drops loose crumbs under 200 triangles. Look at what it leaves out (drop the `tail`) when there are small real parts such as eyes. `-largest-only` keeps a single shell.
+4. `smooth`: takes the jitter off a scan. Leave it out for a clean model or hard edges.
+5. `bakemaps`: decimates, unwraps, and bakes normal, AO, roughness, metal and colour of the detailed mesh onto the light one, with all LODs in one file (leave out `-lods` for a single mesh). With sharp detail to keep take `-size 4096`, 8192 for close-ups. `-maps-dir maps` also writes the PNGs, `-normal-format directx` for Unreal.
 
 Compare `high.png` and `low.png`: same outline and colours, no dark blotches, also where the holes were.
 

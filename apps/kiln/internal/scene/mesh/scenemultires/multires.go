@@ -507,7 +507,8 @@ func targetSamples(bvh *sceneassembly.BakeBVH) [][3]float64 {
 	step := (len(bvh.Tris) + maxTargetSamples - 1) / maxTargetSamples
 	out := make([][3]float64, 0, len(bvh.Tris)/max(step, 1)+1)
 	for i := 0; i < len(bvh.Tris); i += max(step, 1) {
-		out = append(out, bvh.Tris[i].Centroid)
+		t := &bvh.Tris[i]
+		out = append(out, [3]float64{(t.V0[0] + t.V1[0] + t.V2[0]) / 3, (t.V0[1] + t.V1[1] + t.V2[1]) / 3, (t.V0[2] + t.V1[2] + t.V2[2]) / 3})
 	}
 	return out
 }

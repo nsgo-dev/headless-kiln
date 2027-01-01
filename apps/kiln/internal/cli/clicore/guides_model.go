@@ -83,6 +83,7 @@ var modelGuides = map[string]*clikit.Guide{
 		Groups: []clikit.FlagGroup{
 			{Title: "Rays", Flags: "cage max-ray-dist match-by-name aa"},
 			{Title: "Ambient occlusion and thickness", Flags: "ao-samples ao-distance thickness-distance"},
+			{Title: "Mirrored and transmitted light", Flags: "light-samples light-bounces"},
 			{Title: "Bevelled edges", Flags: "bevel-radius bevel-samples bevel-sharp-angle"},
 			{Title: "Low-poly it makes", Flags: "decimate protect lods lod-layout"},
 			{Title: "Material on top", Flags: "material-preset material-color material-scale material-seed edge-wear crevice-grime"},

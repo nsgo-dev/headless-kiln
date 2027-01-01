@@ -1,11 +1,7 @@
 package sceneassembly
 
 import (
-	"math"
-
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // bakeRay is one ray query of a bake and its answer: the closest hit along orig + t*dir in [tMin, tMax], or with any only whether there is one. front leaves out the triangles facing away from ref, as intersectRay's frontOnly does.
@@ -20,11 +16,30 @@ type bakeRay struct {
 	ok  bool
 }
 
+// bakeSample is one sample of a texel: where it lies on the low-poly, and the ray that projects it onto b, the high-poly it is baked from. b is nil past the last sample of a texel that takes fewer than the others.
+type bakeSample struct {
+	bakeRay
+	b                *BakeBVH
+	pos, normal, tan [3]float64
+	tanSign          float64
+	cageDist         float64 // from the ray's origin to the low-poly surface
+	queued           bool    // for the GPU to answer
+}
+
+// bakeWork is what a bake runs for each of its items. item bakes item i with its ray queries answered by tr, marks the high-poly materials it samples in mats unless that is nil, and reports whether every ray it cast missed. aim, unless it is nil, prepares the rays rays each item starts with, which are answered together before item gets them.
+type bakeWork struct {
+	rays int
+	aim  func(i int, s []bakeSample)
+	item func(i int, s []bakeSample, tr *bakeTracer, mats []bool) bool
+}
+
 // bakeTracer answers the ray queries of the texels one goroutine bakes. Without a lane it traverses the BVH on the CPU; with one it hands each batch of rays to the GPU and waits for the answers.
 type bakeTracer struct {
 	buf  []bakeRay
 	one  [1]bakeRay
 	lane *bakeLane
+	hemi bakeGather
+	path pathScratch
 }
 
 // rays returns n zeroed rays to fill and trace, reusing the tracer's buffer, so the answers of an earlier batch must be read first.
@@ -71,26 +86,10 @@ func traceBakeRayCPU(b *BakeBVH, r *bakeRay) {
 	r.hit, r.ok = b.intersectRay(r.orig, r.dir, r.tMin, r.tMax, r.front, r.ref)
 }
 
-// fillHemisphereRays sets rays to len(rays) deterministic cosine-weighted directions about the unit normal n from orig (Malley's method), rotated by rot, each spanning [tMin, tMax]. A direction grazing below the geometric normal g is lifted toward it instead of hitting its own face.
-func fillHemisphereRays(rays []bakeRay, orig, n, g [3]float64, rot, tMin, tMax float64, any bool) {
-	uAxis, vAxis := scenesculpt.OrthoBasis(n)
-	invN := 1.0 / float64(len(rays))
+// fillHemisphereRays sets rays to the len(rays) directions of the hemisphere about the unit normal n, turned by rot and lifted off the geometric normal g, from orig, each spanning [tMin, tMax] and asking for its closest hit.
+func fillHemisphereRays(rays []bakeRay, orig, n, g [3]float64, rot, tMin, tMax float64) {
+	h := newBakeHemisphere(n, g, rot, hemisphereTable(len(rays)))
 	for i := range rays {
-		u1 := (float64(i) + 0.5) * invN
-		u2 := radicalInverseBase2(uint32(i))
-		r := math.Sqrt(u1)
-		phi := 2.0*math.Pi*u2 + rot
-		lx := r * math.Cos(phi)
-		ly := r * math.Sin(phi)
-		lz := math.Sqrt(max(0.0, 1.0-u1))
-		dir := [3]float64{
-			lx*uAxis[0] + ly*vAxis[0] + lz*n[0],
-			lx*uAxis[1] + ly*vAxis[1] + lz*n[1],
-			lx*uAxis[2] + ly*vAxis[2] + lz*n[2],
-		}
-		if scenecore3.Dot3(dir, g) <= 1e-4 {
-			dir = scenesculpt.Unit3([3]float64{dir[0] + 0.1*g[0], dir[1] + 0.1*g[1], dir[2] + 0.1*g[2]})
-		}
-		rays[i] = bakeRay{orig: orig, dir: dir, tMin: tMin, tMax: tMax, any: any}
+		rays[i] = bakeRay{orig: orig, dir: h.dir(i), tMin: tMin, tMax: tMax}
 	}
 }

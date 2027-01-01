@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/cmplx"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -52,13 +53,14 @@ type adjacentMarginPlan struct {
 	owner []int32
 }
 
-// apply writes the seam samples into lin, three values per texel, reading only the texels the bake covered; nearest copies the heaviest tap instead of blending, for flat id colours. A nil lin is skipped.
-func (p *adjacentMarginPlan) Apply(lin []float32, nearest bool) {
-	if lin == nil {
-		return
+// applyAdjacentFills writes the seam samples of fills into lin, rows of an atlas from texel first on, three values per texel, reading the texels at lists in rising order from vals; nearest copies the heaviest tap instead of blending, for flat id colours.
+func applyAdjacentFills(fills []adjacentFill, lin []float32, first int, vals []float32, at []int32, nearest bool) {
+	value := func(o int) []float32 {
+		i, _ := slices.BinarySearch(at, int32(o))
+		return vals[3*i : 3*i+3]
 	}
-	vals := make([]float32, 3*len(p.Fills))
-	for i, f := range p.Fills {
+	for _, f := range fills {
+		dst := lin[3*(f.O-first) : 3*(f.O-first)+3]
 		if nearest {
 			best := f.taps[0]
 			for _, t := range f.taps[1:] {
@@ -66,19 +68,17 @@ func (p *adjacentMarginPlan) Apply(lin []float32, nearest bool) {
 					best = t
 				}
 			}
-			copy(vals[3*i:3*i+3], lin[3*best.o:3*best.o+3])
+			copy(dst, value(best.o))
 			continue
 		}
 		var c [3]float64
 		for _, t := range f.taps {
-			c[0] += t.w * float64(lin[3*t.o])
-			c[1] += t.w * float64(lin[3*t.o+1])
-			c[2] += t.w * float64(lin[3*t.o+2])
+			v := value(t.o)
+			c[0] += t.w * float64(v[0])
+			c[1] += t.w * float64(v[1])
+			c[2] += t.w * float64(v[2])
 		}
-		vals[3*i], vals[3*i+1], vals[3*i+2] = float32(c[0]), float32(c[1]), float32(c[2])
-	}
-	for i, f := range p.Fills {
-		copy(lin[3*f.O:3*f.O+3], vals[3*i:3*i+3])
+		dst[0], dst[1], dst[2] = float32(c[0]), float32(c[1]), float32(c[2])
 	}
 }
 

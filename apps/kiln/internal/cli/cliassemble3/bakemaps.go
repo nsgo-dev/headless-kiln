@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -66,6 +67,8 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		aoSamples     int
 		aoDistance    float64
 		thicknessDist float64
+		lightSamples  int
+		lightBounces  int
 		matchByName   bool
 		margin        int
 		marginType    string
@@ -97,8 +100,8 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low)")
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
-	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
-	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
+	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..16384; above 4096 phones and WebGL scale it down)")
+	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, glossy (light the surface mirrors, seen from straight above), transmission (light that comes through it), or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
 	fs.StringVar(&idModeStr, "id-mode", string(sceneassembly.BakeIDMaterial), "what each flat colour of the material-id map stands for: `mode` material, part (high-poly object) or island (high-poly UV island)")
 	fs.StringVar(&normalFormat, "normal-format", clibakemaps.NormalFormatOpenGL, "green-channel `convention` of the tangent-space normal and bent-normal PNGs in -maps-dir: opengl (+Y, Blender, Unity, Godot) or directx (-Y, Unreal, CryEngine); the .glb keeps the OpenGL map glTF requires")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
@@ -108,6 +111,8 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
 	fs.Float64Var(&thicknessDist, "thickness-distance", 0, "maximum inward ray length in `metres` for thickness maps (0 auto-computes 50% of diagonal)")
+	fs.IntVar(&lightSamples, "light-samples", 64, "light paths per texel `N` of the glossy and transmission maps (1..4096)")
+	fs.IntVar(&lightBounces, "light-bounces", 3, "how many surfaces `N` may pass light on to the one the glossy and transmission maps show (0..32; 0 leaves the lights, the sky and glowing surfaces)")
 	fs.BoolVar(&matchByName, "match-by-name", false, "match low-poly parts to high-poly parts by base name (stripping _low/_high/_lp/_hp suffixes) to prevent cross-part ray bleeding")
 	fs.IntVar(&margin, "margin", 4, "UV island dilation bleed radius in `pixels` (0..64)")
 	fs.StringVar(&marginType, "margin-type", string(sceneassembly.BakeMarginExtend), "how margin texels are filled: `type` extend (grow each island from its border) or adjacent (sample the face across a UV seam in 3D, like Blender's Adjacent Faces)")
@@ -185,8 +190,11 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				}
 			}
 		}
-		if !scenecore5.IsValidBakeSize(texSize) {
-			return clicore.Usagef("-size must be a power of two between 64 and %d, got %d", scenecore3.MaxTextureSize, texSize)
+		if !scenecore5.IsValidBakeMapSize(texSize) {
+			return clicore.Usagef("-size must be a power of two between 64 and %d, got %d", scenecore3.MaxBakeSize, texSize)
+		}
+		if matPreset != "" && texSize > scenecore3.MaxTextureSize {
+			return clicore.Usagef("-material-preset synthesizes maps of at most %d texels, got -size %d", scenecore3.MaxTextureSize, texSize)
 		}
 		mapSet, err := sceneassembly.ParseBakeMaps(mapsSpec)
 		if err != nil {
@@ -195,6 +203,17 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		idMode, err := sceneassembly.ParseBakeIDMode(idModeStr)
 		if err != nil {
 			return clicore.Usagef("-id-mode: %v", err)
+		}
+		for _, f := range []string{"light-samples", "light-bounces"} {
+			if set[f] && !mapSet.Glossy && !mapSet.Transmission {
+				return clicore.Usagef("-%s needs glossy or transmission in -maps", f)
+			}
+		}
+		if lightSamples < 1 || lightSamples > 4096 {
+			return clicore.Usagef("-light-samples must be between 1 and 4096, got %d", lightSamples)
+		}
+		if lightBounces < 0 || lightBounces > 32 {
+			return clicore.Usagef("-light-bounces must be between 0 and 32, got %d", lightBounces)
 		}
 		if set["id-mode"] && !mapSet.MaterialID {
 			return clicore.Usagef("-id-mode needs material-id in -maps")
@@ -489,6 +508,15 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.Tile = strings.ToLower(strings.TrimSpace(tileSpec))
 		}
 
+		big := texSize
+		for _, n := range setSizes {
+			big = max(big, n)
+		}
+		if _, chosen := os.LookupEnv("GOGC"); !chosen && big > scenecore3.MaxTextureSize {
+			// Maps this big make a live heap of gigabytes, which kiln's usual target would let grow several times over before collecting.
+			defer debug.SetGCPercent(debug.SetGCPercent(50))
+		}
+
 		bakeRes, err := sceneassembly.BakeMaps(highSc.Built, lowSc.Built, sceneassembly.BakeMapsOptions{
 			Size:              texSize,
 			Maps:              mapSet,
@@ -499,6 +527,9 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			AOSamples:         aoSamples,
 			AODistance:        aoDistance,
 			ThicknessDistance: thicknessDist,
+			LightSamples:      lightSamples,
+			LightBounces:      lightBounces,
+			LightBouncesSet:   true,
 			MatchByName:       matchByName,
 			Margin:            margin,
 			MarginSet:         set["margin"],
