@@ -31,6 +31,10 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# On Blacksmith's Linux machines GOCACHEPROG serves Go's build cache from one every branch and pull request of the repository writes to, so a release, which publishes what it builds, compiles everything itself.
+env:
+  GOCACHEPROG: ""
+
 jobs:
   plan:
     runs-on: ubuntu-latest

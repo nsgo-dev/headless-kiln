@@ -236,7 +236,7 @@ jobs:
             after=$(du -sm "$dir" | cut -f1)
             echo "Build cache: $before MB, deleted $stale files unused by this run, $after MB left to save." | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            kept=$(find "$dir" -mindepth 2 -type f ! -mmin +"$age" -print0 | xargs -0 du -k | awk '{ s += $1 } END { print int(s / 1024) }')
+            kept=$(find "$dir" -mindepth 2 -type f ! -mmin +"$age" -print0 | xargs -0 -r du -k | awk '{ s += $1 } END { print int(s / 1024) }')
             echo "Build cache: $before MB; a main run would delete $stale files unused by this run and save about $kept MB." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       # Only main saves, after vet and tests whatever their outcome, timeouts included, so pull requests restore main's cache without filling the cache's quota with their own. Blacksmith's machines save to and restore from its own cache, 25 GB a repository, and only the Windows leg uses GitHub's.
