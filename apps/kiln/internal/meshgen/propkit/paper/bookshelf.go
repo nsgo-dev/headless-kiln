@@ -16,12 +16,14 @@ const spineCols, spineRows, spineW, spineH = 8, 4, 128, 512
 // titles are printed on the spines; none is a real book's.
 var titles = []string{"THE EVENING BOAT", "SALT & TIMBER", "On Quiet Rooms", "MAPS OF NOWHERE", "The Lamplighter", "FIELD NOTES", "A Year of Rain", "WINTER BEES", "The Glass Orchard", "ATLAS OF WINDS", "Small Machines", "THE NORTH ROAD", "Letters Home", "HARBOUR", "Of Stones", "THE LAST TRAM", "Bread and Clay", "NIGHT GARDENS", "The Tin Fox", "CLOUD CHARTS", "Seven Bridges", "THE OLD ORCHARD", "Low Water", "PAPER BIRDS"}
 
-// spineSheet paints the designs: cloth or leather in its colour, a title along the back, bands, a label or a small mark, all worn a little at head and foot.
-func spineSheet(seed int64) *Canvas {
+// bindings are the colours books are bound in when none are asked for.
+var bindings = []string{"#7a2320", "#1f3a52", "#27452f", "#8a6a34", "#3a2a3f", "#5a3521", "#c9bda2", "#2b2b2e", "#94482c", "#44606b", "#6d6b3a", "#a88f6b", "#5e1f2f", "#d8d0bd", "#31506e", "#7c5a3c"}
+
+// spineSheet paints the designs in the colours cloths: cloth or leather in its colour, a title along the back, bands, a label or a small mark, all worn a little at head and foot.
+func spineSheet(seed int64, cloths []string) *Canvas {
 	r := NewRand(seed + 5)
 	c := NewCanvas(spineCols*spineW, spineRows*spineH, RGB("#777777"), 0.7)
 	p := &page{Canvas: c, mm: 1, seed: uint64(seed)}
-	cloths := []string{"#7a2320", "#1f3a52", "#27452f", "#8a6a34", "#3a2a3f", "#5a3521", "#c9bda2", "#2b2b2e", "#94482c", "#44606b", "#6d6b3a", "#a88f6b", "#5e1f2f", "#d8d0bd", "#31506e", "#7c5a3c"}
 	for k := range spineCols * spineRows {
 		x0, y0 := float64(k%spineCols*spineW), float64(k/spineCols*spineH)
 		base := Scale(RGB(cloths[(k+k/len(cloths)*5)%len(cloths)]), r.In(0.8, 1.2))
@@ -158,7 +160,7 @@ type volume struct {
 	design  int
 }
 
-// Bookshelf builds a bookcase that stands on y = 0 with its back at -Z, filled with books.
+// Bookshelf builds a bookcase that stands on y = 0 with its back at -Z, filled with books and, on as many shelves as props asks for, something else that people keep among them.
 func Bookshelf(o *Options) (*Model, error) {
 	m := &Model{}
 	r := o.Rand
@@ -194,7 +196,7 @@ func Bookshelf(o *Options) (*Model, error) {
 		put(0, low+gap*float64(k)-shelf/2, 0.004, inner+0.001, shelf, d-0.03, 0)
 	}
 
-	sheet := spineSheet(o.Seed)
+	sheet := spineSheet(o.Seed, o.Palette("book-colors", bindings...))
 	cloth := m.Mat("book_cloth", "#ffffff", 0.7, 0).Paint(sheet.Base(), sheet.Normal(0.35), sheet.ORM(0), false)
 	edges := NewCanvas(64, 64, RGB("#e6d9bd"), 0.95)
 	edges.Each(func(i int, x, y float64) {
@@ -274,13 +276,30 @@ func Bookshelf(o *Options) (*Model, error) {
 		return volume{t: r.In(0.014, 0.034) + 0.022*math.Pow(r.F(), 3), h: h, d: math.Min(d-0.075, h*r.In(0.62, 0.74)), design: r.N(spineCols * spineRows)}
 	}
 
-	for k := range tiers {
-		y := low + gap*float64(k) + 0.0002
-		room := gap - shelf - 0.015
-		x, end := -inner/2+0.002, inner/2-0.002
-		// line is where the spines stand, a little in from the edge of the shelf.
-		line := d/2 - 0.03
-		for x < end-0.014 && r.F() < 1.4*fill {
+	// stack lays n books of up to long on their side, their spines at z and their feet at x, none above top, and returns where the uppermost ends and how much of the shelf they take.
+	stack := func(at Vec, n int, long, top float64) (high, wide float64) {
+		high = at[1]
+		for range n {
+			v := random(long)
+			if high+v.t > top {
+				break
+			}
+			sin, cos := math.Sincos(r.Off(0.05))
+			to := Vec{at[0] + 0.003, high, at[2] - 0.004}
+			place(v, func(p Vec) Vec {
+				// The left side becomes the underside, the foot points to the left.
+				q := Vec{v.h - p[1], p[0], p[2]}
+				cx, cz := q[0]-v.h/2, q[2]+v.d/2
+				return Add(Vec{v.h/2 + cx*cos + cz*sin, q[1], -v.d/2 - cx*sin + cz*cos}, to)
+			})
+			wide = math.Max(wide, v.h+0.012)
+			high += v.t + 0.0004
+		}
+		return high, wide
+	}
+	// row fills a shelf with books from x to end, standing on y; held says that something upright stands left of x.
+	row := func(x, end, y, room, line float64, held bool) {
+		for start := x; x < end-0.014 && r.F() < 1.4*fill; {
 			switch c := r.F(); {
 			case c < 0.24:
 				// A set in one binding.
@@ -296,27 +315,9 @@ func Bookshelf(o *Options) (*Model, error) {
 				}
 			case c < 0.24+0.08+0.25*(1-fill) && end-x > 0.24:
 				// A few lie on their side.
-				low := y
-				wide := 0.0
-				for range 2 + r.N(3) {
-					v := random(math.Min(room, 0.24))
-					if low+v.t > y+room {
-						break
-					}
-					turn := r.Off(0.05)
-					at := Vec{x + 0.003, low, line - 0.004}
-					sin, cos := math.Sincos(turn)
-					place(v, func(p Vec) Vec {
-						// The left side becomes the underside, the foot points to the left.
-						q := Vec{v.h - p[1], p[0], p[2]}
-						cx, cz := q[0]-v.h/2, q[2]+v.d/2
-						return Add(Vec{v.h/2 + cx*cos + cz*sin, q[1], -v.d/2 - cx*sin + cz*cos}, at)
-					})
-					wide = math.Max(wide, v.h+0.012)
-					low += v.t + 0.0004
-				}
+				_, wide := stack(Vec{x, y, line}, 2+r.N(3), math.Min(room, 0.24), y+room)
 				x += wide
-			case c > 0.9 && end-x > 0.12:
+			case c > 0.9 && end-x > 0.12 && (held || x > start+0.02):
 				// One leans against its neighbour across a gap.
 				v := random(room * 0.95)
 				lean := r.In(0.12, 0.24)
@@ -344,6 +345,37 @@ func Bookshelf(o *Options) (*Model, error) {
 			if r.F() > fill {
 				x += r.In(0.03, 0.16) * (1 - fill) * 2
 			}
+		}
+	}
+
+	extra := &shelfware{m: m, r: r, seed: o.Seed, mats: map[string]*Mat{}, glaze: o.Palette("prop-colors", "#e4dccb", "#2f6167", "#b2593c"), stack: func(at Vec, n int) float64 {
+		high, _ := stack(Vec{at[0] - 0.105, at[1], at[2] + 0.085}, n, 0.21, math.Inf(1))
+		return high
+	}}
+	things := deal(tiers, o.Num("props"), r)
+	for k := range tiers {
+		y := low + gap*float64(k) + 0.0002
+		room := gap - shelf - 0.015
+		x, end := -inner/2+0.002, inner/2-0.002
+		// line is where the spines stand, a little in from the edge of the shelf.
+		line := d/2 - 0.03
+		spans := [][2]float64{{x, end}}
+		if kind := things[k]; kind != nothing {
+			// What is no book stands at one side of the shelf, in turn left and right, or between two rows.
+			if w := wareWidth[kind]; w < (end-x)*0.7 {
+				at := end - w/2 - r.In(0, 0.02)
+				switch {
+				case k%2 == 1:
+					at = x + w/2 + r.In(0, 0.02)
+				case r.N(3) == 0:
+					at = Mix(x+w/2, end-w/2, r.In(0.55, 0.7))
+				}
+				extra.stand(kind, Vec{at, y, line - 0.1}, room)
+				spans = [][2]float64{{x, at - w/2}, {at + w/2, end}}
+			}
+		}
+		for i, span := range spans {
+			row(span[0], span[1], y, room, line, i == 0)
 		}
 	}
 	return m, nil

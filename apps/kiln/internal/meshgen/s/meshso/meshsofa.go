@@ -32,9 +32,13 @@ func msfaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		height      float64
 		seats       int
 		pillows     int
+		fabric      string
 		fabricColor string
 		pillowColor string
 		legColor    string
+		pattern     string
+		throw       string
+		throwColor  string
 		seed        int64
 		asJSON      bool
 	)
@@ -46,8 +50,12 @@ func msfaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "overall sofa `height` in meters (0.55..1.4)")
 	fs.IntVar(&seats, "seats", defaults.Seats, "number of cushion `seats` divisions (2..4)")
 	fs.IntVar(&pillows, "pillows", defaults.Pillows, "number of angled accent throw `pillows` (0..4)")
+	fs.StringVar(&fabric, "fabric", authormeshsplit.MeshSofaFabrics[0], "`look` of the upholstery and the plain pillows: "+strings.Join(authormeshsplit.MeshSofaFabrics, ", ")+"; velvet has a brushed pile, plain takes a weave from -textured")
 	fs.StringVar(&fabricColor, "fabric-color", "", "upholstery base `color` in #RRGGBB hex (empty uses style default)")
-	fs.StringVar(&pillowColor, "pillow-color", "", "throw pillow accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&pillowColor, "pillow-color", "", "throw pillow `color` in #RRGGBB hex, or up to four with commas between them, which the pillows take in turn (empty uses style default)")
+	fs.StringVar(&pattern, "pillow-pattern", authormeshsplit.MeshSofaPillowPatterns[0], "`weave` of every second pillow, in its own and the next pillow's colour: "+strings.Join(authormeshsplit.MeshSofaPillowPatterns, ", "))
+	fs.StringVar(&throw, "throw", "", "blanket over an arm, with folds and a fringe, `side`: "+strings.Join(authormeshsplit.MeshSofaThrows, ", ")+" (default none, right with -throw-color)")
+	fs.StringVar(&throwColor, "throw-color", "", "`color` of the blanket in #RRGGBB hex, and after a comma that of the bands at its ends")
 	fs.StringVar(&legColor, "leg-color", "", "leg/trim base `color` in #RRGGBB hex (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle cushion and pillow angle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -85,16 +93,20 @@ func msfaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := authormeshsplit.MeshSofaOptions{
-			Style:       style,
-			Length:      length,
-			Depth:       depth,
-			Height:      height,
-			Seats:       seats,
-			Pillows:     pillows,
-			FabricColor: fabricColor,
-			PillowColor: pillowColor,
-			LegColor:    legColor,
-			Seed:        seed,
+			Style:         style,
+			Length:        length,
+			Depth:         depth,
+			Height:        height,
+			Seats:         seats,
+			Pillows:       pillows,
+			Fabric:        fabric,
+			FabricColor:   fabricColor,
+			PillowColor:   pillowColor,
+			LegColor:      legColor,
+			PillowPattern: pattern,
+			Throw:         throw,
+			ThrowColor:    throwColor,
+			Seed:          seed,
 		}
 
 		rep, err := authormeshsplit.WriteMeshSofaGLB(outPath, opts)

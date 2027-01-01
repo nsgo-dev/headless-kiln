@@ -28,6 +28,9 @@ var (
 	shellVar = regexp.MustCompile(`\$(?:(\w+)|\{(\w+)(#\*:|%:\*)?\})`)
 	// pieceLine matches a line of scene/pieces.sh and forest.sh that generates a piece with their shell function piece.
 	pieceLine = regexp.MustCompile(`(?m)^piece (\w+) (.+)$`)
+	// shellAssign matches a line that names colours, and shellWord one of them.
+	shellAssign = regexp.MustCompile(`(?m)^\w+='[^'\n]*'( \w+='[^'\n]*')*$`)
+	shellWord   = regexp.MustCompile(`(\w+)='([^']*)'`)
 )
 
 // shellCommands returns the arguments of every kiln command in script, without the leading kiln: loops are run through, quotes, pipes, redirections and comments understood as far as the skill uses them, and a line of the shell function piece stands for the kiln gen mesh it runs.
@@ -52,6 +55,18 @@ func shellCommands(t *testing.T, script string) [][]string {
 			out.WriteString("\n")
 		}
 		return out.String()
+	})
+	named := map[string]string{}
+	for _, line := range shellAssign.FindAllString(script, -1) {
+		for _, m := range shellWord.FindAllStringSubmatch(line, -1) {
+			named["$"+m[1]] = m[2]
+		}
+	}
+	script = shellVar.ReplaceAllStringFunc(shellAssign.ReplaceAllString(script, ""), func(v string) string {
+		if value, ok := named[v]; ok {
+			return "'" + value + "'"
+		}
+		return v
 	})
 	script = pieceLine.ReplaceAllString(script, "kiln gen mesh $2 -hd -o a/$1.glb")
 
@@ -130,8 +145,8 @@ func shellCommands(t *testing.T, script string) [][]string {
 
 // TestShellCommands pins what shellCommands makes of the shell the skill uses.
 func TestShellCommands(t *testing.T) {
-	got := shellCommands(t, "kiln a x -o y && kiln b 'p q' 2>&1 | grep -A2 -- '-orbit'   # kiln not\nfor s in w:brick f:stone; do kiln c -slot ${s%:*} t/${s#*:}/$s.png >/dev/null; done\npiece desk desk -style scholar\npiece() { kiln gen mesh \"$@\" -hd; echo \"$n $(kiln d x | head -1)\"; }\nkiln e '#ffffff' > f.yaml\n")
-	want := [][]string{{"a", "x", "-o", "y"}, {"b", "p q"}, {"c", "-slot", "w", "t/brick/w:brick.png"}, {"c", "-slot", "f", "t/stone/f:stone.png"}, {"gen", "mesh", "desk", "-style", "scholar", "-hd", "-o", "a/desk.glb"}, {"d", "x"}, {"e", "#ffffff"}}
+	got := shellCommands(t, "kiln a x -o y && kiln b 'p q' 2>&1 | grep -A2 -- '-orbit'   # kiln not\nfor s in w:brick f:stone; do kiln c -slot ${s%:*} t/${s#*:}/$s.png >/dev/null; done\nred='#aa3322' oat='#ddccaa'\npiece desk desk -style scholar -color $red,$oat\npiece() { kiln gen mesh \"$@\" -hd; echo \"$n $(kiln d x | head -1)\"; }\nkiln e '#ffffff' > f.yaml\n")
+	want := [][]string{{"a", "x", "-o", "y"}, {"b", "p q"}, {"c", "-slot", "w", "t/brick/w:brick.png"}, {"c", "-slot", "f", "t/stone/f:stone.png"}, {"gen", "mesh", "desk", "-style", "scholar", "-color", "#aa3322,#ddccaa", "-hd", "-o", "a/desk.glb"}, {"d", "x"}, {"e", "#ffffff"}}
 	if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
 		t.Errorf("shellCommands gave\n%q, want\n%q", got, want)
 	}
@@ -312,7 +327,7 @@ func checkMisplaced(t *testing.T) {
 		"x: -1.65, posZ: -1.8}", "x: -1.65, posZ: -2.2}"))
 	for _, want := range []string{
 		`"books" floats 0.`, ` m above "desk": nothing holds it`, "to y: 0.8",
-		`"chair" is sunk 0.2`, ` m into "shell"`, "to y: 0,",
+		`"chair" is sunk 0.2`, ` m into "floor"`, "to y: 0,",
 		`"shelf" stands 0.`, ` m in a wall of "shell"`, "to posZ: -1.8",
 		"ok, 3 warnings; checked:",
 	} {

@@ -631,3 +631,26 @@ func Torus(r, y, a, b float64, segs, around int) *Shell {
 	}
 	return Lathe(p, segs)
 }
+
+// Join adds the faces of other shells, which stay pieces of their own.
+func (s *Shell) Join(others ...*Shell) *Shell {
+	for _, o := range others {
+		n := len(s.P)
+		s.P, s.UV = append(s.P, o.P...), append(s.UV, o.UV...)
+		for _, t := range o.T {
+			s.T = append(s.T, [3]int{t[0] + n, t[1] + n, t[2] + n})
+		}
+	}
+	return s
+}
+
+// Mirror swaps left and right and turns the faces round, so that they still look outwards.
+func (s *Shell) Mirror() *Shell {
+	for i := range s.P {
+		s.P[i][0] = -s.P[i][0]
+	}
+	for i, t := range s.T {
+		s.T[i] = [3]int{t[0], t[2], t[1]}
+	}
+	return s
+}

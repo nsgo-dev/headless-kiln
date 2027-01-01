@@ -1905,12 +1905,15 @@ kiln gen mesh bookshelf [flags]
 | --- | --- | --- |
 | `-book-color1 color` | `#7a2222` | primary book cover color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern |
 | `-book-color2 color` | `#1f4b6e` | secondary book cover color in #RRGGBB hex; for -style library, tavern, wizard, industrial, or modern |
+| `-book-colors colors` |  | colors #rrggbb of the bindings, up to 16 with commas between them (empty uses the style's own); for -style study |
 | `-depth depth` | `0.36` | overall bookcase depth in meters (0.15..4); for -style wizard-ladder, victorian or rustic: overall bookcase depth in meters (0 = style default), default 0; for -style study: overall bookcase depth in meters (0 = style default), default 0 |
 | `-fill density` | `0.75` | book fill density across shelves (0..1; 0 for empty shelf); for -style wizard-ladder, victorian or rustic: shelf book and curio density in \[0.0, 1.0\], default 0.8; for -style study: how full the shelves are, from 0 to 1, default 0.9 |
 | `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `2` | overall bookcase height in meters (0.5..12); for -style wizard-ladder, victorian or rustic: overall bookcase height in meters (0 = style default), default 0; for -style study: overall bookcase height in meters (0 = style default), default 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
+| `-prop-colors colors` |  | colors #rrggbb of the pottery, up to 6 with commas between them (empty uses the style's own); for -style study |
+| `-props share` | `0.6` | share of the shelves, from 0 to 1, on which a vase, bowl, plant, print or box stands beside the books; for -style study |
 | `-seed seed` | `1` | deterministic PRNG seed for book layout, heights, tilts, and colors |
 | `-shelves tiers` | `5` | number of horizontal shelf tiers (2..8); for -style wizard-ladder, victorian or rustic: number of horizontal shelf tiers in \[3, 7\]; for -style study: number of horizontal shelf tiers (0 = as many as fit), default 0 |
 | `-style style` | `library` | bookshelf style: library, tavern, wizard, industrial, or modern; or wizard-ladder, victorian, rustic or study |
@@ -3978,7 +3981,7 @@ kiln gen mesh cockpit [flags]
 
 ## kiln gen mesh coffeetable
 
-Generate procedural living-room coffee table GLBs (modern glass & walnut, rustic iron-banded trunk, Japanese low kotatsu).
+Generate procedural living-room coffee table GLBs (modern walnut with a glass or wooden top, rustic iron-banded trunk, Japanese low kotatsu).
 
 ```sh
 kiln gen mesh coffeetable [flags]
@@ -3998,6 +4001,7 @@ kiln gen mesh coffeetable [flags]
 | `-shelf` | `true` | include lower slatted shelf (modern), base rail plinth (rustic), or quilted futon skirt (kotatsu) |
 | `-style style` | `modern` | coffee table style: modern, rustic, or kotatsu; kiln gen mesh kotatsu is the full version of kotatsu |
 | `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
+| `-top top` | `glass` | what fills the frame of a modern table's top: glass or wood |
 | `-width width` |  | table width in meters (0 uses style default) |
 
 ## kiln gen mesh coffin
@@ -6362,6 +6366,29 @@ kiln gen mesh floatingdock [flags]
 | `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` |  | dock width along X in meters (0 uses style default; 1.5..16.0) |
 
+## kiln gen mesh floor
+
+Generate a wooden floor of single boards with staggered ends, each of its own grain and tone, 18 mm thick.
+
+```sh
+kiln gen mesh floor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-along axis` | `x` | axis the boards run along: x, z |
+| `-board-length length` | `1.5` | length of the longest boards in meters |
+| `-board-width width` | `0.14` | width of a board in meters, rounded so that the rows fill the floor |
+| `-color color` |  | color #rrggbb of the wood (empty uses the style's own) |
+| `-depth length` | `3` | length along Z in meters |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb file (required) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `oak` | floor style: oak, walnut, pine, ash |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
+| `-width length` | `4` | length along X in meters |
+
 ## kiln gen mesh floorlamp
 
 Generate a floor lamp with its shade, bulb, joints and cable, lit or off.
@@ -8682,6 +8709,27 @@ kiln gen mesh houseboat [flags]
 | `-style style` | `canal` | houseboat style: canal, bayou, or modern |
 | `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width width` | `4.6` | overall hull beam width in meters (2.4..14) |
+
+## kiln gen mesh houseplant
+
+Generate a potted house plant for a room, its leaves bent by their weight and painted with their veins (monstera, rubber fig, snake plant, spider plant).
+
+```sh
+kiln gen mesh houseplant [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
+| `-height height` |  | height with the pot in meters, about (0 uses the style's own) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leaf-color color` |  | color #rrggbb of the leaves (empty uses the style's own) |
+| `-o file` |  | output .glb file (required) |
+| `-pot-color color` |  | color #rrggbb of the pot (empty uses the style's own) |
+| `-pot-width width` |  | width of the pot in meters (0 suits the height) |
+| `-seed seed` | `1` | random seed: another seed makes another of the same style |
+| `-style style` | `monstera` | houseplant style: monstera, rubber, snake, spider; the first three stand on the floor, spider on a shelf |
+| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh hoverbike
 
@@ -13546,6 +13594,7 @@ kiln gen mesh rug [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-accent-color color` |  | color #rrggbb of the medallions of a kazak (empty uses the style's own) |
 | `-border-color color` |  | color #rrggbb of the border or second yarn (empty uses the style's own) |
 | `-color color` |  | main color #rrggbb (empty uses the style's own) |
 | `-depth length` |  | length along Z in meters (0 uses the style's own) |
@@ -13554,7 +13603,7 @@ kiln gen mesh rug [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output .glb file (required) |
 | `-seed seed` | `1` | random seed: another seed makes another of the same style |
-| `-style style` | `persian` | rug style: persian, kilim, berber, braided; braided is round or oval |
+| `-style style` | `persian` | rug style: persian, kilim, berber, braided, kazak; braided is round or oval, kazak has bold medallions in a broad border |
 | `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 | `-width length` |  | length along X in meters (0 uses the style's own) |
 
@@ -15052,6 +15101,7 @@ kiln gen mesh sofa [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth depth` | `0.9` | overall sofa depth in meters (0.6..2.5) |
+| `-fabric look` | `plain` | look of the upholstery and the plain pillows: plain, velvet; velvet has a brushed pile, plain takes a weave from -textured |
 | `-fabric-color color` |  | upholstery base color in #RRGGBB hex (empty uses style default) |
 | `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-height height` | `0.85` | overall sofa height in meters (0.55..1.4) |
@@ -15059,12 +15109,15 @@ kiln gen mesh sofa [flags]
 | `-leg-color color` |  | leg/trim base color in #RRGGBB hex (empty uses style default) |
 | `-length length` | `2.1` | overall sofa length in meters (1.0..5.0) |
 | `-o file` |  | output GLB file (required) |
-| `-pillow-color color` |  | throw pillow accent color in #RRGGBB hex (empty uses style default) |
+| `-pillow-color color` |  | throw pillow color in #RRGGBB hex, or up to four with commas between them, which the pillows take in turn (empty uses style default) |
+| `-pillow-pattern weave` | `plain` | weave of every second pillow, in its own and the next pillow's colour: plain, stripes, diamonds |
 | `-pillows pillows` | `2` | number of angled accent throw pillows (0..4) |
 | `-seats seats` | `3` | number of cushion seats divisions (2..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion and pillow angle variation |
 | `-style style` | `modern` | sofa style: modern, chesterfield, sectional, loveseat, or daybed |
 | `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
+| `-throw side` |  | blanket over an arm, with folds and a fringe, side: none, left, right (default none, right with -throw-color) |
+| `-throw-color color` |  | color of the blanket in #RRGGBB hex, and after a comma that of the bands at its ends |
 
 ## kiln gen mesh solararray
 

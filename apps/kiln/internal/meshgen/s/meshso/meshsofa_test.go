@@ -79,7 +79,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
 			t.Fatalf("unmarshal %s json: %v", st, err)
 		}
-		if !stDoc.OK || stDoc.Style != st || stDoc.Triangles == 0 || len(stDoc.Materials) != 3 {
+		if !stDoc.OK || stDoc.Style != st || stDoc.Triangles == 0 || len(stDoc.Materials) != 4 {
 			t.Fatalf("unexpected %s doc: %+v", st, stDoc)
 		}
 		raw, err := os.ReadFile(outFile)

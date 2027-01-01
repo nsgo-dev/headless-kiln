@@ -4,7 +4,7 @@ A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights
 
 ## Files
 
-- Living room: `scene/living.sh` (furniture from generators), `scene/living-shell.cad.yaml` (floor, two walls, window hole, skirting), `scene/living-lid.cad.yaml` (ceiling and the other walls, for pictures from inside), `scene/living-picture.cad.yaml` (print on the wall), `scene/living.scene.yaml` (placing, light, camera).
+- Living room: `scene/living.sh` (furniture from generators), `scene/living-shell.cad.yaml` (two walls, window hole, skirting), `scene/living-lid.cad.yaml` (ceiling and the other walls, for pictures from inside), `scene/living-picture.cad.yaml` (print on the wall), `scene/living.scene.yaml` (placing, light, camera).
 - Study, closed on three sides, with a fire: `scene/pieces.sh`, `scene/shell.cad.yaml`, `scene/study.scene.yaml`; the same commands.
 - Outdoors: `scene/forest.sh` (props, trees, ground), `scene/forest.yaml` (what grows where), `scene/camp.scene.yaml` (night camp in a clearing).
 - Level: `scene/level.txt` (map drawn in characters).
@@ -25,16 +25,18 @@ Work on drafts, which take seconds, and deliver the path-traced picture: light t
 
 For another room change the piece list, the shell's `params` and colours and the positions, and keep the rest. Without its lid the model is a room to look into from outside; with a ceiling on it, all anyone sees is a dark box.
 
-- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`, `fence`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or picture: a few lines of CAD each (`kiln skill hard-surface`).
-- **Colours**: two or three that repeat across sofa, cushions, rug and picture, beside one tone of wood; a patterned red rug under a teal sofa fights with it.
-- **Rug** from `kiln gen mesh rug` (berber, kilim, persian, braided), or with a pattern of your own, placed 5 mm above the floor (`-pattern kilim` too):
+- **Pieces** stand on y = 0 and face +Z; the script prints the bounds of each, and for a wrong `-style` the right ones. More kinds: `table`, `bed`, `door`, `barrel`, `crate`, `chest`, `torch`; `kiln gen -search "<thing>"` finds the rest. No generator makes a teapot, cup or picture: a few lines of CAD each (`kiln skill hard-surface`).
+- **Colours**: two or three that repeat across sofa, pillows, rug, throw, shelf and picture, beside one tone of wood: change them in one place, the palette line of `living.sh`.
+- **Floor** from `kiln gen mesh floor` (oak, walnut, pine, ash): single boards 18 mm thick, so it lies at `y: -0.018` on the shell. `-along z` runs them towards the camera, which shows them best.
+- **Lived in**: a sofa with `-throw right` and pillows in `-pillow-color a,b,c`, a shelf with `-props 0.8` (vases, bowls, a box, a print among the books), a `houseplant` (monstera, rubber, snake, spider) by the window, something on the table.
+- **Rug** from `kiln gen mesh rug` (kazak, kilim, persian, berber, braided), or with a pattern of your own, placed 5 mm above the floor:
 
 ```sh
 kiln gen tex carpet -pattern medallion -repeat 1 -size 1024 -o t/rug.png && kiln gen mesh grid -width 2 -depth 1.5 -o a/rug.glb
 kiln matswap a/rug.glb -basecolor-tex t/rug.png -normal-tex t/rug_normal.png -color '#ffffff' -roughness 0.95 -o a/rug.glb >/dev/null
 ```
 
-- **Shell**: the floor's top is y = 0 and the room is open at +Z, where the camera stands, and floor and ceiling reach the outer faces of the walls. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. `-skip wall_paint` keeps walls plain, as painted ones are; `-strength 0.4` calms the floor's grain.
+- **Shell**: the boards' top is y = 0 and the room is open at +Z, where the camera stands, and ceiling and ground reach the outer faces of the walls. The lid closes the room behind the camera too, or the sun comes in there. Cut the window hole a little smaller than the frame; a round one with `{primitive: cylinder, axis: z, radius: 0.3, height: 1}`. Painted walls stay plain.
 - **Placing**: `model` is a path under the scene file's folder, without `../`. Angles are radians; positive `rotY` turns the front from +Z towards +X (1.57 faces right, -1.57 left). A camera looks along -Z, and negative `rotX` tilts it down. A desk's bounds include its raised back; its writing height is the contact point of something on it.
 - **Contacts**: `check` names each piece that floats, is sunk, stands in a wall or cuts into another, by how much and with the position to write; one that is meant to gets `groups: [placed-on-purpose]`.
 - **Another angle**: `-cam-pos 1.8,1.5,1.6 -look-at -1,0.9,-1.5`.
@@ -97,7 +99,7 @@ It is a bare base: add props, brighter lights and a camera at eye height to the 
 
 ## Good numbers
 
-The sun through the window, with a patch of it on the floor, or one main light, and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
+The sun through the window, with a patch of it on the sofa or the rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; dark corners but no black ones (raise `exposure`); something near, in the middle and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
 
 ## What goes wrong
 

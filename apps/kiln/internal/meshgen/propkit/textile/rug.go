@@ -8,7 +8,7 @@ import (
 )
 
 // Styles are the styles of Rug.
-var Styles = []string{"persian", "kilim", "berber", "braided"}
+var Styles = []string{"persian", "kilim", "berber", "braided", "kazak"}
 
 // Size returns the width and depth in metres of a style when none is asked for.
 func Size(style string) (w, d float64) {
@@ -17,6 +17,8 @@ func Size(style string) (w, d float64) {
 		return 1.8, 1.2
 	case "berber":
 		return 2, 1.4
+	case "kazak":
+		return 2.4, 1.6
 	case "braided":
 		return 1.5, 1.5
 	}
@@ -42,6 +44,9 @@ func Rug(o *Options) (*Model, error) {
 	case "berber":
 		thick = 0.018
 		berber(c, o, w)
+	case "kazak":
+		thick = 0.01
+		kazak(c, o, w)
 	default:
 		persian(c, o, w)
 	}
@@ -97,21 +102,31 @@ func Rug(o *Options) (*Model, error) {
 	pile.Add(sheet)
 
 	fringe := m.Mat("fringe_wool", o.Color("fringe-color", "#d8cbb0"), 0.95, 0)
-	n := int(d / 0.017)
+	n, bundles := int(d/0.017), 2
+	if o.Style == "kazak" {
+		n, bundles = int(d/0.021), 1
+	}
 	for _, side := range []float64{0, 1} {
 		out := 2*side - 1
 		for k := range n {
 			v := (float64(k) + 0.5) / float64(n)
 			x, z, lift := lie(side, v)
-			for strand := range 2 {
+			for strand := range bundles {
 				l := r.In(0.05, 0.075)
-				drift := r.Off(0.012) + 0.006*(float64(strand)*2-1)
+				drift := r.Off(0.012) + 0.006*float64(strand*2+1-bundles)
 				y := lift + thick*0.35
 				path := []Vec{
 					{x - out*0.004, y, z},
 					{x + out*0.014, min(y+0.0015, lift*0.7+0.005), z + drift*0.15},
 					{x + out*l*0.6, lift*0.3 + 0.0026, z + drift*0.6},
 					{x + out*l, 0.0016, z + drift},
+				}
+				if bundles == 1 {
+					for i := range path {
+						path[i][1] = max(path[i][1], 0.0044)
+					}
+					fringe.Add(tassel(Spline(path, 9)))
+					continue
 				}
 				fringe.Add(Tube(path, Vec{0, 1, 0}, 5, func(t float64) (float64, float64) {
 					k := Mix(1, 0.55, t)

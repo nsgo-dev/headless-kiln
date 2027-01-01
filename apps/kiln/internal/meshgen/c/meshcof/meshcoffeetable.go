@@ -26,7 +26,7 @@ import (
 
 var MeshcoffeetableCommand = &clikit.Command{
 	Name:    "meshcoffeetable",
-	Summary: "Generate procedural living-room coffee table GLBs (modern glass & walnut, rustic iron-banded trunk, Japanese low kotatsu)",
+	Summary: "Generate procedural living-room coffee table GLBs (modern walnut with a glass or wooden top, rustic iron-banded trunk, Japanese low kotatsu)",
 	Define:  mcfftDefine,
 }
 
@@ -41,13 +41,15 @@ const (
 type mcfftOptions struct {
 	Style    string
 	Material string
-	Width    float64
-	Depth    float64
-	Height   float64
-	Shelf    bool
-	Drawer   bool
-	Props    bool
-	Seed     int64
+	// Top is what fills the frame of a modern table: glass or wood.
+	Top    string
+	Width  float64
+	Depth  float64
+	Height float64
+	Shelf  bool
+	Drawer bool
+	Props  bool
+	Seed   int64
 }
 
 type mcfftReport struct {
@@ -79,6 +81,7 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath  string
 		style    string
 		material string
+		top      string
 		width    float64
 		depth    float64
 		height   float64
@@ -92,6 +95,7 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mcfftDefaultStyle, "coffee table `style`: modern, rustic, or kotatsu; kiln gen mesh kotatsu is the full version of kotatsu")
 	fs.StringVar(&material, "material", "", "hardwood `material` preset: walnut, oak, cherry, cedar, or ebony (default depends on style)")
+	fs.StringVar(&top, "top", "glass", "what fills the frame of a modern table's `top`: glass or wood")
 	fs.Float64Var(&width, "width", 0, "table `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "table `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "tabletop `height` in meters (0 uses style default)")
@@ -126,11 +130,19 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		topNorm := strings.ToLower(strings.TrimSpace(top))
+		if topNorm != "glass" && topNorm != "wood" {
+			return clikit.Usagef("-top must be glass or wood, got %q", top)
+		}
+
 		visited := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) {
 			visited[f.Name] = true
 		})
 
+		if visited["top"] && styleNorm != "modern" {
+			return clikit.Usagef("-top is for -style modern; a %s table has a top of its own", styleNorm)
+		}
 		if visited["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
 			return clikit.Usagef("-width must be finite and > 0, got %v", width)
 		}
@@ -144,6 +156,7 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := mcfftOptions{
 			Style:    styleNorm,
 			Material: matNorm,
+			Top:      topNorm,
 			Width:    width,
 			Depth:    depth,
 			Height:   height,
@@ -173,6 +186,7 @@ func mcfftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 type mcfftNormalizedOpts struct {
 	style    string
 	material string
+	wood     bool // the top is wood, not glass
 	width    float64
 	depth    float64
 	height   float64
@@ -240,6 +254,7 @@ func mcfftNormalizeOptions(opts mcfftOptions) (mcfftNormalizedOpts, error) {
 	return mcfftNormalizedOpts{
 		style:    style,
 		material: mat,
+		wood:     strings.EqualFold(strings.TrimSpace(opts.Top), "wood"),
 		width:    w,
 		depth:    d,
 		height:   h,
@@ -583,7 +598,8 @@ func mcfftBuildModern(cfg mcfftNormalizedOpts, rng *mcfftRNG, m *mcfftMaterials)
 	innerD := math.Max(0.04, d-railW*2)
 	for _, sx := range []float64{-1, 1} {
 		rx := sx * (w*0.5 - railW*0.5)
-		m.wood.addBox([3]float64{rx, topY - railH*0.5, 0}, [3]float64{railW, railH, innerD})
+		// A hair's breadth between the rails keeps each a board of its own, with its grain along it.
+		m.wood.addBox([3]float64{rx, topY - railH*0.5, 0}, [3]float64{railW, railH, innerD - 0.0006})
 		m.woodAccent.addBox([3]float64{sx * (w*0.5 - railW - 0.008), topY - railH*0.62, 0}, [3]float64{0.016, railH * 0.42, innerD})
 	}
 
@@ -592,14 +608,23 @@ func mcfftBuildModern(cfg mcfftNormalizedOpts, rng *mcfftRNG, m *mcfftMaterials)
 	glassD := math.Max(0.06, d-railW*2+0.004)
 	glassT := math.Min(0.014, railH*0.35)
 	glassTopY := topY - 0.002
-	m.glass.addBox([3]float64{0, glassTopY - glassT*0.5, 0}, [3]float64{glassW, glassT, glassD})
+	if cfg.wood {
+		// Boards side by side, each of its own grain, level with the frame.
+		n := math.Max(2, math.Round(glassD/0.11))
+		for i := range int(n) {
+			bw := (glassD - 0.004) / n
+			m.wood.addBox([3]float64{0, topY - 0.0005 - glassT*0.5, -(glassD-0.004)*0.5 + bw*(float64(i)+0.5)}, [3]float64{glassW - 0.0046, glassT, bw - 0.0012})
+		}
+	} else {
+		m.glass.addBox([3]float64{0, glassTopY - glassT*0.5, 0}, [3]float64{glassW, glassT, glassD})
 
-	// 4 small brushed-metal glass support clips at inner rabbet corners.
-	for _, sx := range []float64{-1, 1} {
-		for _, sz := range []float64{-1, 1} {
-			cx := sx * (glassW*0.5 - 0.016)
-			cz := sz * (glassD*0.5 - 0.016)
-			m.metal.addBox([3]float64{cx, glassTopY - glassT - 0.004, cz}, [3]float64{0.024, 0.008, 0.024})
+		// 4 small brushed-metal glass support clips at inner rabbet corners.
+		for _, sx := range []float64{-1, 1} {
+			for _, sz := range []float64{-1, 1} {
+				cx := sx * (glassW*0.5 - 0.016)
+				cz := sz * (glassD*0.5 - 0.016)
+				m.metal.addBox([3]float64{cx, glassTopY - glassT - 0.004, cz}, [3]float64{0.024, 0.008, 0.024})
+			}
 		}
 	}
 
