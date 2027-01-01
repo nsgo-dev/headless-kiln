@@ -157,6 +157,8 @@ func pairTrisToQuadsParts(parts []render3d.Mesh, maxAngleDeg float64) QuadPairin
 		shapeErr float64
 	}
 	var cands []candidate
+	// Angles count as equal by whole steps rather than by how near they lie, which is no order: of three in a row the first equals the second and the second the third, but the first comes before the third, and the sort then depends on the order the map gives the edges in.
+	step := func(angle float64) float64 { return math.Round(angle * 1e6) }
 
 	for edge, uses := range edgeMap {
 		// Only interior manifold edges shared by exactly two triangles can form a quad.
@@ -241,22 +243,13 @@ func pairTrisToQuadsParts(parts []render3d.Mesh, maxAngleDeg float64) QuadPairin
 			triB:     t1,
 			edgeA:    le0,
 			edgeB:    le1,
-			dihedral: dihedral,
-			shapeErr: shapeErr,
+			dihedral: step(dihedral),
+			shapeErr: step(shapeErr),
 		})
 	}
 
 	slices.SortFunc(cands, func(a, b candidate) int {
-		if math.Abs(a.dihedral-b.dihedral) > 1e-6 {
-			return cmp.Compare(a.dihedral, b.dihedral)
-		}
-		if math.Abs(a.shapeErr-b.shapeErr) > 1e-6 {
-			return cmp.Compare(a.shapeErr, b.shapeErr)
-		}
-		if a.triA != b.triA {
-			return cmp.Compare(a.triA, b.triA)
-		}
-		return cmp.Compare(a.triB, b.triB)
+		return cmp.Or(cmp.Compare(a.dihedral, b.dihedral), cmp.Compare(a.shapeErr, b.shapeErr), cmp.Compare(a.triA, b.triA), cmp.Compare(a.triB, b.triB), cmp.Compare(a.edgeA, b.edgeA))
 	})
 
 	used := make([]bool, len(tris))

@@ -78,10 +78,10 @@ func ReshadeDecimated(src, m render3d.Mesh) render3d.Mesh {
 	var hard []bool
 	var pairs [][4]int32
 	for _, e := range meshEdges(m) {
-		if len(e) != 2 {
+		if e.faces != 2 {
 			continue
 		}
-		c, d := e[0], e[1]
+		c, d := e.at[0], e.at[1]
 		pairs = append(pairs, [4]int32{c[0], d[0], c[1], d[1]})
 		hard = append(hard, !alike(m, c[0], d[0]) || !alike(m, c[1], d[1]))
 	}
@@ -200,13 +200,13 @@ func newReshadeSource(m render3d.Mesh) (*reshadeSource, bool) {
 	sharp := map[math3d.Vec3]int{}
 	inner := map[math3d.Vec3]bool{}
 	for _, e := range edges {
-		if len(e) == 2 && alike(m, e[0][0], e[1][0]) && alike(m, e[0][1], e[1][1]) {
+		if e.faces == 2 && alike(m, e.at[0][0], e.at[1][0]) && alike(m, e.at[0][1], e.at[1][1]) {
 			continue
 		}
-		p, q := m.Positions[m.Indices[e[0][0]]], m.Positions[m.Indices[e[0][1]]]
+		p, q := m.Positions[m.Indices[e.at[0][0]]], m.Positions[m.Indices[e.at[0][1]]]
 		sharp[p]++
 		sharp[q]++
-		if len(e) == 2 {
+		if e.faces == 2 {
 			inner[p], inner[q] = true, true
 		}
 		a, b := vec3d(p), vec3d(q)
@@ -280,8 +280,11 @@ func vec3d(v math3d.Vec3) [3]float64 {
 	return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
 }
 
-// meshEdge lists, for each triangle along an edge between two positions, the corners at the first and at the second of them.
-type meshEdge [][2]int32
+// meshEdge is an edge between two positions: how many triangles lie along it, and for the first two of them the corners at the first and at the second position.
+type meshEdge struct {
+	faces int32
+	at    [2][2]int32
+}
 
 // meshEdges lists the edges of m in the order they appear, those of vertices at one position as one.
 func meshEdges(m render3d.Mesh) []meshEdge {
@@ -295,8 +298,13 @@ func meshEdges(m render3d.Mesh) []meshEdge {
 		}
 		ids[i] = id
 	}
-	at := make(map[[2]uint32]int32, len(m.Indices)/2)
-	edges := make([]meshEdge, 0, len(m.Indices)/2)
+	// The edges from a position to those after it hang in a chain: last is the newest edge of each position, and before, for each edge, the one that was so until it came. A position has few edges, so walking its chain is far faster than a map of all.
+	last := make([]int32, len(m.Positions))
+	for i := range last {
+		last[i] = -1
+	}
+	edges := make([]meshEdge, 0, len(m.Indices)/2+1)
+	before, to := make([]int32, 0, cap(edges)), make([]uint32, 0, cap(edges))
 	for c := range m.Indices {
 		d := c + 1
 		if c%3 == 2 {
@@ -309,13 +317,20 @@ func meshEdges(m render3d.Mesh) []meshEdge {
 		if a > b {
 			a, b, ca, cb = b, a, cb, ca
 		}
-		i, ok := at[[2]uint32{a, b}]
-		if !ok {
-			i = int32(len(edges))
-			at[[2]uint32{a, b}] = i
-			edges = append(edges, nil)
+		i := last[a]
+		for i >= 0 && to[i] != b {
+			i = before[i]
 		}
-		edges[i] = append(edges[i], [2]int32{ca, cb})
+		if i < 0 {
+			i = int32(len(edges))
+			edges, before, to = append(edges, meshEdge{}), append(before, last[a]), append(to, b)
+			last[a] = i
+		}
+		e := &edges[i]
+		if e.faces < 2 {
+			e.at[e.faces] = [2]int32{ca, cb}
+		}
+		e.faces++
 	}
 	return edges
 }

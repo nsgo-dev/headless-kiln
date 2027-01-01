@@ -39,14 +39,14 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	}
 	tris := make([]int, len(pieces))
 	areas, weights := make([]float64, len(pieces)), make([]float64, len(pieces))
-	for k, pc := range pieces {
-		if err := ctx.Err(); err != nil {
-			return nil, rep, err
-		}
-		tris[k] = len(pc.Mesh.Indices) / 3
-		areas[k] = scenesculpt.MeshArea(pc.Mesh)
-		weights[k] = ShareWeight(pc.Mesh)
-		rep.SampledTriangles += tris[k]
+	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
+		m := pieces[k].Mesh
+		tris[k], areas[k], weights[k] = len(m.Indices)/3, scenesculpt.MeshArea(m), ShareWeight(m)
+	}); err != nil {
+		return nil, rep, err
+	}
+	for _, n := range tris {
+		rep.SampledTriangles += n
 	}
 	// The triangles of the surfaces that ship as they are come off the budget the others share.
 	shared, budget := slices.Clone(tris), opts.TargetTriangles
@@ -57,19 +57,34 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		}
 	}
 	targets := scenesculpt.ShareTriangles(budget, shared, weights)
-	for k := range pieces {
-		if err := ctx.Err(); err != nil {
-			return nil, rep, err
+	// Smoothing and decimating take most of the time here, and no surface's depends on another's.
+	errs := make([]error, len(pieces))
+	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
+		pc := &pieces[k]
+		iters, target := opts.Smooth, targets[k]
+		if pc.Tag > 0 {
+			iters = f.Shells[pc.Tag-1].Smooth
 		}
+		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && opts.DecimateRatio <= 0 {
+			return
+		}
+		ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
+		// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
+		organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
+		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); errs[k] == nil {
+			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
+		}
+	}); err != nil {
+		return nil, rep, err
+	}
+	for k := range pieces {
 		pc := &pieces[k]
 		tris := tris[k]
 		area := scenesculpt.RoundSig(areas[k])
-		iters := opts.Smooth
 		if pc.Tag == 0 {
 			rep.Main = &scenesculpt.SculptSurfaceInfo{SampledTriangles: tris, Area: area}
 		} else {
 			sh := &f.Shells[pc.Tag-1]
-			iters = sh.Smooth
 			info := scenesculpt.SculptShellInfo{Group: f.Groups[sh.Group].Name, Resolution: sh.Field.Res, SampledTriangles: tris, Area: area, Field: sh.Path}
 			if sh.Member >= 0 {
 				info.Member = f.Label(f.Paths[sh.Member])
@@ -81,18 +96,8 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		if tris == 0 {
 			continue
 		}
-		target := targets[k]
-		if pc.Fixed {
-			iters, target = 0, 0
-		}
-		if !pc.Fixed && (iters > 0 || target > 0 || opts.DecimateRatio > 0) {
-			ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
-			// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
-			organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
-			if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); err != nil {
-				return nil, rep, err
-			}
-			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
+		if errs[k] != nil {
+			return nil, rep, errs[k]
 		}
 		if pc.Tag > 0 {
 			rep.Shells[len(rep.Shells)-1].Triangles = len(pc.Mesh.Indices) / 3
