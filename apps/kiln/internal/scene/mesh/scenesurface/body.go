@@ -13,6 +13,9 @@ var (
 	rustless   = words("brass bronze copper gold golden silver chrome chromed aluminum aluminium titanium tin pewter nickel zinc lead stainless galvanized gunmetal")
 )
 
+// sliceWords in the name of a wood say that it is the face of a log that was sawn through.
+var sliceWords = words("cut endgrain rings heartwood sapwood slice")
+
 func words(list string) map[string]bool {
 	m := map[string]bool{}
 	for w := range strings.FieldsSeq(list) {
@@ -29,7 +32,7 @@ func (k *skin) body(s Surface) (scenelook.Body, bool) {
 	names := nameWords(k.name)
 	has := func(of map[string]bool) bool { return slices.ContainsFunc(names, func(w string) bool { return of[w] }) }
 	switch s {
-	case Wood, planks, Bark:
+	case Wood, planks, Bark, logEnd, sawnEnd, soundEnd, boardsEnd:
 		return scenelook.Wood, false
 	case PaintedWood:
 		return scenelook.PaintedWood, false

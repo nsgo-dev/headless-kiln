@@ -28,7 +28,7 @@ func drum(r, h float64, n int) render3d.Mesh {
 // lain lays mesh, turned by turn, on a tile of s and returns its corners with it.
 func lain(mesh render3d.Mesh, turn math3d.Quat, s Surface, g Grain, repeat float64) ([]vec, laid) {
 	pos, tri, n := corners(mesh, math3d.TRS(math3d.Vec3{X: 3, Y: 0.4}, turn, math3d.Vec3{X: 1, Y: 1, Z: 1}))
-	return pos, lay(pos, tri, layOut(pos, tri, n, 1), s, g, repeat)
+	return pos, lay(pos, tri, layOut(pos, tri, n, 1), s, g, repeat, nil)
 }
 
 // checkGrain fails where coordinate k of a face's UVs does not grow with the way along axis alone, or a face shows its tile mirrored. Faces that look along the axis are not looked at.

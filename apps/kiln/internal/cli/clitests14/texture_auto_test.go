@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -181,7 +182,8 @@ func primitive(t *testing.T, path, material string) []byte {
 			if !bytes.Contains(doc.Materials[p.Material], []byte(`"`+material+`"`)) {
 				continue
 			}
-			out := slices.Clone([]byte(doc.Materials[p.Material]))
+			// Which number a texture has depends on the other materials.
+			out := regexp.MustCompile(`"index":\d+`).ReplaceAll(doc.Materials[p.Material], nil)
 			data := func(name string, i int) {
 				a := doc.Accessors[i]
 				v := doc.BufferViews[a.BufferView]

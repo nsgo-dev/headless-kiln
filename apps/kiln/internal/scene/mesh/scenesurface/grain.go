@@ -17,6 +17,9 @@ const (
 	Across  Grain = "across"
 )
 
+// through is the grain of a slice sawn off a log, which runs through it from one round face to the other.
+const through Grain = "through"
+
 // Grains are the ways grain can run, in the order a message lists them.
 var Grains = []Grain{Upright, Level, Along, Across}
 
@@ -44,10 +47,12 @@ func (o *shell) walled(s Surface, repeat float64) bool {
 type laid struct {
 	uv   [][2]float64
 	u, v []vec
+	// cuts are the triangles that lie across the grain of wood, by ends, or nil without any.
+	cuts []cut
 }
 
-// lay lays the shells of a part on a tile of repeat metres, by grain where the surface s or turn has one: bark goes up a stump and along a branch, courses run level round a tower, whatever its walls face. A boxed face keeps the place project gives it.
-func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat float64) laid {
+// lay lays the shells of a part on a tile of repeat metres, by grain where the surface s or turn has one: bark goes up a stump and along a branch, courses run level round a tower, whatever its walls face and as bonds lays them where that is given. A boxed face keeps the place project gives it.
+func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat float64, bonds []bond) laid {
 	out := laid{uv: make([][2]float64, len(pos)), u: make([]vec, len(tri)), v: make([]vec, len(tri))}
 	face := facings(pos)
 	if turn == "" && s != Bark && !coursed(s) {
@@ -65,6 +70,9 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 		w := wrap{pos: pos, face: face, tris: ts, o: &shells[i], out: &out, repeat: repeat, units: [2]float64{1, 1}}
 		if n := courses[s]; coursed(s) {
 			w.units = n
+			if bonds != nil {
+				w.bond = bonds[i]
+			}
 		}
 		w.turn(s, turn)
 		w.lay()
@@ -99,6 +107,7 @@ type wrap struct {
 	swap   bool
 	repeat float64
 	units  [2]float64
+	bond   bond
 }
 
 // turn finds the axis.
@@ -111,6 +120,10 @@ func (w *wrap) turn(s Surface, g Grain) {
 			w.axis = w.trunk()
 			return
 		}
+	}
+	if g == through {
+		w.axis = w.slice()
+		return
 	}
 	w.axis = up
 	if g == Along || g == Across {
@@ -140,6 +153,20 @@ func (w *wrap) trunk() vec {
 	}
 	if hi-lo > 0.6*w.o.size[2] {
 		return up
+	}
+	return w.o.axes[2]
+}
+
+// slice is the axis of a round slice of wood, or the longest side of a piece that is none.
+func (w *wrap) slice() vec {
+	thin := 0
+	for k := range w.o.size {
+		if w.o.size[k] < w.o.size[thin] {
+			thin = k
+		}
+	}
+	if _, r, _ := w.round(w.o.axes[thin]); r > roundest {
+		return w.o.axes[thin]
 	}
 	return w.o.axes[2]
 }
@@ -192,12 +219,18 @@ func flat(v, a vec) vec {
 func (w *wrap) lay() {
 	a := w.axis
 	var sides []int
+	tops := map[bool][]int{}
 	for _, t := range w.tris {
 		if n := unit(w.face[t]); math.Abs(dot(n, a)) <= capped && n != (vec{}) {
 			sides = append(sides, t)
 		} else {
 			w.end(t, n)
+			tops[dot(n, a) > 0] = append(tops[dot(n, a) > 0], t)
 		}
+	}
+	if w.bond.rise > 0 {
+		w.cap(tops[true])
+		w.cap(tops[false])
 	}
 	if len(sides) == 0 {
 		return
@@ -228,6 +261,9 @@ func (w *wrap) lay() {
 		}
 		for k := range 3 {
 			h := (dot(w.pos[3*t+k], a) - base) / steep
+			if w.bond.rise > 0 {
+				h = (h*w.bond.rise + w.bond.foot) * w.repeat / w.units[1]
+			}
 			uv := [2]float64{around[i][k] / w.repeat, -h / w.repeat}
 			if w.swap {
 				uv = [2]float64{h / w.repeat, around[i][k] / w.repeat}
@@ -253,6 +289,79 @@ func (w *wrap) end(t int, n vec) {
 	w.out.u[t], w.out.v[t] = u, v
 	for k := range 3 {
 		w.out.uv[3*t+k] = [2]float64{dot(w.pos[3*t+k], u)/w.repeat + w.o.offset[0], dot(w.pos[3*t+k], v)/w.repeat + w.o.offset[1]}
+	}
+}
+
+// cap fits a whole number of courses between the two long edges of the faces ts on top of a wall. A hollow tower's run round it.
+func (w *wrap) cap(ts []int) {
+	if len(ts) == 0 {
+		return
+	}
+	centre, round, _ := w.round(w.axis)
+	course := w.repeat / w.units[1]
+	inf := math.Inf(1)
+	if round > roundest {
+		near, far := inf, 0.0
+		for _, t := range ts {
+			for _, p := range w.pos[3*t : 3*t+3] {
+				d := sub(p, centre)
+				k := dot(d, w.axis)
+				r := length(vec{d[0] - w.axis[0]*k, d[1] - w.axis[1]*k, d[2] - w.axis[2]*k})
+				near, far = min(near, r), max(far, r)
+			}
+		}
+		if near < 0.3*far {
+			return
+		}
+		e1 := flat(w.o.axes[0], w.axis)
+		if math.Abs(dot(w.o.axes[0], w.axis)) > 0.7 {
+			e1 = flat(w.o.axes[1], w.axis)
+		}
+		e2 := cross(w.axis, e1)
+		// A joint between two stones points at the middle, so they are measured halfway across.
+		metre := (near + far) / 2
+		metre *= w.closing(2 * math.Pi * metre)
+		n := max(1, math.Round((far-near)/course)) / w.units[1]
+		for _, t := range ts {
+			at := func(p vec) (angle, r float64) {
+				d := sub(p, centre)
+				x, y := dot(d, e1), dot(d, e2)
+				return math.Atan2(y, x), math.Hypot(x, y)
+			}
+			mid, _ := at(w.middle(t))
+			side := 1.0
+			if dot(w.face[t], w.axis) < 0 {
+				side = -1
+			}
+			for k := range 3 {
+				angle, r := at(w.pos[3*t+k])
+				angle = mid + math.Remainder(angle-mid, 2*math.Pi)
+				w.out.uv[3*t+k] = [2]float64{side * angle * metre / w.repeat, -(r - near) / (far - near) * n}
+			}
+			out := flat(sub(w.middle(t), centre), w.axis)
+			w.out.v[t] = vec{-out[0], -out[1], -out[2]}
+			w.out.u[t] = cross(w.axis, out)
+			if side < 0 {
+				w.out.u[t] = cross(out, w.axis)
+			}
+		}
+		return
+	}
+	lo, hi := inf, -inf
+	for _, t := range ts {
+		for k := range 3 {
+			lo, hi = min(lo, w.out.uv[3*t+k][1]), max(hi, w.out.uv[3*t+k][1])
+		}
+	}
+	if hi-lo <= 0 {
+		return
+	}
+	n := max(1, math.Round((hi-lo)*w.units[1])) / w.units[1]
+	for _, t := range ts {
+		for k := range 3 {
+			v := &w.out.uv[3*t+k][1]
+			*v = (*v - lo) / (hi - lo) * n
+		}
 	}
 }
 

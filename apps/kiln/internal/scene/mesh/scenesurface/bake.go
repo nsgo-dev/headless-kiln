@@ -149,6 +149,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 	var (
 		parts  []*baked
 		tris   [][3]vec
+		worlds [][][3]vec
 		others [][3]vec
 		facets []facet
 	)
@@ -176,7 +177,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 			if q.skin, err = newSkin(p, name(p), s); err != nil {
 				return err
 			}
-			facets = append(facets, q.facets(world, o, pick.turn(q.skin.name), e, uint64(len(parts)+1), res)...)
+			worlds = append(worlds, world)
 			tris = append(tris, world...)
 			q.corners = 3 * len(world)
 			parts = append(parts, q)
@@ -184,6 +185,16 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 	}
 	if len(tris) == 0 {
 		return nil
+	}
+	pieces := make([]*pieced, len(parts))
+	courses := make([]*laying, len(parts))
+	for i, q := range parts {
+		pieces[i] = q.pieces(worlds[i], o, pick, e, uint64(i+1))
+		courses[i] = pieces[i].courses(q.skin.surface, pick.turn(q.skin.name, q.skin.surface), &o, e)
+	}
+	level := bonds(courses)
+	for i, q := range parts {
+		facets = append(facets, q.facets(worlds[i], pieces[i], o, pick.turn(q.skin.name, q.skin.surface), e, level[i], res)...)
 	}
 	reach := wearReach(e)
 	need := detail{least: leastAtlas, fine: edgeTexels / reach, coarse: leastTexels / reach}
@@ -221,7 +232,7 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		if s == "" {
 			continue
 		}
-		key := tileKey{s, facets[i].skin.brick(s)}
+		key := facets[i].skin.key(s)
 		if tiles[key] != nil {
 			continue
 		}
@@ -300,14 +311,41 @@ func cornerOf(m *render3d.Mesh, i int) int {
 	return i
 }
 
-// facets lays the part's triangles world on the tile that suits each of its pieces, or on its own maps.
-func (q *baked) facets(world [][3]vec, o Options, turn Grain, e float64, part uint64, res *Result) []facet {
-	pos := make([]vec, 0, 3*len(world))
+// pieced is a part taken apart into its connected pieces, and the surface that suits each.
+type pieced struct {
+	pos    []vec
+	tri    []int
+	shells []shell
+	suits  []Surface
+}
+
+// pieces takes the triangles world of the part apart.
+func (q *baked) pieces(world [][3]vec, o Options, pick *picker, e float64, part uint64) *pieced {
+	c := &pieced{pos: make([]vec, 0, 3*len(world))}
 	for _, t := range world {
-		pos = append(pos, t[0], t[1], t[2])
+		c.pos = append(c.pos, t[0], t[1], t[2])
 	}
-	tri, n := pieces(pos)
-	shells := layOut(pos, tri, n, uint64(o.Seed)+part<<20)
+	var n int
+	c.tri, n = pieces(c.pos)
+	c.shells = layOut(c.pos, c.tri, n, uint64(o.Seed)+part<<20)
+	c.suits = o.suits(q.skin.surface, pick.quarried(q.skin.name), e, c.pos, c.tri, c.shells)
+	return c
+}
+
+// courses are those of the pieces that are laid level in some, of a part of the surface s, or nil.
+func (c *pieced) courses(s Surface, turn Grain, o *Options, e float64) *laying {
+	if s == Stone {
+		s = Masonry
+	}
+	if !coursed(s) || turn != "" && turn != Level {
+		return nil
+	}
+	return &laying{pos: c.pos, tri: c.tri, shells: c.shells, s: s, repeat: o.repeat(s, e), of: c.suits}
+}
+
+// facets lays the part's triangles world on the tile that suits each of its pieces c, or on its own maps.
+func (q *baked) facets(world [][3]vec, c *pieced, o Options, turn Grain, e float64, courses []bond, res *Result) []facet {
+	pos, tri, shells := c.pos, c.tri, c.shells
 	m := &q.p.Mesh
 	colours := q.p.VertexColors
 	if len(colours) != len(m.Positions) {
@@ -342,14 +380,18 @@ func (q *baked) facets(world [][3]vec, o Options, turn Grain, e float64, part ui
 			// The pot draws it (findPots).
 			continue
 		}
-		f.tile = f.shell.suits(q.skin.surface, o.repeat(q.skin.surface, e))
+		f.tile = c.suits[tri[t]]
 		f.repeat = o.repeat(f.tile, e)
 		res.note(q.skin.name, f.tile, f.repeat)
 		if drawn[f.tile] == nil {
-			l := lay(pos, tri, shells, f.tile, turn, f.repeat)
+			l := lay(pos, tri, shells, f.tile, turn, f.repeat, courses)
+			l.ends(pos, tri, shells, f.tile, turn, f.repeat)
 			drawn[f.tile] = &l
 		}
 		l := drawn[f.tile]
+		if l.cuts != nil && l.cuts[t].surface != "" {
+			f.tile, f.repeat = l.cuts[t].surface, l.cuts[t].repeat
+		}
 		f.u, f.v = l.u[t], l.v[t]
 		copy(f.uv[:], l.uv[3*t:])
 	}
@@ -636,7 +678,7 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 			open = 1 - k.occlusion*(1-s.Sample(uv[0], uv[1], false)[0])
 		}
 	} else {
-		c := w.tiles[tileKey{f.tile, k.brick(f.tile)}].sample(uv[0], uv[1], w.texel/f.repeat)
+		c := w.tiles[k.key(f.tile)].sample(uv[0], uv[1], w.texel/f.repeat)
 		base = scenelook.RGB{base[0] * c[0], base[1] * c[1], base[2] * c[2]}
 		relief, open = vec{c[3], c[4], c[5]}, c[6]
 		rough, metal = min(1, rough*c[7]), metal*c[8]
