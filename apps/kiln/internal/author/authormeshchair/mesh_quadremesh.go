@@ -790,16 +790,18 @@ func qrmCompatPosIndex(p0, n0, q0, o0, p1, n1, q1, o1 [3]float64, s float64) ([2
 	base := qrmSub(qrmAdd(o0, qrmAdd(qrmScale(q0, float64(i0)*s), qrmScale(t0, float64(j0)*s))),
 		qrmAdd(o1, qrmAdd(qrmScale(q1, float64(i1)*s), qrmScale(t1, float64(j1)*s))))
 	qs0, ts0, qs1, ts1 := qrmScale(q0, s), qrmScale(t0, s), qrmScale(q1, s), qrmScale(t1, s)
-	var c0, c1 [4][3]float64
-	for a := range 4 {
-		c0[a] = qrmAdd(qrmScale(qs0, float64(a&1)), qrmScale(ts0, float64(a>>1)))
-		c1[a] = qrmAdd(qrmScale(qs1, float64(a&1)), qrmScale(ts1, float64(a>>1)))
-	}
 	best, ba, bb := math.Inf(1), 0, 0
+	// This is where a solve spends its time, so the differences are worked out one number at a time, which keeps them in registers.
 	for a := range 4 {
-		da := qrmAdd(base, c0[a])
+		fq, ft := float64(a&1), float64(a>>1)
+		dx := base[0] + (qs0[0]*fq + ts0[0]*ft)
+		dy := base[1] + (qs0[1]*fq + ts0[1]*ft)
+		dz := base[2] + (qs0[2]*fq + ts0[2]*ft)
 		for b := range 4 {
-			if c := qrmDistSq(da, c1[b]); c < best {
+			fq, ft := float64(b&1), float64(b>>1)
+			x, y, z := dx-(qs1[0]*fq+ts1[0]*ft), dy-(qs1[1]*fq+ts1[1]*ft), dz-(qs1[2]*fq+ts1[2]*ft)
+			// The pairs of a regular mesh tie, so the product arm64 does not fuse with the sum is named.
+			if c := x*x + float64(y*y) + z*z; c < best {
 				best, ba, bb = c, a, b
 			}
 		}

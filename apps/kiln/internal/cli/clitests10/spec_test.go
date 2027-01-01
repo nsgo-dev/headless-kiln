@@ -524,6 +524,7 @@ func TestSchemaValidatesFormatFiles(t *testing.T) {
 
 // TestSpecExamplesBuild builds each reference's example, so the one example an agent sees is a file kiln accepts.
 func TestSpecExamplesBuild(t *testing.T) {
+	coarseMaps(t)
 	t.Chdir(t.TempDir())
 	for _, kf := range kilnFormats {
 		f, err := clibakemaps.KilnFormat(kf.name)
@@ -587,6 +588,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 
 // TestSculptStartersShowStructure checks the two sculpts an agent starts from, the kiln spec sculpt example and the kiln init -template sculpt creature: each shows a detail layer, a sharp primitive joined with k: 0, a separate-surface group and a colour or material edge with its own colorBlend, and kiln check finds nothing to warn about in either, so neither teaches a few blended blobs.
 func TestSculptStartersShowStructure(t *testing.T) {
+	coarseMaps(t)
 	dir := t.TempDir()
 	f, err := clibakemaps.KilnFormat("sculpt")
 	if err != nil {

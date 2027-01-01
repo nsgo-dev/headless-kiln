@@ -27,23 +27,33 @@ func (g *grid) geodesic(mask []bool, seeds []seed, cost []float64, pred []int32)
 		dist[s.v] = s.d
 		h.push(hitem{s.d, int32(s.v)})
 	}
-	done := make([]bool, len(mask))
+	off := g.offsets26()
+	var steps [26]float64
+	for n := range steps {
+		steps[n] = float64(steps26[n].len * g.h)
+	}
 	for len(h) > 0 {
 		it := h.pop()
 		v := int(it.v)
-		if done[v] || it.d > dist[v] {
+		// A voxel is pushed again only with a shorter distance, so each is settled once.
+		if it.d > dist[v] {
 			continue
 		}
-		done[v] = true
 		cv := 1.0
 		if cost != nil {
 			cv = cost[v]
 		}
-		g.neighbours26(v, func(u int, l float64) {
-			if !mask[u] || done[u] {
-				return
+		i, j, k := g.coords(v)
+		inner := g.inner(i, j, k)
+		for n, o := range off {
+			if !inner && !g.holds(i, j, k, steps26[n].d) {
+				continue
 			}
-			step := float64(l * g.h)
+			u := v + o
+			if !mask[u] {
+				continue
+			}
+			step := steps[n]
 			if cost != nil {
 				step = float64(step * float64((cv+cost[u])*0.5))
 			}
@@ -55,7 +65,7 @@ func (g *grid) geodesic(mask []bool, seeds []seed, cost []float64, pred []int32)
 				}
 				h.push(hitem{nd, int32(u)})
 			}
-		})
+		}
 	}
 	return dist
 }
@@ -67,7 +77,7 @@ type hitem struct {
 
 func (a hitem) less(b hitem) bool { return a.d < b.d || (a.d == b.d && a.v < b.v) }
 
-// minHeap is a binary heap of hitem ordered by distance, then voxel index.
+// minHeap is a heap of hitem ordered by distance, then voxel index, each with up to four below it.
 type minHeap []hitem
 
 func (h *minHeap) push(it hitem) {
@@ -75,37 +85,38 @@ func (h *minHeap) push(it hitem) {
 	s := *h
 	i := len(s) - 1
 	for i > 0 {
-		p := (i - 1) / 2
-		if !s[i].less(s[p]) {
+		p := (i - 1) / 4
+		if !it.less(s[p]) {
 			break
 		}
-		s[i], s[p] = s[p], s[i]
+		s[i] = s[p]
 		i = p
 	}
+	s[i] = it
 }
 
 func (h *minHeap) pop() hitem {
 	s := *h
-	top := s[0]
-	last := len(s) - 1
-	s[0] = s[last]
-	s = s[:last]
+	top, it := s[0], s[len(s)-1]
+	s = s[:len(s)-1]
+	*h = s
 	i := 0
-	for {
-		l, r, m := 2*i+1, 2*i+2, i
-		if l < len(s) && s[l].less(s[m]) {
-			m = l
+	for first := 1; first < len(s); first = 4*i + 1 {
+		m := first
+		for c := first + 1; c < min(first+4, len(s)); c++ {
+			if s[c].less(s[m]) {
+				m = c
+			}
 		}
-		if r < len(s) && s[r].less(s[m]) {
-			m = r
-		}
-		if m == i {
+		if !s[m].less(it) {
 			break
 		}
-		s[i], s[m] = s[m], s[i]
+		s[i] = s[m]
 		i = m
 	}
-	*h = s
+	if len(s) > 0 {
+		s[i] = it
+	}
 	return top
 }
 

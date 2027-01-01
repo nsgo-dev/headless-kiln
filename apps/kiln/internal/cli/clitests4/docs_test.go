@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
@@ -65,6 +66,9 @@ func parseMarker(t *testing.T, b clitest1.MdBlock) snippet {
 
 // TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each cutscene and kiln sculpt on each sculpt file, in the guide's order, and requires exactly the findings the marker expects; a scene marked export=<file.glb> is then exported there for the snippets after it. Every text block marked as output must be what kiln prints for its command.
 func TestAuthoringSnippets(t *testing.T) {
+	// Nothing here looks at the maps of the guide's sculpts, which cost far more than their shapes.
+	defer func(was int) { scenepagoda.CoarseMaps = was }(scenepagoda.CoarseMaps)
+	scenepagoda.CoarseMaps = 4
 	blocks := clitest3.ParseBlocks(t, clitest1.AuthoringDoc)
 	dir := t.TempDir()
 	var snippets []snippet

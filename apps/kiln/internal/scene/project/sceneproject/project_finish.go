@@ -17,9 +17,11 @@ import (
 const (
 	flattenPasses = 3
 	flattenRange  = 0.045 // Oklab distance at which a neighbour's weight falls to e^-1/2
+	// flattenTileW and flattenTileH are the sides of the tiles the filter runs over.
+	flattenTileW, flattenTileH = 256, 64
 )
 
-// flattenImage smooths the shading painted into lin (linear RGB, w x h) within mask by flattenPasses passes of a bilateral filter in Oklab whose radius grows with the image (one pixel per 300 of its longer side, at least 2), so soft gradients flatten towards the colour of their region while edges between regions, a range of Oklab distance flattenRange or more, stay. A pixel only averages pixels of its own group when group is not nil, so an atlas's charts never mix. strength, from 0 to 1, is how far each pixel moves from its colour towards the filtered one. Rows run in parallel, each writing only its own pixels from the previous pass, so the result depends only on the inputs.
+// flattenImage smooths the shading painted into lin (linear RGB, w x h) within mask by flattenPasses passes of a bilateral filter in Oklab whose radius grows with the image (one pixel per 300 of its longer side, at least 2), so soft gradients flatten towards the colour of their region while edges between regions, a range of Oklab distance flattenRange or more, stay. A pixel only averages pixels of its own group when group is not nil, so an atlas's charts never mix. strength, from 0 to 1, is how far each pixel moves from its colour towards the filtered one. Tiles run in parallel, each writing only its own pixels from the previous pass, so the result depends only on the inputs.
 func FlattenImage(lin []float32, mask []bool, group []int32, w, h int, strength float64) {
 	r := max(2, int(math.Round(float64(max(w, h))/300)))
 	sig := float64(r) / 2
@@ -37,34 +39,75 @@ func FlattenImage(lin []float32, mask []bool, group []int32, w, h int, strength 
 	}
 	next := make([][3]float64, w*h)
 	inv := 1 / (2 * flattenRange * flattenRange)
+	// Two texels are as alike seen from either, so each pair's likeness is found once: a tile keeps those of its texels, and of the r around it, with the texels after them in reading order, for the last r+1 rows.
+	side := 2*r + 1
+	after := r*side + r
+	same := math.Exp(-(0 * inv))
 	for range flattenPasses {
-		scenesculpt.Parallel(h, func(y int) {
-			for x := range w {
-				o := y*w + x
-				if !mask[o] {
-					continue
-				}
-				c := lab[o]
-				var s [3]float64
-				ws := 0.0
-				for dy := -r; dy <= r; dy++ {
-					yy := y + dy
-					if yy < 0 || yy >= h {
+		across := (w + flattenTileW - 1) / flattenTileW
+		scenesculpt.Parallel(across*((h+flattenTileH-1)/flattenTileH), func(tile int) {
+			x0, y0 := tile%across*flattenTileW, tile/across*flattenTileH
+			x1, y1 := min(x0+flattenTileW, w), min(y0+flattenTileH, h)
+			left, right := max(0, x0-r), min(x1+r, w)
+			stride := (right - left) * after
+			alike := make([]float64, (r+1)*stride)
+			row := func(y int) []float64 { return alike[y%(r+1)*stride:][:stride] }
+			for y := max(0, y0-r); y < y1; y++ {
+				own := row(y)
+				for x := left; x < right; x++ {
+					o := y*w + x
+					if !mask[o] {
 						continue
 					}
-					for dx := -r; dx <= r; dx++ {
-						xx := x + dx
-						if xx < 0 || xx >= w || !mask[yy*w+xx] || (group != nil && group[yy*w+xx] != group[o]) {
+					c := lab[o]
+					for k := range after {
+						at := k + r + 1
+						yy, xx := y+at/side, x+at%side-r
+						if yy >= h || xx < 0 || xx >= w || !mask[yy*w+xx] || (group != nil && group[yy*w+xx] != group[o]) {
 							continue
 						}
-						n := lab[yy*w+xx]
-						d := scenecore3.Sub3(n, c)
-						wt := spatial[(dy+r)*(2*r+1)+dx+r] * math.Exp(-scenecore3.Dot3(d, d)*inv)
-						s = scenecore1.Add3(s, scenesculpt.Scale3(n, wt))
-						ws += wt
+						d := scenecore3.Sub3(lab[yy*w+xx], c)
+						own[(x-left)*after+k] = math.Exp(-scenecore3.Dot3(d, d) * inv)
 					}
 				}
-				next[o] = scenesculpt.Scale3(s, 1/ws)
+				if y < y0 {
+					continue
+				}
+				for x := x0; x < x1; x++ {
+					o := y*w + x
+					if !mask[o] {
+						continue
+					}
+					var s [3]float64
+					ws := 0.0
+					for dy := -r; dy <= r; dy++ {
+						yy := y + dy
+						if yy < 0 || yy >= h {
+							continue
+						}
+						seen := own
+						if dy < 0 {
+							seen = row(yy)
+						}
+						for dx := -r; dx <= r; dx++ {
+							xx := x + dx
+							if xx < 0 || xx >= w || !mask[yy*w+xx] || (group != nil && group[yy*w+xx] != group[o]) {
+								continue
+							}
+							e := same
+							if at := dy*side + dx; at > 0 {
+								e = own[(x-left)*after+at-1]
+							} else if at < 0 {
+								e = seen[(xx-left)*after-at-1]
+							}
+							n := lab[yy*w+xx]
+							wt := spatial[(dy+r)*side+dx+r] * e
+							s = scenecore1.Add3(s, scenesculpt.Scale3(n, wt))
+							ws += wt
+						}
+					}
+					next[o] = scenesculpt.Scale3(s, 1/ws)
+				}
 			}
 		})
 		lab, next = next, lab

@@ -2,8 +2,12 @@ package scenecore8
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
@@ -42,5 +46,51 @@ func TestSurfaceBVHRayOnAParallelBoxFace(t *testing.T) {
 				t.Errorf("closestHit = %d, %v, %v, want 0, %v, true", ti, got, ok, c.wantT)
 			}
 		})
+	}
+}
+
+// AnyHit and ClosestWithin find what trying every triangle finds.
+func TestSurfaceBVHAgainstEveryTriangle(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(7, 8))
+	at := func(wide float64) [3]float64 {
+		return [3]float64{wide * (rnd.Float64() - .5), wide * (rnd.Float64() - .5), wide * (rnd.Float64() - .5)}
+	}
+	tris := make([][3][3]float64, 400)
+	for i := range tris {
+		c := at(4)
+		for k := range 3 {
+			tris[i][k] = scenecore1.Add3(c, at(.6))
+		}
+	}
+	b := NewSurfaceBVH(tris)
+	met := 0
+	for range 2000 {
+		o, d, skip, far := at(5), at(2), int32(rnd.IntN(len(tris))), 3*rnd.Float64()
+		any, near, nearest := false, far*far, int32(-1)
+		for i := range tris {
+			if s, ok := scenecore6.RayTri(o, d, &tris[i]); ok && int32(i) != skip && s > 0 && s <= far {
+				any = true
+			}
+			if i%3 == 0 {
+				continue
+			}
+			q, _, _ := scenecore4.ClosestPointOnTri(o, tris[i][0], tris[i][1], tris[i][2])
+			if v := scenecore3.Sub3(o, q); scenecore3.Dot3(v, v) < near {
+				near, nearest = scenecore3.Dot3(v, v), int32(i)
+			}
+		}
+		if got := b.AnyHit(o, d, 0, far, skip); got != any {
+			t.Fatalf("AnyHit from %v along %v is %v, want %v", o, d, got, any)
+		}
+		got, dist := b.ClosestWithin(o, func(ti int32) bool { return ti%3 != 0 }, far)
+		if got != nearest || dist != math.Sqrt(near) {
+			t.Fatalf("ClosestWithin %v of %v is %d at %v, want %d at %v", far, o, got, dist, nearest, math.Sqrt(near))
+		}
+		if any && nearest >= 0 {
+			met++
+		}
+	}
+	if met < 100 {
+		t.Errorf("only %d of 2000 rays met a triangle near them", met)
 	}
 }

@@ -341,12 +341,22 @@ type AtlasBake struct {
 	tags   [][]int32
 }
 
+// CoarseMaps is how many texels apart along each side a bake reads the surface; the texels between take the colour of their neighbours, as the gaps between charts do. It is 1 for everything that is made; tests that build many sculpts without looking at their maps, which take most of the time, raise it to at most ColorTextureDilation.
+var CoarseMaps = 1
+
 // NewAtlasBake prepares a bake of f, positioned on meshes by toWorld and its inverse inv, onto a size x size atlas over their UVs; tags is each mesh's vertex surface tags, nil without separate shells.
 func NewAtlasBake(ctx context.Context, f *sceneclothedit2.SculptField, meshes []render3d.Mesh, tags [][]int32, toWorld, inv math3d.Mat4, size int) (*AtlasBake, error) {
 	at := &AtlasBake{normalBaker: NewNormalBaker(f.ForMap(meshes, inv, size), toWorld, inv), Size: size, Meshes: meshes, tags: tags}
 	at.Owner, at.tris = scenesculpt.RasterizeAtlas(size, meshes)
 	if f.HasGradients() {
 		scenesculpt.CoverTouched(size, meshes, at.Owner, at.tris)
+	}
+	if CoarseMaps > 1 {
+		for o := range at.Owner {
+			if o%size%CoarseMaps != 0 || o/size%CoarseMaps != 0 {
+				at.Owner[o] = scenesculpt.AtlasUncovered
+			}
+		}
 	}
 	var err error
 	at.Cage, err = at.CageCtx(ctx, meshes, tags)
