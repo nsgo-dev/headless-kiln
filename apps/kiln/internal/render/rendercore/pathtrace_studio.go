@@ -23,6 +23,15 @@ func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts l
 	}
 	studio, opts := studioPicture(b, opts, in)
 	opts.Width, opts.Height, opts.Samples = 1, 1, 1
+	// The driver compiles the coverage's pipeline beside the picture's.
+	var plan *lightbake.CameraSamplePlan
+	if opts.AdaptiveError > 0 {
+		plan = &lightbake.CameraSamplePlan{Width: 1, Height: 1, Counts: []uint32{1}}
+	}
+	bare, bareOpts := behindPicture(studio, opts, plan, nil)
+	if err := t.Prepare(bare, cam, bareOpts); err != nil {
+		return "", err
+	}
 	img, err := t.Render(studio, cam, opts)
 	if err != nil {
 		return "", err
@@ -148,35 +157,44 @@ func traceCoverage(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lig
 	return covered, nil
 }
 
-// traceBehind is what the camera rays of img, which opts rendered of b through cam, see of sky past b, or of a white sky when it is nil.
-func traceBehind(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, img *lightbake.CameraImage, sky *render3d.HDRCubemap) ([]math3d.Vec3, error) {
+// behindPicture is b without any light, in front of sky or of a white sky when it is nil, and opts as the camera rays of a picture with opts and the sample counts of plan look past b there.
+func behindPicture(b *scenemodel.Built, opts lightbake.CameraRenderOptions, plan *lightbake.CameraSamplePlan, sky *render3d.HDRCubemap) (*scenemodel.Built, lightbake.CameraRenderOptions) {
 	bare := *b
 	bare.Lights = nil
 	env := &bare.Environment
 	env.Present, env.HasFog = true, false
 	env.Ambient.Intensity, env.IBLIntensity = 0, 0
-	show := func(kind sceneformat.SkyKind, sky *render3d.HDRCubemap, color math3d.Vec3) {
-		env.Doc.Sky = &sceneformat.SkyDoc{Kind: kind}
-		env.SkyKind, env.SkyCubemap, env.SkyColor = kind, sky, color
-	}
 	if sky != nil {
-		show(sceneformat.SkyHDR, sky, math3d.Vec3{})
+		showSky(&bare, sceneformat.SkyHDR, sky, math3d.Vec3{})
 	} else {
-		show(sceneformat.SkyColor, nil, math3d.Vec3One())
+		showSky(&bare, sceneformat.SkyColor, nil, math3d.Vec3One())
 	}
 	opts.Bounces, opts.DirectOnly = 0, true
 	opts.DiffuseBounces, opts.GlossyBounces, opts.TransmissionBounces = 0, 0, 0
 	opts.Caustics, opts.RandomWalkSubsurface = nil, nil
 	opts.TransmissiveShadows, opts.EnvironmentSampling = false, false
-	opts.AdaptiveError, opts.SamplePlan = 0, img.SamplePlan
-	lit, err := t.Render(&bare, cam, opts)
+	opts.AdaptiveError, opts.SamplePlan = 0, plan
+	return &bare, opts
+}
+
+// showSky puts b in front of a sky of kind.
+func showSky(b *scenemodel.Built, kind sceneformat.SkyKind, sky *render3d.HDRCubemap, color math3d.Vec3) {
+	env := &b.Environment
+	env.Doc.Sky = &sceneformat.SkyDoc{Kind: kind}
+	env.SkyKind, env.SkyCubemap, env.SkyColor = kind, sky, color
+}
+
+// traceBehind is what the camera rays of img, which opts rendered of b through cam, see of sky past b, or of a white sky when it is nil.
+func traceBehind(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, img *lightbake.CameraImage, sky *render3d.HDRCubemap) ([]math3d.Vec3, error) {
+	bare, opts := behindPicture(b, opts, img.SamplePlan, sky)
+	lit, err := t.Render(bare, cam, opts)
 	if err != nil {
 		return nil, err
 	}
 	seen := lit.Pix
 	if glows(b) {
-		show(sceneformat.SkyColor, nil, math3d.Vec3{})
-		black, err := t.Render(&bare, cam, opts)
+		showSky(bare, sceneformat.SkyColor, nil, math3d.Vec3{})
+		black, err := t.Render(bare, cam, opts)
 		if err != nil {
 			return nil, err
 		}

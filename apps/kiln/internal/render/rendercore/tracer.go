@@ -16,16 +16,30 @@ func (t *Tracer) Render(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake
 	if t == nil {
 		return lightbake.RenderCamera(b, cam, opts)
 	}
-	var err error
-	if t.scene == nil {
-		t.scene, err = lightbake.PrepareCameraScene(b)
-	} else {
-		err = t.scene.Update(b)
-	}
-	if err != nil {
+	if err := t.take(b); err != nil {
 		return nil, err
 	}
 	return t.scene.Render(cam, opts)
+}
+
+// Prepare has the GPU's driver compile what Render of b as it is now will need, while t goes on to another picture. A nil Tracer leaves it to Render.
+func (t *Tracer) Prepare(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) error {
+	if t == nil {
+		return nil
+	}
+	if err := t.take(b); err != nil {
+		return err
+	}
+	return t.scene.Prepare(cam, opts)
+}
+
+// take makes b as it is now the scene of t.
+func (t *Tracer) take(b *scenemodel.Built) (err error) {
+	if t.scene == nil {
+		t.scene, err = lightbake.PrepareCameraScene(b)
+		return err
+	}
+	return t.scene.Update(b)
 }
 
 // Close lets go of what t holds. Call it before closing the device t rendered on.
