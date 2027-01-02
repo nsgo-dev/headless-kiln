@@ -531,10 +531,10 @@ func ellipseDist(u, v, a, b float64) float64 {
 }
 
 // distSection is the sub-segment's distance for a lens or ellipse section: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it and rounded by the edge q, all lerped along the segment as the stadium's radius and width are.
-// Where the sub-segment meets a neighbour, it ends at the mitre plane halfway between their directions instead of flat, and has no face there: within its mitred length it is the extrusion alone, so neither a crack opens on the outside of a turn (flat ends meeting at an angle leave a wedge, wider the farther from the centre line, which would serrate the rim of a ribbon curved in the plane of its width) nor does the distance inside rise to 0 at every joint. The lerp runs from one end plane to the other, so both neighbours give the same section on their shared plane. Beyond a mitre plane the point belongs to the neighbour, and the flat-ended extrusion (prismDist), which lies within the tube, gives a distance no lower than the tube's.
+// Where the sub-segment meets a neighbour, it ends at the mitre plane halfway between their directions instead of flat, and has no face there: within its mitred length it is the extrusion alone, so neither a crack opens on the outside of a turn (flat ends meeting at an angle leave a wedge, wider the farther from the centre line, which would serrate the rim of a ribbon curved in the plane of its width) nor does the distance inside rise to 0 at every joint. The lerp runs from one end plane to the other, so both neighbours give the same section on their shared plane. Beyond a mitre plane the point belongs to the neighbour, and the flat-ended extrusion (prismDist), which lies within the tube, gives a distance no lower than the tube's. Its end there has no rounded rim, which would reach past the plane and, where the tube gets thinner, stand out of the neighbour as a ring.
 func (s *tubeSeg) distSection(x, y, z, lose float64) float64 {
 	if !s.mitreA && !s.mitreB {
-		return s.prismDist(x, y, z, lose)
+		return s.prismDist(x, y, z, lose, false)
 	}
 	pax, pay, paz := x-s.A[0], y-s.A[1], z-s.A[2]
 	bax, bay, baz := s.Ba[0], s.Ba[1], s.Ba[2]
@@ -545,12 +545,12 @@ func (s *tubeSeg) distSection(x, y, z, lose float64) float64 {
 	dS, dE := t*l, (1-t)*l
 	if s.mitreA {
 		if dS = pax*s.na[0] + pay*s.na[1] + paz*s.na[2]; dS < 0 {
-			return s.prismDist(x, y, z, lose)
+			return s.prismDist(x, y, z, lose, true)
 		}
 	}
 	if s.mitreB {
 		if dE = -((x-s.B[0])*s.nb[0] + (y-s.B[1])*s.nb[1] + (z-s.B[2])*s.nb[2]); dE < 0 {
-			return s.prismDist(x, y, z, lose)
+			return s.prismDist(x, y, z, lose, true)
 		}
 	}
 	h := ClampF64(t, 0, 1)
@@ -602,8 +602,8 @@ func mitre(a, next *tubeSeg) {
 	a.cosh, next.cosh = min(a.cosh, c), min(next.cosh, c)
 }
 
-// prismDist is the distance to the sub-segment's lens or ellipse with flat ends: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q. Like distUnder it is +Inf where it is certain to be above lose.
-func (s *tubeSeg) prismDist(x, y, z, lose float64) float64 {
+// prismDist is the distance to the sub-segment's lens or ellipse with flat ends: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q, along the segment alone where the end is sharp. Like distUnder it is +Inf where it is certain to be above lose.
+func (s *tubeSeg) prismDist(x, y, z, lose float64, sharp bool) float64 {
 	pax, pay, paz := x-s.A[0], y-s.A[1], z-s.A[2]
 	bax, bay, baz := s.Ba[0], s.Ba[1], s.Ba[2]
 	b2 := s.B2
@@ -635,6 +635,9 @@ func (s *tubeSeg) prismDist(x, y, z, lose float64) float64 {
 		return math.Inf(1)
 	}
 	dc := sectionCore(s.sec, u, v, r+w-q, r-q)
+	if sharp {
+		dc, q = dc-q, 0
+	}
 	ox, oy := max(dc, 0), max(da, 0)
 	return math.Sqrt(ox*ox+oy*oy) + min(max(dc, da), 0) - q
 }
@@ -701,6 +704,10 @@ func (s *tubeSeg) sectionHi(x, y, z, r, seg float64) float64 {
 	e2 := max(-t, t-1) * math.Sqrt(s.B2)
 	ox, oy := max(e1, 0), max(e2, 0)
 	cyl := math.Sqrt(ox*ox+oy*oy) + min(max(e1, e2), 0)
+	if s.mitreA || s.mitreB {
+		// Past a mitre the section ends flat and does not hold the end of that capsule.
+		hi = math.Inf(1)
+	}
 	// The two bounds are computed in another order than the distance, so a hair of slack keeps rounding from putting the distance above them.
 	return min(hi, cyl+r) + 1e-12*(1+math.Abs(seg))
 }
