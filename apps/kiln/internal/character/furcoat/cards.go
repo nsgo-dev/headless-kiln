@@ -29,14 +29,14 @@ const (
 	// tiedShare is underShare for hair drawn to a tie, tiedWidth how wide its locks are for their length and tiedLie how far they stand off for the same.
 	tiedShare = 0.004
 	tiedWidth = 0.045
-	tiedLie   = 0.1
+	tiedLie   = 0.13
 	// tiedLeast is the share of tiedLie it stands off everywhere, so that the short fur does not come through it.
-	tiedLeast = 0.1
+	tiedLeast = 0.05
 	// tiedLevel is how much of tiedLie it stands off where the head does not face up.
-	tiedLevel = 0.3
+	tiedLevel = 0.55
 	// tiedSpan is lockSpan and tiedTurn archTurn for the same, which lies flat.
 	tiedSpan = 1.7
-	tiedTurn = 20 * math.Pi / 180
+	tiedTurn = 9 * math.Pi / 180
 	// tiedRoot is rootDark for the same: nothing lies over it but its like.
 	tiedRoot = 0.92
 	// tiedFrom is how much of a lock drawn to a tie lies before the place it grows from.
@@ -108,6 +108,8 @@ const (
 	closer = 1.65
 	// shortest is the length, as a share of the longest, below which the short fur does without locks, and half of it more they grow as close as elsewhere.
 	shortest = 0.02
+	// coatLeast is the least length of a whole coat anywhere, as a share of the longest.
+	coatLeast = 0.08
 	// patchShare is the part of the locks, one in so many, that go where the others leave the skin bare.
 	patchShare = 8
 	// hairShine is how much less colour a lock has than the hair it is made of.
@@ -507,7 +509,8 @@ func (s *source) hide(o Options, most float64, body bool) *hide {
 		}
 	} else if body {
 		for i := range scaled {
-			scaled[i] *= drape(h.nrm[i][1])
+			// On a muzzle or an ear all of this comes together, and it is short rather than bare there.
+			scaled[i] = max(scaled[i]*drape(h.nrm[i][1]), coatLeast*share[i])
 		}
 	}
 	for range 6 {
@@ -948,10 +951,6 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		// Every gap shows as shade in pale hair, and every outline of a wide lock in dark hair.
 		half *= combedFine + (1-combedFine)*math.Sqrt(pale(h.s.color(h.s.tris[r.tri], r.bc)))
 	}
-	if rnd(i, 23) > topFrom {
-		// What lies on top is fine, over wide locks that leave nothing bare.
-		half *= topFine
-	}
 	along := func(v, n [3]float64) [3]float64 { return sub(v, scale(n, dot(v, n))) }
 	_, n := h.over(r.pos)
 	if len(o.Ties) > 0 && rnd(i, 42) < tiedFront {
@@ -1082,11 +1081,14 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	}
 	if far == 0 {
 		// A short lock is a small one, not a plate.
-		broad := lockBroad
+		broad := lockBroad * long
 		if !h.body {
-			broad = combedBroad
+			broad = max(combedBroad*long, 0.6*h.gap)
 		}
-		half = min(half, broad*long)
+		if half = min(half, broad); rnd(i, 23) > topFrom {
+			// What lies on top is fine, over wide locks that leave nothing bare.
+			half *= topFine
+		}
 	}
 	path = h.relax(path, clear)
 	rows := rowsAt(path)
@@ -1123,7 +1125,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	darker, lighter := 0.25, 0.35
 	if !h.body {
 		// Combed hair shows most of its length, and one colour.
-		darker, lighter = 0.12, 0.42
+		darker, lighter = 0.12, 0.6
 	}
 	if far > 0 {
 		darker, lighter = 0.03, 0.15
@@ -1462,7 +1464,7 @@ func shown(c [3]float64) [3]float64 {
 func cardBright(dark float64) float64 { return 0.85 + 1.35*dark }
 
 // combedBright is the same for combed hair, whose strands are drawn nearly as light as it and lie side by side in the light.
-func combedBright(dark float64) float64 { return 0.95 + 0.7*dark }
+func combedBright(dark float64) float64 { return 0.95 + 0.9*dark }
 
 // underBright is the same for the short fur under the locks.
 const underBright = 4.6
