@@ -119,6 +119,8 @@ type Cover struct {
 	Face bool
 	// Line is how near a thin line painted on a face is, such as a mouth or a brow, which the fur leaves clear: 1 at its edge and more inside, falling to 0 one Options.Length away.
 	Line float64
+	// Laid marks the face of a layer that lies on something else, such as moss on a stone: what is under it makes it neither thin nor short.
+	Laid bool
 }
 
 // Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.
@@ -155,6 +157,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	}
 	near := c.neighbours()
 	c.keepColours(near)
+	c.calm(near)
 	if known {
 		c.len, c.lift = l.Len, l.Lift
 	} else {

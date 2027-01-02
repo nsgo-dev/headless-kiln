@@ -1,49 +1,72 @@
 version: 1
 name: octopus
-resolution: 256
-triangles: 40000
+resolution: 320
+triangles: 80000
 smoothness: .05
-colorBlend: .01
+colorBlend: .02
 mirror: x
-color: '#8a5bc0'
-roughness: .35
 materials:
-- {name: under, color: '#f2c6d8', roughness: .5}
-- {name: eye, color: '#ffe9a8', roughness: .1}
+- {name: skin, surface: skin, roughness: .38, surfaceRelief: .7, variation: 1, gradient: {from: [0,.62,-.2], radius: 1, stops: [[0,'#6e241f'],[.3,'#a53a28'],[.6,'#c9603a'],[1,'#e29a66']]}}
+- {name: under, surface: skin, color: '#f0cfae', roughness: .4}
+- {name: sucker, color: '#f0cdb0', roughness: .35}
+- {name: eye, color: '#e8b64a', roughness: .08}
+- {name: pupil, color: '#140c14', roughness: .1}
 groups:
 - {name: hard, surface: separate, shells: member, resolution: 96}
+- {name: cups, surface: separate, shells: member, resolution: 32}
 primitives:
-- {name: mantle, bone: Body, shape: ellipsoid, pos: [0,.46,-.04], radii: [.2,.24,.2], detail: [{type: voronoi, amplitude: .005, scale: .05, layer: normal}]}
-- {name: collar, bone: Body, shape: ellipsoid, pos: [0,.23,0], radii: [.15,.1,.15]}
-- {name: limb, shape: tube, mirror: false, points: [{pos: [.038,.2,.092], radius: .062},{pos: [.1,.1,.24], radius: .052},{pos: [.161,.05,.388], radius: .036},{pos: [.23,.1,.554], radius: .01}], repeat: {count: 8, rot: [0,5.498,0], pivot: [0,0,0]}}
-- {name: cups, shape: torus, op: paint, material: under, mirror: false, pos: [0,.0,0], radius: .32, tubeRadius: .07}
-- {name: lid, bone: Body, shape: sphere, pos: [.1,.36,.14], radius: .05, k: .02}
-- {name: eye, bone: Body, shape: sphere, group: hard, material: eye, pos: [.105,.358,.158], radius: .043}
-- {name: pupil, shape: ellipsoid, op: paint, color: '#1c1024', colorBlend: 0, pos: [.118,.358,.2], radii: [.024,.009,.02]}
-skinBlend: .08
+- {name: mantle, bone: Body, material: skin, shape: ellipsoid, pos: [0,.5,-.14], radii: [.165,.24,.17], rot: [-.6,0,0], detail: [{type: voronoi, amplitude: .009, scale: .05}, {type: voronoi, amplitude: .003, scale: .016, layer: normal}]}
+- {name: head, bone: Body, material: skin, shape: ellipsoid, pos: [0,.29,.01], radii: [.115,.13,.115], k: .08}
+- {name: web, bone: Body, material: skin, shape: ellipsoid, pos: [0,.14,0], radii: [.2,.07,.2], k: .07}
+- {name: mouth, op: paint, bone: Body, material: under, shape: ellipsoid, pos: [0,.05,0], radii: [.2,.06,.2]}
+# arms: each a tube with its own curl, a pale underside and two rows of suckers, which hang under where it starts and turn with it
+- &arm {name: arm0, shape: tube, material: skin, mirror: false, k: .06, points: &p0 [{pos: [.032,.2,.079], radius: .062},{pos: [.111,.16,.182], radius: .057},{pos: [.244,.07,.28], radius: .05},{pos: [.325,.047,.42], radius: .043},{pos: [.314,.04,.572], radius: .036},{pos: [.238,.034,.668], radius: .03},{pos: [.147,.028,.623], radius: .024},{pos: [.189,.022,.547], radius: .018},{pos: [.252,.017,.58], radius: .013},{pos: [.239,.011,.641], radius: .007}]}
+- &under {shape: tube, op: paint, material: under, mirror: false, points: *p0, repeat: {at: [[0,-.035,0]]}}
+- &cup {shape: torus, group: cups, material: sucker, mirror: false, k: 0, radius: .0155, tubeRadius: .0068, pos: [-.036,-.049,.003], rot: [-.04,0,-.64], repeat: &row {along: arm0, count: 38, t: [.14,.985], ease: out, scale: [[0,.9],[.2,.78],[.4,.65],[.6,.51],[.8,.35],[1,.15]]}}
+- {<<: *cup, pos: [-.009,-.048,-.035], rot: [.62,0,-.18], repeat: {<<: *row, along: arm0, t: [.152,.985]}}
+- {<<: *arm, name: arm1, points: &p1 [{pos: [.078,.2,.035], radius: .062},{pos: [.203,.16,.074], radius: .057},{pos: [.365,.07,.106], radius: .05},{pos: [.519,.047,.164], radius: .043},{pos: [.645,.04,.252], radius: .036},{pos: [.74,.079,.321], radius: .03},{pos: [.75,.177,.328], radius: .024},{pos: [.681,.228,.297], radius: .018},{pos: [.615,.203,.267], radius: .013},{pos: [.585,.141,.254], radius: .007}]}
+- {<<: *under, points: *p1}
+- {<<: *cup, pos: [-.031,-.049,.018], rot: [-.3,0,-.57], repeat: {<<: *row, along: arm1}}
+- {<<: *cup, pos: [-.023,-.048,-.028], rot: [.49,0,-.44], repeat: {<<: *row, along: arm1, t: [.152,.985]}}
+- {<<: *arm, name: arm2, points: &p2 [{pos: [.078,.2,-.035], radius: .062},{pos: [.198,.16,-.073], radius: .057},{pos: [.352,.07,-.102], radius: .05},{pos: [.499,.047,-.158], radius: .043},{pos: [.62,.04,-.242], radius: .036},{pos: [.679,.034,-.345], radius: .03},{pos: [.619,.028,-.424], radius: .024},{pos: [.537,.022,-.392], radius: .018},{pos: [.536,.017,-.322], radius: .013},{pos: [.587,.011,-.288], radius: .007}]}
+- {<<: *under, points: *p2}
+- {<<: *cup, pos: [-.023,-.048,.029], rot: [-.49,0,-.45], repeat: {<<: *row, along: arm2}}
+- {<<: *cup, pos: [-.033,-.048,-.018], rot: [.3,0,-.6], repeat: {<<: *row, along: arm2, t: [.152,.985]}}
+- {<<: *arm, name: arm3, points: &p3 [{pos: [.032,.2,-.079], radius: .062},{pos: [.1,.16,-.177], radius: .057},{pos: [.212,.07,-.277], radius: .05},{pos: [.282,.047,-.406], radius: .043},{pos: [.283,.04,-.546], radius: .036},{pos: [.223,.034,-.64], radius: .03},{pos: [.138,.028,-.605], radius: .024},{pos: [.17,.022,-.532], radius: .018},{pos: [.231,.017,-.554], radius: .013},{pos: [.228,.011,-.611], radius: .007}]}
+- {<<: *under, points: *p3}
+- {<<: *cup, pos: [-.006,-.047,.037], rot: [-.66,0,-.12], repeat: {<<: *row, along: arm3}}
+- {<<: *cup, pos: [-.038,-.047,.002], rot: [-.03,0,-.68], repeat: {<<: *row, along: arm3, t: [.152,.985]}}
+- {<<: *arm, name: arm4, points: &p4 [{pos: [-.032,.2,-.079], radius: .062},{pos: [-.101,.16,-.183], radius: .057},{pos: [-.213,.07,-.294], radius: .05},{pos: [-.286,.047,-.432], radius: .043},{pos: [-.293,.04,-.578], radius: .036},{pos: [-.294,.068,-.696], radius: .03},{pos: [-.305,.154,-.738], radius: .024},{pos: [-.293,.235,-.709], radius: .018},{pos: [-.269,.265,-.65], radius: .013},{pos: [-.246,.255,-.593], radius: .007}]}
+- {<<: *under, points: *p4}
+- {<<: *cup, pos: [.037,-.048,.003], rot: [-.05,0,.65], repeat: {<<: *row, along: arm4}}
+- {<<: *cup, pos: [.004,-.048,.037], rot: [-.66,0,.09], repeat: {<<: *row, along: arm4, t: [.152,.985]}}
+- {<<: *arm, name: arm5, points: &p5 [{pos: [-.079,.2,-.032], radius: .062},{pos: [-.203,.16,-.044], radius: .057},{pos: [-.357,.07,-.012], radius: .05},{pos: [-.507,.047,-.048], radius: .043},{pos: [-.601,.04,-.159], radius: .036},{pos: [-.624,.034,-.278], radius: .03},{pos: [-.548,.028,-.343], radius: .024},{pos: [-.477,.022,-.293], radius: .018},{pos: [-.5,.017,-.227], radius: .013},{pos: [-.56,.011,-.219], radius: .007}]}
+- {<<: *under, points: *p5}
+- {<<: *cup, pos: [.023,-.048,-.029], rot: [.49,0,.45], repeat: {<<: *row, along: arm5}}
+- {<<: *cup, pos: [.033,-.048,.017], rot: [-.28,0,.61], repeat: {<<: *row, along: arm5, t: [.152,.985]}}
+- {<<: *arm, name: arm6, points: &p6 [{pos: [-.079,.2,.032], radius: .062},{pos: [-.211,.16,.071], radius: .057},{pos: [-.38,.145,.103], radius: .05},{pos: [-.543,.232,.16], radius: .043},{pos: [-.68,.24,.243], radius: .036},{pos: [-.795,.217,.316], radius: .03},{pos: [-.881,.243,.355], radius: .024},{pos: [-.932,.323,.375], radius: .018},{pos: [-.946,.397,.381], radius: .013},{pos: [-.938,.459,.378], radius: .007}]}
+- {<<: *under, points: *p6}
+- {<<: *cup, pos: [.015,-.052,-.027], rot: [.46,0,.28], repeat: {<<: *row, along: arm6}}
+- {<<: *cup, pos: [.021,-.053,.02], rot: [-.34,0,.37], repeat: {<<: *row, along: arm6, t: [.152,.985]}}
+- {<<: *arm, name: arm7, points: &p7 [{pos: [-.032,.2,.079], radius: .062},{pos: [-.098,.16,.192], radius: .057},{pos: [-.202,.07,.321], radius: .05},{pos: [-.274,.047,.468], radius: .043},{pos: [-.296,.04,.62], radius: .036},{pos: [-.308,.085,.733], radius: .03},{pos: [-.302,.181,.723], radius: .024},{pos: [-.268,.199,.639], radius: .018},{pos: [-.249,.141,.591], radius: .013},{pos: [-.252,.071,.597], radius: .007}]}
+- {<<: *under, points: *p7}
+- {<<: *cup, pos: [-.001,-.049,-.036], rot: [.64,0,-.03], repeat: {<<: *row, along: arm7}}
+- {<<: *cup, pos: [.036,-.048,-.007], rot: [.11,0,.64], repeat: {<<: *row, along: arm7, t: [.152,.985]}}
+# face: eyes in a ring of skin, the pupil a bar
+- {name: brow, bone: Body, material: skin, shape: ellipsoid, pos: [.088,.39,.05], radii: [.05,.05,.052], k: .03}
+- {name: eye, bone: Body, shape: sphere, group: hard, material: eye, pos: [.112,.383,.08], radius: .034}
+- {name: pupil, bone: Body, shape: ellipsoid, group: hard, material: pupil, pos: [.1266,.382,.1068], radii: [.0175,.006,.005], rot: [0,.5,0]}
+- {name: lids, bone: Body, material: skin, shape: torus, pos: [.117,.386,.089], radius: .034, tubeRadius: .009, rot: [1.45,.5,0], k: .012}
+- {name: siphon, bone: Body, material: skin, mirror: false, shape: tube, points: [{pos: [-.07,.27,.06], radius: .03},{pos: [-.12,.25,.12], radius: .024},{pos: [-.14,.26,.16], radius: .028}], k: .03}
+- {name: funnel, bone: Body, mirror: false, shape: sphere, op: subtract, material: skin, pos: [-.148,.265,.178], radius: .018, k: .004}
+skinBlend: .06
 bones:
 - {name: Body, head: [0,.2,0], tail: [0,.6,0]}
-- {name: L0_0, parent: Body, head: [0.038,0.200,0.092], tail: [0.099,0.100,0.240]}
-- {name: L0_1, parent: L0_0, head: [0.099,0.100,0.240], tail: [0.161,0.050,0.388]}
-- {name: L0_2, parent: L0_1, head: [0.161,0.050,0.388], tail: [0.230,0.100,0.554]}
-- {name: L1_0, parent: Body, head: [0.092,0.200,0.038], tail: [0.240,0.100,0.099]}
-- {name: L1_1, parent: L1_0, head: [0.240,0.100,0.099], tail: [0.388,0.050,0.161]}
-- {name: L1_2, parent: L1_1, head: [0.388,0.050,0.161], tail: [0.554,0.100,0.230]}
-- {name: L2_0, parent: Body, head: [0.092,0.200,-0.038], tail: [0.240,0.100,-0.099]}
-- {name: L2_1, parent: L2_0, head: [0.240,0.100,-0.099], tail: [0.388,0.050,-0.161]}
-- {name: L2_2, parent: L2_1, head: [0.388,0.050,-0.161], tail: [0.554,0.100,-0.230]}
-- {name: L3_0, parent: Body, head: [0.038,0.200,-0.092], tail: [0.099,0.100,-0.240]}
-- {name: L3_1, parent: L3_0, head: [0.099,0.100,-0.240], tail: [0.161,0.050,-0.388]}
-- {name: L3_2, parent: L3_1, head: [0.161,0.050,-0.388], tail: [0.230,0.100,-0.554]}
-- {name: L4_0, parent: Body, head: [-0.038,0.200,-0.092], tail: [-0.099,0.100,-0.240]}
-- {name: L4_1, parent: L4_0, head: [-0.099,0.100,-0.240], tail: [-0.161,0.050,-0.388]}
-- {name: L4_2, parent: L4_1, head: [-0.161,0.050,-0.388], tail: [-0.230,0.100,-0.554]}
-- {name: L5_0, parent: Body, head: [-0.092,0.200,-0.038], tail: [-0.240,0.100,-0.099]}
-- {name: L5_1, parent: L5_0, head: [-0.240,0.100,-0.099], tail: [-0.388,0.050,-0.161]}
-- {name: L5_2, parent: L5_1, head: [-0.388,0.050,-0.161], tail: [-0.554,0.100,-0.230]}
-- {name: L6_0, parent: Body, head: [-0.092,0.200,0.038], tail: [-0.240,0.100,0.099]}
-- {name: L6_1, parent: L6_0, head: [-0.240,0.100,0.099], tail: [-0.388,0.050,0.161]}
-- {name: L6_2, parent: L6_1, head: [-0.388,0.050,0.161], tail: [-0.554,0.100,0.230]}
-- {name: L7_0, parent: Body, head: [-0.038,0.200,0.092], tail: [-0.099,0.100,0.240]}
-- {name: L7_1, parent: L7_0, head: [-0.099,0.100,0.240], tail: [-0.161,0.050,0.388]}
-- {name: L7_2, parent: L7_1, head: [-0.161,0.050,0.388], tail: [-0.230,0.100,0.554]}
+- {name: a, parent: Body, along: arm0, count: 5}
+- {name: b, parent: Body, along: arm1, count: 5}
+- {name: c, parent: Body, along: arm2, count: 5}
+- {name: d, parent: Body, along: arm3, count: 5}
+- {name: e, parent: Body, along: arm4, count: 5}
+- {name: f, parent: Body, along: arm5, count: 5}
+- {name: g, parent: Body, along: arm6, count: 5}
+- {name: h, parent: Body, along: arm7, count: 5}

@@ -28,7 +28,12 @@ func CompileSculptBones(doc *SculptDoc, frames *SculptFrames) ([]InternalSculptB
 	}
 	bones := make([]InternalSculptBone, 0, len(doc.Bones))
 	byName := make(map[string]int, len(doc.Bones))
-	for i, b := range doc.Bones {
+	listed, err := boneChains(doc, frames)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range listed {
+		i, b := c.src, c.SculptBone
 		field := func(key string) string { return loaderr.Path("bones", i, key) }
 		name := strings.TrimSpace(b.Name)
 		switch {
@@ -76,7 +81,7 @@ func CompileSculptBones(doc *SculptDoc, frames *SculptFrames) ([]InternalSculptB
 			head, tail = xf.Point(head), xf.Point(tail)
 		}
 		byName[name] = len(bones)
-		bones = append(bones, InternalSculptBone{Name: name, Parent: parent, Head: head, Tail: tail, AlongBone: alongBone, Src: i, Other: -1})
+		bones = append(bones, InternalSculptBone{Name: name, Parent: parent, Head: head, Tail: tail, AlongBone: alongBone, Src: i, Other: -1, along: c.along, at: c.at})
 	}
 	if err := mirrorBones(doc, &bones, byName); err != nil {
 		return nil, nil, err
@@ -84,16 +89,94 @@ func CompileSculptBones(doc *SculptDoc, frames *SculptFrames) ([]InternalSculptB
 	return bones, byName, nil
 }
 
-// mirrorBones appends the reflections of the bones that set mirror, after all the others so a bone keeps its index in doc.Bones.
+// listedBone is one bone a file's bones list makes: src is the index of its entry, and along and at are its tube and place on it when the entry is a chain.
+type listedBone struct {
+	SculptBone
+	src   int
+	along string
+	at    float64
+}
+
+// boneChains is doc.Bones with every chain along a tube written out as its bones, in place of its entry, in sculpt space.
+func boneChains(doc *SculptDoc, frames *SculptFrames) ([]listedBone, error) {
+	out := make([]listedBone, 0, len(doc.Bones))
+	var x *expandContext
+	for i, b := range doc.Bones {
+		tube := strings.TrimSpace(b.Along)
+		field := func(key string) string { return loaderr.Path("bones", i, key) }
+		switch {
+		case tube == "" && b.Count != 0:
+			return nil, SculptFieldErrFix(field("count"), "name the tube the bones run along: along: tail", "count is the number of bones along a tube, and the bone has no along")
+		case tube == "":
+			out = append(out, listedBone{SculptBone: b, src: i})
+			continue
+		case b.Head != [3]float64{} || b.Tail != [3]float64{} || b.Frame != "":
+			return nil, SculptFieldErrFix(field("along"), "drop head, tail and frame", "bones along a tube lie where the tube does")
+		case b.Count < 1 || b.Count > render3d.MaxSkinJoints:
+			return nil, SculptFieldErrFix(field("count"), "give count, the number of bones along the tube: 3 to 6 for a tail or a tentacle", "must be between 1 and %d, got %d", render3d.MaxSkinJoints, b.Count)
+		}
+		if x == nil {
+			var err error
+			if x, err = chainContext(doc, frames); err != nil {
+				return nil, err
+			}
+		}
+		curve, err := x.tubeCurve(field("along"), tube)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range out {
+			if c.along == tube {
+				return nil, SculptFieldErrFix(field("along"), "give one of them a larger count, and drop the other", "bones[%d] already run along tube %q", c.src, tube)
+			}
+		}
+		if len(out)+b.Count > render3d.MaxSkinJoints {
+			return nil, SculptFieldErr("bones", "has more bones, with those along tubes, than the %d joints a skin holds", render3d.MaxSkinJoints)
+		}
+		stem, side := strings.TrimSpace(b.Name), ""
+		if n := len(stem); n > 2 && strings.ContainsRune("._-", rune(stem[n-2])) && strings.ContainsRune("LRlr", rune(stem[n-1])) {
+			stem, side = stem[:n-2], stem[n-2:]
+		}
+		parent := b.Parent
+		for j := range b.Count {
+			c := listedBone{SculptBone: b, src: i, along: tube, at: (float64(j) + .5) / float64(b.Count)}
+			if stem != "" {
+				c.Name = fmt.Sprintf("%s%d%s", stem, j+1, side)
+			}
+			c.Parent, parent = parent, c.Name
+			c.Head, _ = curve.FrameAt(float64(j) / float64(b.Count))
+			c.Tail, _ = curve.FrameAt(float64(j+1) / float64(b.Count))
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+// chainContext is what the centre lines of doc's tubes are read with before its groups are compiled.
+func chainContext(doc *SculptDoc, frames *SculptFrames) (*expandContext, error) {
+	return newExpandContext(doc, func(i int, p *SculptPrimitive) (*RepeatXform, error) {
+		if strings.TrimSpace(p.Frame) != "" {
+			return frames.Xform(loaderr.Path("primitives", i, "frame"), p.Frame)
+		}
+		for g := range doc.Groups {
+			if name := strings.TrimSpace(p.Group); name != "" && strings.TrimSpace(doc.Groups[g].Name) == name {
+				return frames.Xform(loaderr.Path("groups", g, "frame"), doc.Groups[g].Frame)
+			}
+		}
+		return nil, nil
+	}, frames.Xform)
+}
+
+// mirrorBones appends the reflections of the bones that set mirror, after all the others so a bone keeps its index.
 func mirrorBones(doc *SculptDoc, bones *[]InternalSculptBone, byName map[string]int) error {
 	n := len(*bones)
 	axis := strings.ToLower(strings.TrimSpace(doc.Mirror))
 	for i := range n {
-		if !doc.Bones[i].Mirror {
+		b := (*bones)[i]
+		if !doc.Bones[b.Src].Mirror {
 			continue
 		}
-		b := (*bones)[i]
-		field := loaderr.Path("bones", i, "mirror")
+		field := loaderr.Path("bones", b.Src, "mirror")
 		if axis == "" {
 			return SculptFieldErrFix(field, "set the document's mirror, such as mirror: x", "bone %q has no plane to be mirrored across", b.Name)
 		}
@@ -108,7 +191,7 @@ func mirrorBones(doc *SculptDoc, bones *[]InternalSculptBone, byName map[string]
 			return SculptFieldErr("bones", "has more bones, with the mirrored ones, than the %d joints a skin holds", render3d.MaxSkinJoints)
 		}
 		a := AxisIdx(axis)
-		m := InternalSculptBone{Name: name, Parent: b.Parent, Head: b.Head, Tail: b.Tail, AlongBone: b.AlongBone, Src: i, Other: i}
+		m := InternalSculptBone{Name: name, Parent: b.Parent, Head: b.Head, Tail: b.Tail, AlongBone: b.AlongBone, Src: b.Src, Other: i}
 		m.Head[a], m.Tail[a] = -m.Head[a], -m.Tail[a]
 		if b.Parent >= 0 && (*bones)[b.Parent].Other >= 0 {
 			m.Parent = (*bones)[b.Parent].Other

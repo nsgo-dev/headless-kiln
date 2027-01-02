@@ -427,9 +427,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			expanded = slices.Replace(expanded, i, i+1, ribs...)
 		}
 		if w := expanded[i].Worn; w != nil {
-			if w.Group >= 0 {
-				groups[w.Group].Members = append(groups[w.Group].Members, int32(i))
-			}
 			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
 			continue
 		}
@@ -959,7 +956,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		}
-		for _, paint := range coatFringe(&cp, prims, groups) {
+		if paint := coatFringe(&cp); paint != nil {
 			carried = append(carried, e.WornBy(paint)...)
 		}
 		lo, hi := scenesculpt.PrimBounds(&cp)
