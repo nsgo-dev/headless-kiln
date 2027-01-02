@@ -11,7 +11,7 @@ import (
 )
 
 // fistBend is how far in radians the three joints of a finger bend in a fist, from a straight finger in line with the hand, so that its tip comes round to the palm.
-var fistBend = [3]float64{1.5, 2.02, 1.45}
+var fistBend = [3]float64{1.5, 2.08, 1.6}
 
 // Closing is how far toward a fist a hand of curl c above 0 has come: less at first, so a hand at rest stays loose, and all the way at 1.
 func Closing(c float64) float64 { return c * (.6 + .4*c) }

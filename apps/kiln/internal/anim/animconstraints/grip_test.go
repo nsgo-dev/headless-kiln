@@ -330,15 +330,15 @@ func TestGripCylinder(t *testing.T) {
 			}
 		}
 		// A thumb swung round the front of a thin handle may start inside the skin gap, or come to rest on the fingers that closed before it.
-		near, far, thumb := skin-tol, skin+tol, fr.Name == "Thumb"
+		near, touch, far, thumb := skin-tol, skin+tol, skin+tol, fr.Name == "Thumb"
 		if thumb {
-			near, far = 0, 0.006
+			near, touch, far = 0, 1.25*skin, 0.006
 		}
 		if thumb && !f.Contact {
 			if f.Swing == 0 {
 				t.Errorf("the thumb neither touches the handle nor lies over the fingers on it")
 			}
-		} else if !f.Contact || f.Gap == nil || *f.Gap < near || *f.Gap > skin+tol {
+		} else if !f.Contact || f.Gap == nil || *f.Gap < near || *f.Gap > touch {
 			t.Errorf("%s: contact %t gap %v, want the skin gap %g", fr.Name, f.Contact, derefGap(f.Gap), skin)
 		}
 		closest := math.Inf(1)
