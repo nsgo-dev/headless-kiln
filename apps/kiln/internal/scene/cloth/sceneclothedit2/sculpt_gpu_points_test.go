@@ -252,23 +252,40 @@ primitives:
 	return docs
 }
 
+// sculptGPUPointFields are the fields of the sculpt src and its shells, without the walls its cuts hold, which the CPU evaluates.
+func sculptGPUPointFields(t *testing.T, src string) []*SculptField {
+	t.Helper()
+	f := compileTestSculpt(t, "version: 1\nresolution: 96\n"+src)
+	fields := []*SculptField{f}
+	for k := range f.Shells {
+		fields = append(fields, f.Shells[k].Field)
+	}
+	for _, f := range fields {
+		f.edges, f.groupEdges, f.held = nil, nil, false
+	}
+	return fields
+}
+
+// TestSculptGPUPointsPack checks, without needing a GPU, that TestSculptGPUPoints compares every primitive of its sculpts.
+func TestSculptGPUPointsPack(t *testing.T) {
+	for name, src := range sculptGPUPointDocs() {
+		for _, f := range sculptGPUPointFields(t, src) {
+			pf, ok := packGPUField(f)
+			for i, cp := range f.Prims {
+				if !ok || !pf.ok[i] {
+					t.Errorf("%s: primitive %d (%s) evaluates on the CPU", name, i, cp.Shape)
+				}
+			}
+		}
+	}
+}
+
 // TestSculptGPUPoints holds the GPU's field within a thousandth of a voxel of the CPU's at points near the surface and away from it, for each kind of detail layer, its flows, regions and frames, for detail on primitives, groups and documents, with and without the normal layers, and for panels and lens and ellipse tubes.
 func TestSculptGPUPoints(t *testing.T) {
 	s := openSculptGPU(t)
 	for name, src := range sculptGPUPointDocs() {
 		t.Run(name, func(t *testing.T) {
-			f := compileTestSculpt(t, "version: 1\nresolution: 96\n"+src)
-			fields := []*SculptField{f}
-			for k := range f.Shells {
-				fields = append(fields, f.Shells[k].Field)
-			}
-			for _, f := range fields {
-				pf, ok := packGPUField(f)
-				for i, cp := range f.Prims {
-					if !ok || !pf.ok[i] {
-						t.Fatalf("primitive %d (%s) evaluates on the CPU", i, cp.Shape)
-					}
-				}
+			for _, f := range sculptGPUPointFields(t, src) {
 				for _, normals := range []bool{false, true} {
 					if normals && !f.HasNormalLayers() {
 						continue
@@ -348,6 +365,25 @@ primitives:
 	f.Prims[6].Detail.Layers[0].Arc[0] = 60
 	if pf, _ := packGPUField(f); pf.ok[6] {
 		t.Error("noise too fine for float32 along a long tube evaluates on the GPU")
+	}
+	// The cuts that hollow the cup and the bowl leave walls thinner than the grid can hold, and the one in the block does not.
+	f = compileTestSculpt(t, `version: 1
+resolution: 48
+groups:
+  - {name: hollow, op: subtract}
+primitives:
+  - {shape: box, pos: [0, -0.6, 0], size: [0.6, 0.6, 0.6]}
+  - {shape: box, op: subtract, pos: [0, -0.3, 0], size: [0.2, 0.2, 0.2]}
+  - {shape: capsule, a: [0, 0, 0], b: [0, 0.3, 0], radius: 0.2}
+  - {shape: capsule, op: subtract, a: [0, 0, 0], b: [0, 0.6, 0], radius: 0.19}
+  - {shape: sphere, pos: [0.6, 0, 0], radius: 0.2}
+  - {shape: sphere, group: hollow, pos: [0.6, 0.05, 0], radius: 0.19}
+`)
+	if pf, ok = packGPUField(f); !ok {
+		t.Fatal("no primitive beside a cup goes to the GPU")
+	}
+	if want := []bool{true, true, true, false, true, false}; !slices.Equal(pf.ok, want) {
+		t.Errorf("primitives on the GPU beside cuts with held walls: %v, want %v", pf.ok, want)
 	}
 	f = compileTestSculpt(t, "version: 1\nresolution: 48\nprimitives: [{shape: sphere, pos: [200, 0, 0], radius: 0.3}]\n")
 	if _, ok := packGPUField(f); ok {
