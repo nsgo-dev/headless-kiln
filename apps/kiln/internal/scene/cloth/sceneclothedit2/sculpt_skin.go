@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -129,7 +130,7 @@ func (f *SculptField) boneUnder(s *scenesculpt.SculptWeightScratch, i int, p [3]
 	} else {
 		p = cp.Lay.Ground(p)
 	}
-	if cp.OwnMesh() && cp.Shape != "eye" && cp.Shape != "plumage" {
+	if cp.OwnMesh() && cp.Shape != "eye" && cp.Shape != "plumage" && cp.Shape != sceneplume.Crystals {
 		// A feather of a wing or a tail is stiff: it moves with the bone its root is nearest to.
 		best, at := math.Inf(1), 0
 		for j, b := range f.Bones {

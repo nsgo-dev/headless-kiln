@@ -540,7 +540,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 		garment := sh == scenetailor.Shape
 		if plumed && op != "union" {
-			return nil, scenesculpt.SculptFieldErrFix(field("op"), "drop op", "feathers are a surface of their own, not a %s", op)
+			return nil, scenesculpt.SculptFieldErrFix(field("op"), "drop op", "%s are a surface of their own, not a %s", featherNoun(&p), op)
 		}
 		if garment && op != "union" {
 			return nil, scenesculpt.SculptFieldErrFix(field("op"), "drop op", "a garment is cloth of its own, so it is not a %s", op)
@@ -839,7 +839,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err := eyePrim(&cp, doc, &p, xf, snapper, srcs, e.Src, groupByName, e.Sub, docMirror); err != nil {
 				return nil, err
 			}
-		case "wing", "fan", "plume", "plumage":
+		case "wing", "fan", "plume", "plumage", "crystals":
 			whole, err := featherPrim(&cp, doc, &p, xf, snapper, bones, srcs, e.Src, groupByName, e.Sub)
 			if err != nil {
 				return nil, err

@@ -3046,6 +3046,36 @@ primitives:
 - The body takes the colours of the plumage beneath it.
 - Each feather moves as one piece: a plumage's with the bones of the body under its root, a wing's and a tail's with the bone nearest to its root. `kiln rig -template bird` gives each feather to one bone as well. A bird that flies wants a spread wing, `fold: 0`, which its `idle` folds again; `fold: 1` is for one that only stands.
 
+### Crystals
+
+`shape: crystals` grows crystals over a body, as they line a geode or sprout from a rock: a few large ones, set apart, ever more small ones between them, no two of one height, each leaning its own way by up to 30 degrees. One line makes a cluster:
+
+<!-- kiln: cluster.sculpt.yaml -->
+```yaml
+version: 1
+name: cluster
+resolution: 96
+materials:
+  - {name: rock, surface: stone, color: '#5b5752'}
+  - {name: gem, surface: crystal, color: '#2f6fd8', emissive: '#1a68e0', emissiveStrength: 0.6}
+primitives:
+  - {name: rock, shape: ellipsoid, pos: [0, 0.07, 0], radii: [0.2, 0.09, 0.16], material: rock}
+  - {shape: crystals, on: rock, length: 0.16, pos: [0, 0.16, 0], radius: 0.14, material: gem}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `on` | The body they grow on, a primitive or a group built before them. |
+| `length` | How far the longest stands out, in metres. |
+| `pos`, `radius` | The middle of the stretch they grow on, on the body, and how far it reaches, by default 1.2 times `length`. The largest stand in the middle, the clump opens like a fan, and over the last third they grow ever shorter and fewer, a few stragglers past the end. Without `pos` they cover the whole body. |
+| `dir` | A direction they all lean towards, such as the way the wind blows or the back of a creature runs. |
+| `material` | By default a violet one with `surface: crystal`, which makes each of them milky at its root and clear at its tip. |
+
+- They keep clear of every other part that stands out of the body and of the ground under it, so write those parts first.
+- Each is a closed body with sharp edges, of some 20 to 40 triangles, and no grid samples it: at most 20000 triangles, some 700 crystals. `triangles` leaves out small ones first.
+- Each moves as one piece with the bones of the body under its root.
+- Two or three clumps of unlike `length` look more natural than one even cover. Name them: the name picks where each crystal stands.
+
 ### Snapping to the surface
 
 A smooth union swells the surface where shapes meet and an ellipsoid's distance is only approximate, so working out by hand where a blended body's surface is lands parts slightly inside it, where they sink, or slightly off it, where they float as stubs. `snap` asks kiln instead: it moves a primitive, or each point of a tube, to `gap` metres from the solid the primitives before it built. Here a row of three feathers lies along the flank of a body blended from two ellipsoids, each feather's six points snapped 6 mm off the surface so its 6 mm-thick underside rests on it, following the swell of the chest, and set close enough together that the curve between them stays within 1.5 mm of that gap:

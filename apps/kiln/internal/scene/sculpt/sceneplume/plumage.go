@@ -11,6 +11,9 @@ import (
 type Plumage struct {
 	Shape    string
 	feathers []*feather
+	// crystals are what it is made of instead where its shape is Crystals, and breadth how broad the broadest of them is.
+	crystals []*crystal
+	breadth  float64
 	arm      func(v, angle float64) Vec
 	mesh     mesh
 	tree     *raytree.Tree
@@ -125,6 +128,12 @@ func (p *Plumage) build(level int) {
 	for i, f := range p.feathers {
 		p.mesh.put(f, int32(i), level)
 	}
+	for i, g := range p.crystals {
+		p.mesh.grown(g, int32(i))
+	}
+	if p.breadth = p.Breadth(); p.breadth > 0 {
+		p.deep = p.breadth / 2
+	}
 	p.lo, p.hi = Vec{math.Inf(1), math.Inf(1), math.Inf(1)}, Vec{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for _, q := range p.mesh.pos {
 		for k := range q {
@@ -165,7 +174,9 @@ func Fit(all []*Plumage, count []int, budget int) error {
 	}
 	for level := 1; level < len(levels) && total() > budget; level++ {
 		for _, p := range all {
-			p.build(level)
+			if len(p.crystals) == 0 {
+				p.build(level)
+			}
 		}
 	}
 	for by := 1.25; by < 4 && total() > budget; by *= 1.25 {
@@ -338,6 +349,9 @@ func (p *Plumage) Seam(Vec) scenelay.Seam             { return scenelay.Seam{} }
 // Ground is the root of the feather at q, so that a feather moves as one piece with what it grows from.
 func (p *Plumage) Ground(q Vec) Vec {
 	s := p.near(q)
+	if len(p.crystals) > 0 {
+		return p.crystals[p.mesh.owner[s.tri]].root
+	}
 	if f := p.mesh.owner[s.tri]; f >= 0 {
 		return p.feathers[f].root
 	}
@@ -401,7 +415,9 @@ var beside = func() (d [10]vec2) {
 // Beside is how close to q, a place of the mesh that looks along n, another feather stands over the one it is on, from 0 as far off as reach to 1 where they touch. Small feathers have narrower seams: they look no further than a share of their own width.
 func (p *Plumage) Beside(q, n Vec, reach float64) float64 {
 	own := p.mesh.owner[p.facing(q, n).tri]
-	if own >= 0 {
+	if len(p.crystals) > 0 {
+		reach = min(reach, .7*p.crystals[own].half)
+	} else if own >= 0 {
 		reach = min(reach, .35*p.feathers[own].half[1])
 	}
 	u := off(Vec{0, 1, 0}, n, off(Vec{1, 0, 0}, n, Vec{0, 0, 1}))
@@ -488,6 +504,10 @@ func (p *Plumage) Normal(q, n Vec, texel float64) Vec { return p.normal(q, n, te
 func (p *Plumage) CastNormal(q, n Vec, texel float64) Vec { return p.normal(q, n, texel, true) }
 
 func (p *Plumage) normal(q, n Vec, texel float64, cast bool) Vec {
+	if len(p.crystals) > 0 {
+		a, b, c := p.corners(p.facing(q, n).tri)
+		return unit(cross(sub(b, a), sub(c, a)), n)
+	}
 	f, s, y, _, top := p.place(p.facing(q, n))
 	if f == nil {
 		return n

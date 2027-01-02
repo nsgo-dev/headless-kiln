@@ -31,7 +31,7 @@ type Body struct {
 	Coated bool
 }
 
-// Is reports whether p is made of feathers.
+// Is reports whether p is made of feathers or crystals.
 func Is(p *scenesculpt.SculptPrimitive) bool {
 	return slices.Contains(sceneplume.Shapes, lower(p.Shape))
 }
