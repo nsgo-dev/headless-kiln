@@ -108,7 +108,11 @@ const bakeBrick = 3.0
 
 // bakeSurface is one surface's field and grid as a bake reads them: the brick keeps shared across rows, the brick side and reach, the gradient step and the search's step, all from the surface's own voxel, so a texel of a separate shell searches that shell's field alone, on its grid.
 type bakeSurface struct {
-	F     *sceneclothedit2.SculptField `json:"-" yaml:"-" xml:"-"`
+	F *sceneclothedit2.SculptField `json:"-" yaml:"-" xml:"-"`
+	// grid holds the keeps of the bricks of the surface's box in blocks, n of them along each axis, each made when its first brick is asked for, and keeps those of the bricks outside.
+	grid  []atomic.Pointer[bakeBlock]
+	n     [3]int64
+	once  sync.Once
 	keeps sync.Map
 	side  float64
 	reach float64
@@ -207,7 +211,12 @@ func (bs *bakeSurface) centre(key [3]int64) (c [3]float64) {
 
 // keepAt is the keep of brick key, computed by the first caller that needs it and shared; it depends only on the brick, so which row computes it does not change the bake.
 func (bs *bakeSurface) keepAt(key [3]int64) *bakeKeep {
-	if k, ok := bs.keeps.Load(key); ok {
+	slot := bs.slot(key)
+	if slot != nil {
+		if k := slot.Load(); k != nil {
+			return k
+		}
+	} else if k, ok := bs.keeps.Load(key); ok {
 		return k.(*bakeKeep)
 	}
 	c := bs.centre(key)
@@ -216,8 +225,39 @@ func (bs *bakeSurface) keepAt(key [3]int64) *bakeKeep {
 		bs.F.Bound(c[0], c[1], c[2], bs.reach, k)
 		bs.F.Nearer(c[0], c[1], c[2], bs.reach, k)
 	})}
+	if slot != nil {
+		if !slot.CompareAndSwap(nil, k) {
+			return slot.Load()
+		}
+		return k
+	}
 	actual, _ := bs.keeps.LoadOrStore(key, k)
 	return actual.(*bakeKeep)
+}
+
+// bakeBlock holds the keeps of 8 x 8 x 8 bricks.
+type bakeBlock [512]atomic.Pointer[bakeKeep]
+
+// slot is where the keep of brick key lies in the grid, nil for one outside the surface's box.
+func (bs *bakeSurface) slot(key [3]int64) *atomic.Pointer[bakeKeep] {
+	bs.once.Do(func() {
+		for a, cells := range [3]int{bs.F.Nx, bs.F.Ny, bs.F.Nz} {
+			bs.n[a] = int64(float64(cells)/bakeBrick)/8 + 1
+		}
+		bs.grid = make([]atomic.Pointer[bakeBlock], bs.n[0]*bs.n[1]*bs.n[2])
+	})
+	x, y, z := key[0]>>3, key[1]>>3, key[2]>>3
+	if x < 0 || y < 0 || z < 0 || x >= bs.n[0] || y >= bs.n[1] || z >= bs.n[2] {
+		return nil
+	}
+	at := &bs.grid[(z*bs.n[1]+y)*bs.n[0]+x]
+	block := at.Load()
+	if block == nil {
+		if block = new(bakeBlock); !at.CompareAndSwap(nil, block) {
+			block = at.Load()
+		}
+	}
+	return &block[key[2]&7<<6|key[1]&7<<3|key[0]&7]
 }
 
 // slope bounds how fast the field changes per metre along the segment from p to q, the steepest bound of the bricks it can cross, or is +Inf when one has none or the ends lie more than one brick apart along an axis.
