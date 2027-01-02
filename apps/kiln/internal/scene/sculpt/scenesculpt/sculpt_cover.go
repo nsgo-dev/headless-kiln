@@ -71,6 +71,7 @@ type CoverBody struct {
 	Line   [][3]float64
 	Side   int
 	Sign   float64
+	coverSeat
 }
 
 // CoverBind is what a body moves with at a point: a bone and the bone of its reflection by name, or the bones of a chain.
@@ -90,6 +91,40 @@ type CoverPlan struct {
 	Rings []int
 	Cap   bool
 	Keep  []bool
+	// Over lists the primitives blended into the body that the cover runs on over.
+	Over []int32
+}
+
+// coverSeat is how a cover meets the blends of its body with other parts, both nil where it has none. Seat moves a point of the body's surface out onto the surface the parts make together, as far as a cover climbs a fillet, and Over is how far a point lies outside that, negative inside.
+type coverSeat struct {
+	Seat func(p [3]float64) [3]float64
+	Over func(p [3]float64) float64
+}
+
+func (c *coverSeat) seat(p [3]float64) [3]float64 {
+	if c.Seat == nil {
+		return p
+	}
+	return c.Seat(p)
+}
+
+// sunk reports whether nothing of plate pl's outer side shows: its middle, its free edge and both its flanks lie inside the blend.
+func (c *coverSeat) sunk(pl *coverPlate) bool {
+	if c.Over == nil {
+		return false
+	}
+	t := transpose3(pl.r)
+	face := scenecore1.Add3(pl.pos, Scale3(t[2], pl.h/2))
+	for _, q := range [][2]float64{{0, 0}, {0, -.4}, {-.35, 0}, {.35, 0}} {
+		up := 0.0
+		if pl.arc != nil {
+			up = pl.arc[int((q[1]+.5)*float64(len(pl.arc)-1))]
+		}
+		if c.Over(scenecore1.Add3(scenecore1.Add3(face, Scale3(t[2], up)), scenecore1.Add3(Scale3(t[0], q[0]*pl.w), Scale3(t[1], q[1]*pl.l)))) >= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // compiledCover is a validated cover with its lengths in sculpt metres.
@@ -507,6 +542,11 @@ func coverTrace(dist func([3]float64) float64, p, d [3]float64, reach float64) (
 	return p, false
 }
 
+// CoverTrace is where the ray from p along the unit direction d first crosses the surface of dist within reach.
+func CoverTrace(dist func([3]float64) float64, p, d [3]float64, reach float64) ([3]float64, bool) {
+	return coverTrace(dist, p, d, reach)
+}
+
 // mapBody reads body b's surface into a map, nil when a meridian meets none of it.
 func (cv *compiledCover) mapBody(b *CoverBody) *coverlay.Map {
 	st := cv.stations(b)
@@ -559,6 +599,7 @@ func traceMeridian(b *CoverBody, st []coverStation, phi, reach float64) coverlay
 		if !ok {
 			continue
 		}
+		p = b.seat(p)
 		if s.lower && flat {
 			var g [3]float64
 			for c := range 3 {
@@ -644,6 +685,9 @@ type coverPlate struct {
 	centre, normal [3]float64
 	ring, j        int
 	cap            bool
+	// arc and round are a bent plate's shape (bend), nil and 0 for a flat one.
+	arc   []float64
+	round float64
 }
 
 // crest is how far the plate's top side stands out from p along n, within reach of p across n.
@@ -654,6 +698,23 @@ func (pl *coverPlate) crest(p, n [3]float64, reach float64) float64 {
 		up := scenecore3.Dot3(q, n)
 		if flat := scenecore3.Sub3(q, Scale3(n, up)); scenecore3.Dot3(flat, flat) <= reach*reach {
 			high = math.Max(high, up)
+		}
+	}
+	return high
+}
+
+// over is how far the plate's top side stands over body b, within reach of p across n.
+func (pl *coverPlate) over(b *CoverBody, p, n [3]float64, reach float64) float64 {
+	t, high := transpose3(pl.r), 0.0
+	for k := range coverArc {
+		z := pl.h / 2
+		if pl.arc != nil {
+			z += pl.arc[k]
+		}
+		q := scenecore1.Add3(pl.pos, scenecore1.Add3(Scale3(t[1], pl.l*(float64(k)/(coverArc-1)-.5)), Scale3(t[2], z)))
+		d := scenecore3.Sub3(q, p)
+		if flat := scenecore3.Sub3(d, Scale3(n, scenecore3.Dot3(d, n))); scenecore3.Dot3(flat, flat) <= reach*reach {
+			high = math.Max(high, b.Dist(q))
 		}
 	}
 	return high
@@ -733,6 +794,8 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 			pl.place(cm, b, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), frac(s0+rows.length))
 			if cv.overlap < 0 {
 				pl.l = rows.length
+			} else if cv.shape == "panel" {
+				pl.bend(cm, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), frac(s0+rows.length))
 			}
 		}
 		for j := range row {
@@ -754,6 +817,10 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 				raise += .4 * h
 			}
 			lift := lift * (1 + jt*cv.rnd(bi, &pl, 1))
+			if cv.overlap >= 0 {
+				// It tips out to stand prouder: its upper end stays down, or it would come through the plate that hides it.
+				lift, raise = lift+math.Asin(ClampF64(raise/pl.l, -.3, .3)), 0
+			}
 			pl.settle(lift, pl.rest(lift, sink)+raise, .6*jt*cv.rnd(bi, &pl, 3), 1+jt*(.3+.4*cv.rnd(bi, &pl, 4)), 1+.4*jt*math.Abs(cv.rnd(bi, &pl, 5)))
 			out = append(out, pl)
 		}
@@ -773,6 +840,16 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 				off = math.Max(off, row[k].crest(pl.pos, pl.normal, .45*math.Min(pl.w, pl.l))-.4*pl.h)
 			}
 			lift = .25 * cv.lift(pl.h, rows.pitch)
+			if cv.shape == "panel" {
+				if pl.bend(cm, 0, -math.Pi/2, math.Pi/2, w0, 2-w0); pl.arc != nil {
+					// Bent to the body like they are, it only has to show over the faces of the last row.
+					off = .9 * pl.h
+					for k := range row {
+						off = math.Max(off, row[k].over(b, pl.pos, pl.normal, .5*math.Min(pl.w, pl.l))-.15*pl.h)
+					}
+					lift = 0
+				}
+			}
 		} else {
 			pl.w, pl.l = rows.width, rows.length
 			off = pl.rest(0, sink)
@@ -784,6 +861,9 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 	for k := range out {
 		pl := &out[k]
 		keep := !b.Blocked(scenecore1.Add3(pl.centre, Scale3(pl.normal, .8*pl.h)))
+		if keep && b.sunk(pl) {
+			keep = false
+		}
 		if b.Side >= 0 && pl.centre[b.Side]*b.Sign < -.1*pl.w {
 			keep = false
 		}
@@ -874,8 +954,35 @@ func (pl *coverPlate) bulge() float64 {
 
 // rest is how far off that chord the plate's middle lies when its free edge is tipped out by lift and its upper end sunk into the body by the fraction sink of its thickness, or higher where the body would swallow it.
 func (pl *coverPlate) rest(lift, sink float64) float64 {
+	if pl.arc != nil {
+		return pl.l/2*math.Sin(lift) + pl.h*(.5-sink)
+	}
 	return math.Max(pl.l/2*math.Sin(lift)+pl.h*(.5-sink), pl.bulge()-.1*pl.h)
 }
+
+// bend shapes the plate to a body that bulges under it or hollows by a fifth of its thickness or more, where a flat one would come through the row above with its upper end: arc is how high the body stands over the plate's chord at even steps from its free edge up, and round the radius it curves with across.
+func (pl *coverPlate) bend(cm *coverlay.Map, phi, a0, a1, w0, w1 float64) {
+	if math.Abs(pl.bulge()) < .2*pl.h {
+		return
+	}
+	pl.arc = make([]float64, coverArc)
+	for k := 1; k < coverArc-1; k++ {
+		pl.arc[k] = scenecore3.Dot3(scenecore3.Sub3(cm.At(phi, w0+(w1-w0)*float64(k)/(coverArc-1)), pl.pos), pl.normal)
+	}
+	mid := (w0 + w1) / 2
+	if mid > .999 {
+		mid = w0
+	}
+	l, r, c := cm.At(a0, mid), cm.At(a1, mid), cm.At(phi, mid)
+	half := Dist3(l, r) / 2
+	pl.round = 40 * pl.w
+	if s := scenecore3.Dot3(scenecore3.Sub3(c, coverlay.Lerp(l, r, .5)), pl.normal); s > half*half/(2*pl.round) {
+		pl.round = max(half*half/(2*s), .6*pl.w)
+	}
+}
+
+// coverArc is how many points a bent plate's profile has.
+const coverArc = 13
 
 // settle tips the plate's free edge out by lift, moves it off its chord by off, turns it in its plane and grows it by fw across and by fl along, its upper end staying where it is.
 func (pl *coverPlate) settle(lift, off, turn, fw, fl float64) {
@@ -931,7 +1038,7 @@ func LayCover(doc *SculptDoc, e *expandedPrim, bodies []CoverBody, plans []Cover
 				p.Color = cv.c.Colors[i]
 			}
 			j := len(out)
-			xf := &RepeatXform{Geom: true, S: cv.scale, Rotated: true, R: pl.r, Off: pl.pos}
+			xf := &RepeatXform{Geom: true, S: cv.scale, Rotated: true, R: pl.r, Off: pl.origin()}
 			out = append(out, expandedPrim{P: p, Path: e.Path + "#" + strconv.Itoa(j), Src: e.Src, J: j, Xf: xf, frame: e.frame, Plate: true})
 			out[j].bindPlate(doc, b, pl)
 		}
@@ -993,6 +1100,9 @@ func (cv *compiledCover) shapePlate(p *SculptPrimitive, pl *coverPlate, bi int) 
 			}
 		}
 		p.Outline, p.Thickness = o, h
+		if pl.arc != nil {
+			cv.wrapPlate(p, pl, l)
+		}
 	case "ellipsoid":
 		p.Radii = [3]float64{w / 2, l / 2, h / 2}
 	case "box":
@@ -1001,6 +1111,46 @@ func (cv *compiledCover) shapePlate(p *SculptPrimitive, pl *coverPlate, bi int) 
 	case "sphere":
 		p.Radius = w / 2
 	}
+}
+
+// wrapPlate bends panel p, l long, along pl's arc and round its body.
+func (cv *compiledCover) wrapPlate(p *SculptPrimitive, pl *coverPlate, l float64) {
+	n := len(pl.arc)
+	p.Wrap = make([][2]float64, n)
+	total := 0.0
+	for k, z := range pl.arc {
+		p.Wrap[k] = [2]float64{(pl.round + z) / cv.scale, l * (float64(k)/float64(n-1) - .5)}
+		if k > 0 {
+			total += math.Hypot(p.Wrap[k][0]-p.Wrap[k-1][0], p.Wrap[k][1]-p.Wrap[k-1][1])
+		}
+	}
+	for _, c := range p.Outline {
+		// A wrap measures v from its first point.
+		c[1] = total * (c[1]/l + .5)
+	}
+}
+
+// PlateFace is the middle of the outer side of cp, a plate of a cover.
+func PlateFace(cp *CompiledPrim) [3]float64 {
+	h := PrimThickness(cp) / 2
+	if pn := cp.Panel; pn != nil && pn.Wrap != nil {
+		// A wrap that runs up has its outer side at a negative offset.
+		p := Scale3(pn.Place(0, pn.wcum[len(pn.wcum)-1]/2, -h/pn.Scale), pn.Scale)
+		q := cp.Pos
+		for k := range 3 {
+			q[k] += cp.Rot[k][0]*p[0] + cp.Rot[k][1]*p[1] + cp.Rot[k][2]*p[2]
+		}
+		return q
+	}
+	return scenecore1.Add3(cp.Pos, Scale3(transpose3(cp.Rot)[2], h))
+}
+
+// origin is where the frame of the plate's primitive lies: its middle, or for a bent one the axis it wraps about.
+func (pl *coverPlate) origin() [3]float64 {
+	if pl.arc == nil {
+		return pl.pos
+	}
+	return scenecore3.Sub3(pl.pos, Scale3(transpose3(pl.r)[2], pl.round))
 }
 
 // CoverTarget finds what primitive e's cover lies on: the places in srcs, the authored index of each primitive built so far, of the ones it names, or the group. A name of both means the primitive.
@@ -1052,7 +1202,7 @@ func BodyTarget(doc *SculptDoc, field, name, what string, src int, srcs []int, g
 	return nil, 0, SculptFieldErrFix(field, "give the body a name and use it, or name a group", "no primitive or group is named %q", name)
 }
 
-// OrderLaid moves every cover, band, beard and eye of expanded that lies on a body later in the file to right after that body, as its `on` can mean nothing else, and returns a note for each. It leaves one where a cut or a paint stands between the two, which changes what stands before it, so its place is the author's to choose and BodyTarget says so. Nothing moves in a file whose bodies all stand first.
+// OrderLaid moves every cover, band, beard, layer, eye and planted repeat of expanded that lies on a body later in the file to right after that body, as its `on` can mean nothing else, and returns a note for each. It leaves one where a cut or a paint stands between the two, which changes what stands before it, so its place is the author's to choose and BodyTarget says so. Nothing moves in a file whose bodies all stand first.
 func OrderLaid(doc *SculptDoc, expanded []expandedPrim) ([]expandedPrim, []SculptNote) {
 	var laid []int
 	for i := range doc.Primitives {
@@ -1122,13 +1272,16 @@ func FeathersUnder(expanded []expandedPrim) []expandedPrim {
 	return slices.Concat(expanded[:first], rest, coats, expanded[last+1:])
 }
 
-// laidOn is the body a cover, a band, a beard, an eye or feathers lie on, the key that names it and what p is; on is "" for any other primitive.
+// laidOn is the body a cover, a band, a beard, a layer, an eye or feathers lie on, or the copies of a repeat stand on, the key that names it and what p is; on is "" for any other primitive.
 func laidOn(p *SculptPrimitive) (on, field, what string) {
 	if p.Cover != nil {
 		return strings.TrimSpace(p.Cover.On), "cover.on", "cover"
 	}
-	if sh := strings.ToLower(strings.TrimSpace(p.Shape)); sh == "band" || sh == "beard" || sh == "eye" || slices.Contains(sceneplume.Shapes, sh) {
+	if sh := strings.ToLower(strings.TrimSpace(p.Shape)); sh == "band" || sh == "beard" || sh == "layer" || sh == "eye" || slices.Contains(sceneplume.Shapes, sh) {
 		return strings.TrimSpace(p.On), "on", sh
+	}
+	if p.Repeat != nil {
+		return strings.TrimSpace(p.Repeat.On), "repeat.on", "repeat"
 	}
 	return "", "", ""
 }

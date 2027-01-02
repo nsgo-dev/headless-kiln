@@ -499,11 +499,22 @@ func (c *coverSolid) contains(p [3]float64) bool {
 	return c.dist(p) < 0
 }
 
-// bound sets lo and hi from the unions of the first term, the solid the others cut.
+// solids are the members of the terms that are solids rather than cuts: those of the first, and of each joined to it.
+func (c *coverSolid) solids() []int32 {
+	ms := c.terms[0].members
+	for _, t := range c.terms[1:] {
+		if t.op == "union" {
+			ms = slices.Concat(ms, t.members)
+		}
+	}
+	return ms
+}
+
+// bound sets lo and hi from the unions of the solids, which the other terms cut.
 func (c *coverSolid) bound() {
 	c.lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	c.hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, m := range c.terms[0].members {
+	for _, m := range c.solids() {
 		cp := &c.f.Prims[m]
 		if cp.Op != "union" {
 			continue
@@ -553,6 +564,11 @@ func coverSolidOf(f *SculptField, members []int32, g int32, whole bool) *coverSo
 
 // coverBodies are the bodies a cover lies on, read from prims, the primitives built before it: each of the primitives on lists, the copies of the one it names, or group g when that is not negative. A body that is one of a mirrored pair is covered as the file writes it and its plates are mirrored with it, while one that spans the mirror plane is covered whole. field is the cover's on.
 func coverBodies(prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, bones []scenesculpt.InternalSculptBone, on []int32, g int, field string) ([]scenesculpt.CoverBody, error) {
+	return fusedBodies(prims, groups, bones, on, g, field, nil)
+}
+
+// fusedBodies is coverBodies with each body taken together with the parts blended into it, as fuse does unless it is nil.
+func fusedBodies(prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, bones []scenesculpt.InternalSculptBone, on []int32, g int, field string, fuse *coverFuse) ([]scenesculpt.CoverBody, error) {
 	f := &SculptField{Prims: prims[:len(prims):len(prims)], Groups: slices.Clone(groups), noDetail: true}
 	var solids []*coverSolid
 	inBody := make([]bool, len(prims))
@@ -621,6 +637,9 @@ func coverBodies(prims []scenesculpt.CompiledPrim, groups []scenesculpt.Compiled
 			return slices.ContainsFunc(solids, nearer) || slices.ContainsFunc(others, nearer)
 		}
 		b.Bind = func(p [3]float64) scenesculpt.CoverBind { return s.bind(bones, p) }
+		if fuse != nil {
+			fuse.fuse(n, &b, s, s.terms[0].members, first.Group, g >= 0, solids, others)
+		}
 		out = append(out, b)
 	}
 	return out, nil
@@ -650,7 +669,7 @@ func pairAxis(prims []scenesculpt.CompiledPrim, members []int32) int {
 // bind is what the member of the solid nearest p moves with there.
 func (c *coverSolid) bind(bones []scenesculpt.InternalSculptBone, p [3]float64) scenesculpt.CoverBind {
 	best, at := math.Inf(1), int32(-1)
-	for _, m := range c.terms[0].members {
+	for _, m := range c.solids() {
 		if cp := &c.f.Prims[m]; cp.Op == "union" {
 			if d := c.prim(m, nil, p); d < best {
 				best, at = d, m

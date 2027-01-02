@@ -44,24 +44,25 @@ It builds, textures and joins the files and draws one sheet: large, four sides, 
    - Fix all three in one edit, review the same places again, repair what that broke.
 6. **Hand in**: the same call with `-glb thing.glb` builds in full and checks the mesh; read its text, its picture only if the text names something new. After an error `thing.glb` is the older one. Rig and clips come after the shape, by the recipe; `kiln review rigged.glb -o look.png` then shows every clip and says whether it loops, `-at 'clip=walk t=0.3 on=knee'` one moment from close by.
 
-The recipes are `recipes/<recipe>.md` beside this file, over MCP `kiln://skill/recipes/<recipe>.md`.
+The recipes are `recipes/<recipe>.md` beside this file, in MCP `kiln://skill/recipes/<recipe>.md`.
 
 No recipe fits (smoke, fire `smokesim`, water `liquidsim`, sound, UI, film)? `kiln help -search "<task in English>"` ranks all commands and `kiln gen -search "<thing>"` the 1,100 generators of finished models, places and textures.
 
 ## What holds everywhere
 
 - **Axes**: metres, +Y up, the front faces +Z, +X is the subject's own left and on the right of a front view; a model stands on y = 0.
-- **Camera**: `-orbit azimuth,elevation,metres`: 0 is the front, 90 the +X side, 180 the back; without the metres it fits the model. `-look-at x,y,z` is what it aims at. `kiln views` gives six sides at once.
+- **Camera**: `-orbit azimuth,elevation,metres`: 0 is the front, 90 the +X side, 180 the back; without the metres it fits the model. `-look-at x,y,z` aims it.
 - **Clips**: `kiln frames` writes `contact.png`, all frames on one sheet; read only that.
-- **Flags and keys**: never guess them. Help pages are long: `kiln render -h 2>&1 | grep -A2 -- '-orbit'`. Keys of a scene: `kiln spec scene | grep -A3 <word>`.
-- Give `-o` on every command and work in the project's directory, not in `/tmp`.
-- **Warnings to ignore** when the picture is fine: sliver triangles, a coplanar overlap of a few mm².
+- **Flags and keys**: never guess them. Help is long: `kiln render -h 2>&1 | grep -A2 -- '-orbit'`. Keys of a scene: `kiln spec scene | grep -A3 <word>`.
+- Give `-o` on every command; work in the project, not in `/tmp`.
+- **Ignore** when the picture is fine: sliver triangles, coplanar overlaps of a few mm².
 
 ## Sculpts (`*.sculpt.yaml`)
 
-- Radians. `mirror: x` at the top makes the right side; a single part off the middle needs `mirror: false`.
-- `kiln review -glb` bakes colours and relief to maps of 2048 texels; `-maps 4096` is for extreme close-ups.
-- **No material stays one flat colour**: `surface:` names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth velvet straw wicker stone cracked-stone mossy-stone metal painted-metal rusty-metal glaze`) and draws colour, roughness and relief; `color` still sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. Polished metal: only `metallic: 1, roughness: .3`.
-- Painted lines (`op: paint` tubes for mouth, brow, lash) are laid on the surface when written within about 1 cm of it on a person-sized figure. `sculpt-paint-unused` and `-gap`: move its points nearer.
-- `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts into the body: hair, cloth, wings, horns, eyes.
-- A detail needs two grid cells, each the longest side / `resolution`: `sculpt-thin-feature` means raise the group's `resolution` or the thickness, not the triangles.
+- Radians. `mirror: x` at the top makes the right side; one part off the middle needs `mirror: false`.
+- `kiln review -glb` bakes maps of 2048 texels; `-maps 4096` for extreme close-ups.
+- **No material stays one flat colour**: `surface:` names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth velvet straw wicker stone cracked-stone mossy-stone metal painted-metal rusty-metal glaze`) and draws colour, roughness and relief; `color` sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. Polished metal: only `metallic: 1, roughness: .3`.
+- Painted lines (`op: paint` tubes for mouth, brow, lash) land on the surface from 1 cm off on a human; `sculpt-paint-unused`, `-gap`: move them nearer.
+- `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts in: hair, cloth, wings, horns.
+- A detail needs two grid cells of longest side / `resolution`: on `sculpt-thin-feature` raise the group's `resolution` or the thickness, not the triangles.
+- **Moss, snow, icing**: `{shape: layer, material: moss, pos, radii, thickness: .04}` drapes the body in that ellipsoid. On it stands `repeat: {at: [..], on: <part or group>}`, foot just below y 0.

@@ -69,6 +69,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		sub.Groups = slices.Clone(f.Groups)
 		sub.Groups[gi].Members = ms
 		sh.Member, sh.Path = ms[0], f.Paths[ms[0]]
+		sub.Res = pieceRes(&f.Prims[ms[0]], sub.Res, f.Draft)
 	}
 	// The shell's own members and every paint, in the order the fused fold would visit them: the members together at the group's first member, so a paint declared before the group is painted over by it and a later one paints over it, as when the group is fused. A blend shell's fold also visits the main solid's primitives, as the fused fold does.
 	first := f.Groups[gi].Members[0]

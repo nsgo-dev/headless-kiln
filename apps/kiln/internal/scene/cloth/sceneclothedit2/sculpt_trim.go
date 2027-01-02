@@ -30,13 +30,13 @@ func (f *SculptField) trimDepth(i int, x, y, z float64) float64 {
 // fineTexels is how many texels a map needs across a thread for its round to show.
 const fineTexels = 2.5
 
-// hasFine reports whether primitive i has relief only the maps carry: a beard's strands, a stitched edge, a raised ornament or the shafts and barbs of feathers.
+// hasFine reports whether primitive i has relief only the maps carry: a beard's strands, a stitched edge, a raised ornament, the crumbs at the edge of a layer or the shafts and barbs of feathers.
 func (f *SculptField) hasFine(i int) bool {
 	cp := &f.Prims[i]
 	if in := cp.Inlay(); in != nil {
 		return in.Raised()
 	}
-	return cp.Shape == "beard" || cp.Lay != nil && cp.OwnMesh() && cp.Shape != "eye" || cp.Trim != nil && cp.Trim.Stitch != nil
+	return cp.Shape == "beard" || cp.Shape == "layer" && cp.Op == "paint" || cp.Lay != nil && cp.OwnMesh() && cp.Shape != "eye" || cp.Trim != nil && cp.Trim.Stitch != nil
 }
 
 // fineDensity is the texels per metre the stitches ask of the maps.
