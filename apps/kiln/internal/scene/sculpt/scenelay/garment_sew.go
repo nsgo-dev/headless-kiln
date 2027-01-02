@@ -1,6 +1,9 @@
 package scenelay
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // loop is one closed edge of the cloth: its points, the length up to each and its whole length.
 type loop struct {
@@ -13,7 +16,6 @@ type loop struct {
 func (g *Garment) sew() {
 	mid := g.plan.ease + g.plan.thick
 	step := .6 * g.cell
-	g.buckets = map[[3]int32][]int32{}
 	taken := map[[3]int32]bool{}
 	key := func(p Vec) [3]int32 { return g.bucket(p) }
 	near := func(p Vec) bool {
@@ -72,12 +74,52 @@ func (g *Garment) sew() {
 			}
 		}
 	}
-	for n := range g.loops {
-		for k, q := range g.loops[n].pts {
-			b := key(q)
-			g.buckets[b] = append(g.buckets[b], int32(n)<<20|int32(k))
+	g.places = g.placesOf(g.loops)
+}
+
+// edgePlaces are the points of a garment's edges by the bucket they lie in, for along, which asks for thousands of buckets a point: ids holds those of bucket (x, y, z), counted from lo, from starts at (z*n[1]+y)*n[0]+x to the next, each its loop<<20 and its number in it, in the order of the loops.
+type edgePlaces struct {
+	lo, n       [3]int32
+	starts, ids []int32
+}
+
+func (g *Garment) placesOf(loops []loop) edgePlaces {
+	lo, hi := [3]int32{math.MaxInt32, math.MaxInt32, math.MaxInt32}, [3]int32{math.MinInt32, math.MinInt32, math.MinInt32}
+	total := 0
+	for n := range loops {
+		for _, q := range loops[n].pts {
+			for k, c := range g.bucket(q) {
+				lo[k], hi[k] = min(lo[k], c), max(hi[k], c)
+			}
+			total++
 		}
 	}
+	if total == 0 {
+		return edgePlaces{}
+	}
+	e := edgePlaces{lo: lo, n: [3]int32{hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1}, ids: make([]int32, total)}
+	e.starts = make([]int32, int(e.n[0])*int(e.n[1])*int(e.n[2])+1)
+	at := func(q Vec) int32 {
+		b := g.bucket(q)
+		return ((b[2]-lo[2])*e.n[1]+b[1]-lo[1])*e.n[0] + b[0] - lo[0]
+	}
+	for n := range loops {
+		for _, q := range loops[n].pts {
+			e.starts[at(q)+1]++
+		}
+	}
+	for i := range len(e.starts) - 1 {
+		e.starts[i+1] += e.starts[i]
+	}
+	next := slices.Clone(e.starts)
+	for n := range loops {
+		for k, q := range loops[n].pts {
+			i := at(q)
+			e.ids[next[i]] = int32(n)<<20 | int32(k)
+			next[i]++
+		}
+	}
+	return e
 }
 
 func (g *Garment) bucket(p Vec) [3]int32 {
@@ -128,24 +170,34 @@ func (g *Garment) onEdge(p Vec, mid float64) (Vec, bool) {
 // along is how far down its edge the place of an edge nearest p lies, and how long that edge is, looked for within reach.
 func (g *Garment) along(p Vec, reach float64) (at, total float64, ok bool) {
 	c := g.bucket(p)
-	best := math.Inf(1)
+	e := &g.places
+	best, near := math.Inf(1), math.Inf(1)
 	var n, k int
 	rings := int32(math.Ceil(reach/(3*g.cell))) + 1
 	for r := int32(0); r <= rings; r++ {
 		if best < float64(r-1)*3*g.cell {
 			break
 		}
-		for z := -r; z <= r; z++ {
-			for y := -r; y <= r; y++ {
+		for z := max(-r, e.lo[2]-c[2]); z <= min(r, e.lo[2]+e.n[2]-1-c[2]); z++ {
+			for y := max(-r, e.lo[1]-c[1]); y <= min(r, e.lo[1]+e.n[1]-1-c[1]); y++ {
 				step := int32(1)
 				if max(z, -z) < r && max(y, -y) < r {
 					step = 2 * r
 				}
+				row := ((c[2]+z-e.lo[2])*e.n[1]+c[1]+y-e.lo[1])*e.n[0] + c[0] - e.lo[0]
 				for x := -r; x <= r; x += max(step, 1) {
-					for _, id := range g.buckets[[3]int32{c[0] + x, c[1] + y, c[2] + z}] {
+					if b := c[0] + x - e.lo[0]; b < 0 || b >= e.n[0] {
+						continue
+					}
+					for _, id := range e.ids[e.starts[row+x]:e.starts[row+x+1]] {
 						l, i := int(id>>20), int(id&(1<<20-1))
-						if d := norm(sub(p, g.loops[l].pts[i])); d < best {
-							best, n, k = d, l, i
+						off := sub(p, g.loops[l].pts[i])
+						if dot(off, off) > near {
+							continue
+						}
+						if d := norm(off); d < best {
+							// A little more than its square, so that no rounding leaves out one as near.
+							best, near, n, k = d, d*d*(1+1e-12), l, i
 						}
 					}
 				}
