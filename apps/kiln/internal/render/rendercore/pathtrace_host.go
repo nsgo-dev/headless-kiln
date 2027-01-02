@@ -12,20 +12,20 @@ import (
 
 // onlyOnCPU has, for the features that NSGo Game names in a lightbake.CameraFallback, what the user wrote to get them, with {} for the name of the node or object, and what to change so that the GPU traces the picture.
 var onlyOnCPU = map[string][2]string{
-	"caustics":                           {"-caustics", "leave -caustics out"},
-	"transmissive shadows":               {"-transmissive-shadows through {}", "leave -transmissive-shadows out"},
-	"random-walk subsurface":             {"-subsurface-walk in {}", "leave -subsurface-walk out"},
-	"holdout or shadow catcher":          {"holdout or shadowCatcher, which {} has", "take it off"},
-	"light linking":                      {"lightMask or shadowMask, which keep a light off {}", "take the masks out of the scene"},
-	"point projector cookie":             {"the projector of the point light {}", "take it out, or make it a spot light"},
-	"fur":                                {"the fur strands of {}", "leave its fur out"},
-	"label or sprite":                    {"the label or sprite {}", "hide it"},
-	"effect blend":                       {"the lighter, multiply or screen blend of {}", "blend it normally"},
-	"shader graph":                       {"the shader graph of {}", "give it a plain material"},
-	"dispersion":                         {"the dispersion of {}", "set its dispersion to 0"},
-	"terrain":                            {"the terrain {}", "hide it"},
-	"decals":                             {"the decal on {}", "hide the decal"},
-	"emissive and hidden from some rays": {"the glow of {}, which rayVisibility hides from some rays", "show it to all rays"},
+	"caustics":                             {"-caustics", "leave -caustics out"},
+	"transmissive shadows":                 {"-transmissive-shadows through {}", "leave -transmissive-shadows out"},
+	"random-walk subsurface":               {"-subsurface-walk in {}", "leave -subsurface-walk out"},
+	"holdout or shadow catcher":            {"holdout or shadowCatcher, which {} has", "take it off"},
+	"light linking of more than 31 layers": {"lights with a lightMask or shadowMask among more than 31 different layers", "put the objects on fewer layers"},
+	"point projector cookie":               {"the projector of the point light {}", "take it out, or make it a spot light"},
+	"fur":                                  {"the fur strands of {}", "leave its fur out"},
+	"label or sprite":                      {"the label or sprite {}", "hide it"},
+	"effect blend":                         {"the lighter, multiply or screen blend of {}", "blend it normally"},
+	"shader graph":                         {"the shader graph of {}", "give it a plain material"},
+	"dispersion":                           {"the dispersion of {}", "set its dispersion to 0"},
+	"terrain":                              {"the terrain {}", "hide it"},
+	"decals":                               {"the decal on {}", "hide the decal"},
+	"emissive and hidden from some rays":   {"the glow of {}, which rayVisibility hides from some rays", "show it to all rays"},
 }
 
 // WhyOnCPU says in the user's words why the GPU path tracer does not trace a picture, and what to change so that it does.
