@@ -1,6 +1,7 @@
 package scenelod
 
 import (
+	"bytes"
 	"cmp"
 	"image"
 	"math"
@@ -126,7 +127,16 @@ func (c materialComparer) equal(a, b reflect.Value) bool {
 
 func (c materialComparer) textures(a, b *scenemodel.Texture) bool {
 	return effectiveSampler(a.Sampler) == effectiveSampler(b.Sampler) && a.Mipmaps == b.Mipmaps && a.Precision == b.Precision &&
-		(c.cache == nil || TextureContentHash(a, c.cache) == TextureContentHash(b, c.cache))
+		(c.cache == nil || samePacked(a, b) || TextureContentHash(a, c.cache) == TextureContentHash(b, c.cache))
+}
+
+// samePacked reports whether a and b are one picture that is still packed (LoadOptions.PackedImages), which saves unpacking it twice to compare.
+func samePacked(a, b *scenemodel.Texture) bool {
+	packed := func(t *scenemodel.Texture) bool {
+		_, ok := t.Image.(*render3d.EncodedImage)
+		return ok && t.Encoded != nil
+	}
+	return packed(a) && packed(b) && bytes.Equal(a.Encoded.Bytes, b.Encoded.Bytes)
 }
 
 // effectiveSampler returns s with its defaults written out and without what an image is not sampled by.

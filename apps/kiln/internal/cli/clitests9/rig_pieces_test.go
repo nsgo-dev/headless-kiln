@@ -504,15 +504,13 @@ func TestRigCADPlates(t *testing.T) {
 	}
 }
 
-// TestRigCADPlatesThinHose draws the mail of the guard's legs thin and beside the middle of the plates: the plates hold the bones, and the mail still bends at the knee with them.
-func TestRigCADPlatesThinHose(t *testing.T) {
+// TestRigCADPlatesBuckle puts a buckle before the top of each thigh and so many studs on the arms that the .glb keeps no name for the smallest solids: the buckle, known by its group alone, is not taken for the leg, and the mail still bends at the hip and the knee.
+func TestRigCADPlatesBuckle(t *testing.T) {
 	dir := t.TempDir()
-	thin := strings.Replace(guardCAD, "radiusBottom: .05, radiusTop: .08, from: [.131, .05, 0], to: [.095, .86, 0]", "radiusBottom: .022, radiusTop: .05, from: [.115, .05, -.02], to: [.095, .86, -.01]", 1)
-	if thin == guardCAD {
-		t.Fatal("the guard has no hose to make thin")
-	}
+	buckled := strings.Replace(guardCAD, "  - {name: greave,", "  - {name: buckle, primitive: box, size: [.012, .012, .012], move: [.02, .86, .13]}\n  - {name: greave,", 1)
+	buckled = strings.Replace(buckled, "  parts:\n  - {name: rerebrace,", "  parts:\n  - {name: stud, primitive: box, size: [.014, .014, .014], move: [0, -.08, .062], pattern: [{kind: linear, count: 7, step: [0, -.018, 0]}, {kind: radial, count: 30}]}\n  - {name: rerebrace,", 1)
 	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
-	if err := os.WriteFile(src, []byte(thin), 0o644); err != nil {
+	if err := os.WriteFile(src, []byte(buckled), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"cad", src, "-o", model}, {"rig", model, "-o", rigged}} {

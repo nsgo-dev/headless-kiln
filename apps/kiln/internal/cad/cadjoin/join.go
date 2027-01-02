@@ -93,6 +93,8 @@ type Joint struct {
 	// Heads is how many heads, collars or beads Mesh has.
 	Heads int
 	Mesh  *cadcore.PolyMesh
+	// Feet are where the heads stand and the way each faces; a collar or a bead has none.
+	Feet [][2]cadcore.Vec3
 	// Like is the part whose material the joint has, or -1 for a metal of the file.
 	Like int
 }

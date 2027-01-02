@@ -42,7 +42,7 @@ var modelGuides = map[string]*clikit.Guide{
 			"kiln fur fox-rig.glb -o fox-fur.glb",
 			"kiln fur bear.glb -length 0.02 -clump 0 -comb 0,0,0 -o plush.glb    # even plush",
 			"kiln fur yak.glb -length 0.12 -clump 0.9 -comb 0,-1,0 -o yak-fur.glb  # long and shaggy",
-			"kiln fur cat.glb -material 'body,tail*' -o cat-fur.glb",
+			"kiln fur cat.glb -ticked 0.5 -flat 1 -material 'body,tail*' -o cat-fur.glb  # a tabby's agouti coat",
 		},
 		Common: []string{
 			"o: the .glb to write",
@@ -53,7 +53,7 @@ var modelGuides = map[string]*clikit.Guide{
 			"json",
 		},
 		Groups: []clikit.FlagGroup{
-			{Title: "Look", Flags: "root-color tip-color density length-variation length-map gravity seed"},
+			{Title: "Look", Flags: "ticked flat root-color tip-color density length-variation length-map gravity seed"},
 			{Title: "Where", Flags: "bone object"},
 			{Title: "Shells", Flags: "shells format"},
 			{Title: "Layers and NSGo Game strands", Flags: "width tip-width density-map tex-size hair-mask lod-distance"},

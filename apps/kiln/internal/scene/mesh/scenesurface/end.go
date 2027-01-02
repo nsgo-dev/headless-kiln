@@ -322,7 +322,7 @@ func sawable(d *scenemodel.Drawable, i int) bool {
 }
 
 // partEnds makes the cut faces of each part a part of their own and gives those the tiles that tileOf draws. They keep the colours and the shade they have, but for what the tile holds itself.
-func partEnds(b *scenemodel.Built, ends map[*scenemodel.Part]*sawn, name func(*scenemodel.Part) string, tileOf func(s Surface, base *math3d.Vec4) (*tile, error)) error {
+func partEnds(b *scenemodel.Built, ends map[*scenemodel.Part]*sawn, straight straightener, name func(*scenemodel.Part) string, tileOf func(s Surface, base *math3d.Vec4) (*tile, error)) error {
 	var mesh, material uint32
 	for _, d := range b.Drawables {
 		if d == nil {
@@ -349,7 +349,7 @@ func partEnds(b *scenemodel.Built, ends map[*scenemodel.Part]*sawn, name func(*s
 			if e == nil || e.side == nil || len(e.cuts) == 0 {
 				continue
 			}
-			pos, tri, _ := corners(p.Mesh, world)
+			pos, tri, _ := straight.corners(d.Node, p.Mesh, world)
 			of := map[Surface][]int{}
 			var rest []int
 			for t := range tri {

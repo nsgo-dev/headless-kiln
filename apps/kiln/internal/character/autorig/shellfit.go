@@ -167,6 +167,10 @@ func (d *dressed) sided(k partKind, s int, bone string, at [3]float64, not ...st
 		if sign(s)*((p.Min[0]+p.Max[0])/2-d.mid) <= 0.01*d.height || p.Min[0] < d.mid-0.02*d.height && p.Max[0] > d.mid+0.02*d.height {
 			return false
 		}
+		if thigh := d.bones[d.bone[sidePrefix(s)+"UpperLeg"]]; k == partLegs && p.Max[1]-p.Min[1] < 0.4*length(sub(thigh.Tail, thigh.Head)) {
+			// A buckle or a rivet in a group named for its leg is no leg.
+			return false
+		}
 		return !slices.ContainsFunc(not, func(n string) bool { return d.share[i][d.bone[n]] >= 0.8 })
 	}
 	best, bd := -1, 0.25*d.height

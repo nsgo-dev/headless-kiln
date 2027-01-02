@@ -693,6 +693,8 @@ type coverPlate struct {
 	// arc and round are a bent plate's shape (bend), nil and 0 for a flat one.
 	arc   []float64
 	round float64
+	// skirt is how far under the plate its solid goes on, to close the space down to the body (closeUnder).
+	skirt float64
 }
 
 // crest is how far the plate's top side stands out from p along n, within reach of p across n.
@@ -1020,6 +1022,7 @@ func LayCover(doc *SculptDoc, e *expandedPrim, bodies []CoverBody, plans []Cover
 	used := make([]CoverPlan, 0, len(bodies))
 	for bi := range bodies {
 		b := &bodies[bi]
+		fused := oneSurface(doc, e.P.Group, b.Solid)
 		var plan *CoverPlan
 		if plans != nil {
 			plan = &plans[bi]
@@ -1037,6 +1040,9 @@ func LayCover(doc *SculptDoc, e *expandedPrim, bodies []CoverBody, plans []Cover
 			pl := &plates[k]
 			p := e.P
 			p.Cover = nil
+			if fused {
+				cv.closeUnder(pl, b)
+			}
 			cv.shapePlate(&p, pl, bi)
 			if n := len(cv.c.Colors); n > 0 {
 				i := min(int((cv.rnd(bi, pl, 6)+1)/2*float64(n)), n-1)
@@ -1049,7 +1055,7 @@ func LayCover(doc *SculptDoc, e *expandedPrim, bodies []CoverBody, plans []Cover
 			}
 			j := len(out)
 			xf := &RepeatXform{Geom: true, S: cv.scale, Rotated: true, R: pl.r, Off: pl.origin()}
-			out = append(out, expandedPrim{P: p, Path: e.Path + "#" + strconv.Itoa(j), Src: e.Src, J: j, Xf: xf, frame: e.frame, Plate: true})
+			out = append(out, expandedPrim{P: p, Path: e.Path + "#" + strconv.Itoa(j), Src: e.Src, J: j, Xf: xf, frame: e.frame, Plate: true, Skirt: pl.skirt / cv.scale})
 			out[j].bindPlate(doc, b, pl)
 		}
 	}
@@ -1057,6 +1063,66 @@ func LayCover(doc *SculptDoc, e *expandedPrim, bodies []CoverBody, plans []Cover
 		return nil, nil, SculptFieldErrFix(cv.field(), "widen from, to and around, or write the cover before the parts that hide the body", "no plate comes to lie on the open surface of %q", cv.c.On)
 	}
 	return out, used, nil
+}
+
+// oneSurface reports whether a cover in the group named group is part of the surface that body group solid, -1 for the sculpt's own, is part of.
+func oneSurface(doc *SculptDoc, group string, solid int) bool {
+	own, group := -1, strings.TrimSpace(group)
+	for i := range doc.Groups {
+		g := &doc.Groups[i]
+		if group == "" || strings.TrimSpace(g.Name) != group {
+			continue
+		}
+		if op := strings.ToLower(strings.TrimSpace(g.Op)); op != "" && op != "union" {
+			return false
+		}
+		if strings.EqualFold(strings.TrimSpace(g.Surface), "separate") {
+			if strings.EqualFold(strings.TrimSpace(g.Shells), "member") {
+				return false
+			}
+			own = i
+		}
+	}
+	return own == solid
+}
+
+// closeUnder has the solid of plate pl, a panel fused with body b, go on downwards until nothing is open between the two. Its outer side and its rim stay as they are.
+func (cv *compiledCover) closeUnder(pl *coverPlate, b *CoverBody) {
+	if cv.shape != "panel" {
+		return
+	}
+	t := transpose3(pl.r)
+	reach := 8 * pl.h
+	var feet []coverlay.Foot
+	for _, v := range []float64{-.92, -.5, 0, .5, .92} {
+		for _, u := range []float64{-.7, -.35, 0, .35, .7} {
+			x, z, down := u*pl.w/2, -pl.h/2, Scale3(t[2], -1)
+			if pl.arc != nil {
+				s, c := math.Sincos(x / pl.round)
+				down = scenecore3.Sub3(Scale3(t[2], -c), Scale3(t[0], s))
+				r := pl.round + pl.arc[int((v+1)/2*float64(len(pl.arc)-1)+.5)] + z
+				x, z = r*s, r*c-pl.round
+			}
+			q := scenecore1.Add3(scenecore1.Add3(pl.pos, Scale3(t[2], z)), scenecore1.Add3(Scale3(t[0], x), Scale3(t[1], v*pl.l/2)))
+			f := coverlay.Foot{Gap: math.Inf(1), Deep: math.Inf(1), Free: u == 0 && v == -.92}
+			if b.Dist(q) <= 0 {
+				f.Gap = 0
+			} else if p, ok := CoverTrace(b.Dist, q, down, reach); ok {
+				f.Gap, q = Dist3(p, q), p
+			}
+			// A flank can graze a round body without meaning that it is thin.
+			if p, ok := CoverTrace(b.Dist, q, down, reach); ok && math.Abs(u) < .5 && !math.IsInf(f.Gap, 1) {
+				f.Deep = Dist3(p, q)
+			}
+			feet = append(feet, f)
+		}
+	}
+	s := coverlay.Skirt(pl.h, feet)
+	if pl.arc != nil {
+		// A wrap has to stay outside its axis.
+		s = math.Min(s, .5*(pl.round+slices.Min(pl.arc)))
+	}
+	pl.skirt = math.Max(s, 0)
 }
 
 // bindPlate settles which bones plate pl on body b follows and whether it is mirrored. Plates on a body that spans the mirror plane go all the way round it, so they are not mirrored again, and one on the far side follows the primitive's mirrorBone. A plate without a bone of its own follows its body's.

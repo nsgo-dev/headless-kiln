@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
@@ -20,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // The maps are painted in near-white tones that multiply a material's own colour, so materials of one surface share them.
@@ -52,6 +54,8 @@ type Options struct {
 	Strength float64
 	// Glazes are the settings of glazed materials that differ from what suits them, by name.
 	Glazes map[string]Glazing
+	// Kept holds the tiles of surfaces from one run to the next, whatever model they are for; nil keeps none.
+	Kept scenesculpt.SculptKept
 	// coats are those of Coat by material, and part names a part for them.
 	coats map[string][]scenelook.Coat
 	part  func(*scenemodel.Part) string
@@ -194,15 +198,17 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			}
 		}
 	}
-	e := extent(b)
-	surface = split(b, surface, &o, e, pick, name)
-	ends, courses := map[*scenemodel.Part]*sawn{}, coursesOf(b, surface, &o, e, pick, name)
+	e, straight := extent(b), newStraightener(b)
+	surface = split(b, surface, &o, e, pick, straight, name)
+	ends, courses := map[*scenemodel.Part]*sawn{}, coursesOf(b, surface, &o, e, pick, straight, name)
+	on := map[*scenemodel.Part]*scene3d.Node{}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		for i := range d.Parts {
 			p := &d.Parts[i]
+			on[p] = d.Node
 			if s := surface[p]; (s == Wood || s == planks || s == Bark) && sawable(d, i) {
 				ends[p] = &sawn{cuts: map[[3]vec]Surface{}}
 			}
@@ -215,7 +221,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		if s == Plain || s == Kept {
 			return lightbake.UnwrapResult{}, false
 		}
-		pos, tri, n := corners(m, world)
+		pos, tri, n := straight.corners(on[p], m, world)
 		repeat := o.repeat(s, e)
 		res.note(name(p), s, repeat)
 		shells := layOut(pos, tri, n, uint64(o.Seed)+part<<20)
@@ -244,7 +250,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			t := tiles[key]
 			if t == nil {
 				var err error
-				if t, err = draw(ctx, key, o); err != nil {
+				if t, err = tileOf(ctx, key, o); err != nil {
 					return nil, err
 				}
 				tiles[key] = t
@@ -262,10 +268,10 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 	if err := shade(ctx, b, surface, o.Strength); err != nil {
 		return nil, err
 	}
-	return res, partEnds(b, ends, name, func(s Surface, base *math3d.Vec4) (*tile, error) {
+	return res, partEnds(b, ends, straight, name, func(s Surface, base *math3d.Vec4) (*tile, error) {
 		key := keyOf(s, base)
 		if tiles[key] == nil {
-			t, err := draw(ctx, key, o)
+			t, err := tileOf(ctx, key, o)
 			if err != nil {
 				return nil, err
 			}
@@ -316,13 +322,14 @@ func extent(b *scenemodel.Built) float64 {
 	return max(0, float64(hi.X-lo.X), float64(hi.Y-lo.Y), float64(hi.Z-lo.Z))
 }
 
-func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
+// drawTile draws the tile of key with o's Size, Seed and Strength; what else it read would have to be in the name tileOf keeps it under.
+func drawTile(ctx context.Context, key tileKey, o Options) (*tile, error) {
 	s := key.surface
 	if slices.Contains(cutEnds, s) {
 		return drawEnd(ctx, key, o)
 	}
 	tex := func(kind string, img image.Image) *scenemodel.Texture {
-		return &scenemodel.Texture{Name: string(s) + "_" + kind, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+		return tileMap(string(s)+"_"+kind, img)
 	}
 	if b, ok := lent[s]; ok {
 		colour, normal, orm, err := b.draw(o.Size, o.Seed)

@@ -380,7 +380,7 @@ fn losesAbove(d: f32, op: f32, k: f32) -> f32 {
 }
 `
 
-// sculptSectionWGSL measures the shapes cut from a 2D section: a lens or ellipse sub-segment of a tube, as tubeSeg.distSection does, and a flat or wrapped panel, as compiledPanel.Dist does. compiledPanel.PackGPU writes a panel's record: its half-thickness, aspect, slope bound and scale; the number of its outline's, its wrap's and its reach curve's edges, and its roll; the two corners of its local box; and those edges, one vec4 each, but for the wrap's, which are its points, each with how far float64 rounding puts the end of the edge before it off it.
+// sculptSectionWGSL measures the shapes cut from a 2D section: a lens or ellipse sub-segment of a tube, as tubeSeg.distSection does, and a flat or wrapped panel, as compiledPanel.Dist does. compiledPanel.PackGPU writes a panel's record: its half-thickness, aspect, slope bound and scale; the number of its outline's, its wrap's and its reach curve's edges, and its roll; the two corners of its local box, with how far its solid goes on under the sheet; and those edges, one vec4 each, but for the wrap's, which are its points, each with how far float64 rounding puts the end of the edge before it off it.
 const sculptSectionWGSL = `
 fn ellipseDist(p: vec2<f32>, ab: vec2<f32>) -> f32 {
  let c = ab.x*ab.x - ab.y*ab.y;
@@ -427,12 +427,14 @@ fn sectionDist(j: u32, code: u32, p: vec3<f32>) -> f32 {
  var da = max(-t, t - 1.0)*l;
  let mitreA = (code & 2u) != 0u;
  let mitreB = (code & 4u) != 0u;
+ var sharp = false;
  if (mitreA || mitreB) {
   var ds = t*l;
   var de = (1.0 - t)*l;
   if (mitreA) { ds = dot(pa, v7.xyz); }
   if (mitreB) { de = -dot(p - segs[j*SV + 9u].yzw, v8.xyz); }
-  if ((!mitreA || ds >= 0.0) && (!mitreB || de >= 0.0)) {
+  sharp = (mitreA && ds < 0.0) || (mitreB && de < 0.0);
+  if (!sharp) {
    if (ds + de > 1e-12) { h = clamp(ds/(ds + de), 0.0, 1.0); }
    da = -1.0e18;
    if (!mitreA) { da = -ds; }
@@ -453,8 +455,13 @@ fn sectionDist(j: u32, code: u32, p: vec3<f32>) -> f32 {
  }
  let r = v4.x + (v4.y - v4.x)*h;
  let w = v4.z + (v4.w - v4.z)*h;
- let q = v7.w + (v8.w - v7.w)*h;
- let dc = sectionCore((code & 1u) != 0u, u, v, r + w - q, r - q);
+ var q = v7.w + (v8.w - v7.w)*h;
+ var dc = sectionCore((code & 1u) != 0u, u, v, r + w - q, r - q);
+ if (sharp) {
+  // Past a mitre the end has no rounded rim, which would stand out of a thinner neighbour.
+  dc = dc - q;
+  q = 0.0;
+ }
  return length(vec2<f32>(max(dc, 0.0), max(da, 0.0))) + min(max(dc, da), 0.0) - q;
 }
 
@@ -480,6 +487,8 @@ fn panelDist(base: u32, p: vec3<f32>) -> f32 {
  let reach = wrap + counts.y + 1u;
  let rho = length(vec2<f32>(q.x, q.z/h.y));
  var at = q;
+ var total = 0.0;
+ let skirt = recf(rec + 2u).w;
  if (counts.y > 0u) {
   // The place along the wrap's meridian and off it, and the radius there.
   var best = FAR;
@@ -487,6 +496,8 @@ fn panelDist(base: u32, p: vec3<f32>) -> f32 {
   var ends = 0.0;
   var along = 0.0;
   var r = 0.0;
+  var corner = 0u;
+  var off = vec2<f32>(0.0);
   for (var k = 0u; k < counts.y; k = k + 1u) {
    let a = recf(wrap + k);
    let ab = recf(wrap + k + 1u).xy - a.xy;
@@ -511,8 +522,17 @@ fn panelDist(base: u32, p: vec3<f32>) -> f32 {
     ends = g.y;
     at = vec3<f32>(0.0, along + s, w.y*t.x - w.x*t.y);
     r = a.x + t.x*s;
+    off = w;
+    corner = select(0u, k, k > 0u && s <= 0.0);
+    if (corner == 0u && k + 1u < counts.y && s >= l) { corner = k + 1u; }
    }
    along = along + l;
+  }
+  total = along;
+  if (skirt != 0.0 && corner > 0u) {
+   let b = recf(wrap + corner).xy;
+   let t = normalize(b - recf(wrap + corner - 1u).xy) + normalize(recf(wrap + corner + 1u).xy - b);
+   at.z = select(best, -best, off.y*t.x - off.x*t.y < 0.0);
   }
   if (rho > 0.0) { at.x = atan2(q.x, q.z/h.y)*max(r, 0.0); }
  }
@@ -529,6 +549,11 @@ fn panelDist(base: u32, p: vec3<f32>) -> f32 {
  if (inside) { o = -o; }
  var d = abs(at.z) - h.x;
  if (o + h.x > 0.0) { d = length(vec2<f32>(o + h.x, at.z)) - h.x; }
+ if (skirt != 0.0) {
+  var c = vec2<f32>(o + h.x, abs(at.z - skirt*0.5) - abs(skirt)*0.5);
+  if (counts.y > 0u) { c.x = max(c.x, h.x + max(-at.y, at.y - total)); }
+  d = min(d, length(max(c, vec2<f32>(0.0))) + min(max(c.x, c.y), 0.0) - h.x);
+ }
  if (roll > 0.0) { d = min(d, length(vec2<f32>(o + roll, at.z - roll + h.x)) - roll); }
  d = d*h.z;
  if (counts.y > 0u) {
@@ -539,7 +564,7 @@ fn panelDist(base: u32, p: vec3<f32>) -> f32 {
    let e = recf(reach + k);
    near = min(near, min(edgeDist2(e, vec2<f32>(rho, q.y)), edgeDist2(e, vec2<f32>(-rho, q.y))));
   }
-  d = max(d, max(box, (sqrt(near) - h.x - 2.0*roll)*h.z));
+  d = max(d, max(box, (sqrt(near) - h.x - 2.0*roll - abs(skirt))*h.z));
  }
  return d*h.w;
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadwarp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/expr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/parallel"
@@ -73,7 +74,7 @@ func (c *compiler) buildCover(pd cadcore.PartDecl, vars map[string]float64, scop
 	if err != nil {
 		return fail("cover", err.Error(), "")
 	}
-	tools := make([]*cadcore.PolyMesh, len(cv.Except))
+	var tools []*cadcore.PolyMesh
 	for i, name := range cv.Except {
 		at, ok := scope[name]
 		if !ok {
@@ -81,11 +82,25 @@ func (c *compiler) buildCover(pd cadcore.PartDecl, vars map[string]float64, scop
 			return nil
 		}
 		meshes := make([]*cadcore.PolyMesh, len(at.parts))
+		bent := false
 		for k, p := range at.parts {
 			meshes[k] = p.Mesh
+			bent = bent || p.settled
 		}
-		if tools[i], err = cadcore.Hull(meshes); err != nil {
-			return fail("cover.except", fmt.Sprintf("no room can be left for %q: %v", name, err), "")
+		around := [][]*cadcore.PolyMesh{meshes}
+		if bent {
+			// One hull round a bend would hold its hollow as well.
+			around = nil
+			for _, slab := range cadwarp.Slabs(meshes, 12) {
+				around = append(around, []*cadcore.PolyMesh{slab})
+			}
+		}
+		for _, ms := range around {
+			hull, err := cadcore.Hull(ms)
+			if err != nil {
+				return fail("cover.except", fmt.Sprintf("no room can be left for %q: %v", name, err), "")
+			}
+			tools = append(tools, hull)
 		}
 	}
 	c.cutPieces(pieces, tools)

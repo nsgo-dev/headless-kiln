@@ -20,7 +20,7 @@ import (
 func LoadLODInput(path string, glb []byte, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
 	sc, ds, err := loadWithoutSidecarLODs(path, glb, variants)
 	if glb == nil && (sc == nil || sc.Built == nil || scenelod.PartLODChains(sc.Built).Levels < 2) {
-		sc, ds, err = loadMeshInput(path, variants)
+		sc, ds, err = loadMeshInput(path, scenecore2.LoadOptions{MaterialVariants: variants})
 	}
 	if sc == nil || sc.Built == nil {
 		return sc, ds, scenelod.GLBLODChains{}, err
