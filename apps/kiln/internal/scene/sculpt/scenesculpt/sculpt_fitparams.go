@@ -193,7 +193,7 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 		if m[1] == "*" {
 			// Each primitive picks its own grammar: a panel's pos is nested, a sphere's is not.
 			var out []SculptParam
-			for i := range doc.Primitives {
+			for i := range doc.Written() {
 				ps, err := ResolveSculptParams(doc, data, fmt.Sprintf("primitives[%d].%s%s", i, m[2], m[3]))
 				if err != nil {
 					return nil, err
@@ -213,11 +213,11 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 	} else {
 		return nil, fmt.Errorf("%s is not a field path such as primitives[3].pos, primitives[3].pos[1] or primitives[2].points[*].radius", path)
 	}
-	root, err := sculptPrimitiveNodes(data, len(doc.Primitives))
+	root, err := sculptPrimitiveNodes(data, doc.Written())
 	if err != nil {
 		return nil, err
 	}
-	primIdx, err := expandIndex(prims, len(doc.Primitives), "primitives")
+	primIdx, err := expandIndex(prims, doc.Written(), "primitives")
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +298,7 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 
 // resolveNestedPath resolves a nested field path (sculptFitNested) on the primitive prims names, or reports false when its shape lists no such undotted field, leaving the path to the other grammars.
 func resolveNestedPath(doc *SculptDoc, data []byte, prims, key, idx string) ([]SculptParam, bool, error) {
-	primIdx, err := expandIndex(prims, len(doc.Primitives), "primitives")
+	primIdx, err := expandIndex(prims, doc.Written(), "primitives")
 	if err != nil {
 		return nil, false, nil
 	}
@@ -306,7 +306,7 @@ func resolveNestedPath(doc *SculptDoc, data []byte, prims, key, idx string) ([]S
 	if _, ok := sculptFitNested[strings.ToLower(strings.TrimSpace(doc.Primitives[primIdx[0]].Shape))][key]; !ok && !strings.Contains(key, ".") {
 		return nil, false, nil
 	}
-	root, err := sculptPrimitiveNodes(data, len(doc.Primitives))
+	root, err := sculptPrimitiveNodes(data, doc.Written())
 	if err != nil {
 		return nil, true, err
 	}

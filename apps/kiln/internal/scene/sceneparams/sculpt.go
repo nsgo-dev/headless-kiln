@@ -5,6 +5,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneanimal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
@@ -34,5 +35,5 @@ func ParseSculptVars(file string, data []byte, v scenecore3.Vars) (*scenesculpt.
 		return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Line: line, Column: col, Field: "version",
 			Message: fmt.Sprintf("version is %d; kiln reads sculpt files of version %d", doc.Version, scenesculpt.SculptVersion), Fix: fmt.Sprintf("set version: %d", scenesculpt.SculptVersion)}}
 	}
-	return &doc, nil
+	return sceneanimal.Complete(&doc), nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneanimal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -133,7 +134,11 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.surface":            {Doc: "as Material's"},
 	"SculptDoc.fur":                {Doc: "short on material fur; not eyes, gloss, separate groups"},
 	"SculptDoc.frames":             {Doc: "parents first"},
-	"SculptDoc.primitives":         {Required: true},
+	"SculptDoc.primitives":         {Doc: "! without animal"},
+	"SculptDoc.animal":             {Doc: "whole, at the origin"},
+	"SculptAnimal.kind":            {Required: true, Enum: sceneanimal.Kinds()},
+	"SculptAnimal.height":          {Doc: "withers"},
+	"SculptAnimal.without":         {Doc: "parts"},
 	"SculptDoc.detail":             {Doc: "<=4/owner"},
 	"SculptDoc.deform":             {Doc: "<=8"},
 	"SculptShape":                  {Doc: "Morph target."},

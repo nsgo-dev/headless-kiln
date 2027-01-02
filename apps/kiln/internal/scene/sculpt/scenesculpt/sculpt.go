@@ -72,6 +72,8 @@ type SculptDoc struct {
 	// Poses maps a pose name to the frames it changes, each entry replacing the pos or rot it sets.
 	Poses      map[string]map[string]SculptFramePose `yaml:"poses"`
 	Primitives []SculptPrimitive                     `yaml:"primitives"`
+	// Animal is a whole animal, which ParseSculpt lays out into primitives after those of the file (sceneanimal).
+	Animal *SculptAnimal `yaml:"animal"`
 	// Profiles are named radius, width and twist curves with a section and edge that a tube written with from takes with its profile key, replacing the built-in profile of the same name (sculpt_tube_profile.go).
 	Profiles []SculptTubeProfile `yaml:"profiles"`
 	// Detail moves the whole sculpt's folded surface by noise, cellular patterns or stripes evaluated in sculpt space (sculpt_detail.go).
@@ -89,6 +91,22 @@ type SculptDoc struct {
 	CoverPlans map[int][]CoverPlan `json:"-" yaml:"-" xml:"-"`
 	// draft enables fast draft compilation (set by CompileSculptDraftCtx on a shallow copy).
 	Draft bool `json:"-" yaml:"-" xml:"-"`
+}
+
+// SculptAnimal is a whole animal standing on the ground at the origin and looking along +z: its kind, its height at the withers in metres, the kind's own when nil, and the names of the parts to leave out.
+type SculptAnimal struct {
+	Kind    string   `yaml:"kind"`
+	Height  *float64 `yaml:"height"`
+	Without []string `yaml:"without"`
+}
+
+// Written is how many of doc's primitives its file writes, which stand before those of its animal.
+func (doc *SculptDoc) Written() int {
+	n := len(doc.Primitives)
+	for n > 0 && doc.Primitives[n-1].OfAnimal {
+		n--
+	}
+	return n
 }
 
 // SculptMaxGroups is the most blend groups a sculpt declares.
@@ -276,6 +294,8 @@ type SculptPrimitive struct {
 	// Leg is what an animal's leg, which runs from its shoulder or hip A to the ground B, changes of its Style (scenelay.LegSpec), and FootGroup the group its foot goes in, which kiln sets.
 	Leg       *scenelay.LegSpec `yaml:"leg"`
 	FootGroup string            `yaml:"-"`
+	// OfAnimal marks a part kiln laid for the document's animal.
+	OfAnimal bool `json:"-" yaml:"-" xml:"-"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`

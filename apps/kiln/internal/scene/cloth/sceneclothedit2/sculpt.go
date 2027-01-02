@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneanimal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
@@ -249,6 +250,11 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if doc != nil {
+		if err := sceneanimal.Check(doc); err != nil {
+			return nil, err
+		}
+	}
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
@@ -367,7 +373,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if expanded, err = sceneleg.Expand(doc, expanded); err != nil {
 		return nil, err
 	}
-	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, expanded))
+	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, sceneanimal.First(doc, expanded)))
 	expanded = scenesculpt.FeathersUnder(expanded)
 
 	prims := make([]scenesculpt.CompiledPrim, 0, len(expanded))
