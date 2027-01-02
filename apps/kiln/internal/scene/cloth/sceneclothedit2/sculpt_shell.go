@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -273,7 +275,9 @@ func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts 
 			over(len(j.mesh.Indices) / 3)
 			return
 		}
+		gridded := time.Now()
 		g, gerr := NewSculptGridCtx(ctx, j.field)
+		phase.Tag("grid", j.tag, 1, time.Since(gridded))
 		if gerr != nil {
 			j.err = gerr
 			return
@@ -290,7 +294,9 @@ func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts 
 		if over(est) || j.est > limit(j, maxTris) {
 			return
 		}
+		began := time.Now()
 		j.mesh, _, j.ext, j.err = j.field.extractGridCtx(ctx, g, maxTris)
+		phase.Tag("shell", j.tag, j.est, time.Since(began))
 	}); err != nil {
 		return nil, scenesculpt.SculptExtraction{}, err
 	}

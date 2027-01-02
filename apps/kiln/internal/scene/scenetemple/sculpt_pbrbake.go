@@ -7,10 +7,12 @@ import (
 	"math"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -208,6 +210,14 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			near, seam = around.view(), seams.view()
 		}
 		var lastColorKey [4]int64
+		var last time.Time
+		var lastTag int32
+		count := 0
+		defer func() {
+			if count > 0 {
+				phase.Tag("texels", lastTag, count, time.Since(last))
+			}
+		}()
 		var cKeep *scenesculpt.SculptKeep
 
 		for x := range size {
@@ -244,6 +254,13 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				continue
 			}
 			tag, sp, hit := t.Tag, t.Point, t.Hit
+			if began := time.Now(); last.IsZero() || lastTag != tag {
+				if !last.IsZero() {
+					phase.Tag("texels", lastTag, count, began.Sub(last))
+				}
+				last, lastTag, count = began, tag, 0
+			}
+			count++
 
 			ao := 1.0
 			var normal [3]float64

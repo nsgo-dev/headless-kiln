@@ -615,6 +615,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
 	if field.HasBones() {
 		phase.Mark("sc maps")
+		phase.Tags()
 		skin, err := scenesubway.SkinSculptCtx(ctx, sc, field, rep.Transform)
 		if err != nil {
 			return nil, err
