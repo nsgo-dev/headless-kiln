@@ -735,7 +735,7 @@ func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
 	for gi := range f.Groups {
 		g := &f.Groups[gi]
 		at, ok := detail(g.Detail, 0, 0)
-		groupOK[gi] = ok && g.Deform == nil
+		groupOK[gi] = ok && g.Deform == nil && f.holdGroup(gi) == 0
 		// The band the group's colours join over, -1 for a group that takes no share of the colour.
 		band := float32(-1)
 		if g.Paints {
@@ -756,7 +756,7 @@ func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
 		p.segBase[i], p.segCount[i] = form.segBase, form.segCount
 		op, opOK := sculptGPUOps[cp.Op]
 		at, detailOK := detail(cp.Detail, p.segBase[i], p.segCount[i])
-		p.shape[i] = ok && detailOK && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.shape[i] = ok && detailOK && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group]) && f.holdPrim(i) == 0
 		p.ok[i] = p.shape[i] && opOK
 		p.prims = append(p.prims, sculptGPUPrim(cp, form, op, at)...)
 		anyOK = anyOK || p.ok[i]

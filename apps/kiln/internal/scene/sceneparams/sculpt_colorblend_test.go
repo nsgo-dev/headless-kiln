@@ -377,7 +377,8 @@ func TestSculptFieldBakeMatchesBlend(t *testing.T) {
 			sp[r] = float64(inv[r])*wp[0] + float64(inv[4+r])*wp[1] + float64(inv[8+r])*wp[2] + float64(inv[12+r])
 		}
 		surface = append(surface, sp)
-		f.Blend(sp[0], sp[1], sp[2], 0, w, nil, false)
+		// A map keeps a cut's colour behind the round rim of a wall too thin for the grid, where vertices run into each other.
+		f.BlendOf(nil, sp[0], sp[1], sp[2], 0, w, nil, scenesculpt.BlendTexel)
 		c := f.BlendColorAt(w, sp[0], sp[1], sp[2])
 		px := img.Pix[4*o:]
 		for ch := range 3 {

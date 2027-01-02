@@ -147,6 +147,7 @@ func randomPoint(rng *rand.Rand, f *sceneclothedit2.SculptField) [3]float64 {
 // TestSculptGroupsAbsentKeepsFold checks that a sculpt without groups gives bit for bit the field and the colour and bone weights the flat fold gave before groups existed.
 func TestSculptGroupsAbsentKeepsFold(t *testing.T) {
 	rng := rand.New(rand.NewPCG(21, 8))
+	told := 0
 	for n := range 60 {
 		doc := randomSculptDoc(rng, 32)
 		for i := range doc.Primitives {
@@ -156,6 +157,11 @@ func TestSculptGroupsAbsentKeepsFold(t *testing.T) {
 		if err != nil {
 			t.Fatalf("sculpt %d: %v", n, err)
 		}
+		if f.HoldsWalls() {
+			// The flat fold knew nothing of walls.
+			continue
+		}
+		told++
 		w, want := make([]float64, f.Primitives()), make([]float64, f.Primitives())
 		for range 200 {
 			p := randomPoint(rng, f)
@@ -174,6 +180,9 @@ func TestSculptGroupsAbsentKeepsFold(t *testing.T) {
 				}
 			}
 		}
+	}
+	if told < 20 {
+		t.Errorf("only %d sculpts without thin walls", told)
 	}
 }
 
@@ -198,6 +207,10 @@ func TestSculptOneMemberGroup(t *testing.T) {
 		grouped, err := sceneclothedit2.CompileSculpt(&doc, 0)
 		if err != nil {
 			t.Fatalf("sculpt %d grouped: %v", n, err)
+		}
+		if plain.HoldsWalls() || grouped.HoldsWalls() {
+			// A wall is held as thick as the grid needs, and the two differ in their grids: the member's own k widens the box.
+			continue
 		}
 		for range 100 {
 			q := randomPoint(rng, plain)
