@@ -83,6 +83,7 @@ func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed 
 	put := func(f *flight, z func(s float64) float64) {
 		f.trail = vec2{-f.dir[1], f.dir[0]}
 		f.thick = thick
+		f.behind = f.root[1] - c.front
 		f.at = func(s, y, dz float64) Vec {
 			m := f.mid(s)
 			q := vec2{m[0] + y*f.trail[0], m[1] + y*f.trail[1]}
@@ -119,6 +120,7 @@ func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed 
 		f.half = [2]float64{.55 * w, w}
 		f.tip, f.blunt, f.camber = .17, 1.9, .08*w
 		f.part = 1
+		f.strip = .0075 * l
 		f.off = .7 * clear * float64(np-1-j)
 		f.roll = [5]float64{.05, .05, .05, .05, .05}
 		// Their ends lie on the plumage of the rump.

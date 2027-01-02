@@ -91,6 +91,10 @@ func (p *Plumage) Color(q Vec) RGB {
 		// Bars is for the longest feathers; shorter ones have as many as fit at the same distance.
 		// They lean less than the barbs, so that those of feathers side by side meet.
 		x := (s - .2*math.Abs(y)/f.length) * max(math.Round(float64(p.art.Bars)*f.length/p.longest), 1)
+		if p.fold != nil {
+			// On a folded wing they run in rows across all of it, wherever the feathers begin.
+			x = (f.behind + s*f.length - .2*math.Abs(y)) * float64(p.art.Bars) / p.longest
+		}
 		x -= math.Floor(x)
 		c = blend(c, *p.art.Bar, smooth(.62, .69, x)*(1-smooth(.93, 1, x)))
 	}
@@ -112,7 +116,15 @@ func (p *Plumage) Color(q Vec) RGB {
 	}
 	if !p.plate && !p.scale {
 		// The barbs differ a little from one to the next, and the root lies in the shade of the feathers before it.
-		shade *= 1 + .07*math.Sin(2*math.Pi*f.leaves(s, y)*f.length/f.pitch()) + .05*math.Sin(11*f.leaves(s, y)*f.length/f.pitch()/math.Pi+40*f.tone)
+		if f.strip > 0 {
+			// What shows of a primary of a folded wing is a strip along its outer edge, in the shade of the one over it on its other side.
+			shade *= 1 - .6*smooth(.2, 1.1, (y+f.half[0])/f.strip)
+		}
+		barb := .07
+		if p.fold != nil {
+			barb = .03
+		}
+		shade *= 1 + barb*math.Sin(2*math.Pi*f.leaves(s, y)*f.length/f.pitch()) + .05*math.Sin(11*f.leaves(s, y)*f.length/f.pitch()/math.Pi+40*f.tone)
 		shade *= 1 - .3*min(p.palette.over, 1)*(1-.7*f.soft)*(1-smooth(.15, .95, s))
 		if !top {
 			shade *= .92

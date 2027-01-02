@@ -29,6 +29,8 @@ type feather struct {
 	cuts  []cut
 	// part is where it is among the parts the colours run over, and tone how much lighter it is than its neighbours.
 	part, tone float64
+	// behind is how far behind the bend of a folded wing its root lies, and strip how broad the part of it is that shows beside the one over it, 0 for all of it.
+	behind, strip float64
 	// patch is how much lighter the coat is where it grows.
 	patch float64
 	// root is what it moves with.
