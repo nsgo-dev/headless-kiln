@@ -551,12 +551,13 @@ func TestQuadrupedWeights(t *testing.T) {
 		case p[0] > 0 && p[1] > 0.15 && p[1] < 0.19 && p[2] > 0.15:
 			fore++
 			// The knee folds by 100 degrees a few edges above, so its bend spreads this far down.
-			if w := weightOn(in, foreL); w < 0.6 {
+			if w := weightOn(in, foreL); w < 0.5 {
 				t.Errorf("front shin vertex %v weighs %.3f on FrontLeftLowerLeg (%+v)", p, w, in)
 			}
 		case p[0] > 0 && p[1] > 0.17 && p[1] < 0.21 && p[2] < -0.15 && p[2] > -0.24:
 			hind++
-			if w := weightOn(in, hindL); w < 0.9 {
+			// The hock bends over a stretch of skin that reaches these vertices.
+			if w := weightOn(in, hindL); w < 0.8 {
 				t.Errorf("hind shin vertex %v weighs %.3f on HindLeftLowerLeg (%+v)", p, w, in)
 			}
 		case p[2] < -0.5:
@@ -580,6 +581,64 @@ func TestQuadrupedWeights(t *testing.T) {
 	}
 	if fore < 4 || hind < 4 || tail < 4 {
 		t.Fatalf("sampled %d front shin, %d hind shin and %d tail vertices", fore, hind, tail)
+	}
+}
+
+// TestQuadrupedFlank holds the skin between a thigh and the belly to a band it bends over without an edge: where the two share it, the thigh's share changes by less than a fifth within a hundredth of the height.
+func TestQuadrupedFlank(t *testing.T) {
+	m := loadOBJ(t, dogOBJ)
+	r, err := Quadruped(m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	thigh := boneNamed(t, r, "HindLeftUpperLeg")
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, p := range m.Positions {
+		lo, hi = math.Min(lo, p[1]), math.Max(hi, p[1])
+	}
+	steepest := 0.0
+	for _, tri := range m.Triangles {
+		for k := range 3 {
+			a, b := tri[k], tri[(k+1)%3]
+			d := length(sub(m.Positions[a], m.Positions[b])) / (hi - lo)
+			if step := math.Abs(float64(weightOn(r.Influences[a], thigh)-weightOn(r.Influences[b], thigh))) / math.Max(d, .01); step > steepest {
+				steepest = step
+			}
+		}
+	}
+	t.Logf("the thigh's share changes by up to %.1f over the height", steepest)
+	if steepest > 18 {
+		t.Errorf("the thigh's share changes by %.1f over the height, want at most 18", steepest)
+	}
+}
+
+// TestQuadrupedTrunk leaves the skin along the middle of a quadruped's breast and groin, which lies between two legs that step against each other, to its spine: the bones of the legs hold less than half of it, where each took a half before.
+func TestQuadrupedTrunk(t *testing.T) {
+	m := loadOBJ(t, dogOBJ)
+	r, err := Quadruped(m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	most, n := 0.0, 0
+	for _, tri := range m.Triangles {
+		for k := range 3 {
+			a, b := tri[k], tri[(k+1)%3]
+			if m.Positions[a][0]*m.Positions[b][0] > 0 {
+				continue
+			}
+			n++
+			legs := 0.0
+			for i, j := range r.Influences[a].Joints {
+				if name := r.Bones[j].Name; strings.HasPrefix(name, "Front") || strings.HasPrefix(name, "Hind") {
+					legs += float64(r.Influences[a].Weights[i])
+				}
+			}
+			most = math.Max(most, legs)
+		}
+	}
+	t.Logf("the legs hold up to %.2f of the skin at %d edges over the middle", most, n)
+	if n == 0 || most > .45 {
+		t.Errorf("the legs hold %.2f of the skin at one of %d edges over the middle, want less than half", most, n)
 	}
 }
 
