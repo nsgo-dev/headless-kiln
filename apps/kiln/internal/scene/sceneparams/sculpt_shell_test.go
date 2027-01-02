@@ -880,7 +880,7 @@ primitives:
 			return scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z))
 		}
 		// off is how far the middles of m's triangles lie off the tube, by area, and at most, and how many of them face into it.
-		off := func(m render3d.Mesh) (mean, worst float64, turned int) {
+		off := func(m render3d.Mesh) (mean, worst float64, turned int, where string) {
 			var area float64
 			for i := 0; i < len(m.Indices); i += 3 {
 				a, b, c := m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]
@@ -896,10 +896,10 @@ primitives:
 				}
 				if back == 3 {
 					turned++
-					t.Logf("turned %v %v %v, area %.3g, at %.3g", a, b, c, w/2, at(mid))
+					where = fmt.Sprint(a, b, c)
 				}
 			}
-			return mean / area, worst, turned
+			return mean / area, worst, turned, where
 		}
 		pieces, _, err := f.PolygonizeFittedShellsCtx(t.Context(), scenesculpt.SculptMaxSampledTriangles)
 		if err != nil {
@@ -919,12 +919,12 @@ primitives:
 			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), mine.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
 				t.Fatal(err)
 			}
-			mean, worst, turned := off(mine.Built.Drawables[0].Parts[0].Mesh)
-			gridMean, gridWorst, gridTurned := off(ws.Built.Drawables[0].Parts[0].Mesh)
+			mean, worst, turned, where := off(mine.Built.Drawables[0].Parts[0].Mesh)
+			gridMean, gridWorst, gridTurned, _ := off(ws.Built.Drawables[0].Parts[0].Mesh)
 			t.Logf("%s in %d triangles: %.2g m off, %.2g at most, %d turned; the grid's %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
 			// What is left of a few thousand triangles is a fraction of a millimetre either way.
 			if mean > max(1.1*gridMean, 1.5e-4) || worst > 1.1*gridWorst || turned > gridTurned {
-				t.Errorf("%s in %d triangles lies %.2g m off its surface, %.2g at most, with %d triangles turned over; the grid's mesh %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
+				t.Errorf("%s in %d triangles lies %.2g m off its surface, %.2g at most, with %d triangles turned over (%s); the grid's mesh %.2g, %.2g and %d", c.name, tris, mean, worst, turned, where, gridMean, gridWorst, gridTurned)
 			}
 		}
 	}
