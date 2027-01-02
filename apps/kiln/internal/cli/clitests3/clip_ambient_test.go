@@ -77,7 +77,7 @@ func TestClipAmbientFlags(t *testing.T) {
 	}
 }
 
-// TestClipWaveProportions waves, cheers and salutes with figures from a big head on short arms to long limbs, and with a grown figure of three sizes of head: the waving hand keeps half its length off the head, above the shoulder, on a path as wide as the head or as a short arm allows, cheering hands go past the head, and a saluting one comes to it.
+// TestClipWaveProportions waves, cheers and salutes with figures from a big head on short arms to long limbs, and with a grown figure of three sizes of head: the waving hand keeps off the head, above the shoulder and as high as the top of the head where the arm is long enough, the forearm swinging some 50 degrees, cheering hands go past the head, and a saluting one comes to it.
 func TestClipWaveProportions(t *testing.T) {
 	figures := slices.Clone(clipFigures)
 	for _, head := range []float64{0.17, 0.24} {
@@ -99,6 +99,7 @@ func TestClipWaveProportions(t *testing.T) {
 			_, sc, c := clitest3.PlayClip(t, dir, op, time.Duration(g.Duration*float64(time.Second)))
 			gap, low, high := math.Inf(1), math.Inf(1), math.Inf(-1)
 			elbow := math.Inf(1)
+			in, out := math.Inf(1), math.Inf(-1)
 			var path []math3d.Vec3
 			for n := range c.Frames {
 				c.Pose(c.Time(n))
@@ -110,6 +111,9 @@ func TestClipWaveProportions(t *testing.T) {
 				if x := c.Time(n).Seconds() / g.Duration; x > 0.17 && x < 0.81 {
 					path = append(path, b.Add(b.Sub(a).Norm().Scale(float32(r))))
 					low = min(low, float64(b.Y)-shoulder)
+					fore := a.Sub(clitest3.HeroPoint(sc, "lowerarm_r", math3d.Vec3{X: float32(-f.shoulders), Y: float32(shoulder - 0.52*f.arm)}))
+					lean := math.Atan2(-float64(fore.X), float64(fore.Y)) * 180 / math.Pi
+					in, out = min(in, lean), max(out, lean)
 				}
 				if x := c.Time(n).Seconds() / g.Duration; x > 0.35 && x < 0.6 {
 					// How far to its side the upper arm, which hangs straight down at rest, points.
@@ -124,11 +128,14 @@ func TestClipWaveProportions(t *testing.T) {
 					wide = max(wide, float64(p.Sub(q).Len()))
 				}
 			}
-			t.Logf("%s %s: the hand, %.3f m long, passes %.3f m from the head, %.3f m above the shoulder, on a path %.3f m wide by a head of %.3f m", f.name, op, long, gap, low, wide, 2*f.head)
+			t.Logf("%s %s: the hand, %.3f m long, passes %.3f m from the head, %.3f m above the shoulder, on a path %.3f m wide by a head of %.3f m; the forearm leans %.0f to %.0f degrees", f.name, op, long, gap, low, wide, 2*f.head, in, out)
 			switch op {
 			case "wave":
-				if gap < 0.5*long || low < 0 || wide < min(2*f.head, 0.7*f.arm) {
-					t.Errorf("%s: the waving hand passes %.3f m from the head, %.3f m above the shoulder, on a path %.3f m wide; want %.3f off it, raised and %.3f wide", f.name, gap, low, wide, 0.5*long, min(2*f.head, 0.7*f.arm))
+				if high := min(neck+2*f.head-shoulder, 0.6*f.arm); gap < 0.2*long || low < high {
+					t.Errorf("%s: the waving hand passes %.3f m from the head and %.3f m above the shoulder; want %.3f off it and %.3f up", f.name, gap, low, 0.2*long, high)
+				}
+				if out-in < 45 || out-in > 65 || wide < 0.45*f.arm {
+					t.Errorf("%s: the forearm swings from %.0f to %.0f degrees and the hand on a path %.3f m wide; want some 50 degrees and %.3f m", f.name, in, out, wide, 0.45*f.arm)
 				}
 			case "cheer":
 				if gap < 0.25*long || high < -0.5*f.head {

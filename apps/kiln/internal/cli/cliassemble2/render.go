@@ -25,7 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
-// loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene, or with ModelClip writes the one that plays the model's clip, and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
+// loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene, or with ModelClip or the name of a clip of the model as -anim writes the one that plays that clip, and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
 func LoadRenderInputs(scenePath string, c *clicore.Common) (*climesh.RenderInputs, error) {
 	// kiln's other YAML files would only fail the scene schema with every top-level key unknown, which hides the mistake.
 	if msg, ok := authoruv.NotSceneMessage(scenePath); ok {
@@ -65,19 +65,25 @@ func LoadRenderInputs(scenePath string, c *clicore.Common) (*climesh.RenderInput
 		clip *animimport.Clip
 		ads  []diag.Diagnostic
 	)
+	own := c.ModelClip
 	if name != "" {
-		if _, serr := os.Stat(name); errors.Is(serr, fs.ErrNotExist) {
-			if hint := clipHint(scenePath, sc, name); hint != "" {
-				return nil, clicore.Usagef("-anim takes a cutscene file, and there is no %s; %s", name, hint)
+		own = nil
+		if _, serr := os.Stat(name); errors.Is(serr, fs.ErrNotExist) && clispatial.IsModelFile(scenePath) {
+			if names := ModelClipNames(sc); slices.Contains(names, name) {
+				own = &name
+			} else if len(names) > 0 {
+				return nil, clicore.Usagef("-anim takes a cutscene file or a clip of the model, and there is no %s; %s", name, clipHint(scenePath, names))
 			}
 		}
-		clip, ads, err = animimport.Load(name, sc, opts)
-	} else {
+	}
+	if own != nil {
 		var played string
-		if played, clip, ads, err = LoadModelClip(scenePath, sc, *c.ModelClip, opts); err != nil {
+		if played, clip, ads, err = LoadModelClip(scenePath, sc, *own, opts); err != nil {
 			return nil, err
 		}
 		name = fmt.Sprintf("clip %q of %s", played, scenePath)
+	} else {
+		clip, ads, err = animimport.Load(name, sc, opts)
 	}
 	if err != nil {
 		return nil, err
@@ -136,29 +142,21 @@ func ModelClipNames(sc *sceneclothedit1.Scene) []string {
 	return names
 }
 
-// NoAnimError is the usage error of -t given without -anim to a command that draws the scene or model at path at one moment. For a model it names the clips it holds and the commands that show them.
+// NoAnimError is the usage error of -t given without -anim to a command that draws the scene or model at path at one moment. For a model it names the clips it holds and how to show them.
 func NoAnimError(path string) error {
 	if clispatial.IsModelFile(path) {
 		if sc, _, err := climesh.LoadMeshInput(path); err == nil {
-			if hint := clipHint(path, sc, ""); hint != "" {
-				return clicore.Usagef("-t needs -anim, a cutscene file; %s", hint)
+			if names := ModelClipNames(sc); len(names) > 0 {
+				return clicore.Usagef("-t needs -anim, a cutscene file or a clip of the model; %s", clipHint(path, names))
 			}
 		}
 	}
 	return clicore.Usagef("-t needs -anim: without an animation nothing moves")
 }
 
-// clipHint names the clips of the model at path, loaded as sc, and the commands that show the one called want, or the first; it is empty for a scene or a model without clips.
-func clipHint(path string, sc *sceneclothedit1.Scene, want string) string {
-	names := ModelClipNames(sc)
-	if !clispatial.IsModelFile(path) || len(names) == 0 {
-		return ""
-	}
-	clip := names[0]
-	if slices.Contains(names, want) {
-		clip = want
-	}
-	return fmt.Sprintf("%s holds the clips %s: kiln frames -clip %s %s renders one, and kiln pose bake -clip %s -t <seconds> -o pose.glb %s writes the model as it stands at one moment", path, strings.Join(names, ", "), clip, path, clip, path)
+// clipHint names the clips of the model at path, and how to show one of them.
+func clipHint(path string, names []string) string {
+	return fmt.Sprintf("%s holds the clips %s: -anim %s -t <seconds> shows a moment of one, and kiln frames -clip %s %s renders it whole", path, strings.Join(names, ", "), names[0], names[0], path)
 }
 
 // modelClipCutscene writes a cutscene that plays one clip of the model at path, loaded as sc, once from start to end: the clip selector names, or the only one without a selector. It returns the clip's name with it.
