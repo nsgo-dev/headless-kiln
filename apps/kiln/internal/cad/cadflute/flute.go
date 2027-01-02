@@ -123,11 +123,24 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
 	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
 	moved := make([]bool, len(out.Verts))
+	// What is no side of the flutes, such as the end they stop at, keeps its facets.
+	for i, f := range out.Faces {
+		mid := cadcore.Vec3{}
+		for _, v := range f.Verts {
+			mid = mid.Add(out.Verts[v].Scale(1 / float64(len(f.Verts))))
+		}
+		if math.Abs(out.FaceNormalArea(f.Verts).Norm().Dot(r.way(mid))) < .5 {
+			for k := range corners[i] {
+				corners[i][k].over = 0
+			}
+		}
+	}
 	round := bulges(out, corners)
 	tree := cadcore.BuildMeshBVH(m)
 	for i, v := range out.Verts {
-		out.Verts[i] = v.Add(round[i])
-		if d := r.depth(v) * r.skin(tree, v); math.Abs(d) > 1e-12*wide {
+		skin := r.skin(tree, v)
+		out.Verts[i] = v.Add(round[i].Scale(skin))
+		if d := r.depth(v) * skin; math.Abs(d) > 1e-12*wide {
 			out.Verts[i] = out.Verts[i].Sub(r.way(v).Scale(d))
 			moved[i] = true
 		}
