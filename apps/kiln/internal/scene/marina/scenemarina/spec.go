@@ -267,6 +267,24 @@ var SculptNotes = map[string]formspec.Note{
 	"AssemblyDoc.palette":           {Doc: ".hex file every colour must be from"},
 	"AssemblyMaterial.strip":        {Doc: "trim sheet strip to map faces onto; not with tileSize"},
 	"AssemblyDoc.parts":             {Required: true, Doc: "in order"},
+	"AssemblyDoc.motion":            {Doc: "or one without the list"},
+	"Motion.name":                   {Default: "play"},
+	"Motion.seconds":                {Default: "4"},
+	"Motion.loop":                   {Default: "true"},
+	"Motion.tracks":                 {Required: true},
+	"MotionTrack":                   {Doc: "A way to move with an axis of the part, x or -x, about or along which it goes from pos."},
+	"MotionTrack.part":              {Required: true, Doc: "id, or wheel_* for several"},
+	"MotionTrack.spin":              {Doc: "on and on"},
+	"MotionTrack.swing":             {Doc: "turns to and fro"},
+	"MotionTrack.bob":               {Doc: "moves to and fro"},
+	"MotionTrack.turn":              {Doc: "to an angle"},
+	"MotionTrack.slide":             {Doc: "to a place"},
+	"MotionTrack.turns":             {Default: "1", Doc: "of spin"},
+	"MotionTrack.by":                {Doc: "degrees of swing and turn, m of bob and slide"},
+	"MotionTrack.times":             {Default: "1", Doc: "to and fro in the clip"},
+	"MotionTrack.phase":             {Doc: "0..1, or each: spread over the parts"},
+	"MotionTrack.at":                {Unit: "s", Doc: "from, to"},
+	"MotionTrack.ease":              {Default: "sine", Doc: "of turn and slide"},
 	"AssemblyMaterial.texture":      {Doc: "*.texture.yaml path; not with preset, color, roughness, metallic"},
 	"AssemblyMaterial.tileSize":     {Default: "1", Unit: "m", Doc: "per repeat across the width, box-projected; 0 stretches over a UV atlas"},
 	"AssemblyMaterial.size":         {Default: "512", Doc: "texture px, N or [w,h], powers of two 64..4096"},
@@ -411,7 +429,7 @@ var (
 // The notes are written as one table; init moves the assembly format's into assemblyNotes so each FromStruct sees only notes of its own types.
 func init() {
 	for k, n := range SculptNotes {
-		if strings.HasPrefix(k, "Assembly") {
+		if strings.HasPrefix(k, "Assembly") || strings.HasPrefix(k, "Motion") {
 			AssemblyNotes[k] = n
 			delete(SculptNotes, k)
 		}

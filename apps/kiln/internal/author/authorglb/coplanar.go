@@ -5,15 +5,18 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -97,6 +100,10 @@ func CoplanarFindings(file string, sc *sceneclothedit1.Scene, loc SpatialLocator
 				o.ObjectA, o.MaterialA, o.ObjectB, o.MaterialB, cadcore.FormatArea(o.Area, ""), cadcore.FormatPoint(o.At, "")),
 			Fix: fmt.Sprintf("lift %q (material %q) at least %s off the surface under it, or give its material a glTF extras.depthLayer above the other's (kiln decal or kiln gen mesh sign -depth-layer 1) so NSGo Game draws it on top",
 				o.ObjectB, o.MaterialB, cadcore.FormatLength(2*tol, "")),
+		}
+		at := math3d.Vec3{X: float32(o.At.X), Y: float32(o.At.Y), Z: float32(o.At.Z)}
+		if in := partnodes.At(sc.Built, at, float32(tol)); len(in) > 0 {
+			d.Message += "; the parts there are " + strings.Join(in, ", ")
 		}
 		if loc != nil {
 			d.Field, d.Line, d.Column = loc(o.ObjectB, o.At)

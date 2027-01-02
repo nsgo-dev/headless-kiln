@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -143,16 +144,27 @@ func loadInputs(inputs []reviewInput) ([]diag.Diagnostic, error) {
 	return ds, inputError(inputs, ds)
 }
 
-// write puts the model at glb, which run made, where it was asked for.
-func (b *reviewBuild) write(glb string) error {
+// write puts the model at glb, which run made, where it was asked for. Of a CAD file it is looked at with a node for every part, so that the findings name them, and written with one for each group, which it counts.
+func (b *reviewBuild) write(glb string) (*partnodes.Count, error) {
 	raw, err := os.ReadFile(glb)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	var count *partnodes.Count
+	if len(b.files) == 1 && clicore.IsCADFile(b.files[0]) {
+		if raw, _, err = partnodes.Group(raw); err != nil {
+			return nil, err
+		}
+		c, err := partnodes.CountOf(raw)
+		if err != nil {
+			return nil, err
+		}
+		count = &c
 	}
 	if err := os.MkdirAll(filepath.Dir(b.out), 0o755); err != nil {
-		return err
+		return nil, err
 	}
-	return mediaexr.WriteFile(b.out, raw)
+	return count, mediaexr.WriteFile(b.out, raw)
 }
 
 // build makes the .glb of one file in dir, or takes the file itself when it is one.
@@ -182,6 +194,9 @@ func (b *reviewBuild) model(in *reviewInput, kind string) {
 	var flags []string
 	if b.ground && len(b.files) == 1 && kind != "assemble" {
 		flags = append(flags, "-ground")
+	}
+	if kind == "cad" {
+		flags = append(flags, cliassemble2.PartsFlag)
 	}
 	if kind == "sculpt" {
 		flags = append(flags, sculptFlags(b.maps, b.device, b.draft)...)

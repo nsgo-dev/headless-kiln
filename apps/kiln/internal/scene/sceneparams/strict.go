@@ -20,6 +20,7 @@ func DecodeStrict(file, format string, data []byte, out any, vars *scenecore3.Va
 	if len(root.Content) == 0 {
 		return nil
 	}
+	wrapOnes(root.Content[0], reflect.TypeOf(out).Elem())
 	w := scenesculpt.StrictWalker{File: file, Format: format}
 	if vars != nil {
 		w.Ds = applyVars(file, root.Content[0], reflect.TypeOf(out).Elem(), *vars)
@@ -44,3 +45,19 @@ func DecodeStrict(file, format string, data []byte, out any, vars *scenecore3.Va
 	diag.Sort(w.Ds)
 	return w.Ds
 }
+
+// wrapOnes puts a list around the single mapping that n, a mapping of the struct t, has for a key whose list type says with OneOrList that it may.
+func wrapOnes(n *yaml.Node, t reflect.Type) {
+	if n.Kind != yaml.MappingNode || t.Kind() != reflect.Struct {
+		return
+	}
+	fields, _, _ := scenesculpt.StructKeys(t)
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		ft := fields[n.Content[i].Value]
+		if v := n.Content[i+1]; ft != nil && v.Kind == yaml.MappingNode && ft.Implements(oneOrList) {
+			n.Content[i+1] = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{v}, Line: v.Line, Column: v.Column}
+		}
+	}
+}
+
+var oneOrList = reflect.TypeFor[interface{ OneOrList() }]()

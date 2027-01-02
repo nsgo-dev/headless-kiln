@@ -15,7 +15,7 @@ You write a YAML file, `kiln` builds and renders it, you look at the picture and
 |---|---|---|
 | person, hero, knight, dwarf | `character` | hero, dwarf, gnome, coat, knight |
 | animal, monster, insect, statue, organic shape | `creature` | fox, drake, tortoise, crab, octopus, lantern |
-| gadget, weapon, furniture, brickwork, roof, vase, machine part, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket, bakehouse, jar |
+| gadget, weapon, furniture, bricks, roof, vase, running machine, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket, bakehouse, clock, jar |
 | room, landscape, level, light | `scene` | study, camp, living |
 | match a drawing, turnaround sheet or photo | `concept`, with one of the above | |
 | rig a given mesh, clips, weapon in the hand | `rig-animate` | |

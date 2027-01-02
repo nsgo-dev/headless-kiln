@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -190,7 +191,7 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					Stage:    diag.StageExport,
 					File:     modelPath,
 					Message:  fmt.Sprintf("the pattern %q matches no part name, material name or part number", pat),
-					Fix:      "run kiln parts list " + modelPath + " to see them",
+					Fix:      patternFix(sc.Built, pat, modelPath),
 				})
 			}
 			rig := scenefbx.ModelRig(sc.Built)
@@ -221,6 +222,18 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		return nil
 	}
+}
+
+// patternFix is what to do about a pattern that no part of b, read from path, goes by.
+func patternFix(b *scenemodel.Built, pattern, path string) string {
+	for _, p := range scenescatter.ListParts(b).Parts {
+		for _, in := range p.Inside {
+			if ok, _ := filepath.Match(pattern, in.Name); ok {
+				return in.Name + " is one with the rest of " + p.Drawable + " here: build the .cad.yaml file with kiln cad -parts, which keeps them apart"
+			}
+		}
+	}
+	return "run kiln parts list " + path + " to see them"
 }
 
 // exportParts writes b to out in the format its name ends in and returns the file's size, the files written next to it and what the format cannot carry.
@@ -255,15 +268,18 @@ func exportParts(b *scenemodel.Built, out string) (int, []string, []diag.Diagnos
 func printPartsList(a *cliassemble2.App, rep scenescatter.PartsListReport) {
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "IDX\tNAME\tMATERIAL\tALPHA\tVERTS\tTRIS\tISLANDS\tSKINNED\tBOUNDS")
-	for _, p := range rep.Parts {
-		bStr := "-"
-		if p.Bounds != nil {
-			bStr = fmt.Sprintf("[%.2f,%.2f,%.2f]..[%.2f,%.2f,%.2f]",
-				p.Bounds.Min[0], p.Bounds.Min[1], p.Bounds.Min[2],
-				p.Bounds.Max[0], p.Bounds.Max[1], p.Bounds.Max[2])
+	box := func(b *scenecore4.Box) string {
+		if b == nil {
+			return "-"
 		}
+		return fmt.Sprintf("[%.2f,%.2f,%.2f]..[%.2f,%.2f,%.2f]", b.Min[0], b.Min[1], b.Min[2], b.Max[0], b.Max[1], b.Max[2])
+	}
+	for _, p := range rep.Parts {
 		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%d\t%d\t%d\t%t\t%s\n",
-			p.Index, p.Name, p.Material, p.Alpha, p.Vertices, p.Triangles, p.Islands, p.Skinned, bStr)
+			p.Index, p.Name, p.Material, p.Alpha, p.Vertices, p.Triangles, p.Islands, p.Skinned, box(p.Bounds))
+		for _, in := range p.Inside {
+			fmt.Fprintf(tw, "\t  in it: %s\t\t\t\t\t\t\t%s\n", in.Name, box(in.Bounds))
+		}
 	}
 	_ = tw.Flush()
 	fmt.Fprintf(a.Stdout, "parts: %d (%d drawables), vertices: %d, triangles: %d, islands: %d\n",

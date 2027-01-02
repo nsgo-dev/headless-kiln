@@ -352,6 +352,7 @@ func (c *compiler) applyPattern(items []CompiledPart, built map[int][]CompiledPa
 			cp := it
 			cp.Name = fmt.Sprintf("%s_%d", it.Name, pl.i)
 			cp.Mesh = it.Mesh.Clone()
+			cp.path = copied(it.path, pl.i)
 			if changed {
 				cp.Mesh.Transform(change)
 			}
@@ -362,6 +363,7 @@ func (c *compiler) applyPattern(items []CompiledPart, built map[int][]CompiledPa
 			out = append(out, cp)
 		}
 	}
+	c.markCopies(out, items, built, pat, vars, obj)
 	if mats != nil && !dressed {
 		c.warn(diag.CodeCADRef, pat.Span, "pattern.materials", obj, "every part of a copy has a material of its own, so the pattern's materials colour nothing", "leave material out of the parts they should colour")
 	}

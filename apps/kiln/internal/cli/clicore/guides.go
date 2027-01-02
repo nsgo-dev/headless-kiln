@@ -65,7 +65,7 @@ var authorGuides = map[string]*clikit.Guide{
 		},
 		Groups: []clikit.FlagGroup{
 			{Title: "Ambient occlusion", Flags: "bake-ao ao-size ao-samples ao-distance ao-strength vertex-ao ao-triangles"},
-			{Title: "Output", Flags: "palette-atlas uv-size collision fbx-smoothing"},
+			{Title: "Output", Flags: "parts palette-atlas uv-size collision fbx-smoothing"},
 			{Title: "Run", Flags: "device fast"},
 		},
 	},

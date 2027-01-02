@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -24,8 +25,19 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache. extra are more flags of the build command.
+// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache. extra are more flags of the build command. The parts of a CAD file keep their own nodes and names, for those who look for one; LoadShippedGLB gives the nodes of the file that is handed over.
 func LoadModelGLB(path string, vars clicore.ModelVars, extra ...string) (sc *sceneclothedit1.Scene, ds []diag.Diagnostic, use climesh.BuildCacheUse, err error) {
+	if clicore.IsCADFile(path) {
+		extra = append(slices.Clip(extra), PartsFlag)
+	}
+	return LoadShippedGLB(path, vars, extra...)
+}
+
+// PartsFlag makes kiln cad write a node for every part.
+const PartsFlag = "-parts"
+
+// LoadShippedGLB is LoadModelGLB with the nodes that the build command gives the file by default.
+func LoadShippedGLB(path string, vars clicore.ModelVars, extra ...string) (sc *sceneclothedit1.Scene, ds []diag.Diagnostic, use climesh.BuildCacheUse, err error) {
 	if vars.Variant != "" {
 		sc, ds, err := climesh.LoadModelVariant(path, vars.Variant)
 		return sc, ds, "", err

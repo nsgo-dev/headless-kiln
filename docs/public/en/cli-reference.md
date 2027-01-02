@@ -2123,6 +2123,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdc or .usdz (default out/\<name>.glb) |
 | `-palette-atlas` |  | pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-parts` |  | write each part as a node and draw call of its own in the .glb, called after its groups and itself (lid.handle), instead of one node for each entry of the file's parts with one primitive a material |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size N\|WxH` | `480x480` | preview PNG size N\|WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb, .obj, .fbx, .usda, .usdc and .usdz output always has them |

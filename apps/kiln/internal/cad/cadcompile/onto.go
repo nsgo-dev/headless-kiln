@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -116,6 +117,10 @@ func (c *compiler) applyOnto(items []CompiledPart, pd cadcore.PartDecl, vars map
 			}
 			c.err(diag.CodeCADGeometry, pd.Onto.Span, "onto", items[i].Name, fmt.Sprintf("%q does not fit on the %s of %q: %v", items[i].Name, pd.Onto.Face, pd.Onto.Target, err), fix)
 			return false
+		}
+		m.Marks = slices.Clone(items[i].Mesh.Marks)
+		for k, v := range m.Marks {
+			m.Marks[k] = s.Place(v, all.Min.Y)
 		}
 		items[i].Mesh = m
 	}

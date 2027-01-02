@@ -50,5 +50,5 @@ func LoadAssemblyCAD(srcPath string, ov CadOverrides) (*sceneclothedit1.Scene, m
 		return sc, nil, ds, err
 	}
 	sc, _, surfaces := BuildCADSceneNamed(asm)
-	return sc, surfaces, ds, nil
+	return sc, surfaces, append(ds, asm.MotionLost(srcPath)...), nil
 }
