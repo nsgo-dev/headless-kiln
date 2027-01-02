@@ -1,6 +1,11 @@
 package autorig
 
-import "math"
+import (
+	"math"
+	"runtime"
+	"sync"
+	"sync/atomic"
+)
 
 // surfaces finds the nearest point on the pieces of a mesh, over cells of space that list the triangles crossing them.
 type surfaces struct {
@@ -55,6 +60,17 @@ func (s *surfaces) id(i, j, k int) int { return (k*s.n[1]+j)*s.n[0] + i }
 
 // nearest is the point nearest p, within most of it, on the pieces of takes; ok is false when there is none.
 func (s *surfaces) nearest(p [3]float64, most float64, of func(piece int) bool) (best onFace, ok bool) {
+	return s.search(p, most, of, false)
+}
+
+// touches reports whether p lies within most of a piece, for less than it takes to find the point of it nearest p.
+func (s *surfaces) touches(p [3]float64, most float64, piece int) bool {
+	_, ok := s.search(p, most, func(q int) bool { return q == piece }, true)
+	return ok
+}
+
+// search is nearest, or with any the first point it comes by that lies within most.
+func (s *surfaces) search(p [3]float64, most float64, of func(piece int) bool, any bool) (best onFace, ok bool) {
 	best.dist = most
 	var c [3]int
 	for a := range 3 {
@@ -87,6 +103,9 @@ func (s *surfaces) nearest(p [3]float64, most float64, of func(piece int) bool) 
 						share, e := nearestOnTriangle(p, *a, *b, *c)
 						if e < best.dist {
 							best, ok = onFace{f, share, e}, true
+							if any {
+								return best, ok
+							}
 						}
 					}
 				}
@@ -168,4 +187,18 @@ func nearestOnTriangle(p, a, b, c [3]float64) ([3]float64, float64) {
 		}
 	}
 	return share, best
+}
+
+// eachPiece runs work for every i below n on every core.
+func eachPiece(n int, work func(i int)) {
+	var wg sync.WaitGroup
+	var next atomic.Int64
+	for range min(runtime.GOMAXPROCS(0), n) {
+		wg.Go(func() {
+			for i := int(next.Add(1)) - 1; i < n; i = int(next.Add(1)) - 1 {
+				work(i)
+			}
+		})
+	}
+	wg.Wait()
 }

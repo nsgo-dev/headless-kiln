@@ -1,6 +1,9 @@
 package clitexpack
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -15,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/modelfile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -40,14 +44,16 @@ type ReviewClip struct {
 // hurriedWalk is at how many steps a minute a walk looks hurried.
 const hurriedWalk = 140
 
-// reviewMotion starts to measure the skeleton and the clips of the .glb at path and returns what waits for the result, nil for a model without either. id is the model's content, or empty for one that is measured every time.
+// reviewMotion starts to measure the skeleton and the clips of the .glb at path and returns what waits for the result, nil for a model without either. id is the model's content, or empty for one that is measured every time. Another model that differs from it only in its looks takes up what was found.
 func reviewMotion(path, id string) func() *ReviewMotion {
 	if !strings.EqualFold(filepath.Ext(path), ".glb") {
 		return func() *ReviewMotion { return nil }
 	}
 	var slot *clicore.BuildCache
 	if id != "" {
-		slot = clicore.OpenContentCache("review motion", id)
+		if raw, err := os.ReadFile(path); err == nil {
+			slot = clicore.OpenContentCache("review motion", bodyHash(raw))
+		}
 	}
 	kept, done := &ReviewMotion{}, make(chan struct{})
 	if _, ok := slot.Kept(kept); ok {
@@ -69,6 +75,59 @@ func reviewMotion(path, id string) func() *ReviewMotion {
 		}
 		return kept
 	}
+}
+
+// bodyHash names the .glb raw by its content but for its materials, textures and images, or by all of it where they cannot be told from the rest.
+func bodyHash(raw []byte) string {
+	whole := clicore.ContentHash(raw)
+	doc, bin, err := mediatexpack.SplitGLB("", raw)
+	if err != nil {
+		return whole
+	}
+	var root map[string]json.RawMessage
+	var images, buffers []struct {
+		BufferView *int   `json:"bufferView"`
+		URI        string `json:"uri"`
+	}
+	var views []struct {
+		ByteOffset int             `json:"byteOffset"`
+		ByteLength int             `json:"byteLength"`
+		ByteStride int             `json:"byteStride"`
+		Extensions json.RawMessage `json:"extensions"`
+	}
+	read := func(name string, into any) bool {
+		return root[name] == nil || json.Unmarshal(root[name], into) == nil
+	}
+	if json.Unmarshal(doc, &root) != nil || !read("images", &images) || !read("buffers", &buffers) || !read("bufferViews", &views) || len(buffers) > 1 || len(buffers) == 1 && buffers[0].URI != "" {
+		return whole
+	}
+	looks := map[int]bool{}
+	for _, img := range images {
+		if img.BufferView != nil {
+			looks[*img.BufferView] = true
+		}
+	}
+	for _, name := range []string{"materials", "textures", "images", "samplers", "buffers", "bufferViews"} {
+		delete(root, name)
+	}
+	rest, err := json.Marshal(root)
+	if err != nil {
+		return whole
+	}
+	h := sha256.New()
+	h.Write(rest)
+	for i, v := range views {
+		if v.Extensions != nil || v.ByteOffset < 0 || v.ByteLength < 0 || v.ByteOffset > len(bin)-v.ByteLength {
+			return whole
+		}
+		if looks[i] {
+			fmt.Fprintf(h, "|%d look", i)
+			continue
+		}
+		fmt.Fprintf(h, "|%d %d %d|", i, v.ByteStride, v.ByteLength)
+		h.Write(bin[v.ByteOffset : v.ByteOffset+v.ByteLength])
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // footsteps are the steps that clip i of doc, called name, has as events, as every gait of kiln clip does, or else those its feet show.
