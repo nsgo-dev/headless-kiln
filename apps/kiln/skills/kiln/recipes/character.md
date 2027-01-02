@@ -38,15 +38,16 @@ Clip flags, one call for clips that share them: `-cadence 115` steps a minute, `
 - **Proportions**: the head frame's `pos` and `scale` carry head, face and hair (.85 realistic, 1 heroic, 1.5 chibi). For a child lower head frame, chest, waist, hips and legs and thicken the limbs.
 - **Eyes**: the line `eyes` is both of them. `style` anime, cartoon, natural (grown up, `radius: .014`) or button (toy); `color` is the iris, `radius` half the height, `eye: {tilt: .15, look: [.2,0], irisSize: .9}` the expression. Without `op: paint` they are glossy domes that can `blink: true`.
 - **Arms** are drawn along +x in the frame `arm`; its `rot` z is -.85 for the A-pose, which rigs best, -1.34 hanging. A sleeve or bare arm of one material is one `tube` through shoulder, elbow and wrist with a radius at each, `points: [{pos: [0,0,0], radius: .05}, ...]`.
+- **Hands**: `hand` from wrist `a` to fingertip `b`, `style` glove, toon or mitten, `hand: {curl: 1}` a fist, `broad: 1.3` fat.
 - **Hair**: coloured by the material plus the locks' `gradient` (root, tip). `around` is where locks start (0 front, 3.14 back), `length` how far they fall (.5 long, swings in clips; short is .28, flare 0, flick 0; .22 shaves the nape), `count` and `width` how fine, `flick` turns tips out.
-- **Hat or helmet**: drop the locks, which would grow over it, and shape the cap as in the dwarf, with its rim. A wide brim hides the face: tilt it back.
+- **Hat or helmet**: drop the locks and shape cap and rim as in the dwarf. A wide brim hides the face: tilt it back.
 - **Straw, fringe, tassel**: thinner than two cells of its grid a strand comes out fat: .013 m in the body's, .0036 in a .25 m group of its own with `resolution: 224`. Finer: `fur`.
-- **Armour**: start from the knight, also for a robot. Plates are parts of their own in a `surface: separate, shells: member` group, so their edges stay crisp, each a bit wider than the one it covers.
+- **Armour**: start from the knight, also for a robot. Plates are parts of their own in a `surface: separate, shells: member` group, so their edges stay crisp, each wider than the one it covers.
 - **Clothes**: one line each after the body, which cuts them to it, stout or slender: `{name: vest, shape: garment, style: waistcoat, color: '#a5342f', trim: {width: .012, color: '#e3b04a'}, cut: {buttons: 3, back: cloud}}`. `style`: waistcoat, jacket, shirt, robe, apron, skirt, trousers, cape. More in `cut`: `hem: .48` and `waist: .93` (heights), `flare`, `collar: stand`, `front: crossed`, `buttonStyle: knot`, `sleeves: .5`, `hemBand: wave`, `pockets: patch`. Inner ones first. A tabard or flag is a panel, `wrap: [[radius, y], ...]` and `outline` in metres round and down; all round it takes half a width above 3.2 x the largest radius.
 - **Belt, strap, cuff, hem, sole**: one line each, `shape: band, on: <body>, pos: <a point of its plane>, rot, width, thickness, trim: {stitch: {}}`. `ornament: wave` (fret, scroll, cloud, petals...) gilds it. After its body, in its group with `k: 0`, it bends with it in every clip, without a `bone`. Stripes and bellows on a limb are bands too: paint smears at folds. Spots, buttons, studs: one line with `snap: {to: <body>, align: true}` and `repeat: {at: [[x, y, z, scale], ...]}`.
-- **Gear in groups of its own** (`surface: separate`) moves by what its name and shape say, so call it `boots`, `gloves`, `belt`, `bag`, `cape`, `backpack`, `staff`, `plate`, sleeves in their shirt's group; the rig then needs no landmark.
+- **Gear in groups of its own** (`surface: separate`) moves by its name and shape, so call it `boots`, `gloves`, `belt`, `bag`, `cape`, `backpack`, `staff`, `plate`, sleeves in their shirt's group.
 - **Coat, robe**: in the hero one line instead of `skirt`, `style: jacket, cut: {hem: .48, waist: .93, flare: .12}` or `style: robe, cut: {waist: .93}`; the belt goes over it. Rig with `-chains hair,skirt`, which swings it clear of the legs; for a run drop `thigh` and `bootTop`.
-- **Beard**: the dwarf's `beard` line; with it drop `blush`, which would tint it. A solid one of locks that ends in a point is `shape: beard, on: head, line: <from the ear to under the nose>, tips: [[0, y, z]]`, as in the gnome. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
+- **Beard**: the dwarf's `beard` line; with it drop `blush`. A solid one of locks that ends in a point is `shape: beard, on: head, line: <from the ear to under the nose>, tips: [[0, y, z]]`, as in the gnome. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
 
 ## Knight, armed and walking
 
@@ -59,7 +60,7 @@ kiln socket rig.glb -add shield_arm:LeftLowerArm:.15,-.03,.03:0,65,25 -attach sh
 kiln clip idle,walk,attack armed.glb -equip sword.glb -sheet clips.png -o armed.glb
 ```
 
-Its fists are modelled closed, so no `-fingers`; `finger` and `thumb` from the hero open them. More on weapons: `kiln skill rig-animate`.
+Its fists are modelled closed, so no `-fingers`; the hero's `hand` opens them. More on weapons: `kiln skill rig-animate`.
 
 A picture of the finished character, posed: `kiln skill present`.
 
@@ -69,7 +70,7 @@ A picture of the finished character, posed: `kiln skill present`.
 
 ## What goes wrong
 
-- Fingers stretch across the picture in a clip: they are fused with hips or skirt. Keep the A-pose, hands clear of clothes, and check the arm's landmarks.
+- Fingers stretch across the picture in a clip: they are fused with hips or skirt. Keep the A-pose, hands clear of clothes; check the arm's landmarks.
 - Panel torn between the legs: `conform` follows each leg, leave it out below the waist.
 - Dark patches in a skirt or coat: hips or thighs come through, widen it there.
 - Mouth or brows missing: paint must be long in z (.05) to reach the surface of a deeper or flatter face.

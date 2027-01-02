@@ -115,6 +115,23 @@ func TestHandPresets(t *testing.T) {
 	}
 }
 
+// TestGripThreeFingers closes a cartoon hand, which has no little finger.
+func TestGripThreeFingers(t *testing.T) {
+	doc := vrmRig(t)
+	for i := range doc.Nodes {
+		doc.Nodes[i].Name = strings.Replace(doc.Nodes[i].Name, "Little", "Spare", 1)
+	}
+	asset, _, err := animbvh.HandPose(doc, animbvh.GripOptions{Hands: []int{0, 1}, Preset: animbvh.HandFist})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"LeftThumbDistal", "LeftIndexProximal", "RightRingDistal"} {
+		if _, ok := asset.Bones[name]; !ok {
+			t.Errorf("the fist leaves %s", name)
+		}
+	}
+}
+
 // TestGripCylinder grips a cylinder put in the right palm of a bone-only VRM skeleton by its socket: every finger touches it, no bone point of a finger, with the fifth of its segment's length the solver gives a finger without skin, comes inside the cylinder, and each touching finger stops at the skin gap.
 func TestGripCylinder(t *testing.T) {
 	doc := vrmRig(t)

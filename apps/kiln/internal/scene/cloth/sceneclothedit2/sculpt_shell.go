@@ -33,6 +33,7 @@ func (f *SculptField) compileShells(res int, docMirror string) {
 		if !g.Separate || len(g.Members) == 0 {
 			continue
 		}
+		f.joinHand(g)
 		sets := [][]int32{g.Members}
 		if g.PerMember {
 			sets = f.memberSets(gi)
@@ -90,6 +91,57 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 	return sh
 }
 
+// joinHand gives the group of a hand a fillet with the arm when the two are of one colour, as bare skin is; out of a sleeve or a bracer the hand comes with a clean edge.
+func (f *SculptField) joinHand(g *scenesculpt.CompiledGroup) {
+	if g.Hand == nil || !(*g.Hand > 0) {
+		return
+	}
+	hand := &f.Prims[g.Members[0]]
+	if hand.Tube == nil || len(hand.Tube.Segs) == 0 {
+		return
+	}
+	// The hand's first solid starts inside the arm.
+	at := hand.Tube.Segs[0].A
+	arm, deep := -1, 0.0
+	for i := range f.Prims {
+		p := &f.Prims[i]
+		if p.Op != "union" || p.Group >= 0 && (f.Groups[p.Group].Separate || f.Groups[p.Group].Op != "union") {
+			continue
+		}
+		if d := scenesculpt.EvalPrim(p, at[0], at[1], at[2]); d < deep {
+			arm, deep = i, d
+		}
+	}
+	if arm >= 0 && f.Prims[arm].Mat == hand.Mat && f.Prims[arm].Color == hand.Color {
+		g.Blend, g.K = true, *g.Hand
+	}
+}
+
+// mirrorsAbout reports whether every primitive of the main solid and every paint within reach of the members ms, or of their reflection, is mirrored itself, so the surface about ms is the same on both sides.
+func (f *SculptField) mirrorsAbout(ms []int32, reach float64, docMirror string) bool {
+	in := func(i int32) bool { return slices.Contains(ms, i) }
+	lo, hi := scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, false)
+	ax := scenesculpt.AxisIdx(docMirror)
+	for i := range f.Prims {
+		p := &f.Prims[i]
+		if p.MirrorAxis != "" || in(int32(i)) || p.Op != "paint" && p.Group >= 0 && f.Groups[p.Group].Separate {
+			continue
+		}
+		l, h := scenesculpt.PrimBounds(p)
+		for range 2 {
+			near := true
+			for c := range 3 {
+				near = near && l[c] <= hi[c]+reach && h[c] >= lo[c]-reach
+			}
+			if near {
+				return false
+			}
+			l[ax], h[ax] = -h[ax], -l[ax]
+		}
+	}
+	return true
+}
+
 // sizeShell gives sh's field the grid its resolution asks for, and sets the axis the shell is reflected across when one side of the mirror plane holds all of it.
 func (f *SculptField) sizeShell(sh *sculptShell, docMirror string) {
 	sub, g, ms := sh.Field, &f.Groups[sh.Group], sh.members
@@ -102,10 +154,10 @@ func (f *SculptField) sizeShell(sh *sculptShell, docMirror string) {
 		allMirror, anyMirror = allMirror && mirrors, anyMirror || mirrors
 	}
 	if g.Blend {
-		// The fillet reaches k beyond the group's field, and the sculpt's other primitives need not mirror, so the shell is never sampled on one side and reflected.
+		// The fillet reaches k beyond the group's field, and the sculpt's other primitives need not mirror, so the shell is never sampled on one side and reflected, but for a hand with nothing one-sided about it.
 		sub.Clip = sh.Group + 1
 		maxK += g.K
-		allMirror = false
+		allMirror = allMirror && g.Hand != nil && f.mirrorsAbout(ms, maxK, docMirror)
 	}
 	lo, hi := scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, false)
 	sub.MirAx = -1

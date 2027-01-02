@@ -257,3 +257,40 @@ primitives:
 }
 
 func vec(x, y, z float32) math3d.Vec3 { return math3d.Vec3{X: x, Y: y, Z: z} }
+
+// TestHandFur checks that the name of a material grows no fur on a hand, whose fingers it would bury, and a key on it does.
+func TestHandFur(t *testing.T) {
+	fingers := func(key string) bool {
+		t.Helper()
+		var rep SculptReport
+		o := DefaultSculptOptions()
+		o.Format = "glb"
+		b, err := BuildSculpt(context.Background(), "ape.sculpt.yaml", []byte(`version: 1
+name: ape
+resolution: 48
+triangles: 8000
+materials:
+- {name: fur, color: '#6e4830'`+key+`}
+primitives:
+- {shape: sphere, material: fur, pos: [0,.5,0], radius: .2}
+- {shape: capsule, material: fur, a: [.1,.5,0], b: [.5,.5,0], radius: .05}
+- {shape: hand, material: fur, a: [.49,.5,0], b: [.7,.5,0]}
+`), o, &rep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b == nil || len(rep.Fur) != 1 {
+			t.Fatalf("fur %+v, %v", rep.Fur, rep.Diagnostics)
+		}
+		parts := b.Scene.Built.Drawables[0].Parts
+		coat := &parts[len(parts)-1]
+		roots := coat.Mesh.Positions[:len(coat.Mesh.Positions)/furcoat.Shells(coat)]
+		return slices.ContainsFunc(roots, func(p math3d.Vec3) bool { return p.X > .64 })
+	}
+	if fingers("") {
+		t.Error("the fur's name grows it on the fingers")
+	}
+	if !fingers(", fur: .01") {
+		t.Error("the fur's key grows none on the fingers")
+	}
+}

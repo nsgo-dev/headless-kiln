@@ -113,6 +113,8 @@ type SculptGroup struct {
 	Deform []SculptDeform `yaml:"deform"`
 	// Fur is the fur of the group's surface, or false for none, in place of the document's; a member whose material has fur of its own wears that.
 	Fur *SculptFur `yaml:"fur"`
+	// Hand is set on the group kiln makes for a hand (scenehand): the fillet in metres it joins an arm of its own colour with, 0 to end at the wrist whatever the arm is.
+	Hand *float64 `yaml:"-"`
 }
 
 // SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set. Orient "bone" turns the joint's rest axes to the bone (see boneRestRotation); the default, "world", leaves them on the sculpt's axes.
@@ -180,7 +182,7 @@ type SculptSubsurface struct {
 type SculptPrimitive struct {
 	// Name is an optional identifier, unique among the primitives and made of A-Z, a-z, 0-9, _, . and -, that diagnostics and the -json reports print after the primitive's path, "primitives[i](name)", so a finding can be traced back to the part it is about; copy j of a repeated primitive is "name#j".
 	Name       string     `yaml:"name"`
-	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard or eye
+	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard, eye, garment or hand
 	Op         string     `yaml:"op"`         // union (default), subtract, intersect, paint
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
 	ColorBlend *float64   `yaml:"colorBlend"` // colour and material blend radius (metres); nil uses doc ColorBlend, then K
@@ -265,6 +267,8 @@ type SculptPrimitive struct {
 	Cut *scenelay.CutSpec `yaml:"cut"`
 	// Feathers says what the feathers of a wing, a fan, a plume or a plumage are like (sceneplume).
 	Feathers *sceneplume.Spec `yaml:"feathers"`
+	// Hand is what a hand, which runs from its wrist A to its fingertips B, changes of its Style (scenelay.HandSpec).
+	Hand *scenelay.HandSpec `yaml:"hand"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`
@@ -376,7 +380,12 @@ type CompiledGroup struct {
 	Deform *CompiledDeform `json:"-" yaml:"-" xml:"-"`
 	// Fur is the fur the group's key asks for, nil without one.
 	Fur *FurCoat `json:"-" yaml:"-" xml:"-"`
+	// Hand is the SculptGroup's, nil for every group a file writes.
+	Hand *float64 `json:"-" yaml:"-" xml:"-"`
 }
+
+// HandShare is how many times the share of a triangles budget its area would give it a hand gets: it has five fingers to keep round, and is looked at next after the face.
+const HandShare = 3
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
 type SculptFieldError struct {
