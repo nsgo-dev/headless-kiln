@@ -54,12 +54,12 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Fields: []formspec.Field{
 }}
 
 // SculptFurObj is a fur key's mapping.
-var SculptFurObj = &formspec.Object{Name: "Fur", Doc: "Soft shells over the mesh.", Fields: []formspec.Field{
+var SculptFurObj = &formspec.Object{Name: "Fur", Doc: "Shells.", Fields: []formspec.Field{
 	formspec.Key("length", formspec.Num()).In("m").Def("3% of the model"),
-	formspec.Key("density", formspec.Num()).In("strands/cm²"),
+	formspec.Key("density", formspec.Num()).In("/cm²"),
 	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0 plush..1 shaggy"),
-	formspec.Key("colors", formspec.List(formspec.Str())).Note("[root,tip]; def the surface's"),
-	formspec.Key("comb", formspec.Vec(formspec.Num(), 3)).Def("[0,-0.4,-0.7]"),
+	formspec.Key("colors", formspec.List(formspec.Str())).Note("[root,tip]"),
+	formspec.Key("comb", formspec.AnyOf(formspec.Vec(formspec.Num(), 3), formspec.List(formspec.List(formspec.Vec(formspec.Num(), 3)))).Labeled("v3|[[v3]]")).Def("[0,-0.4,-0.7]").Note("or strokes"),
 	formspec.Key("triangles", formspec.Int()).Def("60000"),
 }}
 
@@ -131,7 +131,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDoc.aoDarken":           {Default: "0"},
 	"SculptDoc.curvatureRoughness": {Default: "0", Doc: "-1..1"},
 	"SculptDoc.surface":            {Doc: "as Material's"},
-	"SculptDoc.fur":                {Doc: "plush; not on eyes, glossy parts, separate groups"},
+	"SculptDoc.fur":                {Doc: "short on a material named fur; not on eyes, gloss, separate groups"},
 	"SculptDoc.frames":             {Doc: "parents first"},
 	"SculptDoc.primitives":         {Required: true},
 	"SculptDoc.detail":             {Doc: "<=4/owner"},

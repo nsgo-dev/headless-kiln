@@ -233,6 +233,14 @@ func DecimationMissed(file, what string, triangles, target int, freeSeams bool, 
 	return &diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODTargetMissed, Stage: diag.StageMesh, File: file, Message: msg, Fix: fix}
 }
 
+// FurDropped warns that the decimation r of file left none of its fur.
+func FurDropped(file string, r *scenemesh.DecimationReport) *diag.Diagnostic {
+	if r.Fur == nil || r.Fur.Shells > 0 {
+		return nil
+	}
+	return &diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeMeshFurDropped, Stage: diag.StageMesh, File: file, Message: fmt.Sprintf("%d of %d triangles leave the fur fewer than %d of its %d shells, too few to look like fur, so the model is bare", r.TargetTriangles, r.SourceTriangles, furcoat.MinShells, r.Fur.SourceShells), Fix: "keep more triangles, or grow the fur anew on the decimated model with kiln fur -budget"}
+}
+
 // newLODMeasure captures b, the base model of baseTris triangles the levels decimate, and with reportPath renders its row of the sheet.
 func NewLODMeasure(b *scenemodel.Built, file string, targets []LodTarget, reportPath string, baseTris int, freeSeams bool, maxError float64) (*LodMeasure, error) {
 	// The distances are the surface's: fur loses shells on its way down, not shape.
@@ -332,7 +340,10 @@ func DecimateMeasured(b *scenemodel.Built, opts scenemesh.MeshProcessOptions, pr
 	if err != nil {
 		return preRep, err
 	}
+	// The distances are the surface's, as NewLODMeasure's are.
+	dress := furcoat.Undress(b)
 	src := scenemesh.CaptureSurface(b)
+	dress()
 	var rpt *meshReport
 	if reportPath != "" {
 		if rpt, err = newMeshReport(b); err != nil {
@@ -351,7 +362,9 @@ func DecimateMeasured(b *scenemodel.Built, opts scenemesh.MeshProcessOptions, pr
 	if d := rep.Decimation; d != nil && d.Shells != nil {
 		src.Seen = d.Shells.Seen
 	}
+	dress = furcoat.Undress(b)
 	dev := roundDeviation(src.Deviation(b, rep.Transform))
+	dress()
 	doc.Deviation = &dev
 	if rpt == nil {
 		return rep, nil

@@ -125,16 +125,13 @@ func Follow(p *scenemodel.Part, draws []*scenemodel.Drawable) bool {
 func Thin(d *scenemodel.Drawable, pi int, share float64, id uint32) error {
 	p := &d.Parts[pi]
 	shells := Shells(p)
-	keep := int(math.Round(float64(shells) * share))
-	if shells == 0 || keep >= shells {
+	keep := kept(shells, share)
+	if keep >= shells {
 		return nil
 	}
 	targets := d.MorphTargets(pi)
 	weights := d.MorphWeights()
 	n, ni := len(p.Mesh.Positions)/shells, len(p.Mesh.Indices)/shells
-	if keep < MinShells {
-		keep = 0
-	}
 	var at []int
 	for k := 1; k <= keep; k++ {
 		at = append(at, (k*shells+keep/2)/keep-1)
@@ -167,6 +164,15 @@ func Thin(d *scenemodel.Drawable, pi int, share float64, id uint32) error {
 		return err
 	}
 	return d.SetMorphWeights(weights)
+}
+
+// kept is how many of its shells a coat keeps of a share of them, none when they are too few to look like fur.
+func kept(shells int, share float64) int {
+	keep := int(math.Round(float64(shells) * share))
+	if keep < min(MinShells, shells) {
+		return 0
+	}
+	return min(keep, shells)
 }
 
 // layers are the layers at of s, each n long, or nil when s does not hold them.

@@ -7,6 +7,7 @@ import (
 	"image"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
@@ -37,6 +38,7 @@ type Session struct {
 	auxR         *scenemodel.Renderer
 	white        scenecore7.StudioExposure // keeps the shading of a white model under studio lights
 	restoreClay  func()
+	restoreFur   func()
 	restoreColor func()
 	depthFormat  gpu.TextureFormat
 	lensFrame    int
@@ -69,6 +71,9 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 	if o.Shading == rendercore.ShadingAnime {
 		s.opts.MSAA = 1
 		return s, nil
+	}
+	if rendercore.BareShading(o.Shading) {
+		s.restoreFur = furcoat.Undress(b)
 	}
 	if o.Shading == rendercore.ShadingClay {
 		s.restoreClay = renderlookdev.ApplyClayOverride(b)
@@ -121,6 +126,10 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 		if s.restoreClay != nil {
 			s.restoreClay()
 			s.restoreClay = nil
+		}
+		if s.restoreFur != nil {
+			s.restoreFur()
+			s.restoreFur = nil
 		}
 		if s.restoreColor != nil {
 			s.restoreColor()
@@ -757,6 +766,10 @@ func (s *Session) Close() error {
 	if s.restoreClay != nil {
 		s.restoreClay()
 		s.restoreClay = nil
+	}
+	if s.restoreFur != nil {
+		s.restoreFur()
+		s.restoreFur = nil
 	}
 	if s.restoreColor != nil {
 		s.restoreColor()

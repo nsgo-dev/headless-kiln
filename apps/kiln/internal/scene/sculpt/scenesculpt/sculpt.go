@@ -111,6 +111,8 @@ type SculptGroup struct {
 	Detail []SculptDetail `yaml:"detail"`
 	// Deform warps the group's domain before it joins the sculpt (sculpt_deform.go).
 	Deform []SculptDeform `yaml:"deform"`
+	// Fur is the fur of the group's surface, or false for none, in place of the document's; a member whose material has fur of its own wears that.
+	Fur *SculptFur `yaml:"fur"`
 }
 
 // SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set. Orient "bone" turns the joint's rest axes to the bone (see boneRestRotation); the default, "world", leaves them on the sculpt's axes.
@@ -372,6 +374,8 @@ type CompiledGroup struct {
 	Detail *CompiledDetail `json:"-" yaml:"-" xml:"-"`
 	// deform is the group's domain warp, applied to its folded field before it joins the sculpt; nil for none.
 	Deform *CompiledDeform `json:"-" yaml:"-" xml:"-"`
+	// Fur is the fur the group's key asks for, nil without one.
+	Fur *FurCoat `json:"-" yaml:"-" xml:"-"`
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -589,7 +593,7 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 	if err := surfaces[0].wear(func(key string) string { return key }, own, doc.Seed, strings.TrimSpace(doc.Color) != "", doc.Roughness != nil, doc.Metallic != nil, doc.AODarken != nil); err != nil {
 		return nil, nil, err
 	}
-	if surfaces[0].Fur, err = compileFur(func(key string) string { return key }, doc.Fur, nil); err != nil {
+	if surfaces[0].Fur, err = CompileFur(func(key string) string { return key }, doc.Fur, nil); err != nil {
 		return nil, nil, err
 	}
 	// The document's material is reachable by its reported name too, so `material: default` on a primitive means the same as leaving the key out, and no declared material can share that name in -json or the .glb.
@@ -651,7 +655,7 @@ func CompileSculptMaterials(doc *SculptDoc) ([]SculptSurface, map[string]int, er
 		if err := surface.wear(field, keys, doc.Seed, strings.TrimSpace(m.Color) != "", m.Roughness != nil, m.Metallic != nil, m.AODarken != nil); err != nil {
 			return nil, nil, err
 		}
-		if surface.Fur, err = compileFur(field, m.Fur, surfaces[0].Fur); err != nil {
+		if surface.Fur, err = CompileFur(field, m.Fur, surfaces[0].Fur); err != nil {
 			return nil, nil, err
 		}
 		surfaces = append(surfaces, surface)
@@ -831,11 +835,13 @@ const (
 	BlendTexel
 	// BlendLight is BlendTexel without the paints light shines through (CompiledPrim.Sheer): what gives the light under them.
 	BlendLight
+	// BlendUnpainted is BlendColour without any paint: the solids under them.
+	BlendUnpainted
 )
 
 // Colour is whether the fold of mode blends over the colour bands, as BlendColour does.
 func (mode BlendMode) Colour() bool {
-	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLight
+	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLight || mode == BlendUnpainted
 }
 
 // contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.
@@ -849,6 +855,8 @@ func (mode BlendMode) Contributes(cp *CompiledPrim) bool {
 		return cp.Paints && !cp.Tints
 	case BlendLight:
 		return cp.Paints && !cp.Sheer
+	case BlendUnpainted:
+		return cp.Paints && cp.Op != "paint"
 	}
 	return cp.Paints
 }

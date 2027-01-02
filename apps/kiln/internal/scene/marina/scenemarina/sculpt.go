@@ -9,8 +9,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
-// compileSculptGroups validates doc.Groups, each frame among frames, and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
-func CompileSculptGroups(doc *scenesculpt.SculptDoc, defaultK float64, docCB *float64, frames *scenesculpt.SculptFrames, docMirror string) ([]scenesculpt.CompiledGroup, map[string]int, error) {
+// compileSculptGroups validates doc.Groups, each frame among frames, and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do, and its fur takes what it leaves out from docFur.
+func CompileSculptGroups(doc *scenesculpt.SculptDoc, defaultK float64, docCB *float64, frames *scenesculpt.SculptFrames, docMirror string, docFur *scenesculpt.FurCoat) ([]scenesculpt.CompiledGroup, map[string]int, error) {
 	if len(doc.Groups) > scenesculpt.SculptMaxGroups {
 		return nil, nil, scenesculpt.SculptFieldErr("groups", "declares %d groups, more than the %d a sculpt may have", len(doc.Groups), scenesculpt.SculptMaxGroups)
 	}
@@ -71,6 +71,9 @@ func CompileSculptGroups(doc *scenesculpt.SculptDoc, defaultK float64, docCB *fl
 			cg.Cb = *docCB
 		}
 		if err := scenesculpt.CompileGroupSurface(&cg, &g, field); err != nil {
+			return nil, nil, err
+		}
+		if cg.Fur, err = scenesculpt.CompileFur(field, g.Fur, docFur); err != nil {
 			return nil, nil, err
 		}
 		byName[name] = len(groups)

@@ -270,6 +270,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		return nil, nil
 	}
 	b.Field = field
+	wearNamedFur(field, sdoc.Triangles)
 	hw, info, err := rendercore.OpenComputeDevice(o.Device)
 	if err != nil {
 		return nil, err

@@ -17,8 +17,15 @@ const (
 	undercoat = 0.2
 )
 
-// pattern draws the strands from above into one seamless image: alpha is how high the fur reaches at a texel, and the grey a strand's brightness. Strands bend to the middle of their tuft as they rise, so each tuft closes to a point.
-func pattern(o Options) image.Image {
+// strands are the strands of a seamless pattern seen from above: how high the fur reaches at each texel, how bright the strand there is, in sRGB, and the way to its root in cells, 0 where there is only undercoat. roots are the places of the roots in their cells.
+type strands struct {
+	high, bright []float64
+	toRoot       [][2]float64
+	roots        [][2]float64
+}
+
+// newPattern draws the strands for o. They bend to the middle of their tuft as they rise, so each tuft closes to a point.
+func newPattern(o Options) *strands {
 	rnd := func(x, y int, channel uint64) float64 {
 		return unitFloat(mix(uint64(o.Seed)*0x9e3779b97f4a7c15 ^ mix(uint64(wrap(y, patternCells)*patternCells+wrap(x, patternCells))+channel<<32)))
 	}
@@ -46,6 +53,7 @@ func pattern(o Options) image.Image {
 	}
 	high := make([]float64, patternSize*patternSize)
 	bright := make([]float64, patternSize*patternSize)
+	toRoot, roots := make([][2]float64, patternSize*patternSize), make([][2]float64, patternCells*patternCells)
 	for i := range high {
 		high[i], bright[i] = undercoat, 0.9
 	}
@@ -53,9 +61,10 @@ func pattern(o Options) image.Image {
 	for cy := range patternCells {
 		for cx := range patternCells {
 			x, y := float64(cx)+0.1+0.8*rnd(cx, cy, 1), float64(cy)+0.1+0.8*rnd(cx, cy, 2)
+			roots[cy*patternCells+cx] = [2]float64{x - float64(cx), y - float64(cy)}
 			mx, my, border, light := tuft(x, y)
 			top := (1 - o.Variation*rnd(cx, cy, 3)) * (1 - 0.5*o.Clump*border*border)
-			shine := 0.96 - 0.1*rnd(cx, cy, 4) + 0.04*light
+			shine := (0.96 - 0.1*rnd(cx, cy, 4) + 0.04*light) * (1 - o.Mottle*(0.25*light+rnd(cx, cy, 5)))
 			for k := 1; k <= steps; k++ {
 				up := float64(k) / steps
 				h := top * up
@@ -70,15 +79,22 @@ func pattern(o Options) image.Image {
 						}
 						if i := wrap(ty, patternSize)*patternSize + wrap(tx, patternSize); h > high[i] {
 							high[i], bright[i] = h, shine
+							toRoot[i] = [2]float64{x - (float64(tx)+0.5)/patternTexels, y - (float64(ty)+0.5)/patternTexels}
 						}
 					}
 				}
 			}
 		}
 	}
+	return &strands{high, bright, toRoot, roots}
+}
+
+// pattern is the strands as one seamless image: alpha is how high the fur reaches at a texel, and the grey a strand's brightness.
+func pattern(o Options) image.Image {
+	p := newPattern(o)
 	img := image.NewNRGBA(image.Rect(0, 0, patternSize, patternSize))
-	for i, h := range high {
-		g := uint8(math.Round(255 * bright[i]))
+	for i, h := range p.high {
+		g := uint8(math.Round(255 * p.bright[i]))
 		img.SetNRGBA(i%patternSize, i/patternSize, color.NRGBA{R: g, G: g, B: g, A: uint8(math.Round(255 * (patternCutoff + (1-patternCutoff)*h)))})
 	}
 	return img

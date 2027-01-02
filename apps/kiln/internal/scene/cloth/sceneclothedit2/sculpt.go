@@ -325,7 +325,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 		docCB = doc.ColorBlend
 	}
-	groups, groupByName, err := scenemarina.CompileSculptGroups(doc, defaultK, docCB, frames, docMirror)
+	groups, groupByName, err := scenemarina.CompileSculptGroups(doc, defaultK, docCB, frames, docMirror, surfaces[0].Fur)
 	if err != nil {
 		return nil, err
 	}

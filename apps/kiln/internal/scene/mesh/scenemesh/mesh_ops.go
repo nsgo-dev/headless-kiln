@@ -147,6 +147,14 @@ type DecimationReport struct {
 	RatioReached float64 `json:"ratioReached"`
 	// Shells counts the shells left out, when any were.
 	Shells *scenelod.ShellReport `json:"shells,omitempty"`
+	// Fur counts the shells of the model's coats of fur, which are decimated by whole shells.
+	Fur *FurReport `json:"fur,omitempty"`
+}
+
+// FurReport is how many of the SourceShells of a model's fur a decimation kept, 0 where too few would have been left to look like fur.
+type FurReport struct {
+	SourceShells int `json:"sourceShells"`
+	Shells       int `json:"shells"`
 }
 
 // SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences and morph targets, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).

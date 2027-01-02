@@ -11,8 +11,8 @@ type Levels struct {
 	// dressed are the parts of the drawables that wear a coat, as they came.
 	dressed map[*scenemodel.Drawable][]scenemodel.Part
 	next    uint32
-	// Triangles and Vertices are the whole coats'.
-	Triangles, Vertices int
+	// Triangles and Vertices are the whole coats', and Shells how many shells they have together.
+	Triangles, Vertices, Shells int
 }
 
 // LevelsOf records the coats b wears.
@@ -25,8 +25,9 @@ func LevelsOf(b *scenemodel.Built) *Levels {
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			l.next = max(l.next, p.MeshID+1)
-			if Shells(p) > 0 {
+			if n := Shells(p); n > 0 {
 				l.dressed[d] = slices.Clone(d.Parts)
+				l.Shells += n
 				l.Triangles, l.Vertices = l.Triangles+len(p.Mesh.Indices)/3, l.Vertices+len(p.Mesh.Positions)
 			}
 		}
@@ -34,6 +35,32 @@ func LevelsOf(b *scenemodel.Built) *Levels {
 	// The decimation counts the IDs of its meshes up from the parts' too.
 	l.next += 1 << 20
 	return l
+}
+
+// Left is how many triangles and shells On would put back with share.
+func (l *Levels) Left(share float64) (tris, shells int) {
+	for _, parts := range l.dressed {
+		for i := range parts {
+			if n := Shells(&parts[i]); n > 0 {
+				k := kept(n, share)
+				tris, shells = tris+k*(len(parts[i].Mesh.Indices)/3/n), shells+k
+			}
+		}
+	}
+	return tris, shells
+}
+
+// Least is the smallest share of their shells that leaves every coat enough of them to look like fur.
+func (l *Levels) Least() float64 {
+	least := 0.0
+	for _, parts := range l.dressed {
+		for i := range parts {
+			if n := Shells(&parts[i]); n > 0 {
+				least = max(least, float64(min(MinShells, n))/float64(n))
+			}
+		}
+	}
+	return least
 }
 
 // Reset gives the model its own parts back, which a restore of its meshes needs to find them all.
