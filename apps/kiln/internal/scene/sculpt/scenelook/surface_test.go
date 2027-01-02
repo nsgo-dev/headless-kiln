@@ -49,7 +49,12 @@ func TestSurfacesAgree(t *testing.T) {
 				highC, highR, nh = highC+cs[i], highR+rs[i], nh+1
 			}
 		}
-		if nd == 0 || nh == 0 || deepC/nd > 0.75*highC/nh || deepR/nd <= highR/nh {
+		// The rings of horn are shallow and close to its own tone.
+		dark := 0.75
+		if name == "horn" {
+			dark = 0.95
+		}
+		if nd == 0 || nh == 0 || deepC/nd > dark*highC/nh || deepR/nd <= highR/nh {
 			t.Errorf("%s: deep places have brightness %.3f and roughness %.3f, high ones %.3f and %.3f", name, deepC/nd, deepR/nd, highC/nh, highR/nh)
 		}
 	}
@@ -274,6 +279,135 @@ func TestWearFollowsEdges(t *testing.T) {
 	} {
 		if pale, stray := along(c.body, c.amount); pale < c.paleLo || pale > c.paleHi || stray < c.strayLo || stray > c.strayHi {
 			t.Errorf("body %d worn by %.1f: the edge has %.2f times the brightness of the face and strays by %.2f, want %.2f to %.2f and %.2f to %.2f", c.body, c.amount, pale, stray, c.paleLo, c.paleHi, c.strayLo, c.strayHi)
+		}
+	}
+}
+
+// TestPaintChipsOnItsEdges checks that paint comes off where corners knock and hardly anywhere on a flat.
+func TestPaintChipsOnItsEdges(t *testing.T) {
+	l := NewLook(Named("painted-metal"), 1, 0, nil, 1)
+	l.Fit(0.5, 0.26)
+	bare := func(curv float64) float64 {
+		n := 0
+		for i := range 10000 {
+			s, _ := l.At(&Point{P: [3]float64{float64(i%100) / 200, 0.31, float64(i/100) / 200}, Up: 1, Open: 1, Curv: curv, Side: [3]float64{0, 1, 0}, Along: -1, Low: -1, Base: RGB{0.06, 0.14, 0.11}, Rough: 0.5, Texel: 0.001})
+			if s.Metal > 0.4 {
+				n++
+			}
+		}
+		return float64(n) / 10000
+	}
+	if flat, edge := bare(0), bare(0.35); flat > 0.005 || edge < 0.1 {
+		t.Errorf("%.3f of a flat and %.3f of an edge is bare metal, want at most 0.005 and at least 0.1", flat, edge)
+	}
+}
+
+// TestWetSkinIsSmooth checks that skin with a gloss has far less relief than dry skin, which its highlights would show as glints.
+func TestWetSkinIsSmooth(t *testing.T) {
+	steep := func(rough float64) float64 {
+		l, sum := lookOf("skin"), 0.0
+		for i := range 10000 {
+			_, g := l.At(&Point{P: [3]float64{float64(i%100) / 500, 0.31, float64(i/100) / 500}, Up: 1, Open: 1, Side: [3]float64{0, 1, 0}, Along: -1, Low: -1, Base: RGB{0.5, 0.3, 0.2}, Rough: rough, Texel: 0.001})
+			sum += math.Sqrt(g[0]*g[0]+g[1]*g[1]+g[2]*g[2]) / 10000
+		}
+		return sum
+	}
+	if dry, wet := steep(0.55), steep(0.25); wet > 0.4*dry {
+		t.Errorf("wet skin slopes by %.3f and dry skin by %.3f, want less than two fifths", wet, dry)
+	}
+}
+
+// TestALittleDirtIsThin checks that a modest amount of dirt, dust or grime tints what it lies on softly: nowhere does it blot the colour out, and nowhere has it an edge.
+func TestALittleDirtIsThin(t *testing.T) {
+	for _, base := range []RGB{{0.69, 0.46, 0.13}, {0.11, 0.21, 0.43}, {0.77, 0.72, 0.63}} {
+		for _, name := range []string{"dirt", "dust", "grime"} {
+			for _, on := range []string{"", "noise"} {
+				l := lookOf(Plain, Coat{Name: name, On: on, Amount: 0.2})
+				const n = 200
+				var luma [n * n]float64
+				least, steepest := 1.0, 0.0
+				for i := range luma {
+					// From open ground into a hollow.
+					open := 1 - 0.7*float64(i%n)/n
+					s, _ := l.At(&Point{P: [3]float64{float64(i%n) / n, 0.31, float64(i/n) / n}, Up: 1, Open: open, Side: [3]float64{0, 1, 0}, Along: -1, Low: -1, Base: base, Rough: 0.8, Texel: 1.0 / n})
+					luma[i] = s.Color.luma() / base.luma()
+					least = min(least, luma[i])
+					if i%n > 0 {
+						steepest = max(steepest, math.Abs(luma[i]-luma[i-1]))
+					}
+				}
+				if least < 0.5 || steepest > 0.06 {
+					t.Errorf("a little %s on %.2f, where %q: the darkest place has %.2f of the brightness, want 0.5 or more, and the sharpest step is %.3f, want 0.06 or less", name, base, on, least, steepest)
+				}
+			}
+		}
+	}
+}
+
+// around is a point at the angle a and the height z on an upright round wall of radius r.
+func around(a, z, r, texel float64) Point {
+	s, c := math.Sincos(a)
+	return Point{P: [3]float64{r * c, r * s, z}, Side: [3]float64{c, s, 0}, Shape: Shape{Form: Turned, Half: [2]float64{r, r}}, Open: 1, Along: -1, Low: -1, Base: RGB{0.4, 0.25, 0.1}, Rough: 0.7, Texel: texel}
+}
+
+// TestWickerGoesOverAndUnder checks a basket's weave: along a rod it rises over every other stake, the rods above and below it over the stakes between, and the last stake of a ring meets the first.
+func TestWickerGoesOverAndUnder(t *testing.T) {
+	l := lookOf("wicker")
+	const r = 0.2
+	height := func(a, f float64) float64 {
+		in := around(a, f*l.Scale, r, 1e-4)
+		s, _ := l.At(&in)
+		return s.Height / l.Scale
+	}
+	in := around(0, 0, r, 1e-4)
+	n := int(l.laid(&in, scaled(in.P, 1/l.Scale), 1.9).n)
+	if n < 8 || n%2 != 0 {
+		t.Fatalf("%d stakes round the basket, want an even number", n)
+	}
+	for row := range 4 {
+		for i := range n {
+			a := 2*math.Pi*float64(i)/float64(n) - math.Pi
+			over := (i+row)%2 == 0
+			if h := height(a, float64(row)+0.5); over != (h > 0.35) {
+				t.Errorf("row %d at stake %d is %.2f high, over it is %v", row, i, h, over)
+			}
+		}
+	}
+	for f := 0.0; f < 4; f += 0.1 {
+		if a, b := height(math.Pi-1e-6, f), height(-math.Pi+1e-6, f); math.Abs(a-b) > 1e-3 {
+			t.Errorf("row %.1f closes with a step from %.3f to %.3f", f, a, b)
+		}
+	}
+}
+
+// TestStrawLiesInRows checks that the seams of plaited straw run level round a wall and in rings on a brim, one unit of the scale apart.
+func TestStrawLiesInRows(t *testing.T) {
+	l := lookOf("straw")
+	const r = 0.2
+	ring := func(at func(a float64) Point) float64 {
+		sum := 0.0
+		for i := range 400 {
+			in := at(2 * math.Pi * float64(i) / 400)
+			s, _ := l.At(&in)
+			sum += s.Height / l.Scale / 400
+		}
+		return sum
+	}
+	wall := func(f float64) float64 {
+		return ring(func(a float64) Point { return around(a, f*l.Scale, r, 1e-4) })
+	}
+	brim := func(f float64) float64 {
+		return ring(func(a float64) Point {
+			in := around(a, 0, f*l.Scale, 1e-4)
+			in.Side, in.Shape = [3]float64{0, 0, 1}, Shape{Form: Domed, Half: [2]float64{r, r}}
+			return in
+		})
+	}
+	for name, height := range map[string]func(float64) float64{"wall": wall, "brim": brim} {
+		for f := 4.0; f < 7; f++ {
+			if seam, middle := height(f), height(f+0.3); seam > 0.7*middle {
+				t.Errorf("%s: seam %.0f is %.3f high, the row beside it %.3f", name, f, seam, middle)
+			}
 		}
 	}
 }

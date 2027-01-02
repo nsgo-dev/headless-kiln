@@ -52,8 +52,8 @@ type coatKind struct {
 	dry  float64
 	// shine keeps the surface's own colour and changes it by tip instead of covering it.
 	shine bool
-	// powder lies in drifts of its own size, however fine the surface below it is drawn, and thinly on a light one.
-	powder bool
+	// broad lies in drifts of its own size, however fine the surface below it is drawn, and thins out towards them, and powder is a broad coat that lies thinly on a light colour and where there is little of it.
+	broad, powder bool
 	// process is set for a coat that grows by water.
 	process *process
 }
@@ -63,6 +63,7 @@ var coatKinds = []coatKind{
 	{name: "lichen", color: RGB{0.16, 0.175, 0.14}, tip: RGB{0.28, 0.30, 0.24}, rough: 0.94, on: "noise", clump: 0.9, patch: 1, freq: 2.2, soft: 0.10, fray: 0.12, thick: 0.008, bump: 0.010},
 	{name: "dust", color: RGB{0.36, 0.30, 0.22}, tip: RGB{0.45, 0.39, 0.30}, rough: 0.98, on: "up", up: 0.9, cavity: 0.7, crease: 0.35, patch: 0.5, freq: 1.4, soft: 0.6, powder: true},
 	{name: "dirt", color: RGB{0.050, 0.036, 0.024}, tip: RGB{0.09, 0.066, 0.044}, rough: 0.96, on: "cavity", patch: 0.6, freq: 1.8, soft: 0.45, fray: 0.15, powder: true},
+	{name: "grime", color: RGB{0.060, 0.046, 0.030}, tip: RGB{0.085, 0.068, 0.046}, rough: 0.72, on: "cavity", patch: 0.5, freq: 1.3, soft: 0.5, powder: true},
 	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", up: 1.2, down: 0.4, cavity: 0.3, crease: 0.35, patch: 0.45, freq: 1.3, soft: 0.25, fray: 0.08, thick: 0.13, bump: 0.01},
 	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "rust", patch: 1.1, freq: 2.2, soft: 0.16, fray: 0.25, thick: 0.004, bump: 0.02, film: RGB{0.80, 0.58, 0.42}},
 	{name: "patina", on: "patina"},
@@ -110,6 +111,10 @@ func (c Coat) filled() Coat {
 			k.patch, k.fray, k.soft = 0.15, 0, 0.3
 		}
 	}
+	if c.Name == "" && k.on == "cavity" {
+		// A colour in the hollows is most often meant as dirt, soot or tarnish: it follows them, and specks of it beside them read as camouflage.
+		k.broad, k.patch, k.freq, k.soft = true, 0.6, 1.8, 0.45
+	}
 	if c.HasRough {
 		k.rough = c.Roughness
 	}
@@ -134,6 +139,9 @@ func settleLine(amount float64) float64 { return 1.6 - 1.9*amount - 1.4*amount*a
 // powderLight is how far dust and dirt cover a light colour, on which a full coat of them reads as a stain.
 const powderLight = 0.7
 
+// powderThin is how far the least amount of dust and dirt hides what it lies on.
+const powderThin = 0.5
+
 // filmReach is how far below the coat's threshold its film still tints the surface.
 const filmReach = 0.55
 
@@ -146,18 +154,35 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	seed := l.Seed + 0x71c9 + uint64(k.freq*4096)
 	sheer := 1.0
-	if k.powder {
+	// What settled as a film varies slowly and has no grain: in so thin a layer either would read as spots.
+	film, octaves := k.broad || k.powder, 4
+	if film {
+		octaves = 2
 		if l.drift > l.Scale {
 			q = scaled(in.P, 1/l.drift)
 			broad := *l
 			broad.Scale = l.drift
 			l = &broad
-			// Over a fine surface it lies as a film, thicker here and thinner there, for patches of bare leather or cloth in it would read as stains.
-			film := *k
-			film.patch, film.fray, film.soft = 0.3*k.patch, 0, 1.5*k.soft
-			k = &film
 		}
-		sheer = lerp(1, powderLight, Lightness(in.Base))
+		// It lies as a film, thicker here and thinner there, for patches with an edge, and bare leather or cloth between them, would read as stains.
+		thin := *k
+		thin.patch, thin.fray, thin.soft = 0.2*k.patch, 0, 1.5*k.soft
+		if k.on == "up" {
+			// What faces up is covered fully, and the slope beside it thins the edge by itself.
+			thin.soft = k.soft
+		}
+		if k.on == "noise" {
+			thin.patch, thin.soft = 0.35*k.patch, max(0.9, thin.soft)
+		}
+		if k.on == "cavity" && k.broad && in.Metal > 0.5 && k.metal < 0.5 {
+			// Metal tarnishes before anything grows on it: a colour right beside the bare metal reads as paint.
+			thin.film = RGB{0.42, 0.35, 0.29}
+		}
+		k = &thin
+	}
+	if k.powder {
+		// A little of it is thin too, so that what lies below shows through, and not a few spots of a thick layer.
+		sheer = lerp(1, powderLight, Lightness(in.Base)) * lerp(powderThin, 1, step(0.1, 0.5, c.Amount))
 	}
 	m, hold := 0.0, 1.0
 	open, curv, seen := c.around(in)
@@ -166,13 +191,17 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 		m = k.up*(in.Up-settleLine(c.Amount)+k.down*c.Amount) + k.cavity*(1-open) + k.crease*s.Shade + k.edge*max(0, in.Curv, in.Lean*4*(1-in.Lean))
 	case "cavity":
 		// What lies open stays clean: noise only frays the coat where there is a hollow to hold it.
-		deep := 1.5*(1-open) - 0.7*in.Curv + 0.6*s.Shade
+		deep := 1.5*(1-open) - 0.7*in.Curv + 0.6*s.Shade + 0.6*in.Nest
 		m, hold = deep-0.2, clamp01(4*deep)
 	case "edge":
-		m = 2.2*curv - 0.1
+		m = 2.2*max(curv, 0.5*in.Rim) - 0.1
 		if seen {
 			// Hands and weather do not reach an edge that another part covers.
 			m -= 1.5 * max(0, 0.6-open)
+		}
+		if c.Name == "" {
+			// A colour of one's own stays on the edges: flecks of it on a flat face read as spilt paint.
+			hold = clamp01(5 * max(curv, 0.5*in.Rim))
 		}
 	case "low":
 		m = in.Low*2 - 1
@@ -196,6 +225,21 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 			th, hold = lerp(th, -0.95, (c.Amount-0.95)/0.05), 1
 		}
 	}
+	if k.broad && k.on == "cavity" && c.Amount <= 0.95 {
+		// Its soft edge needs room above the line.
+		th = lerp(0.70, 0, 2*c.Amount)
+		if c.Amount > 0.5 {
+			th = lerp(0, -0.17, (c.Amount-0.5)/0.45)
+		}
+	}
+	if k.powder && k.on == "cavity" && c.Amount <= 0.5 {
+		// A little dirt shows in every deep hollow.
+		th = lerp(0.70, 0.15, 2*c.Amount)
+	}
+	if k.powder && k.on == "noise" {
+		// Without a hollow or a top to gather on it lies all over, thicker where the noise is.
+		th = lerp(0.35, -1.1, c.Amount)
+	}
 	if k.on == "up" {
 		// The mask holds the line already.
 		th = 0
@@ -208,7 +252,7 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	if m+reach < th {
 		return
 	}
-	m += l.fbm(in, q, k.freq, 4, seed) * k.patch * 1.35 * hold
+	m += l.fbm(in, q, k.freq, octaves, seed) * k.patch * 1.35 * hold
 	// Deep inside the coat is thick; towards its edge it thins out, and fine noise takes over.
 	body := step(th-0.05, th+0.55, m)
 	fine := 0.0
@@ -218,7 +262,7 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	w := l.soft(in, k.soft)
 	cover := step(th, th+w, m+k.fray*fine*(1.2-body))
 	if stains {
-		s.Color = s.Color.toward(s.Color.mul(k.film), 0.75*step(th-filmReach, th+0.10, m+0.2*fine))
+		s.Color = s.Color.toward(s.Color.mul(k.film), 0.75*hold*step(th-filmReach, th+0.10, m+0.2*fine))
 	}
 	if cover == 0 {
 		return
@@ -227,7 +271,10 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	if freq == 0 {
 		freq = k.freq * 9
 	}
-	tuft := l.fbm(in, q, l.held(in, freq), 3, seed+7)
+	tuft := 0.0
+	if !film {
+		tuft = l.fbm(in, q, l.held(in, freq), 3, seed+7)
+	}
 	pad := 1.0
 	if k.cushion > 0 {
 		// Cushions stand side by side, each a dome with a dark valley round it, which coarse texels cannot hold.
@@ -247,6 +294,9 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 		return
 	}
 	tone := clamp01(0.45 + 1.0*l.fbm(in, q, k.freq*0.8, 3, seed+13) + 0.9*tuft)
+	if film {
+		tone = clamp01(0.45 + 0.5*l.fbm(in, q, k.freq*0.8, octaves, seed+13))
+	}
 	if k.cushion > 0 {
 		tone = clamp01(0.15 + 0.5*pad + 0.5*l.fbm(in, q, k.freq*0.8, 2, seed+13) + 0.6*tuft)
 	}
@@ -258,6 +308,9 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	if k.dry > 0 {
 		col = col.toward(col.mul(RGB{1.5, 1.05, 0.8}), k.dry*step(0.05, 0.45, l.fbm(in, q, k.freq*0.7, 2, seed+21))).times(0.66 + 0.4*body)
+	}
+	if stains && k.broad {
+		col = col.toward(col.mul(RGB{0.55, 0.42, 0.34}), 1-body)
 	}
 	s.Color = s.Color.toward(col, sheer*cover)
 	s.Rough = lerp(s.Rough, k.rough, cover)

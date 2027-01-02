@@ -30,9 +30,9 @@ func drawGlaze(s *Sample, in *Point, q [3]float64, l *Look) {
 	pool := l.fbm(in, q, 1.1, 3, 408)
 	edge := step(0.12, 0.85, in.Curv)
 	// A run is a narrow ridge between broad quiet stretches, so its two sides are not alike. It starts below the rim: where the glaze drew back it is too thin to run, and breaks in one even line.
-	run := (broad + 0.8*thin*step(-0.35, 0.45, broad)) * (1 - 0.8*edge)
+	run := (broad + 0.30*thin*step(-0.35, 0.45, broad)) * (1 - 0.8*edge)
 	crease := step(0.1, 0.8, max(-in.Curv, 1.3*(1-in.Open)-0.5))
-	thick := 1.08 + 0.34*run + 0.12*pool + 0.42*(0.45-high) - 0.60*edge + 0.40*crease
+	thick := 1.08 + 0.15*run + 0.10*pool + 0.42*(0.45-high) - 0.60*edge + 0.40*crease
 
 	bare, bead := 0.0, 0.0
 	if foot := min(footShare*(in.Top-in.Foot), mostFoot); foot > 0 {

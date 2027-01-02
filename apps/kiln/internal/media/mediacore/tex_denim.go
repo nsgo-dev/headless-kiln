@@ -42,13 +42,14 @@ const (
 	DefaultTexDenimStyle     = TexDenimStyleDenim
 	DefaultTexDenimMode      = TexDenimModeAlbedo
 	DefaultTexDenimScale     = 32
+	TwillTexDenimScale       = 96 // for denim, whose yarns are finer than those of the other weaves
 	MinTexDenimScale         = 4
 	MaxTexDenimScale         = 256
 	DefaultTexDenimWear      = 0.2
 	MinTexDenimWear          = 0.0
 	MaxTexDenimWear          = 1.0
 	DefaultTexDenimWarpColor = "#1f3557"
-	DefaultTexDenimWeftColor = "#dcd8cc"
+	DefaultTexDenimWeftColor = "#9aa7bc"
 	DefaultTexDenimSeed      = int64(1)
 )
 
@@ -410,7 +411,9 @@ func tdnmResolveParams(opts TexDenimOptions) (tdnmParams, error) {
 
 	scale := opts.Scale
 	if scale == 0 {
-		scale = DefaultTexDenimScale
+		if scale = DefaultTexDenimScale; style == TexDenimStyleDenim {
+			scale = TwillTexDenimScale
+		}
 	}
 	if scale < MinTexDenimScale || scale > MaxTexDenimScale {
 		return tdnmParams{}, fmt.Errorf("media: scale must be between %d and %d, got %d", MinTexDenimScale, MaxTexDenimScale, scale)

@@ -63,7 +63,7 @@ Nothing may stretch and feet must stay on the ground; end with `kiln check` on t
 
 - **Silhouette first**: the points and radii of the `trunk` tube, tail to skull. Then head frame, legs, extras, colours. A head 1/4 of the body and short thick legs look young, 1/7 and long thin ones grown up.
 - **Head**: a short snout and a small dark nose make a bear or cat, a long one a wolf or horse. Ears: round, an ellipsoid [.048,.052,.025]; pointed, the fox's tube; both `k: .015`. `bone: Head` on every part of the head when the file has joints.
-- **Fur**: a material named `fur` grows short fur; `fur: .04` (metres) is the file's own; a group's (a mane) or material's `fur` overrides it (`none`: skin). Eyes, nose, horns stay bare. White plush: `color: '#ffffff'`, `fur: {length: .02, clump: 0, comb: [0,0,0]}`; shaggy: `clump: .9`. Scales, hide, horn: `surface: scaly-hide`, `hide`, `horn` on the material, as in the drake. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
+- **Fur**: a material named `fur` grows short fur; `fur: .04` (metres) is the file's own; a group's (a mane) or material's `fur` overrides it (`none`: skin). Eyes, nose, horns stay bare. White plush: `color: '#ffffff'`, `fur: {length: .02, clump: 0, comb: [0,0,0]}`; shaggy: `clump: .9`. Scales, hide, horn: `surface: scaly-hide`, `hide`, `horn`, as in the drake. Slimy: `surface: skin`, `roughness: .3`, no `clearcoat`, no `detail`. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
 - **Leg of an insect**: one tube, knee above the hip, foot at y = 0. Claw: palm ellipsoid and two curved tubes.
 - **Another bird**: the `body` tube, head to tail; the legs, toes at y = 0: the joint you see is the heel and bends back, raised too; the wing's `pos`, the shoulder, and `length`. Each separate neck or thigh takes its own `plumage`. `style: plate` with a metal `material`: a robot bird.
 - **Plates, scales**: one `panel` with `cover: {on: shell, size: .2, jitter: .2, colors: [...]}` lays them in overlapping rows; `form: scale` on a tube runs along it. Rock wants `surface: stone`, `surfaceRelief: .5`: the cracks of `mossy-stone` and `cracked-stone` hide the plates' edges.
@@ -71,7 +71,7 @@ Nothing may stretch and feet must stay on the ground; end with `kiln check` on t
 - **Glow from inside**: on the material `gradient: {axis: y, stops: [{t: 0, color: '#8a120c', strength: .1}, {t: .45, color: '#ffb04a', strength: 1.3}, {t: 1, color: '#8a120c', strength: .1}]}`, or `glow: {from: [x,y,z], radius: r, color: '#ff7a20', strength: 3}` for a lamp, never rings of brighter materials.
 - **Panels and ribs**: `lobes: 16` on an ellipsoid, sphere or tube makes a lantern, pumpkin or melon; a tube with `ribs: <body>, radius: .0036, joints: 6` lays a bamboo rib in every groove; `edge: '#b01a10'` in the gradient above makes the panels glow.
 - **Ornament**: `{op: paint, shape: band, on: <body>, material: gold, pos: <a point of its plane>, width: .034, thickness: .01, ornament: fret}` closes round any body in whole motifs: fret, wave, scroll, cloud, beads, petals, leaves, zigzag.
-- **Old bronze**: `coats: [patina]`; on its stone base `coats: [{where: patina, from: bronze}]`.
+- **Old bronze**: `coats: [patina]`, no green of your own; its stone base `coats: [{where: patina, from: bronze}]`.
 - **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old; a tube or band of moss reads as a scarf. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.
 - **Horns, claws, plates, teeth**: group `hard`; for an edge as sharp as a blade add `sharp: true, k: 0`.
@@ -87,7 +87,7 @@ Nothing may stretch and feet must stay on the ground; end with `kiln check` on t
 - Wing full of holes: one grid spans both wings, so its cells are large. Raise the group's `resolution` (480 in the drake) or `thickness`.
 - Shell moves with a leg: give the part a `bone:` and write the joints as in the drake.
 - A layered clip jumps at its end: both clips must last equally long; `-travel-speed` sets that of a gallop.
-- A crease where a limb meets the body: start the limb inside the body, as thick there as the shoulder or haunch (a bear from the fox needs legs twice as thick), or raise its `k`.
-- A pale nose: a painted mask colours everything it touches, in the order of the file; end it before the nose, or repaint the nose after it.
+- A crease where a limb meets the body: start the limb inside the body, as thick there as the shoulder or haunch, or raise its `k`.
+- A pale nose: a painted mask colours everything it touches; end it before the nose, or repaint the nose after it.
 
 Stop when six views read as the creature asked for and the face is clean close up.

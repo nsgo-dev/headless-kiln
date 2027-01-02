@@ -22,6 +22,8 @@ type Kind struct {
 	Vary float64
 	// Grain is set when the pattern runs along the primitive, as bark and horn do, rather than through the sculpt's space.
 	Grain bool
+	// Rows is set when the pattern lies in rows round the primitive, as a plaited hat's and a basket's do: P is then in the frame of its axis, and Shape says what it is.
+	Rows bool
 	// Sheen is the strength of the pale bloom the surface has at grazing angles, in the root of its own colour, when its material sets no sheen.
 	Sheen float64
 	// size is the pattern's length scale in metres for a sculpt whose longest side is span and whose parts of this material are about part thick.
@@ -46,6 +48,8 @@ type Point struct {
 	Side [3]float64
 	// Along is the fraction of the primitive's length P lies at, from its first point, or -1 when it has none.
 	Along float64
+	// Shape is the primitive the rows of a surface with Rows lie on.
+	Shape Shape
 	// Low is how deep the point lies in the relief of the sculpt's own detail layers, from 0 on top to 1 at the bottom, or -1 without any.
 	Low float64
 	// Foot and Top are the heights, in P's second coordinate, of the lowest and the highest point of the thing the surface covers, for one that runs down it, and equal where they are not known.
@@ -58,6 +62,10 @@ type Point struct {
 	// Own is the frame the pattern is drawn in when the point lies on one piece of many, so that no piece continues another's, or nil for P itself. Joint is how close another piece meets it, from 0 to 1, and Lean how far the surface leans out of the piece's face, from 0 to 1 on its side.
 	Own         *Frame
 	Joint, Lean float64
+	// Nest is how far the point of a feather lies in among the feathers over it, and Rim how near its free edge it is, each from 0 to 1.
+	Nest, Rim float64
+	// Piece is a number of the one piece of many the point lies on where they are solids of their own, such as feathers, or 0: what runs down one starts anew on the next.
+	Piece uint64
 	// Texel is the size in metres of what the result is stored in; anything finer fades out rather than turning into noise.
 	Texel float64
 }
@@ -108,13 +116,15 @@ var kinds = []Kind{
 	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
 	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},
 	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#a8946f", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
-	{Name: "bone", Doc: "ivory, stained in the creases", Color: "#d8caa6", Roughness: 0.5, AODarken: 0.45, Vary: 0.3, Grain: true, size: girth(0.5), draw: drawBone},
+	{Name: "bone", Doc: "ivory, stained in the creases", Color: "#d8caa6", Roughness: 0.5, AODarken: 0.45, Vary: 0.3, Grain: true, size: grained(0.5, 5), draw: drawBone},
 	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: grained(0.21, 15), draw: drawBark},
 	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: grained(0.16, 32), draw: drawWood},
 	{Name: "moss", Doc: "tufts of moss", Color: "#4c6128", Roughness: 0.97, AODarken: 0.6, Vary: 0.4, size: fine(26, 3), draw: drawMoss},
 	{Name: "leather", Doc: "grained leather, creased where it bends", Color: "#6b4329", Roughness: 0.5, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather},
 	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: woven(260, 45), draw: drawCloth},
 	{Name: "velvet", Doc: "velvet, felt or baize: an even nap in soft strokes", Color: "#7a1f2b", Roughness: 0.95, AODarken: 0.35, Vary: 0.1, Sheen: 0.35, size: woven(260, 45), draw: drawVelvet},
+	{Name: "straw", Doc: "plaited straw, sewn in rows round a hat or along a mat", Color: "#d2ab5c", Roughness: 0.72, AODarken: 0.45, Vary: 0.1, Rows: true, size: fine(40, 36), draw: drawStraw},
+	{Name: "wicker", Doc: "a basket's rods, over one stake and under the next", Color: "#a87c48", Roughness: 0.68, AODarken: 0.5, Vary: 0.1, Rows: true, size: fine(36, 20), draw: drawWicker},
 	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},

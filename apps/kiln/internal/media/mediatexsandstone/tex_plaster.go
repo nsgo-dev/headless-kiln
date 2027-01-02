@@ -413,15 +413,14 @@ func tplsPresetPalette(preset TexPlasterPreset) tplsPalette {
 // tplsEvalStucco synthesizes troweled Venetian / Mediterranean lime stucco with sweeping
 // trowel arcs, fine sand pits, soft lime-wash mottling, and optional hairline cracks.
 func tplsEvalStucco(u, v float64, p tplsParams) ([3]float64, float64) {
-	// Sweeping trowel arcs via domain-warped Voronoi passes and curved stroke bands.
-	wu, wv := tplsDomainWarp(u, v, p.scale, p.scale, 0.28, p.seed+101)
-	vor := tplsVoronoi(wu, wv, p.scale*2, p.scale*2, p.seed+211)
+	// Long trowel passes that cross each other at a shallow angle, warped so that none runs straight.
+	wu, wv := tplsDomainWarp(u, v, p.scale, p.scale, 0.45, p.seed+101)
+	passA := tplsFBM(wu+wv, wv, p.scale, p.scale*5, 3, p.seed+211)
+	passB := tplsFBM(wu-wv, wv+0.37, p.scale, p.scale*4, 3, p.seed+223)
+	trowelSweep := 0.5*passA + 0.5*passB
 
-	// Directional arc bands inside each trowel pass simulate broad steel-trowel sweeps.
-	arcPhase := vor.f1*3.2 + 0.35*(vor.rx*math.Cos(vor.angle)+vor.ry*math.Sin(vor.angle))
-	arcWave := 0.5 + 0.5*math.Sin(arcPhase*tplsTwoPi)
-	trowelRidge := (1.0 - tplsSmoothstep(0.02, 0.22, vor.edge)) * (0.55 + 0.45*arcWave)
-	trowelSweep := 0.55*arcWave + 0.45*vor.cellID
+	// The edge of the blade leaves a thin ridge where a pass ends.
+	trowelRidge := 0.7 * (1.0 - tplsSmoothstep(0.0, 0.035, math.Abs(passA-0.5))) * tplsSmoothstep(0.45, 0.65, passB)
 
 	// Soft lime-wash tonal mottling across the wall.
 	wash := tplsFBM(wu+0.17, wv+0.31, p.scale, p.scale, 4, p.seed+307)
@@ -444,8 +443,8 @@ func tplsEvalStucco(u, v float64, p tplsParams) ([3]float64, float64) {
 	}
 
 	// Compose stucco albedo: lime-wash base -> burnished trowel highlights -> sand pits & cracks.
-	rgb := tplsLerpRGB(p.palette.shadow, p.palette.base, tplsSmoothstep(0.18, 0.72, wash))
-	rgb = tplsLerpRGB(rgb, p.palette.highlight, tplsSmoothstep(0.48, 0.92, 0.55*wash+0.45*trowelSweep)*0.65)
+	rgb := tplsLerpRGB(p.palette.shadow, p.palette.base, 0.6+0.4*tplsSmoothstep(0.18, 0.72, 0.5*wash+0.5*trowelSweep))
+	rgb = tplsLerpRGB(rgb, p.palette.highlight, tplsSmoothstep(0.42, 0.75, 0.25*wash+0.75*trowelSweep)*0.55)
 	rgb = tplsLerpRGB(rgb, p.palette.highlight, trowelRidge*(0.16+0.22*p.roughness))
 	rgb = tplsLerpRGB(rgb, p.palette.shadow, sandPits*(0.18+0.34*p.roughness))
 	rgb = tplsLerpRGB(rgb, p.palette.accent, (1.0-fineGrain)*0.12*p.roughness)

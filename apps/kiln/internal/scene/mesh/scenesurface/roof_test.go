@@ -31,6 +31,8 @@ func TestNamedMaterials(t *testing.T) {
 		"rope":                                                                           Rope,
 		"wicker rattan":                                                                  Wicker,
 		"sand desert_sand":                                                               Sand,
+		"grass lawn":                                                                     Grass,
+		"straw hay":                                                                      Straw,
 		"plastic tin_roof metal_roof":                                                    Paint,
 	} {
 		for name := range strings.FieldsSeq(names) {

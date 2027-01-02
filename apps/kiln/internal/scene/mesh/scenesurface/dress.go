@@ -110,7 +110,7 @@ func (r *Result) note(name string, s Surface, repeat float64) {
 
 // natural is the metres one repeat of a surface covers on a thing of everyday size, which makes its grain, threads and boards as large as real ones.
 var natural = map[Surface]float64{
-	Wood: 0.5, PolishedWood: 0.4, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Twill: 0.1, Knit: 0.13, Wicker: 0.16,
+	Wood: 0.5, PolishedWood: 0.4, planks: 0.9, PaintedWood: 0.5, Stone: 0.8, Soil: 0.8, Moss: 0.4, Foliage: 0.6, Grass: 1, Straw: 0.8, Brick: 0.9, Masonry: 1.2, Bark: 0.5, Cloth: 0.12, Twill: 0.1, Knit: 0.13, Wicker: 0.16,
 	Marble: 1.4, Concrete: 0.9, Plaster: 0.9, Terracotta: 0.4, Sand: 0.9, Tiles: 0.8, Roof: 2, Slate: 2, Shingle: 1.2, Thatch: 2,
 	Velvet: 0.3, Leather: 0.2, Rope: 0.15, Paint: 0.3,
 	Polished: 0.4, Brushed: 0.25, Cast: 0.3, Worn: 0.4,

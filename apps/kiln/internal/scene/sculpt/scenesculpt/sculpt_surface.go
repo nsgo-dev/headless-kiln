@@ -371,6 +371,52 @@ func (cp *CompiledPrim) Grain(x, y, z float64) GrainFrame {
 	return straightGrain(p, cp.Pos, axis, side)
 }
 
+// Rows is the frame of (x, y, z) for rows that run round the primitive itself, not its reflection, as a plait or a weave does: the third coordinate along the axis it is round about, which is a tube's centre line, a torus's ring and the +Y of anything else but an ellipsoid much rounder about another of its axes.
+func (cp *CompiledPrim) Rows(x, y, z float64) (GrainFrame, scenelook.Shape) {
+	switch cp.Shape {
+	case "tube":
+		w := 0.0
+		for i := range cp.Tube.Segs {
+			w = max(w, cp.Tube.Segs[i].Wa+cp.Tube.Segs[i].Ra, cp.Tube.Segs[i].Wb+cp.Tube.Segs[i].Rb)
+		}
+		return cp.Grain(x, y, z), scenelook.Shape{Form: scenelook.Turned, Half: [2]float64{w, cp.Tube.Rmax}}
+	case "capsule":
+		r := max(cp.R1, cp.R2)
+		return cp.Grain(x, y, z), scenelook.Shape{Form: scenelook.Turned, Half: [2]float64{r, r}}
+	}
+	rot := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
+	if cp.Rotated {
+		rot = cp.Rot
+	}
+	column := func(a int) [3]float64 { return [3]float64{rot[0][a], rot[1][a], rot[2][a]} }
+	p, ax, shape := [3]float64{x, y, z}, 1, scenelook.Shape{}
+	switch cp.Shape {
+	case "sphere":
+		shape = scenelook.Shape{Form: scenelook.Domed, Half: [2]float64{cp.R1, cp.R1}}
+	case "ellipsoid":
+		// An oval basket stands on its bottom, so only a shape drawn out along another axis lies down.
+		out := func(a int) float64 { return math.Abs(math.Log(cp.Radii[(a+1)%3] / cp.Radii[(a+2)%3])) }
+		for _, a := range [2]int{0, 2} {
+			if out(a) < out(ax)-0.5 {
+				ax = a
+			}
+		}
+		shape = scenelook.Shape{Form: scenelook.Domed, Half: [2]float64{cp.Radii[(ax+1)%3], cp.Radii[(ax+2)%3]}}
+	case "box":
+		shape.Half = [2]float64{cp.HalfSize[2], cp.HalfSize[0]}
+	case "torus":
+		d := scenecore3.Sub3(p, cp.Pos)
+		u, v := scenecore3.Dot3(d, column(2)), scenecore3.Dot3(d, column(0))
+		if n := math.Hypot(u, v); n > 1e-9 {
+			out := scenecore3.Vec3Add(Scale3(column(2), u/n), Scale3(column(0), v/n))
+			g := straightGrain(p, scenecore3.Vec3Add(cp.Pos, Scale3(out, cp.R1)), scenecore3.Cross3(column(1), out), out)
+			g.Q[2] += math.Atan2(v, u) * cp.R1
+			return g, scenelook.Shape{Form: scenelook.Turned, Half: [2]float64{cp.R2, cp.R2}}
+		}
+	}
+	return straightGrain(p, cp.Pos, column(ax), column((ax+1)%3)), shape
+}
+
 // straightGrain is p in the frame at origin whose length runs along the unit vector axis, side turned square to it.
 func straightGrain(p, origin, axis, side [3]float64) GrainFrame {
 	side = scenecore3.Sub3(side, Scale3(axis, scenecore3.Dot3(side, axis)))
