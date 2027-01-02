@@ -5,3 +5,4 @@
 ### Fixed
 
 - Path-traced glass and liquids absorb light inside them, by their attenuation color and distance (#3785 by @houko)
+- The preview of a model stays as sharp as its live frame after a drag or a spin on a computer without a GPU (#3785 by @houko)
