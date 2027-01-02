@@ -66,7 +66,7 @@ func TestEffortSquint(t *testing.T) {
 	blow, wave := make([]float64, len(times)), make([]float64, len(times))
 	for k, x := range times {
 		blow[k] = 4 * math.Exp(-math.Pow((x-1)/0.05, 2))
-		wave[k] = 1.3
+		wave[k] = 2.5
 	}
 	s := EffortSquint(times, blow)
 	if s[30] < 0.99 || s[28] <= 0 || s[34] <= 0 || s[0] != 0 || s[59] != 0 {

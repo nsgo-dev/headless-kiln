@@ -112,12 +112,12 @@ func GazeLead(times, angle []float64, loop bool) []float64 {
 	return out
 }
 
-// EffortSquint is how far the eyes narrow, from 0 to 1, at each of times around the moments the hands move at speed, in the figure's own heights a second: a blow or a throw, not a wave.
+// EffortSquint is how far the eyes narrow, from 0 to 1, at each of times around the moments the hands move at speed, in the figure's own heights a second: a blow or a throw, not an arm raised to wave, which moves at 2.5.
 func EffortSquint(times, speed []float64) []float64 {
 	const before, after = 0.12, 0.25
 	out := make([]float64, len(times))
 	for i, s := range speed {
-		w := Ease(min(1, max(0, (s-1.6)/1.4)))
+		w := Ease(min(1, max(0, (s-2.5)/1.2)))
 		if w <= 0 {
 			continue
 		}
