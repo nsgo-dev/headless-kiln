@@ -115,7 +115,7 @@ func TestPatternsKeepTheirMean(t *testing.T) {
 		}
 		light, shade := means(1e-6)
 		out := ""
-		for _, texel := range []float64{.05, .1, .2, .4, .8, 1.5} {
+		for _, texel := range []float64{.02, .03, .1, .2, .8, 1.5} {
 			y, dark := means(texel)
 			out += fmt.Sprintf("  %g: %+.1f%% %+.3f", texel, 100*(y/light-1), dark-shade)
 		}

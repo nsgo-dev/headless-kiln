@@ -230,7 +230,8 @@ func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
 	big := l.fbm(in, q, 0.45, 3, 74)
 	// Plates stand proud with rounded, frayed shoulders; the fissures between them are wide and deep.
 	e := c.edge + 0.07*fibre
-	frayed := 0.07 * l.lost(in, 3.0, 4)
+	lost := l.lost(in, 3.0, 4)
+	frayed := 0.07 * lost
 	plate := blurred(-0.01, 0.17, e, frayed)
 	flake := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.8}, 2.2, 2, 75)
 	h := 0.30*plate + 0.085*fibre*lerp(0.5, 1, plate) + 0.05*math.Abs(flake) + tilt(c, 0.10)
@@ -239,7 +240,9 @@ func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
 	if s.heightOnly {
 		return
 	}
-	col := s.Color.times(max(0.3, 1+0.40*big+0.22*cellTone(c.id)+0.75*fibre))
+	// The fibres that the texels cannot hold are paler where they make a plate wider.
+	pale := 0.5 * lost * (step(-0.01, 0.17, e+frayed) - step(-0.01, 0.17, e-frayed)) / max(plate, 0.12)
+	col := s.Color.times(max(0.3, 1+0.40*big+0.22*cellTone(c.id)+0.75*(fibre+pale)))
 	// Weathered plates turn grey, sheltered ones stay brown.
 	col = col.toward(RGB{1.05, 1, 0.93}.times(1.35*col.luma()), 0.55*blurred(-0.2, 0.4, big+0.3*in.Curv, l.lost(in, 0.45, 3)))
 	col = col.toward(col.times(1.45), 0.5*blurred(0.30, 0.5, e, frayed))
@@ -441,7 +444,8 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	// It has crept over the steel from the hollows, thin and freckled at its edges, and has worn off where things rub.
 	w := l.soft(in, 0.60)
 	m := 0.75*big + 0.45*fine + 1.1*(1-in.Open) - 1.2*max(0, in.Curv) + 0.66
-	lost := math.Hypot(0.75*l.lost(in, 1.9, 4), 0.45*l.lost(in, 7, 4))
+	lostBig, lostFine := l.lost(in, 1.9, 4), l.lost(in, 7, 4)
+	lost := math.Hypot(0.75*lostBig, 0.45*lostFine)
 	rust := blurred(0, w, m, lost)
 	thick := blurred(0.28, 0.62, m, lost)
 	h := rust*(0.010*fine+0.004) + 0.010*thick*(1+fine) - 0.0025*(1-rust)*l.scratches(in, q, 143)
@@ -450,7 +454,12 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	if s.heightOnly {
 		return
 	}
-	tone := clamp01(0.45 + 0.9*fine + 0.5*big + 0.4*noise(scaled(q, 3.1), l.Seed+144))
+	tone := 0.45 + 0.9*fine + 0.5*big + 0.4*noise(scaled(q, 3.1), l.Seed+144)
+	if lost > 0 {
+		// The noise that the texels cannot hold is redder where it makes the rust wider.
+		tone += 0.5 * (0.75*0.5*lostBig*lostBig + 0.45*0.9*lostFine*lostFine) / lost * (step(0, w, m+lost) - step(0, w, m-lost)) / max(rust, 0.1)
+	}
+	tone = clamp01(tone)
 	col := RGB{0.105, 0.030, 0.011}.toward(RGB{0.30, 0.105, 0.030}, tone)
 	col = col.toward(RGB{0.045, 0.020, 0.013}, 0.65*thick*(1-tone))
 	bare := s.Color.times(1+0.14*fine-0.25*blurred(-0.5, 0, m, lost)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*blurred(-0.35, 0, m, lost))
