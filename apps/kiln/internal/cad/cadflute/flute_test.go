@@ -147,6 +147,33 @@ func TestShell(t *testing.T) {
 	}
 }
 
+// TestEnds flutes a plain cylinder, whose ends are one face each that the axis goes through: on them, and along it from end to end.
+func TestEnds(t *testing.T) {
+	m, err := cadcore.Cylinder(1, .2, 48)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, o := range map[string]Options{
+		"on the ends":      {Count: 24, Depth: .03, Axis: 1, Radial: true, From: .25, To: .95, Fan: 1},
+		"from the middle":  {Count: 9, Depth: .03, Axis: 1, Radial: true, From: 0, To: 1, Fan: 1},
+		"from end to end":  {Count: 20, Depth: .03, Axis: 1, From: 0, To: 1, Fan: 1},
+		"over part of one": {Count: 5, Depth: .03, Axis: 1, Radial: true, From: 0, To: 1, Fan: 1, Arc: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			before := sound(t, m)
+			out, err := Work(m, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			after := sound(t, out)
+			// What is sunk on one end of a disc stands out on the other.
+			if off := 1 - after.Volume/before.Volume; o.Radial && math.Abs(off) > .01 || !o.Radial && (off < .01 || off > .06) {
+				t.Errorf("the volume goes from %.4f to %.4f", before.Volume, after.Volume)
+			}
+		})
+	}
+}
+
 func TestRefuses(t *testing.T) {
 	good := Options{Count: 5, Depth: .01, Axis: 1, From: .1, To: .9, Fan: 1}
 	for name, change := range map[string]func(o *Options){
