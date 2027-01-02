@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -304,13 +303,22 @@ func runSkill(t *testing.T, args ...string) (stdout, stderr string) {
 	return stdout, stderr
 }
 
-// coarse matches the grids of a sculpt.
-var coarse = regexp.MustCompile(`\bresolution: \d+`)
+var sculptGrid = regexp.MustCompile(`\bresolution: \d+`)
 
-// buildCoarse builds the example sculpt p on a coarse grid as <name>.glb; on a grid of 64 the crab's legs would break off. It keeps the sculpt's triangle count, without which the charts of its surfaces would not fit their texture.
+// coarse is the sculpt text with no grid finer than 128; on one of 64 the crab's legs would break off.
+func coarse(text string) string {
+	return sculptGrid.ReplaceAllStringFunc(text, func(key string) string {
+		if n, err := strconv.Atoi(strings.TrimPrefix(key, "resolution: ")); err == nil && n <= 128 {
+			return key
+		}
+		return "resolution: 128"
+	})
+}
+
+// buildCoarse builds the example sculpt p on a coarse grid as <name>.glb. It keeps the sculpt's triangle count, without which the charts of its surfaces would not fit their texture.
 func buildCoarse(t *testing.T, p string) string {
 	t.Helper()
-	text := coarse.ReplaceAllString(skillFile(t, p), "resolution: 128")
+	text := coarse(skillFile(t, p))
 	file := path.Base(p)
 	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
@@ -456,7 +464,11 @@ func TestSkillExamplesBuild(t *testing.T) {
 	built["recipes/character/gnome.sh"] = true
 	for body, gaits := range map[string][]string{"fox quadruped": {"idle", "walk", "trot", "canter", "gallop"}, "crab hexapod": {"idle", "tripod"}} {
 		name, template, _ := strings.Cut(body, " ")
-		runSkill(t, "rig", name+".glb", "-template", template, "-o", name+"-rig.glb")
+		args := []string{"rig", name + ".glb", "-template", template, "-o", name + "-rig.glb"}
+		if name == "crab" {
+			args = append(args, "-rigid", "on")
+		}
+		runSkill(t, args...)
 		for _, g := range gaits {
 			if template == "quadruped" {
 				runSkill(t, "clip", "quadruped", "-gait", g, name+"-rig.glb", "-o", name+"-rig.glb")
@@ -466,7 +478,7 @@ func TestSkillExamplesBuild(t *testing.T) {
 		}
 	}
 	// The bird that flies: the edit the recipe makes with sed, without maps.
-	spread := regexp.MustCompile(`(?m)^.*perch.*\n`).ReplaceAllString(coarse.ReplaceAllString(skillFile(t, "recipes/creature/jay.sculpt.yaml"), "resolution: 128"), "")
+	spread := regexp.MustCompile(`(?m)^.*perch.*\n`).ReplaceAllString(coarse(skillFile(t, "recipes/creature/jay.sculpt.yaml")), "")
 	if err := os.WriteFile("fly.sculpt.yaml", []byte(strings.Replace(spread, "fold: 1", "fold: 0", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -481,15 +493,7 @@ func TestSkillExamplesBuild(t *testing.T) {
 	built["recipes/creature/lantern.tween.yaml"] = true
 	runSkill(t, "clip", "tween", "lantern.glb", "-spec", writeSkillFile(t, "recipes/creature/lantern.tween.yaml"), "-o", "lantern.glb")
 
-	// limbs.py adds the octopus' joints.
-	built["recipes/creature/limbs.py"] = true
-	if python, err := exec.LookPath("python3"); err == nil && runtime.GOOS != "windows" {
-		if out, err := exec.Command(python, "-I", writeSkillFile(t, "recipes/creature/limbs.py"), "octopus.sculpt.yaml").CombinedOutput(); err != nil {
-			t.Fatalf("limbs.py: %v\n%s", err, out)
-		}
-		runSkill(t, "sculpt", "octopus.sculpt.yaml", "-o", "octopus.glb")
-		runSkill(t, "clip", "idle,sway", "octopus.glb", "-o", "octopus.glb")
-	}
+	runSkill(t, "clip", "idle,sway", "octopus.glb", "-o", "octopus.glb")
 
 	// The fire and the pour, on coarse grids and for a few frames.
 	runSkill(t, "gen", "mesh", "campfire", "-radius", "0.4", "-o", "logs.glb")

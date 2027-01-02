@@ -25,13 +25,21 @@ const (
 	// liftMost is how far the lowest shell may stand off the skin to cover what the coarse mesh cuts off, as a share of the length, and liftThin the same as a share of the thickness of a thin part, which the shells would swell.
 	liftMost = 0.36
 	liftThin = 0.25
+	// laidAhead is the sine of how far over the surface of a layer a thing has to rise to stand in the way of its fur.
+	laidAhead = 0.2
+	// laidSlope is clearSlope and growSlope on a layer, whose blades stand up to its edge, and laidCalm how often their ways are evened out, so that blades rooted in the dents of a cushion do not cross.
+	laidSlope = 1.5
+	laidCalm  = 6
 )
 
 // lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place. near is c.neighbours().
 func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 	thick := make([]float64, len(c.pos))
 	scenesculpt.Parallel(len(c.pos), func(i int) {
-		if c.len[i] > 0 {
+		switch {
+		case c.laid[i]:
+			thick[i] = full / thinShare
+		case c.len[i] > 0:
 			thick[i] = s.thickness(c.pos[i], c.nrm[i], full/thickShare)
 		}
 	})
@@ -40,7 +48,7 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		changed = false
 		for i := range thick {
 			for _, j := range near[i] {
-				if most := thick[j] + norm(sub(c.pos[i], c.pos[j])); c.len[j] > 0 && thick[i] > most+1e-9 {
+				if most := thick[j] + norm(sub(c.pos[i], c.pos[j])); c.len[j] > 0 && !c.laid[i] && thick[i] > most+1e-9 {
 					thick[i], changed = most, true
 				}
 			}
@@ -53,13 +61,9 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if l > 0 {
 			l = min(l, thick[i]*(thinShare+(thickShare-thinShare)*min(thick[i]/(thinPart*full), 1)))
 			gap := clearGap * full
-			// Bare skin behind the fur, such as the hollow of an ear seen from its back, is out of its way.
-			ahead := func(t int32) bool {
-				b := &s.bare.Tris[t]
-				return dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 || dot(sub(b[0], p), n) > 0
-			}
-			if ti, d := s.bare.ClosestWithin(p, ahead, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
-				l = clearSlope * max(d-gap, 0)
+			slope := c.slope(i, clearSlope)
+			if ti, d := s.bare.ClosestWithin(p, s.ahead(c, i), l/slope+gap); ti >= 0 && d < l/slope+gap {
+				l = slope * max(d-gap, 0)
 				// Skin inside an eye or under a garment grows nothing into it.
 				if covers(s.bare.Tris[ti], p, n) {
 					l = 0
@@ -83,6 +87,10 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 	for range 3 {
 		next := make([]float64, len(c.len))
 		for i, l := range c.len {
+			if c.laid[i] {
+				next[i] = l
+				continue
+			}
 			sum := l
 			for _, j := range near[i] {
 				sum += c.len[j]
@@ -95,7 +103,7 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		changed = false
 		for i := range c.len {
 			for _, j := range near[i] {
-				if most := c.len[j] + growSlope*norm(sub(c.pos[i], c.pos[j])); c.len[i] > most+1e-9 {
+				if most := c.len[j] + c.slope(i, growSlope)*norm(sub(c.pos[i], c.pos[j])); c.len[i] > most+1e-9 {
 					c.len[i], changed = most, true
 				}
 			}
@@ -163,6 +171,53 @@ func (s *source) thickness(p, n [3]float64, limit float64) float64 {
 		return true
 	})
 	return best
+}
+
+// ahead picks the bare skin the fur at vertex i of c may run into. What lies behind the fur, such as the hollow of an ear seen from its back, is out of its way, and on a laid surface so is all that it lies on.
+func (s *source) ahead(c *coarse, i int) func(ti int32) bool {
+	p, n := c.pos[i], c.nrm[i]
+	if !c.laid[i] {
+		return func(ti int32) bool {
+			t := &s.bare.Tris[ti]
+			return dot(cross(sub(t[1], t[0]), sub(t[2], t[0])), n) > 0 || dot(sub(t[0], p), n) > 0
+		}
+	}
+	return func(ti int32) bool {
+		t := &s.bare.Tris[ti]
+		q, _, _ := scenecore4.ClosestPointOnTri(p, t[0], t[1], t[2])
+		to := sub(q, p)
+		return dot(to, n) > laidAhead*norm(to)
+	}
+}
+
+// slope is how fast the fur at vertex i may grow along the surface, other on one that is no layer.
+func (c *coarse) slope(i int, other float64) float64 {
+	if c.laid[i] {
+		return laidSlope
+	}
+	return other
+}
+
+// calm evens out the ways the fur of layers stands, near being c.neighbours().
+func (c *coarse) calm(near [][]uint32) {
+	if !slices.Contains(c.laid, true) {
+		return
+	}
+	for range laidCalm {
+		next := slices.Clone(c.nrm)
+		for i, n := range c.nrm {
+			if !c.laid[i] {
+				continue
+			}
+			for _, j := range near[i] {
+				if c.laid[j] {
+					n = add(n, c.nrm[j])
+				}
+			}
+			next[i] = unit(n)
+		}
+		c.nrm = next
+	}
 }
 
 // neighbours are the vertices each vertex shares an edge with.

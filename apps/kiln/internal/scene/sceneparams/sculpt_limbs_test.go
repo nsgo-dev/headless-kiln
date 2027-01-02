@@ -1,7 +1,9 @@
 package sceneparams
 
 import (
+	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,6 +119,65 @@ func TestSculptMirroredLimbNames(t *testing.T) {
 		}
 		if d := scenesculpt.SculptDiagnostic("crab.sculpt.yaml", []byte(c.src), err); d.Field != c.field || d.Line == 0 {
 			t.Errorf("%s: %s on line %d: %s, want it on %s", c.name, d.Field, d.Line, d.Message, c.field)
+		}
+	}
+}
+
+// TestSculptBoneChain checks that one entry of bones with along writes the bones of a tube, that they lie where ones written by hand do and bind the same surface, with their reflections, and that each way to get one wrong is an error on its line.
+func TestSculptBoneChain(t *testing.T) {
+	const bound, chain = ", bones: [{t: 0, bone: body}, [0.35, thigh.L], [0.8, shin.L]]", "  - {name: leg.L, parent: body, along: leg, count: 3, mirror: true}\n"
+	cut := strings.Index(limbSrc, "  - {name: thigh.L")
+	src := limbSrc[:cut] + chain + limbSrc[strings.Index(limbSrc, "primitives:"):]
+	src = strings.NewReplacer(bound, "", "bone: shin.L", "bone: leg3.L").Replace(src)
+	_, f, err := compileLimbs(t, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, b := range f.Bones {
+		names = append(names, b.Name)
+	}
+	if got := strings.Join(names, " "); got != "body leg1.L leg2.L leg3.L leg1.R leg2.R leg3.R" {
+		t.Fatalf("bones %s", got)
+	}
+	if b := f.Bones; b[1].Parent != 0 || b[2].Parent != 1 || b[3].Parent != 2 || b[6].Parent != 5 || b[1].Tail != b[2].Head || b[1].Head != [3]float64{0.12, 0.45, 0} || scenesculpt.Dist3(b[3].Tail, [3]float64{0.5, 0.05, 0}) > 1e-9 {
+		t.Errorf("bones %+v", b)
+	}
+	byHand := strings.Replace(src, chain, "", 1)
+	rows := ""
+	for k, b := range f.Bones[1:4] {
+		rows += fmt.Sprintf("  - {name: %s, parent: %s, head: [%v, %v, %v], tail: [%v, %v, %v], mirror: true}\n", b.Name, names[k], b.Head[0], b.Head[1], b.Head[2], b.Tail[0], b.Tail[1], b.Tail[2])
+	}
+	byHand = strings.NewReplacer("primitives:\n", rows+"primitives:\n", "radius: 0.04}]}", "radius: 0.04}], bones: [[0.16666666666666666, leg1.L], [0.5, leg2.L], [0.8333333333333334, leg3.L]]}").Replace(byHand)
+	skin := func(src string) []math3d.Vec4 {
+		doc, _, err := compileLimbs(t, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sc, _ := skinSculpt(t, doc, math3d.Mat4Identity())
+		return sc.Built.Drawables[0].Parts[0].Skin.Weights
+	}
+	if a, b := skin(src), skin(byHand); !slices.Equal(a, b) {
+		t.Errorf("the chain weights %d vertices otherwise than the same bones written by hand, %d", len(a), len(b))
+	}
+	for _, c := range []struct{ old, new, field string }{
+		{"along: leg", "along: arm", "bones[1].along"},
+		{"along: leg", "along: foot", "bones[1].along"},
+		{"count: 3", "count: 0", "bones[1].count"},
+		{"count: 3", "count: 128", "bones"},
+		{", along: leg", "", "bones[1].count"},
+		{"count: 3", "count: 3, head: [0, 1, 0]", "bones[1].along"},
+		{chain, chain + strings.Replace(chain, "name: leg.L", "name: again.L", 1), "bones[2].along"},
+		{", mirror: true}\nprimitives", "}\nprimitives", "bones[1].along"},
+	} {
+		if !strings.Contains(src, c.old) {
+			t.Fatalf("no %q", c.old)
+		}
+		_, _, err := compileLimbs(t, strings.Replace(src, c.old, c.new, 1))
+		if err == nil {
+			t.Errorf("%s: compiled", c.new)
+		} else if d := scenesculpt.SculptDiagnostic("crab.sculpt.yaml", []byte(src), err); d.Field != c.field {
+			t.Errorf("%s: %s: %s, want it on %s", c.new, d.Field, d.Message, c.field)
 		}
 	}
 }
