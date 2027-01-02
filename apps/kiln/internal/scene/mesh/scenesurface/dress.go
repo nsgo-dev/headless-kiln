@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // The maps are painted in near-white tones that multiply a material's own colour, so materials of one surface share them.
@@ -52,6 +53,8 @@ type Options struct {
 	Strength float64
 	// Glazes are the settings of glazed materials that differ from what suits them, by name.
 	Glazes map[string]Glazing
+	// Kept holds the tiles of surfaces from one run to the next, whatever model they are for; nil keeps none.
+	Kept scenesculpt.SculptKept
 	// coats are those of Coat by material, and part names a part for them.
 	coats map[string][]scenelook.Coat
 	part  func(*scenemodel.Part) string
@@ -244,7 +247,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			t := tiles[key]
 			if t == nil {
 				var err error
-				if t, err = draw(ctx, key, o); err != nil {
+				if t, err = tileOf(ctx, key, o); err != nil {
 					return nil, err
 				}
 				tiles[key] = t
@@ -265,7 +268,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 	return res, partEnds(b, ends, name, func(s Surface, base *math3d.Vec4) (*tile, error) {
 		key := keyOf(s, base)
 		if tiles[key] == nil {
-			t, err := draw(ctx, key, o)
+			t, err := tileOf(ctx, key, o)
 			if err != nil {
 				return nil, err
 			}
@@ -316,13 +319,14 @@ func extent(b *scenemodel.Built) float64 {
 	return max(0, float64(hi.X-lo.X), float64(hi.Y-lo.Y), float64(hi.Z-lo.Z))
 }
 
-func draw(ctx context.Context, key tileKey, o Options) (*tile, error) {
+// drawTile draws the tile of key with o's Size, Seed and Strength; what else it read would have to be in the name tileOf keeps it under.
+func drawTile(ctx context.Context, key tileKey, o Options) (*tile, error) {
 	s := key.surface
 	if slices.Contains(cutEnds, s) {
 		return drawEnd(ctx, key, o)
 	}
 	tex := func(kind string, img image.Image) *scenemodel.Texture {
-		return &scenemodel.Texture{Name: string(s) + "_" + kind, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+		return tileMap(string(s)+"_"+kind, img)
 	}
 	if b, ok := lent[s]; ok {
 		colour, normal, orm, err := b.draw(o.Size, o.Seed)

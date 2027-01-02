@@ -100,16 +100,24 @@ func SculptKept(path string) func(kind string) scenesculpt.SculptKept {
 	}
 	return func(kind string) scenesculpt.SculptKept {
 		if kind == "surfaces" {
-			return keptByName{}
+			return keptByName{"sculpt surfaces"}
 		}
 		return keptLast{OpenContentCache("sculpt "+kind, abs)}
 	}
 }
 
-// keptByName keeps the surfaces of a sculpt in a slot for each name.
-type keptByName struct{}
+// KeptTiles is the Options.Kept of package scenesurface, or nil without a cache: the tile of each surface under what it is drawn from.
+func KeptTiles() scenesculpt.SculptKept {
+	if BuildCacheDir() == "" {
+		return nil
+	}
+	return keptByName{"surface tile"}
+}
 
-func (keptByName) slot(name string) *BuildCache { return OpenContentCache("sculpt surfaces", name) }
+// keptByName keeps things of one kind, each in a slot for its name.
+type keptByName struct{ kind string }
+
+func (k keptByName) slot(name string) *BuildCache { return OpenContentCache(k.kind, name) }
 
 func (k keptByName) Kept(name string) ([]byte, bool) { return k.slot(name).Kept(new(string)) }
 

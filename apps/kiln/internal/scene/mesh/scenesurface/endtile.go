@@ -5,7 +5,6 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
@@ -221,7 +220,7 @@ func drawEnd(ctx context.Context, key tileKey, o Options) (*tile, error) {
 	fade(orm.Pix, o.Strength)
 	fade(colour.Pix, o.Strength)
 	tex := func(kind string, img image.Image) *scenemodel.Texture {
-		return &scenemodel.Texture{Name: string(key.surface) + "_" + kind, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+		return tileMap(string(key.surface)+"_"+kind, img)
 	}
 	t := &tile{color: tex("baseColor", colour), normal: tex("normal", normal), orm: tex("orm", orm), mean: meanColour(colour.Pix), roughness: rough / float64(n*n), strength: float32(o.Strength), own: key.surface == logEnd}
 	if !t.own {

@@ -15,14 +15,22 @@ type tileMips struct {
 }
 
 // newTileMips reads t. Maps that hold the colour base themselves are divided by it, so that every tile multiplies.
-func newTileMips(t *tile, base vec) *tileMips {
-	orm := t.orm.Image.(*image.NRGBA)
+func newTileMips(t *tile, base vec) (*tileMips, error) {
+	orm, err := pixels(t.orm)
+	if err != nil {
+		return nil, err
+	}
 	n := orm.Bounds().Dx()
 	m := &tileMips{size: n}
 	at := make([]tileTexel, n*n)
 	var colour, normal *image.NRGBA
 	if t.color != nil {
-		colour, normal = t.color.Image.(*image.NRGBA), t.normal.Image.(*image.NRGBA)
+		if colour, err = pixels(t.color); err != nil {
+			return nil, err
+		}
+		if normal, err = pixels(t.normal); err != nil {
+			return nil, err
+		}
 	}
 	mean := (t.mean[0] + t.mean[1] + t.mean[2]) / 3
 	for i := range at {
@@ -54,7 +62,7 @@ func newTileMips(t *tile, base vec) *tileMips {
 		m.levels = append(m.levels, half)
 		at, n = half, h
 	}
-	return m
+	return m, nil
 }
 
 // sample is the tile at (u, v), averaged over the share across of its width.
