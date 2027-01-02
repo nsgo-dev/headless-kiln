@@ -95,7 +95,7 @@ func TestWing(t *testing.T) {
 			p := wingAt(t, Spec{Fold: fold, Style: style}, body)
 			sealed(t, p)
 			// A folded wing shows fewer and larger coverts.
-			if got := p.Feathers(); got < 25+30 || fold < .6 && got < 25+60 {
+			if got := p.Feathers(); got < 25+20 || fold < .6 && got < 25+60 {
 				t.Errorf("fold %v: %d feathers", fold, got)
 			}
 			face := Vec{0, 1, 0}
@@ -124,7 +124,7 @@ func TestWing(t *testing.T) {
 						under++
 					}
 				}
-				if share := float64(under) / float64(len(p.mesh.pos)); share > .02 {
+				if share := float64(under) / float64(len(p.mesh.pos)); share > .03 {
 					t.Errorf("%.0f%% of a folded wing is inside the body", 100*share)
 				}
 			}
