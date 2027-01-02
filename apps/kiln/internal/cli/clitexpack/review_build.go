@@ -163,27 +163,40 @@ func loadInputs(inputs []reviewInput) ([]diag.Diagnostic, error) {
 	return ds, inputError(inputs, ds)
 }
 
-// write puts the model at glb, which run made, where it was asked for. Of a CAD file it is looked at with a node for every part, so that the findings name them, and written with one for each group, which it counts.
-func (b *reviewBuild) write(glb string) (*partnodes.Count, error) {
+// write puts the model at glb, which run made, where it was asked for. Of a CAD file it is looked at with a node for every part, so that the findings name them, and written with one for each group, which it counts. What a build draws with is then written once.
+func (b *reviewBuild) write(glb string) (*partnodes.Count, *partnodes.Weight, error) {
 	raw, err := os.ReadFile(glb)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	kind, _ := cliassemble2.ModelBuilder(b.files[0])
+	alone := len(b.files) == 1
+	if alone && kind == "cad" {
+		if raw, _, err = partnodes.Group(raw); err != nil {
+			return nil, nil, err
+		}
+	}
+	var weight *partnodes.Weight
+	if !alone || kind != "" {
+		// A sculpt may be rigged next, which goes by the names of its materials, and it has painted their colours into its maps.
+		light, w, err := partnodes.Light(raw, !alone || kind != "sculpt")
+		if err != nil {
+			return nil, nil, err
+		}
+		raw, weight = light, &w
 	}
 	var count *partnodes.Count
-	if len(b.files) == 1 && clicore.IsCADFile(b.files[0]) {
-		if raw, _, err = partnodes.Group(raw); err != nil {
-			return nil, err
-		}
+	if alone && kind == "cad" {
 		c, err := partnodes.CountOf(raw)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		count = &c
 	}
 	if err := os.MkdirAll(filepath.Dir(b.out), 0o755); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return count, mediaexr.WriteFile(b.out, raw)
+	return count, weight, mediaexr.WriteFile(b.out, raw)
 }
 
 // build makes the .glb of one file in dir, or takes the file itself when it is one.

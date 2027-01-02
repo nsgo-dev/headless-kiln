@@ -100,11 +100,14 @@ func TestReviewBuildsOneModel(t *testing.T) {
 			t.Fatalf("kiln %s: exit %d\n%s", args[0], code, stderr)
 		}
 	}
-	for _, pair := range [][2]string{{dressed, one}, {hatched, alone}} {
+	for i, pair := range [][2]string{{dressed, one}, {hatched, alone}} {
 		a, errA := os.ReadFile(pair[0])
 		if errA == nil {
 			// Review textures the single parts of a CAD file, too, before it puts them in their nodes.
 			a, _, errA = partnodes.Group(a)
+		}
+		if errA == nil {
+			a, _, errA = partnodes.Light(a, i == 0)
 		}
 		b, errB := os.ReadFile(pair[1])
 		if errA != nil || errB != nil || !bytes.Equal(a, b) {
@@ -243,5 +246,41 @@ parts:
 	// The closed beams and boards are closed still.
 	if code, stdout, stderr := clitest1.RunCapture(t, "check", "-require-whole-watertight", glb); code != clicore.ExitOK {
 		t.Errorf("check: exit %d\n%s%s", code, stdout, stderr)
+	}
+}
+
+// TestReviewSharesMaterials writes two materials that differ only in their colour as one, and still finds each of them, and the parts, by its old name.
+func TestReviewSharesMaterials(t *testing.T) {
+	dir := t.TempDir()
+	file, glb := filepath.Join(dir, "crate.cad.yaml"), filepath.Join(dir, "crate.glb")
+	clitest2.WriteFile(t, file, `version: 1
+materials:
+  red_paint: {color: '#a02018', roughness: .6}
+  blue_paint: {color: '#1c3c90', roughness: .6}
+  chrome: {color: '#c8c8c8', metallic: 1, roughness: .1}
+parts:
+  - {name: crate, material: red_paint, primitive: box, size: [.4, .3, .4]}
+  - {name: lid, material: blue_paint, primitive: box, size: [.4, .05, .4], move: [0, .2, 0]}
+  - {name: knob, material: chrome, primitive: box, size: [.05, .05, .05], move: [0, .26, 0]}
+`)
+	code, doc := reviewJSON(t, file, "-texture", "off", "-glb", glb, "-o", filepath.Join(dir, "look.png"))
+	if code != clicore.ExitOK || doc.Weight == nil {
+		t.Fatalf("exit %d: %+v", code, doc)
+	}
+	if doc.Weight.Materials != 2 || doc.Weight.Shared != 1 {
+		t.Errorf("the model has %d materials, %d of them shared away, want 2 and 1", doc.Weight.Materials, doc.Weight.Shared)
+	}
+	args := []string{glb, "-o", filepath.Join(dir, "again.png")}
+	for _, name := range []string{"red_paint", "blue_paint", "chrome", "crate", "lid", "knob"} {
+		args = append(args, "-at", name)
+	}
+	code, doc = reviewJSON(t, args...)
+	if code != clicore.ExitOK {
+		t.Fatalf("review of the file: exit %d, %+v", code, doc.Diagnostics)
+	}
+	for _, d := range doc.Diagnostics {
+		if d.Code == diag.CodeReviewAtUnknown {
+			t.Errorf("%s: %s", d.Code, d.Message)
+		}
 	}
 }

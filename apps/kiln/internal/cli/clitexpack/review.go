@@ -91,6 +91,8 @@ type ReviewResult struct {
 	Parts     int      `json:"parts"`
 	// Nodes are the nodes and draw calls of the .glb that -glb wrote of a CAD file.
 	Nodes *partnodes.Count `json:"nodes,omitempty"`
+	// Weight is what the .glb that -glb wrote draws with, and what it was spared.
+	Weight *partnodes.Weight `json:"weight,omitempty"`
 	// Materials are the triangles of each material, the most first.
 	Materials  []review.MaterialTriangles `json:"materials,omitempty"`
 	TileWidth  int                        `json:"tileWidth"`
@@ -266,7 +268,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		kept := openLook(a, fs, args, id, out, source, built, doc.BuildCache)
 		if sheet, report, ok := kept.kept(a); ok {
 			if glb != "" {
-				if _, err := build.write(made); err != nil {
+				if _, _, err := build.write(made); err != nil {
 					return err
 				}
 			}
@@ -368,7 +370,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		// Only a model that loads and shows something replaces the one of an earlier run.
 		if glb != "" {
-			if doc.Nodes, err = build.write(made); err != nil {
+			if doc.Nodes, doc.Weight, err = build.write(made); err != nil {
 				return err
 			}
 			doc.Model = glb
@@ -590,6 +592,9 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	parts := fmt.Sprintf("%d parts", doc.Parts)
 	if doc.Nodes != nil {
 		parts += " in " + doc.Nodes.String()
+	}
+	if doc.Weight != nil && doc.Weight.Shared > 0 {
+		parts += fmt.Sprintf(", %d materials, %d fewer since those that differ only in colour are one", doc.Weight.Materials, doc.Weight.Shared)
 	}
 	lines := []string{
 		doc.File,
