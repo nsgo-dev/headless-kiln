@@ -10,7 +10,6 @@ roughness: .85
 fur: {length: .04, clump: .8}
 materials:
 - {name: cream, color: '#f6e6cf', roughness: .9}
-- {name: sock, color: '#3a2620', roughness: .85, fur: .016}
 - {name: ear, color: '#2b1a17', roughness: .9, fur: .008}
 - {name: eye, color: '#2a1810', roughness: .1}
 frames:
@@ -28,12 +27,5 @@ primitives:
 - {name: mask, frame: head, shape: ellipsoid, op: paint, material: cream, pos: [.06,-.06,.1], radii: [.075,.05,.12]}
 - {name: bib, shape: ellipsoid, op: paint, material: cream, pos: [0,.42,.36], radii: [.07,.14,.09]}
 - {name: eyes, frame: head, shape: eye, style: button, pos: [.05,.028,.09], radius: .022}
-- {name: shoulder, shape: ellipsoid, pos: [.075,.4,.18], radii: [.05,.1,.075]}
-- {name: foreUpper, shape: capsule, a: [.085,.36,.18], b: [.085,.2,.15], radius: .046, radiusB: .032}
-- {name: foreLower, shape: capsule, material: sock, a: [.085,.19,.15], b: [.085,.05,.17], radius: .03, radiusB: .026}
-- {name: forePaw, shape: ellipsoid, material: sock, pos: [.085,.026,.195], radii: [.036,.026,.05], k: .015}
-- {name: haunch, shape: ellipsoid, pos: [.07,.38,-.28], radii: [.06,.11,.1]}
-- {name: hindUpper, shape: capsule, a: [.08,.33,-.26], b: [.085,.22,-.2], radius: .062, radiusB: .038}
-- {name: hindMid, shape: capsule, a: [.085,.22,-.2], b: [.085,.13,-.32], radius: .036, radiusB: .025}
-- {name: hindLow, shape: capsule, material: sock, a: [.085,.12,-.32], b: [.085,.04,-.29], radius: .025, radiusB: .026}
-- {name: hindPaw, shape: ellipsoid, material: sock, pos: [.085,.026,-.255], radii: [.036,.026,.055], k: .015}
+- {name: foreLeg, shape: leg, style: paw, a: [.06,.39,.18], b: [.065,0,.18], leg: {broad: 1.2, foot: 1.1, sock: '#3a2620'}}
+- {name: hindLeg, shape: leg, style: paw, a: [.06,.405,-.26], b: [.07,0,-.285], leg: {broad: 1.2, foot: 1.1, sock: '#3a2620'}}

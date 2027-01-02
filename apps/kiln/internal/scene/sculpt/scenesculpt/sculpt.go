@@ -115,6 +115,8 @@ type SculptGroup struct {
 	Fur *SculptFur `yaml:"fur"`
 	// Hand is set on the group kiln makes for a hand (scenehand): the fillet in metres it joins an arm of its own colour with, 0 to end at the wrist whatever the arm is.
 	Hand *float64 `yaml:"-"`
+	// Foot is set beside Hand on the group kiln makes for an animal's foot (sceneleg), which the document's fur covers as it does the leg.
+	Foot bool `yaml:"-"`
 }
 
 // SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set. Orient "bone" turns the joint's rest axes to the bone (see boneRestRotation); the default, "world", leaves them on the sculpt's axes.
@@ -274,6 +276,9 @@ type SculptPrimitive struct {
 	Feathers *sceneplume.Spec `yaml:"feathers"`
 	// Hand is what a hand, which runs from its wrist A to its fingertips B, changes of its Style (scenelay.HandSpec).
 	Hand *scenelay.HandSpec `yaml:"hand"`
+	// Leg is what an animal's leg, which runs from its shoulder or hip A to the ground B, changes of its Style (scenelay.LegSpec), and FootGroup the group its foot goes in, which kiln sets.
+	Leg       *scenelay.LegSpec `yaml:"leg"`
+	FootGroup string            `yaml:"-"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`
@@ -387,6 +392,8 @@ type CompiledGroup struct {
 	Fur *FurCoat `json:"-" yaml:"-" xml:"-"`
 	// Hand is the SculptGroup's, nil for every group a file writes.
 	Hand *float64 `json:"-" yaml:"-" xml:"-"`
+	// Foot is the SculptGroup's.
+	Foot bool `json:"-" yaml:"-" xml:"-"`
 }
 
 // HandShare is how many times the share of a triangles budget its area would give it a hand gets: it has five fingers to keep round, and is looked at next after the face.

@@ -89,6 +89,9 @@ func (s *source) name(tris int, o Options) string {
 			if covers[v].Laid {
 				ints(1)
 			}
+			if covers[v].Under {
+				ints(2)
+			}
 		}
 	}
 	h.Write(buf)

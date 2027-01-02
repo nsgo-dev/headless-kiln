@@ -169,7 +169,9 @@ type coarse struct {
 	line []float64
 	// laid is whether most of the surface there lies on something else, as in Cover.
 	laid []bool
-	uv   [][2]float64
+	// under is whether some of the surface there lies under another piece, as in Cover.
+	under []bool
+	uv    [][2]float64
 	// axis is the world axis along which unfold sees each vertex.
 	axis []int
 	// stride is how far the strands step sideways from shell to shell, as comb measures it.
@@ -246,7 +248,7 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 		scenesculpt.Parallel(len(m.Positions), func(i int) { l.Tri[i], l.Bary[i], _ = s.nearest(array(m.Positions[i])) })
 	}
 	n := len(m.Positions)
-	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), laid: make([]bool, n), lift: make([]float64, n), idx: m.Indices, place: make([]uint32, n)}
+	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), laid: make([]bool, n), under: make([]bool, n), lift: make([]float64, n), idx: m.Indices, place: make([]uint32, n)}
 	skinned := false
 	for pi := range s.d.Parts {
 		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
@@ -290,6 +292,7 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 			if cv.Laid {
 				over += bc[k]
 			}
+			c.under[i] = c.under[i] || cv.Under && bc[k] > 0.1
 			if cv.Share == 0 {
 				c.bare[i] += bc[k]
 			} else {

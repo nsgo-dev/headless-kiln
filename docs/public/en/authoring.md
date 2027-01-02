@@ -2262,6 +2262,7 @@ Each primitive has a `shape` and the keys that shape reads:
 | `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
 | `tube` | `points`, 2 to 256, each a `pos` the centre line passes through, a `radius`, a `width` (0 when absent), a `twist` in radians (0 when absent) and an optional `frame` the point is written in; or instead `from`, then `to` or `dir` and `length`, with `radius`, `width` and `twist` as numbers or `[t, value]` keys, `bend`, `segments` and `profile`; `section`, `edge`, `up` and `closed` are optional; see [Tubes and ribbons](#tubes-and-ribbons) |
 | `hand` | `a` the wrist and `b` the tip of the middle finger, `style`, `radius`, `up` and `hand`; see [Hands](#hands) |
+| `leg` | `a` the shoulder or hip and `b` the ground under the foot, `style`, `leg` and `k`; see [Animal legs](#animal-legs) |
 
 - `name` is an optional identifier for the primitive, made of letters, digits, `_`, `.` and `-` and unique in the file. Diagnostics and `-json` print it after the primitive's path, `primitives[3](wing.l)`, and a repeat's copy j is `name#j`, `primitives[3]#2(wing.l#2)`; a diagnostic's `field` stays the bare path. A primitive without a name is labelled in diagnostics and `-preview-by` legends by its group's name, else its frame's, and its shape, `primitives[2](crest.ellipsoid)`, `primitives[4](head.sphere)` or `primitives[0](sphere)` (characters a name cannot hold become `_`), so a message still says what it is about; `-json`'s `field` keys print only real names.
 - `op` is `union` (the default), `subtract`, `intersect` or `paint`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract`, `intersect` or `paint`. A `paint` colours the surface inside its shape without moving it; see [Paint](#paint).
@@ -2839,6 +2840,48 @@ The fingers differ in length, stand a little apart and curl as a hand at rest do
 - Let `a` lie just inside the end of the arm, and keep `b` about 0.1 of the figure's height further.
 - On an animal the hand stays bare, whatever its material is called, since fur would close the gaps between the fingers; a `fur` key on its material grows it there too.
 - An open hand rigs with fingers (`kiln rig -fingers`), which `kiln grip` and the clips close; one modelled as a fist stays one.
+
+### Animal legs
+
+`shape: leg` is an animal's whole leg in one line, from the shoulder or the hip at `a`, inside the body, to the ground under the middle of the foot at `b`:
+
+<!-- kiln: hound.sculpt.yaml -->
+```yaml
+version: 1
+name: hound
+resolution: 160
+triangles: 12000
+mirror: x
+color: '#8a6a48'
+primitives:
+  - {name: trunk, shape: tube, section: ellipse, up: [1, 0, 0], k: 0.02, points: [{pos: [0, 0.48, 0.27], radius: 0.06, width: 0.02}, {pos: [0, 0.44, 0.14], radius: 0.08, width: 0.04}, {pos: [0, 0.46, -0.08], radius: 0.07, width: 0.02}, {pos: [0, 0.48, -0.28], radius: 0.05, width: 0.02}]}
+  - {name: foreLeg, shape: leg, a: [0.055, 0.44, 0.2], b: [0.055, 0, 0.215]}
+  - {name: hindLeg, shape: leg, a: [0.055, 0.48, -0.22], b: [0.055, 0, -0.22]}
+```
+
+The shoulder or thigh runs into the body over `k`, 0.11 of the leg's length when absent, the elbow, knee, wrist and hock bend where the animal's do, and the foot stands flat on the ground with its toes to +z. `style` is the animal:
+
+| `style` | Leg |
+| --- | --- |
+| `paw` | A dog's or a fox's: on four toes, with pads, claws and a small fifth toe in front. The default. |
+| `cat` | A cat's: four round toes close together, the claws drawn in, and shoulder blades that stand up at the back. |
+| `bear` | A bear's or a badger's: on the whole sole, with five long claws. |
+| `cloven`, `hoof` | A cloven-hoofed animal's, on two halves of a hoof, and a horse's, on one. |
+| `hare` | A hare's or a rabbit's, with the long foot behind. |
+| `bird`, `lizard` | On long toes: three before and one behind, or five spread out from a leg that bends outward. |
+
+| Key | Meaning |
+| --- | --- |
+| `leg: {hind}` | Whether it is a hind leg; when absent the one of two that stands further back is. |
+| `leg: {stand}` | `true` has a hare stand up on its toes behind; when absent it sits on its long soles. |
+| `leg: {broad}` | How thick the leg is for its length, 0.5 to 2, 1 when absent. |
+| `leg: {foot}` | How large the foot is, 0.5 to 2, 1 when absent. |
+| `leg: {sock}` | The colour of the foot, which runs up into the leg's own below the elbow. |
+| `leg: {claw}` | The material of claws, hooves and pads, a dark horn when absent. |
+
+- Set `a` at about 0.72 of the height of the back in front and 0.8 behind: everything else is measured from `a` to `b`. A cat's and a standing hare's hip lies 0.12 and 0.1 of that height behind the middle of the foot, every other joint above it. A `frame` turns the leg. Put `a` at about 0.6 of the trunk's half width there, so that shoulder and thigh lie in the body and bulge out of it only a little.
+- Without a `group` the foot becomes a surface of its own, sampled finely enough to keep the toes apart, which wears the coat of the leg. That gets shorter from the elbow or the knee down to the toes; claws and hooves stay bare.
+- `kiln rig -template quadruped`, or `-template bird` for `bird` legs, puts its bones at the joints the leg was made with, unless a `-landmark` says otherwise, and the clips plant its feet.
 
 ### Lobes, ribs and joints
 
@@ -3468,7 +3511,7 @@ primitives:
   - {shape: sphere, material: eye, pos: [0.045, 0.47, 0.145], radius: 0.014, k: 0.002, colorBlend: 0}
 ```
 
-- `fur` is the length in metres, `true` for 3 % of the model's longest side, `none` or `false` for bare, or a mapping of `length`, `density` (strands per square centimetre, suited to the length when absent), `clump` (0 an even plush, 0.5 by default, 1 shaggy tufts that break the silhouette), `ticked` (the share of dark hairs among those of the surface's own colour, as in the agouti fur of a tabby cat, a wolf or a deer; paint the pale hairs' colour and start at 0.5), `flat` (0 as combed to 1, lying close to the skin so that each hair shows as a stroke, for a short sleek coat), `colors` (one, or the root's and the tip's; the surface's own when absent), `comb` (the direction it lies in, whose length is how far the tips lean as a share of `length`; `[0, -0.4, -0.7]`, back and down, by default; or a list of strokes over the body, each a list of points in the order the comb passes them, along which the fur near them lies) and `triangles` (the budget of the coat, 60000 by default, which picks its shells).
+- `fur` is the length in metres, `true` for 3 % of the model's longest side, `none` or `false` for bare, or a mapping of `length`, `density` (strands per square centimetre, suited to the length when absent), `clump` (0 an even plush, 0.5 by default, 1 shaggy tufts that break the silhouette), `ticked` (the share of dark hairs among those of the surface's own colour, as in the agouti fur of a tabby cat, a wolf or a deer; paint the pale hairs' colour and start at 0.5), `flat` (0 as combed to 1, lying close to the skin so that each hair shows as a stroke, for a short sleek coat), `colors` (one, or the root's and the tip's; the surface's own when absent), `comb` (the direction it lies in, whose length is how far the tips lean as a share of `length`; `[0, -0.4, -0.7]`, back and down, by default; or a list of strokes over the body, each a list of points in the order the comb passes them, along which the fur near them lies) and `triangles` (the budget of the coat, 60000 by default and 80000 over the feet of `shape: leg`, which picks its shells).
 - On the document it covers the solid the primitives fuse into, except materials that are glossy, metallic, glowing or see-through or named for what has no fur, such as `eye`, `nose`, `claw` or `collar`; a group with `surface: separate` stays bare too. A group's own `fur`, such as a mane's `fur: {length: 0.12}`, overrides that for its surface, whose materials stay the body's, and a material's own `fur` overrides both for what wears it. Each takes the keys it leaves out from the document's. Markings finer than the corners of the shells, such as stripes, are drawn strand by strand in a texture of the coat.
 - The fur gets shorter toward bare skin, beside anything that lies on it, on parts too thin for it, such as an ear, and above the floor. Model the body thinner by about half of `length`.
 - A thin line or dot painted on a face, such as a mouth, a brow or a freckle, stays as it is painted, with the fur parting round it: a `paint` capsule, tube, sphere or ellipsoid beside the eyes and the nose, no wider than about a tenth of the distance across them. Wider paints, and lines elsewhere on the body, are markings of the fur.

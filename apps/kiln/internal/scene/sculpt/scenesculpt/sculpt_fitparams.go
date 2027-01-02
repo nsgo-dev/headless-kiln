@@ -49,6 +49,7 @@ var SculptFitFields = map[string][]string{
 	"wing":      {"pos", "rot"},
 	"fan":       {"pos", "rot"},
 	"hand":      {"a", "b", "radius"},
+	"leg":       {"a", "b", "k"},
 }
 
 // sculptFitNested lists, for each shape, the fields beyond sculptFitFields kiln fit may vary, reached by key and index (primitives[2].wrap[1][0], primitives[5].locks.length[1]): a panel's place, cloth and wrap, the size and lift of a cover's plates, and the numbers that shape a tube's locks and gather. Each says whether its numbers must stay non-negative, for every index or, when sizeAt is set, only where the last index is sizeAt (a wrap's radius, not its height).

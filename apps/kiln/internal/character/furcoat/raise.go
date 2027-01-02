@@ -55,6 +55,9 @@ func (s *source) raise(c *coarse, limit float64, most []float64) {
 				// At its edge the fur runs out flat on the skin.
 				far = min(far, 0.2*limit)
 			}
+			if c.under[i] {
+				far = 0
+			}
 			c.lift[i] = min(c.lift[i]+e, far)
 		}
 	}
@@ -100,7 +103,7 @@ func (s *source) standing(mesh *scenecore7.SurfaceBVH, outs [][3]float64, reach 
 // edge reports whether t is at the edge of the fur, which runs out flat on the skin.
 func (s *source) edge(t srcTri) bool {
 	for _, v := range t.v {
-		if c := &s.covers[t.part][v]; c.Share <= 0 || c.Bare > 0.5 {
+		if c := &s.covers[t.part][v]; c.Share <= 0 || c.Bare > 0.5 || c.Under {
 			return true
 		}
 	}

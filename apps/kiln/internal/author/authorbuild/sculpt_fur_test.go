@@ -2,12 +2,14 @@ package authorbuild
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -331,5 +333,87 @@ primitives:
 	}
 	if !fingers(", fur: .01") {
 		t.Error("the fur's key grows none on the fingers")
+	}
+}
+
+// TestFootFur checks that the coat of a leg grows shorter down its foot, so that the toes show.
+func TestFootFur(t *testing.T) {
+	var rep SculptReport
+	o := DefaultSculptOptions()
+	o.Format = "glb"
+	b, err := BuildSculpt(context.Background(), "hound.sculpt.yaml", []byte(`version: 1
+name: hound
+resolution: 64
+triangles: 12000
+color: '#8a6a48'
+fur: {length: .03, clump: 0}
+primitives:
+- {shape: capsule, a: [0,.5,-.2], b: [0,.5,.2], radius: .1}
+- {shape: leg, a: [.05,.44,.15], b: [.05,0,.15]}
+`), o, &rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b == nil || len(rep.Fur) != 1 {
+		t.Fatalf("fur %+v, %v", rep.Fur, rep.Diagnostics)
+	}
+	parts := b.Scene.Built.Drawables[0].Parts
+	coat := &parts[len(parts)-1]
+	p := coat.Mesh.Positions
+	n := len(p) / furcoat.Shells(coat)
+	// long is the mean height of the outermost shell over the skin between two heights.
+	long := func(lo, hi float32) float64 {
+		sum, count := 0.0, 0
+		for i, q := range p[:n] {
+			if q.Y >= lo && q.Y < hi {
+				out := p[len(p)-n+i]
+				sum += math.Sqrt(float64((out.X-q.X)*(out.X-q.X) + (out.Y-q.Y)*(out.Y-q.Y) + (out.Z-q.Z)*(out.Z-q.Z)))
+				count++
+			}
+		}
+		if count == 0 {
+			t.Fatalf("no fur from %g to %g", lo, hi)
+		}
+		return sum / float64(count)
+	}
+	if toes, shin := long(.005, .025), long(.15, .3); toes > .35*shin || toes <= 0 {
+		t.Errorf("the fur stands %.4f off the toes and %.4f off the shin", toes, shin)
+	}
+}
+
+// The coats of a leg and of its foot, which are two surfaces, do not stand over one another where they meet, and the fur gets shorter down to the toes.
+func TestFurOnLimb(t *testing.T) {
+	l := scenesculpt.Limb{Line: [4][3]float64{{0, .5, 0}, {0, .15, 0}, {0, .04, .04}, {0, .02, .1}}, Size: 1, Seam: [3]float64{0, .12, .01}, Down: [3]float64{0, -1, 0}}
+	const length = .03
+	last := length + 1e-9
+	for _, y := range []float64{.5, .4, .3, .2, .15} {
+		got, _ := furOnLimb(&l, [3]float64{.03, y, 0}, length, false)
+		if got > last || got < wristFur-1e-9 {
+			t.Errorf("fur of %.4f at the height %g, after %.4f", got, y, last)
+		}
+		last = got
+	}
+	if got, _ := furOnLimb(&l, [3]float64{.03, .02, .1}, length, true); math.Abs(got-toeFur) > 1e-9 {
+		t.Errorf("fur of %.4f on the toes, want %g", got, toeFur)
+	}
+	if got, _ := furOnLimb(&l, [3]float64{.5, .15, 0}, length, false); got != length {
+		t.Errorf("fur of %.4f away from the leg, want %g", got, length)
+	}
+	if got, _ := furOnLimb(&l, [3]float64{.03, .15, 0}, .01, false); got != .01 {
+		t.Errorf("fur of %.4f where it is short by itself, want .01", got)
+	}
+	for _, c := range []struct {
+		y      float64
+		onFoot bool
+		bare   bool
+	}{{.12, false, false}, {.12, true, false}, {.10, false, true}, {.10, true, false}, {.14, true, true}, {.14, false, false}, {.115, false, false}, {.125, true, false}} {
+		if got, _ := furOnLimb(&l, [3]float64{.03, c.y, 0}, length, c.onFoot); (got < 0) != c.bare {
+			t.Errorf("fur of %.4f at the height %g, on the foot %v", got, c.y, c.onFoot)
+		}
+	}
+	met, over := furOnLimb(&l, [3]float64{.03, .125, 0}, length, false)
+	deep, tucked := furOnLimb(&l, [3]float64{.03, .11, 0}, length, false)
+	if over || !tucked || deep > .6*met {
+		t.Errorf("the leg's fur of %.4f does not run out under its foot's, from %.4f", deep, met)
 	}
 }

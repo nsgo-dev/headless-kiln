@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneleg"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -65,6 +66,10 @@ type SculptField struct {
 	// names is each authored primitive's name, "" for one without, indexed like the file's primitives list; label prints a path with it. tags is the name, or sculptTag's label of a primitive without one, which tag prints a path with for diagnostics and legends.
 	Names []string `json:"-" yaml:"-" xml:"-"`
 	tags  []string
+	// Joints are where the joints of the sculpt's legs are, by kiln rig's names for its landmarks.
+	Joints map[string][3]float64 `json:"-" yaml:"-" xml:"-"`
+	// Limbs are the sculpt's legs, those across a mirror after their own.
+	Limbs []scenesculpt.Limb `json:"-" yaml:"-" xml:"-"`
 	// shells are the separate groups' shells in group declaration order, then member order (sculpt_shell.go), and primShell each primitive's surface tag: 0 for the main solid, k for shells[k-1]; both nil without separate groups. noMain is whether every solid primitive is in a separate group, so the main solid has no surface. resKey is the field that set res, "" for the document's resolution.
 	Shells    []sculptShell `json:"-" yaml:"-" xml:"-"`
 	primShell []int32
@@ -124,7 +129,7 @@ func CompileSculpt(doc *scenesculpt.SculptDoc, resOverride int) (*SculptField, e
 
 // CompleteSculpt is doc with what its author left unsaid about its eyes, its clothes and its glass, for the field CompileSculpt compiles at resOverride.
 func CompleteSculpt(doc *scenesculpt.SculptDoc, resOverride int) *scenesculpt.SculptDoc {
-	doc, _ = completeGlass(context.Background(), scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc))), resOverride)
+	doc, _ = completeGlass(context.Background(), sceneleg.Complete(scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc)))), resOverride)
 	return doc
 }
 
@@ -251,7 +256,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc, done := completeGlass(ctx, scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc))), resOverride)
+	doc, done := completeGlass(ctx, sceneleg.Complete(scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc)))), resOverride)
 	if done != nil {
 		return done, nil
 	}
@@ -363,6 +368,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if expanded, err = scenehand.Expand(expanded); err != nil {
 		return nil, err
 	}
+	if expanded, err = sceneleg.Expand(doc, expanded); err != nil {
+		return nil, err
+	}
 	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, expanded))
 	expanded = scenesculpt.FeathersUnder(expanded)
 
@@ -381,6 +389,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	tubeSegs := 0
 	var snaps []scenesculpt.SculptSnapUse
 	coverPlans := map[int][]scenesculpt.CoverPlan{}
+	joints := map[string][3]float64{}
+	var limbs []scenesculpt.Limb
 	var covers []laidCover
 	var planted planter
 
@@ -849,6 +859,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		case "hand":
 			return nil, scenesculpt.SculptFieldErr(field("shape"), "a hand cannot stand here")
+		case "leg":
+			return nil, scenesculpt.SculptFieldErr(field("shape"), "a leg cannot stand here")
 		default:
 			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
@@ -1001,6 +1013,18 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		}
 		prims = append(prims, cp)
+		for name, at := range e.Joints {
+			scenesculpt.PutJoint(joints, name, at)
+			if mAxis == "x" {
+				scenesculpt.PutJoint(joints, scenesculpt.OtherSide(name), [3]float64{-at[0], at[1], at[2]})
+			}
+		}
+		if e.Limb != nil {
+			limbs = append(limbs, *e.Limb)
+			if mAxis != "" {
+				limbs = append(limbs, e.Limb.Mirrored(scenesculpt.AxisIdx(mAxis)))
+			}
+		}
 		paths = append(paths, e.Path)
 		srcs = append(srcs, e.Src)
 		if worn != nil {
@@ -1080,6 +1104,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
 	f.Draft = draft
+	if docDeform == nil {
+		f.Joints, f.Limbs = joints, limbs
+	}
 	f.solid.lo, f.solid.hi, f.solid.k = minB, maxB, maxK
 	f.setGrid(dims)
 	if aoRadius == 0 {

@@ -129,6 +129,8 @@ type Cover struct {
 	Line float64
 	// Laid marks the face of a layer that lies on something else, such as moss on a stone: what is under it makes it neither thin nor short.
 	Laid bool
+	// Under marks skin beside the line where two pieces of one body meet, which lies under the other piece: the fur runs out flat on it, under that of the other.
+	Under bool
 }
 
 // Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.

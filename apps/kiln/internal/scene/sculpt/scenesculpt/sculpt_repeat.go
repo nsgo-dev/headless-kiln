@@ -242,6 +242,53 @@ type expandedPrim struct {
 	Ride  *PlateRide `json:"-" yaml:"-" xml:"-"`
 	// Worn is the compiled paint of an ornament on the primitive before it, in place of P, nil for every other.
 	Worn *CompiledPrim `json:"-" yaml:"-" xml:"-"`
+	// Joints are the joints of a limb that begins with the primitive, by kiln rig's names for its landmarks, where they are in the sculpt.
+	Joints map[string][3]float64 `json:"-" yaml:"-" xml:"-"`
+	// Limb is how that limb runs, for the fur on it, nil for a primitive that begins none.
+	Limb *Limb `json:"-" yaml:"-" xml:"-"`
+}
+
+// A Limb is an animal's leg in a sculpt: its line from the elbow or knee over the wrist or hock and the ball of the foot to the tips of the toes, and the animal's height at the withers. Seam is where the foot's own surface takes over from the leg's along Down, of length 1, which is none when they are one surface.
+type Limb struct {
+	Line       [4][3]float64
+	Size       float64
+	Seam, Down [3]float64
+}
+
+// Mirrored is l across the body, whose two sides lie along an axis.
+func (l Limb) Mirrored(axis int) Limb {
+	for i := range l.Line {
+		l.Line[i][axis] *= -1
+	}
+	l.Seam[axis] *= -1
+	l.Down[axis] *= -1
+	return l
+}
+
+// PutJoint puts the joint name at into joints, which keeps the first of a name.
+func PutJoint(joints map[string][3]float64, name string, at [3]float64) {
+	if _, ok := joints[name]; !ok {
+		joints[name] = at
+	}
+}
+
+// OtherSide is the name of the joint across the body from the one called name.
+func OtherSide(name string) string {
+	if n, ok := strings.CutSuffix(name, ".L"); ok {
+		return n + ".R"
+	}
+	if n, ok := strings.CutSuffix(name, ".R"); ok {
+		return n + ".L"
+	}
+	return name
+}
+
+// At is where the point p of e, as it is written, is in the sculpt.
+func (e *expandedPrim) At(p [3]float64) [3]float64 {
+	if e.Xf == nil {
+		return p
+	}
+	return e.Xf.Point(p)
 }
 
 // frameDir turns a snap's dir, written in the primitive's frame, into sculpt space; its gap and reach stay sculpt metres.
