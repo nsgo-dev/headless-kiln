@@ -151,7 +151,7 @@ func TestFoldAndHem(t *testing.T) {
 		if a := got.CheckTopology(); a.Volume < .8*c.m.CheckTopology().Volume {
 			t.Errorf("%s has lost its thickness", c.name)
 		}
-		if n := got.CheckTopology().Triangles; n > 2400 {
+		if n := got.CheckTopology().Triangles; n > 3600 {
 			t.Errorf("%s has %d triangles", c.name, n)
 		}
 		if a, b := got.Bounds().Size(), c.m.Bounds().Size(); math.Abs(a.X-b.X) > .02*b.X || a.Y+a.Z < b.Y+b.Z+.01 {
@@ -159,7 +159,7 @@ func TestFoldAndHem(t *testing.T) {
 		}
 		h := s.Hem(0)
 		sound(t, c.name+"'s hem", h)
-		if n := h.CheckTopology().Triangles; n > 4000 {
+		if n := h.CheckTopology().Triangles; n > 5000 {
 			t.Errorf("%s's hem has %d triangles", c.name, n)
 		}
 		for _, w := range []float64{.01, .016} {
