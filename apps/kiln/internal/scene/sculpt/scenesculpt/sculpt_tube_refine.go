@@ -221,7 +221,7 @@ const (
 	pointShare = 0.15
 )
 
-// Skin is the surface of p, a tube Thinnest knows, without a grid: a fine Sweep with each corner moved onto the surface its distance field has, and how far the middles of its triangles then lie off that at most, leaving out an end drawn out to a point.
+// Skin is the surface of p, a tube Thinnest knows, without a grid: a fine Sweep with each corner moved onto the surface its distance field has, and how far the middles of its triangles then lie off that at most, leaving out an end drawn out to a point. That is +Inf where a triangle is turned over, as in a bend tighter than the tube is wide.
 func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	sts := p.Tube.Stations(0)
 	widest := 0.0
@@ -233,6 +233,14 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	at := func(v math3d.Vec3) float64 { return EvalPrim(p, float64(v.X), float64(v.Y), float64(v.Z)) }
 	h := float32(1e-3 * widest)
 	ways := [4]math3d.Vec3{{X: h, Y: -h, Z: -h}, {X: -h, Y: -h, Z: h}, {X: -h, Y: h, Z: -h}, {X: h, Y: h, Z: h}}
+	// out is the way the distance grows at v.
+	out := func(v math3d.Vec3) math3d.Vec3 {
+		var g math3d.Vec3
+		for _, w := range ways {
+			g = g.Add(w.Scale(float32(at(v.Add(w)))))
+		}
+		return g.Norm()
+	}
 	for i := range m.Positions[:end] {
 		v := &m.Positions[i]
 		for range 2 {
@@ -240,21 +248,23 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 			if math.Abs(d) < 1e-3*widest {
 				break
 			}
-			var g math3d.Vec3
-			for _, w := range ways {
-				g = g.Add(w.Scale(float32(at(v.Add(w)))))
-			}
-			*v = v.Sub(g.Norm().Scale(float32(d)))
-		}
-	}
-	off := 0.0
-	for i := 0; i < len(m.Indices); i += 3 {
-		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
-		if int(max(a, b, c)) < end {
-			off = max(off, math.Abs(at(m.Positions[a].Add(m.Positions[b]).Add(m.Positions[c]).Scale(1.0/3))))
+			*v = v.Sub(out(*v).Scale(float32(d)))
 		}
 	}
 	m.Normals = cornerNormals(m.Positions, m.Indices)
+	off := 0.0
+	for i := 0; i < len(m.Indices); i += 3 {
+		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		pa, pb, pc := m.Positions[a], m.Positions[b], m.Positions[c]
+		mid, face := pa.Add(pb).Add(pc).Scale(1.0/3), pb.Sub(pa).Cross(pc.Sub(pa)).Norm()
+		// A triangle that lies the way its corners do is not turned over, and asking the field costs more.
+		if least := min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])); least < 0.5 && face.Len() > 0 && face.Dot(out(mid)) <= 0 {
+			return m, math.Inf(1)
+		}
+		if int(max(a, b, c)) < end {
+			off = max(off, math.Abs(at(mid)))
+		}
+	}
 	return m, off
 }
 

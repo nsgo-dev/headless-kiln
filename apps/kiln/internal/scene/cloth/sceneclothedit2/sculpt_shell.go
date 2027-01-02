@@ -518,6 +518,7 @@ func (f *SculptField) sweptShell(tag int32) (render3d.Mesh, int) {
 		return render3d.Mesh{}, 0
 	}
 	m, off := p.Skin()
+	// Where the skin strays further, or a bend turns it over, the grid is closer.
 	if off > sh.Field.InternalVoxel {
 		return render3d.Mesh{}, 0
 	}
