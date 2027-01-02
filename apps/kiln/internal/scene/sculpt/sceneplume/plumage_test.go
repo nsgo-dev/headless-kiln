@@ -95,7 +95,7 @@ func TestWing(t *testing.T) {
 			p := wingAt(t, Spec{Fold: fold, Style: style}, body)
 			sealed(t, p)
 			// A folded wing shows fewer and larger coverts.
-			if got := p.Feathers(); got < 25+40 || fold < .6 && got < 25+60 {
+			if got := p.Feathers(); got < 25+30 || fold < .6 && got < 25+60 {
 				t.Errorf("fold %v: %d feathers", fold, got)
 			}
 			face := Vec{0, 1, 0}

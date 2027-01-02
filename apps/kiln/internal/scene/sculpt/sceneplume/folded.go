@@ -47,7 +47,9 @@ func (c *closed) swell(q vec2, stack float64) float64 {
 	f = clamp(f, 0, 1)
 	rim := smooth(-.02, .2, f) * smooth(-.02, .2, 1-f) * smooth(-.03, .12, u)
 	rim = lerp(rim, 1, smooth(.5, .8, u))
-	muscle := .02 * c.l * math.Sqrt(max(4*f*(1-f), 0)) * smooth(0, .15, u) * (1 - smooth(.3, .8, u))
+	// In front of the long feathers' roots there are only small ones, and the bend of the wing lies flat.
+	stack *= lerp(.2, 1, smooth(.02, .32, u))
+	muscle := .012 * c.l * math.Sqrt(max(4*f*(1-f), 0)) * smooth(0, .15, u) * (1 - smooth(.3, .8, u))
 	// The edges go in under the plumage round them, the bend at the front most of all.
 	return rim*(.25*stack+muscle) + .75*stack*(.3+.7*rim) - .012*c.l*(2-rim-smooth(-.02, .13, u))
 }
