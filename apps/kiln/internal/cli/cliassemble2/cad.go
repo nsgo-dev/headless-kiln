@@ -253,7 +253,14 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			if unwrapUV {
 				if err := authorbuild.SurfaceCAD(sc, 0); err != nil {
-					return err
+					d, ok := diag.FromLoadErr(err, diag.StageSchema)
+					if !ok {
+						return err
+					}
+					d.File = inPath
+					d.Line, d.Column = diag.FindField(raw, d.Field)
+					doc.Diagnostics = append(doc.Diagnostics, d)
+					return a.Finish(asJSON, &doc, &doc.JSONResult)
 				}
 			}
 		}

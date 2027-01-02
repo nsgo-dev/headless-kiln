@@ -291,3 +291,21 @@ parts:
 		}
 	}
 }
+
+// TestReviewSaysWhyABuildFails checks that the fault of a file that review builds comes alone, with its place and what to do, and without how review is called.
+func TestReviewSaysWhyABuildFails(t *testing.T) {
+	dir := t.TempDir()
+	plinth, egg := filepath.Join(dir, "plinth.cad.yaml"), filepath.Join(dir, "egg.sculpt.yaml")
+	clitest2.WriteFile(t, plinth, strings.Replace(reviewPlinth, "roughness: 0.7}", "roughness: 0.7, coats: [{where: rust, from: shell}]}", 1))
+	clitest2.WriteFile(t, egg, reviewEgg)
+	code, stdout, stderr := clitest1.RunCapture(t, "review", "-size", "40", "-device", "cpu", plinth, egg, "-o", filepath.Join(dir, "look.png"))
+	out := stdout + stderr
+	for _, want := range []string{"plinth.cad.yaml:4:70: ", `names "shell"`, "it has block, body, oak_wood, plate", "into this file"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("review does not say %q:\n%s", want, out)
+		}
+	}
+	if code == clicore.ExitOK || strings.Contains(out, "no report") || strings.Contains(out, "JSON") || strings.Contains(out, "Usage") || strings.Contains(out, "-glb") {
+		t.Errorf("exit %d, with more than the fault:\n%s", code, out)
+	}
+}

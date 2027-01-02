@@ -91,6 +91,8 @@ type Common struct {
 	Tracer *rendercore.Tracer `json:"-" yaml:"-" xml:"-"`
 	// DeviceChanged hears when a path-traced run leaves the GPU for the CPU (see PathFallback).
 	DeviceChanged func(rendercore.DeviceInfo) `json:"-" yaml:"-" xml:"-"`
+	// HostClock says how long the CPU takes for the path-traced pictures of the run; nil says nothing.
+	HostClock *rendercore.HostClock `json:"-" yaml:"-" xml:"-"`
 	// Denoiser and DenoiseNet run the filters of -denoise on the hardware GPU, nil on the CPU; DenoiseDevice is where -denoise runs, cpu or gpu, empty without -denoise (see climesh.OpenDenoiser).
 	Denoiser      *renderlookdev.DenoiseGPU `json:"-" yaml:"-" xml:"-"`
 	DenoiseNet    *denoisenet.GPU           `json:"-" yaml:"-" xml:"-"`

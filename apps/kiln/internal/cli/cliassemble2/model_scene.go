@@ -3,7 +3,6 @@ package cliassemble2
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -14,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -95,7 +95,7 @@ func BuildModelFile(path, out string, vars clicore.ModelVars, extra ...string) (
 	runErr := exec([]string{path})
 	var built clicore.JSONResult
 	if err := json.Unmarshal(stdout.Bytes(), &built); err != nil {
-		return nil, use, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err), runErr)
+		return nil, use, NoReport(kind, path, err, runErr)
 	}
 	if runErr != nil || diag.HasErrors(built.Diagnostics) {
 		if !diag.HasErrors(built.Diagnostics) {
@@ -105,6 +105,17 @@ func BuildModelFile(path, out string, vars clicore.ModelVars, extra ...string) (
 	}
 	cache.Store(out, built.Diagnostics)
 	return built.Diagnostics, use, nil
+}
+
+// NoReport is why kiln kind wrote no -json document for the file at path that a command builds on its way: runErr, as a fault of the file and not of how that command was called, or else jsonErr, of reading the document.
+func NoReport(kind, path string, jsonErr, runErr error) error {
+	switch {
+	case runErr == nil:
+		return fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, jsonErr)
+	case !clikit.IsUsage(runErr):
+		return fmt.Errorf("%s: %w", path, runErr)
+	}
+	return fmt.Errorf("%s: %v", path, runErr)
 }
 
 // modelBuilder returns the command that builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file into a mesh, and nil for anything else. It names the define functions rather than the commands, which would close an initialization cycle through the command table.

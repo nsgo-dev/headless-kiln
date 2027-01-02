@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -54,6 +55,8 @@ type DeviceInfo struct {
 	Adapter string
 	// Fallback says why a gpu or auto request renders on the cpu; empty otherwise.
 	Fallback string
+	// LeftGPU is whether there is a GPU, which cannot path-trace the scene. The CPU takes many times as long as it would.
+	LeftGPU bool
 }
 
 // CPUDeviceInfo returns the DeviceInfo of a render that runs on the CPU for reason (empty when the CPU was asked for).
@@ -182,9 +185,11 @@ func OpenPathTracer(request string) (*gpu.HardwareRenderer, DeviceInfo, error) {
 	return hw, DeviceInfo{Requested: request, Device: DeviceGPU, Backend: string(a.API), Adapter: a.Description}, nil
 }
 
-// PathTracerFallback is the DeviceInfo of a path-traced render that OpenPathTracer's GPU left to the CPU, for the reason lightbake.CameraImage.FallbackReason gives.
-func PathTracerFallback(request, reason string) DeviceInfo {
-	return CPUDeviceInfo(request, "the GPU path tracer left this scene to the CPU: "+reason)
+// PathTracerFallback is the DeviceInfo of a path-traced render that OpenPathTracer's GPU left to the CPU, for the reason lightbake gives.
+func PathTracerFallback(request string, why lightbake.CameraFallback) DeviceInfo {
+	info := CPUDeviceInfo(request, WhyOnCPU(why))
+	info.LeftGPU = true
+	return info
 }
 
 // PathRayQuery reports whether hw traverses rays through native ray queries (BLAS/TLAS and a compute shader) as well as in the fragment shader.

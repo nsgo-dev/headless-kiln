@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -163,8 +164,9 @@ func TestPathFallbackKeepsRunOnCPU(t *testing.T) {
 	c.PinDevice(opened)
 	var heard rendercore.DeviceInfo
 	c.DeviceChanged = func(info rendercore.DeviceInfo) { heard = info }
-	c.PathFallback("fog")
-	want := rendercore.PathTracerFallback(rendercore.DeviceGPU, "fog")
+	why := lightbake.CameraFallback{Reason: "fog", Feature: "fog"}
+	c.PathFallback(why)
+	want := rendercore.PathTracerFallback(rendercore.DeviceGPU, why)
 	if c.PathDevice != nil || *c.Pinned != want || heard != want || c.SessionDevice() != rendercore.DeviceCPU {
 		t.Errorf("after the fallback: path device %v, pinned %+v, heard %+v, sessions on %q", c.PathDevice, *c.Pinned, heard, c.SessionDevice())
 	}
