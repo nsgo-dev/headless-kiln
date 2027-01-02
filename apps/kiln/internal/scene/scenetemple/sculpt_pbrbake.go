@@ -163,17 +163,24 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	if err != nil {
 		return res, err
 	}
-	var around *hollows
+	var around, seams *hollows
+	var looks allLooks
 	looksAs := ""
 	var wet *waters
 	if shader != nil {
 		if around, err = newHollows(ctx, f, at, onGPU, kept, shader, aoRadius); err != nil {
 			return res, err
 		}
-		if around != nil && keepAs != "" && opts.Looks != nil {
-			looksAs = around.keptAs(keepAs, aoRadius)
-			if data, ok := opts.Looks.Kept(looksAs); ok {
-				around.takeUp(data)
+		if shader.Grooved() {
+			if seams, err = newGrooves(ctx, f, at, onGPU, kept, shader); err != nil {
+				return res, err
+			}
+		}
+		looks = allLooks{around, seams}
+		if keepAs != "" && opts.Looks != nil {
+			looksAs = looks.keptAs(keepAs, aoRadius)
+			if data, ok := opts.Looks.Kept(looksAs); ok && looksAs != "" {
+				looks.takeUp(data)
 			}
 		}
 		if wet, err = newWaters(ctx, f, at, shader); err != nil {
@@ -194,11 +201,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			w = make([]float64, len(f.Prims))
 		}
 		var under []float64
-		var near hollowView
+		var near, seam hollowView
 		var wets []scenelook.Water
 		if shader != nil {
 			under = make([]float64, len(f.Prims))
-			near = around.view()
+			near, seam = around.view(), seams.view()
 		}
 		var lastColorKey [4]int64
 		var cKeep *scenesculpt.SculptKeep
@@ -310,6 +317,10 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 					// The maps are as dark in the gaps between the surfaces as the coats find them.
 					ao = seen[0].Open
 				}
+				if g := seam.at(x, y, &t, normal, 1, ground); len(g) > 0 {
+					// No coat looks round as far as this, so it says nothing but the groove.
+					seen = append(seen, scenelook.Around{Reach: -1, Groove: 1 - g[0].Open})
+				}
 				wets = wet.at(wets, sp, normal)
 				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv, wets, seen...); ok {
 					_, _, aoDark, curvRough = f.BlendPBR(ground)
@@ -370,8 +381,8 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	if fresh != nil && measured.Load() > 0 {
 		opts.Kept.Keep(keepAs, fresh.Bytes())
 	}
-	if looksAs != "" && around.fresh.Load() {
-		opts.Looks.Keep(looksAs, around.bytes())
+	if looksAs != "" && looks.fresh() {
+		opts.Looks.Keep(looksAs, looks.bytes())
 	}
 
 	// Compute deterministic statistics over covered texels before dilation alters buffer contents.

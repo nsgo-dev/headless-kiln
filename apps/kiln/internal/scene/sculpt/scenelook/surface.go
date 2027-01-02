@@ -67,6 +67,10 @@ type Point struct {
 	Joint, Lean float64
 	// Nest is how far the point of a feather lies in among the feathers over it, and Rim how near its free edge it is, each from 0 to 1.
 	Nest, Rim float64
+	// Groove is how close beside the point something stands over it, from 0 as far off as a groove is wide to 1 at the bottom of a seam (Around.Groove).
+	Groove float64
+	// Corner is how much of what Open and Curv say comes from the corner between two flat faces, which is sheltered for some way and deep only at its bottom.
+	Corner float64
 	// Piece is a number of the one piece of many the point lies on where they are solids of their own, such as feathers, or 0: what runs down one starts anew on the next.
 	Piece uint64
 	// Texel is the size in metres of what the result is stored in; anything finer fades out rather than turning into noise.
@@ -180,6 +184,16 @@ func (l *Look) Fit(span, part float64) {
 			c.Reach = ProcessReach(span)
 		}
 	}
+}
+
+// Carved reports whether things of this material are cut or cast, with the lines of their relief deeper than life.
+func (k *Kind) Carved() bool {
+	return slices.Contains([]string{"stone", "cracked-stone", "mossy-stone", "bone"}, k.Name)
+}
+
+// Grooved reports whether a coat of the look's own sits in seams and grooves (Around.Groove).
+func (l *Look) Grooved() bool {
+	return slices.ContainsFunc(l.Coats, func(c Coat) bool { return c.kind.process != nil && c.From == "" })
 }
 
 // ReadsRelief reports whether a coat settles by the relief of the sculpt's detail layers (Point.Low).

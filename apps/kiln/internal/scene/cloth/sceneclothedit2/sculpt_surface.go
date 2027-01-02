@@ -61,6 +61,8 @@ type SurfaceShader struct {
 	// reaches are how far the coats look round on the whole sculpt, and sees the places in it of those of each material.
 	reaches []float64
 	sees    [][]int
+	// grooved holds for each material whether a coat of it sits in seams and grooves.
+	grooved []bool
 }
 
 // NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
@@ -99,9 +101,10 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 			}
 		}
 	}
-	sh.sees = make([][]int, len(f.Materials))
+	sh.sees, sh.grooved = make([][]int, len(f.Materials)), make([]bool, len(f.Materials))
 	for m := range f.Materials {
 		if l := f.Materials[m].Look; l != nil {
+			sh.grooved[m] = l.Grooved()
 			for _, r := range l.Reaches() {
 				if i := slices.Index(sh.reaches, r); i >= 0 {
 					sh.sees[m] = append(sh.sees[m], i)
@@ -134,6 +137,19 @@ func (sh *SurfaceShader) Sees(ground []float64, need []bool) {
 			need[k] = true
 		}
 	}
+}
+
+// Grooved reports whether a coat of any material sits in seams and grooves (scenelook.Around.Groove).
+func (sh *SurfaceShader) Grooved() bool { return slices.Contains(sh.grooved, true) }
+
+// Grooves is Grooved for the materials whose primitives hold the shares ground.
+func (sh *SurfaceShader) Grooves(ground []float64) bool {
+	for i, w := range ground {
+		if w != 0 && !sh.f.Prims[i].Tints && sh.grooved[sh.f.Prims[i].Mat] {
+			return true
+		}
+	}
+	return false
 }
 
 // Waters are the materials from which coats take the water they grow by, as Look.Waters names them, each once.

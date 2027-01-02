@@ -101,7 +101,7 @@ func init() {
 		key("roughness", formspec.Num()),
 		key("metallic", formspec.Num()),
 		key("reach", formspec.Num()),
-		key("where", formspec.Enum("up", "cavity", "edge", "noise", "patina", "rust")),
+		key("where", formspec.Enum("up", "cavity", "edge", "noise", "patina", "rust", "weather")),
 		key("amount", formspec.Num()).Def("0.5"),
 		key("from", formspec.AnyOf(s(), formspec.List(s()))).Note("materials or parts"),
 	}}

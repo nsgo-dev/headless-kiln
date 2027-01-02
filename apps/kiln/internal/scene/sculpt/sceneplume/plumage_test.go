@@ -305,3 +305,78 @@ func TestSpecErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestBeside checks that a place counts as a seam only where another feather stands over it close by, and that some of every wing and coat does.
+func TestBeside(t *testing.T) {
+	body := capsule(-.2, .15, .07)
+	p := wingAt(t, Spec{Fold: .5}, body)
+	const reach = .002
+	// Weighed by area: the mesh is finer along the edges of a feather.
+	seams, all := 0.0, 0.0
+	for i := 0; i < len(p.mesh.owner); i += 7 {
+		own := p.mesh.owner[i]
+		if own < 0 || !p.mesh.top[i] {
+			continue
+		}
+		a, b, c := p.corners(i)
+		q, area := mul(add(add(a, b), c), 1./3), cross(sub(b, a), sub(c, a))
+		out := unit(area, Vec{})
+		near := math.Inf(1)
+		for j, id := range p.mesh.owner {
+			if id == own {
+				continue
+			}
+			a, b, c := p.corners(j)
+			o, _ := closest(q, a, b, c)
+			near = min(near, norm(sub(q, o)))
+		}
+		got := p.Beside(q, out, reach)
+		if got < 0 || got > 1 || got > 0 && near > reach+1e-4 {
+			t.Fatalf("triangle %d is %.2f of a seam with the next feather %.4f m off", i, got, near)
+		}
+		all += norm(area)
+		if got > .5 {
+			seams += norm(area)
+		}
+	}
+	if share := seams / all; share < .01 || share > .5 {
+		t.Errorf("%.1f%% of the feathers' upper sides lies in seams", 100*share)
+	}
+}
+
+// TestCastNormal checks that a cast feather has wider barbs than a grown one, shallow ones, and none where a map would show them as bars.
+func TestCastNormal(t *testing.T) {
+	p := wingAt(t, Spec{}, nil)
+	for i, f := range p.feathers {
+		if f.kind != flightFeather {
+			continue
+		}
+		pitch := min(1.7*f.pitch(), .2*f.half[1])
+		// Normals half a barb apart lean opposite ways where there are barbs, and the same way on a smooth vane.
+		turn := func(texel float64) (most float64) {
+			half := pitch / 2 / f.length
+			for s := .3; s < .7; s += .002 {
+				var n [2]Vec
+				for k := range n {
+					s := s + float64(k)*half
+					y := .5 * f.edge(s, 1)
+					q, out := f.at(s, y, f.high(s, .5, true)), unit(f.slope(s, y), Vec{})
+					if int(p.mesh.owner[p.facing(q, out).tri]) == i {
+						n[k] = p.CastNormal(q, out, texel)
+					}
+				}
+				if n[0] != (Vec{}) && n[1] != (Vec{}) {
+					most = max(most, math.Acos(min(1, dot(n[0], n[1])))/2)
+				}
+			}
+			return most
+		}
+		if fine := turn(pitch / 8); fine < .08 || fine > .35 {
+			t.Errorf("the barbs of feather %d turn its normals by %.3f rad", i, fine)
+		}
+		if coarse := turn(pitch / 3); coarse > .03 {
+			t.Errorf("feather %d has bars three texels wide that turn its normals by %.3f rad", i, coarse)
+		}
+		return
+	}
+}

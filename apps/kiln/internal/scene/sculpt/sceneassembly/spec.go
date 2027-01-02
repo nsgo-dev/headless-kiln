@@ -108,9 +108,9 @@ primitives:
   - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35], detail: [{type: fbm, amplitude: 0.006, scale: 0.12}]}
   - {shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
   - {shape: eye, style: slit, color: '#eab325', pos: [0.07, 0.55, 0.4], radius: 0.035}
-  - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, 0.45, 0.43], size: [0.14, 0.016, 0.06]}
-  - {shape: tube, material: horn, k: 0.02, colorBlend: 0, from: [0.06, 0.6, 0.27], to: [0.11, 0.74, 0.2], radius: [[0, 0.03], [1, 0.01]]}
-  - {group: fin, shape: tube, from: [0.2, 0.36, 0], to: [0.34, 0.4, -0.1], radius: 0.006, width: 0.025}
+  - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, .45, .43], size: [.14, .016, .06]}
+  - {shape: tube, material: horn, k: .02, colorBlend: 0, from: [.06, .6, .27], to: [.11, .74, .2], radius: [[0, .03], [1, .01]]}
+  - {group: fin, shape: tube, from: [.2, .36, 0], to: [.34, .4, -.1], radius: .006, width: .025}
 `,
 	}
 

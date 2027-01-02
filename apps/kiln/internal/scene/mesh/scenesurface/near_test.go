@@ -61,7 +61,10 @@ func walked(s *shape, t int32, p vec) form {
 		}
 		e.weight *= open
 	}
-	f := form{edge: min(1, edges[0].weight+edges[1].weight), crevice: joints.joint()}
+	f := form{edge: min(1, edges[0].weight+edges[1].weight), crevice: joints.joint(), gap: math.Inf(1)}
+	if joints[0].weight > 0 {
+		f.gap = joints[0].far
+	}
 	for _, e := range edges {
 		for k := range f.slope {
 			f.slope[k] += e.toward[k] * e.weight

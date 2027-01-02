@@ -218,6 +218,15 @@ func TestKeptLooks(t *testing.T) {
 	if !reflect.DeepEqual(bake(reachSrc, &texels, &looks), bake(reachSrc, nil, nil)) {
 		t.Error("damaged looks change the maps")
 	}
+	// The looks at the seams are kept with the others.
+	old := strings.Replace(reachSrc, "{color: '#0000ff', where: cavity, amount: 0.4, reach: 0.05}", "patina", 1)
+	bake(old, &texels, &looks)
+	looks.found, looks.given = 0, 0
+	if again := bake(old, &texels, &looks); looks.found != 1 || looks.given != 0 {
+		t.Errorf("patina: looks taken up %d times and written %d times", looks.found, looks.given)
+	} else if !reflect.DeepEqual(again, bake(old, nil, nil)) {
+		t.Error("patina: the maps differ from those baked afresh")
+	}
 }
 
 // TestLooksStartFromKeptTexels checks that a coat looks round from the surface an earlier bake measured, which a GPU may have put a little beside where the processor finds it.

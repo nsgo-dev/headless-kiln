@@ -36,6 +36,8 @@ type hollows struct {
 	far  float64
 	step int
 	side int
+	// grooves is set for a look at seams no wider than the one reach, where the feathers of one plumage stand beside each other too.
+	grooves bool
 	// looks holds the looks taken at every step-th texel of every step-th row, those of one texel together.
 	looks []keptLook
 	found []place
@@ -76,13 +78,23 @@ type place struct {
 	was         bool
 }
 
+// newGrooves is ready to look for what stands close beside the texels of at, no further off than a groove is wide or than a few texels (scenelook.Around.Groove). The rest is as for newHollows.
+func newGrooves(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepagoda.AtlasBake, gpu *scenepagoda.GPUTexels, kept *sculptkeep.Texels, shader *sceneclothedit2.SurfaceShader) (*hollows, error) {
+	return lookRound(ctx, f, &hollows{at: at, gpu: gpu, shader: shader, reaches: []float64{max(scenelook.GrooveReach(f.Span()), 2.5*at.TexelSize())}, grooves: true}, kept, 0)
+}
+
 // newHollows is ready to look round from the texels of at, of which gpu holds those a GPU baked and kept those an earlier bake left, as far as the coats of shader do, where 0 stands for usual. It is nil when none does.
 func newHollows(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepagoda.AtlasBake, gpu *scenepagoda.GPUTexels, kept *sculptkeep.Texels, shader *sceneclothedit2.SurfaceShader, usual float64) (*hollows, error) {
 	reaches := shader.Reaches()
 	if len(reaches) == 0 {
 		return nil, nil
 	}
-	h := &hollows{at: at, gpu: gpu, shader: shader, reaches: reaches}
+	return lookRound(ctx, f, &hollows{at: at, gpu: gpu, shader: shader, reaches: reaches}, kept, usual)
+}
+
+// lookRound readies h, which has its reaches.
+func lookRound(ctx context.Context, f *sceneclothedit2.SculptField, h *hollows, kept *sculptkeep.Texels, usual float64) (*hollows, error) {
+	at, reaches := h.at, h.reaches
 	shortest := math.Inf(1)
 	for _, r := range reaches {
 		if r == 0 {
@@ -151,7 +163,55 @@ func (h *hollows) keptAs(measured string, usual float64) string {
 		fmt.Fprintf(sum, "%d %d ", len(m.Positions), len(m.Indices))
 		sum.Write(b)
 	}
-	return fmt.Sprintf("%s looks %x %d %x %x", measured, sum.Sum(nil), h.step, usual, h.reaches)
+	what := "looks"
+	if h.grooves {
+		what = "grooves"
+	}
+	return fmt.Sprintf("%s %s %x %d %x %x", measured, what, sum.Sum(nil), h.step, usual, h.reaches)
+}
+
+// allLooks is the looks of one bake, those of the coats and those at the seams, kept together as a store holds one thing for a bake. Each may be nil.
+type allLooks [2]*hollows
+
+// keptAs is hollows.keptAs for all of them, and empty when there is none.
+func (a allLooks) keptAs(measured string, usual float64) (as string) {
+	for _, h := range a {
+		if h != nil {
+			as += h.keptAs(measured, usual) + "\n"
+		}
+	}
+	return as
+}
+
+// fresh reports whether any look was taken that no earlier bake left.
+func (a allLooks) fresh() bool {
+	return slices.ContainsFunc(a[:], func(h *hollows) bool { return h != nil && h.fresh.Load() })
+}
+
+// bytes is the looks of each after their length.
+func (a allLooks) bytes() (all []byte) {
+	for _, h := range a {
+		if h != nil {
+			b := h.bytes()
+			all = append(binary.LittleEndian.AppendUint64(all, uint64(len(b))), b...)
+		}
+	}
+	return all
+}
+
+// takeUp takes the looks that bytes wrote.
+func (a allLooks) takeUp(b []byte) {
+	for _, h := range a {
+		if h == nil {
+			continue
+		}
+		if len(b) < 8 || uint64(len(b)-8) < binary.LittleEndian.Uint64(b) {
+			return
+		}
+		n := binary.LittleEndian.Uint64(b)
+		h.takeUp(b[8 : 8+n])
+		b = b[8+n:]
+	}
 }
 
 // bytes is every look that was taken or taken up.
@@ -210,6 +270,15 @@ func (v *hollowView) look(i int, t *scenepagoda.BakeTexel, n [3]float64) look {
 	}
 	if r := v.h.reaches[i]; r > 0 {
 		v.h.at.On(&v.s, t.Tag)
+		if v.h.grooves {
+			if own := v.s.Own(); own != nil {
+				l.self = float32(1 - own.Beside(t.Point, scenepagoda.BakeUnit(v.h.at.NormalToSculpt(t.Normal)), r))
+				return l
+			}
+			// What a straight inner corner hides is a groove already.
+			l.self = float32(max(0, 1-1.7*(1-evalSculptAO(&v.s, t.Hit, n, r))))
+			return l
+		}
 		l.self = float32(evalSculptAO(&v.s, t.Hit, n, r))
 		l.curv = float32(sculptBend(&v.s, t.Hit, r/2))
 	}
@@ -260,8 +329,9 @@ func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, hn [3]float64, ao fl
 	if h == nil {
 		return nil
 	}
-	h.shader.Sees(ground, v.need)
-	if h.reaches[0] == 0 {
+	if h.grooves {
+		v.need[0] = h.shader.Grooves(ground)
+	} else if h.shader.Sees(ground, v.need); h.reaches[0] == 0 {
 		// The maps show it everywhere.
 		v.need[0] = true
 	}

@@ -28,7 +28,7 @@ type Coat struct {
 }
 
 // Masks are the places a coat settles: up on what faces up, cavity in what light does not reach, edge on convex edges, low and high on the bottom and the top of the detail layers' relief, and noise in patches anywhere. The last two are processes, which start in the hollows, run down from there and wear off what is rubbed.
-var Masks = []string{"up", "cavity", "edge", "low", "high", "noise", "patina", "rust"}
+var Masks = []string{"up", "cavity", "edge", "low", "high", "noise", "patina", "rust", "weather"}
 
 type coatKind struct {
 	name         string
@@ -67,6 +67,7 @@ var coatKinds = []coatKind{
 	{name: "snow", color: RGB{0.78, 0.83, 0.90}, tip: RGB{0.90, 0.92, 0.95}, rough: 0.7, on: "up", up: 1.2, down: 0.4, cavity: 0.3, crease: 0.35, patch: 0.45, freq: 1.3, soft: 0.25, fray: 0.08, thick: 0.13, bump: 0.01},
 	{name: "rust", color: RGB{0.15, 0.045, 0.014}, tip: RGB{0.33, 0.12, 0.03}, rough: 0.95, on: "rust", patch: 1.1, freq: 2.2, soft: 0.16, fray: 0.25, thick: 0.004, bump: 0.02, film: RGB{0.80, 0.58, 0.42}},
 	{name: "patina", on: "patina"},
+	{name: "weather", on: "weather"},
 	{name: "wear", tip: RGB{1.5, 1.42, 1.3}, rough: -0.12, on: "edge", patch: 0.6, freq: 4, soft: 0.35, shine: true},
 }
 
