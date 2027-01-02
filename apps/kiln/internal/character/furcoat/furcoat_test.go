@@ -197,7 +197,7 @@ func TestBareNames(t *testing.T) {
 
 // TestOptions checks the limits and how the budget is shared.
 func TestOptions(t *testing.T) {
-	for _, o := range []Options{{}, {Length: math.NaN()}, {Length: 1, Clump: 1.1}, {Length: 1, Variation: -1}, {Length: 1, Density: -1}, {Length: 1, Comb: [3]float64{3}}, {Length: 1, Shells: 3}, {Length: 1, Triangles: -1}} {
+	for _, o := range []Options{{}, {Length: math.NaN()}, {Length: 1, Clump: 1.1}, {Length: 1, Ticked: 1.1}, {Length: 1, Flat: -0.1}, {Length: 1, Variation: -1}, {Length: 1, Density: -1}, {Length: 1, Comb: [3]float64{3}}, {Length: 1, Shells: 3}, {Length: 1, Triangles: -1}} {
 		if o.Validate() == nil {
 			t.Errorf("%+v passes", o)
 		}
@@ -290,6 +290,8 @@ func TestKeptCoat(t *testing.T) {
 		{"line again", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Line = 0.85 }, 1},
 		{"bare", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Bare = 0.3 }, 0},
 		{"bare again", func(_ *scenemodel.Built, cover *Cover, o *Options) { cover.Bare, o.Comb = 0.3, [3]float64{0, -1, 0} }, 1},
+		{"flat", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Flat = 1 }, 0},
+		{"flat another way", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Flat, o.Comb = 1, [3]float64{0, 0, 1} }, 0},
 		// Half a record, which every one is by now, is found and says nothing.
 		{"damaged", func(*scenemodel.Built, *Cover, *Options) {
 			for name, data := range kept.data {
@@ -326,5 +328,35 @@ func TestKeptCoat(t *testing.T) {
 		if stats[0] != stats[1] || !reflect.DeepEqual(p, q) || !reflect.DeepEqual(coats[0].Drawables[0].MorphTargets(2), coats[1].Drawables[0].MorphTargets(2)) {
 			t.Errorf("%s: the coat differs from one grown afresh", c.name)
 		}
+	}
+}
+
+// TestFurInsideAnotherPiece checks that fur on the part of a piece that lies inside another does not come out through its skin, and that the fur outside keeps its length.
+func TestFurInsideAnotherPiece(t *testing.T) {
+	b := pet(t)
+	d := b.Drawables[0]
+	// A second furry ball, half in the first.
+	paw := &d.Parts[1]
+	for i, p := range d.Parts[0].Mesh.Positions {
+		paw.Mesh.Positions[i] = math3d.Vec3{X: p.X * 0.5, Y: p.Y*0.5 - 0.5, Z: p.Z * 0.5}
+	}
+	all := func(int, int) Cover { return Cover{Share: 1} }
+	if _, err := Grow(b, d, all, Options{Length: 0.1, Triangles: 24000}); err != nil {
+		t.Fatal(err)
+	}
+	coat := &d.Parts[len(d.Parts)-1]
+	n := len(coat.Mesh.Positions) / Shells(coat)
+	out, long := 0, 0.0
+	for v := range n {
+		root, tip := coat.Mesh.Positions[v], coat.Mesh.Positions[len(coat.Mesh.Positions)-n+v]
+		if root.Len() < 0.45 && tip.Len() > 0.5 {
+			out++
+		}
+		if root.Y < -0.7 {
+			long = max(long, float64(tip.Sub(root).Len()))
+		}
+	}
+	if out > 0 || long < 0.05 {
+		t.Errorf("%d hairs of the paw come out of the body, and those outside are %.3f long", out, long)
 	}
 }
