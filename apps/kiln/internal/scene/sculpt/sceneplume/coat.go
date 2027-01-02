@@ -312,6 +312,7 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 	if over {
 		// It follows the round edge of the wing, and its lower side is seen there from the front.
 		f.lid, f.arched = false, true
+		lifted.ease(.45 * half / beside)
 	}
 	if .35*s.splits() > rnd(seed, id, 4) {
 		f.cuts = []cut{{s: .6 + .25*rnd(seed, id, 5), side: int(2 * rnd(seed, id, 6)), deep: .5 + .3*rnd(seed, id, 7)}}
@@ -367,6 +368,18 @@ type rides [steps + 1][2*beside + 1]float64
 func (r *rides) at(k int, w, t float64) float64 {
 	j := min(int(w), 2*beside-1)
 	return lerp(lerp(r[k][j], r[k][j+1], w-float64(j)), lerp(r[k+1][j], r[k+1][j+1], w-float64(j)), t)
+}
+
+// ease raises the low places next to high ones, so that a feather bends by no more than lim from one place to the next across it.
+func (r *rides) ease(lim float64) {
+	for k := range r {
+		for j := 1; j < len(r[k]); j++ {
+			r[k][j] = max(r[k][j], r[k][j-1]-lim)
+		}
+		for j := len(r[k]) - 2; j >= 0; j-- {
+			r[k][j] = max(r[k][j], r[k][j+1]-lim)
+		}
+	}
 }
 
 // lifts is how high a folded wing stands over the body under a feather, and whether the feather grows where the plumage goes over the wing and meets it at all.
