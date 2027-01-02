@@ -405,7 +405,7 @@ func (m meridian) length(h float64) float64 {
 // meridian returns the way up the faces sides of the shell about centre, or nil where they are upright and heights say it.
 func (w *wrap) meridian(sides []int, centre vec) meridian {
 	leans := false
-	var cs []rim
+	var cs []ringed
 	// long is the way up by the areas of the faces: a ring of them as far out as d covers 2 pi d times its width.
 	long := 0.0
 	for _, t := range sides {
@@ -436,7 +436,7 @@ func (w *wrap) meridian(sides []int, centre vec) meridian {
 }
 
 // upBy is the meridian through the corners cs, lowest first, of which those within near of the lowest of them make one ring.
-func upBy(cs []rim, near float64) meridian {
+func upBy(cs []ringed, near float64) meridian {
 	var m meridian
 	for i := 0; i < len(cs); {
 		j, r := i, 0.0
