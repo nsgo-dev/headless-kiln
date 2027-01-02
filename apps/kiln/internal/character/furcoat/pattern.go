@@ -19,10 +19,12 @@ const (
 	undercoat = 0.2
 )
 
-// strands are the strands of a seamless pattern seen from above: how high the fur reaches at each texel, how bright the strand there is among dark ones, how dark it is among pale ones, from 0 to 1, and the way to its root in cells, 0 where there is only undercoat.
+// strands are the strands of a seamless pattern seen from above: how high the fur reaches at each texel, how bright the strand there is among dark ones, how dark it is among pale ones, from 0 to 1, and the way to its root in cells, 0 where there is only undercoat. tick is how bright its own colour is in ticked fur, in sRGB, nil in any other, and mean that of the whole pattern.
 type strands struct {
 	high, bright, dark []float64
 	toRoot             [][2]float64
+	tick               []float64
+	mean               float64
 }
 
 // random is a random number of a strand of the pattern, from 0 to 1.
@@ -71,6 +73,13 @@ func newPattern(o Options, stride float64) *strands {
 	for i := range high {
 		high[i], bright[i], dark[i] = undercoat, scenecore1.SrgbToLinear(0.9), 0.75
 	}
+	var tick []float64
+	if o.Ticked > 0 {
+		tick = make([]float64, len(high))
+		for i := range tick {
+			tick[i] = scenecore1.InternalLinearToSRGB(tickedDeep)
+		}
+	}
 	const steps = 32
 	for cy := range patternCells {
 		for cx := range patternCells {
@@ -80,6 +89,15 @@ func newPattern(o Options, stride float64) *strands {
 			top := (1 - o.Variation*rnd(cx, cy, 3)) * (1 - 0.5*o.Clump*border*border)
 			deep := rnd(cx, cy, 4)
 			shine := scenecore1.SrgbToLinear((0.96 - 0.1*deep + 0.04*light) * (1 - o.Mottle*(0.25*light+rnd(cx, cy, 5))))
+			own := 1.0
+			if tick != nil {
+				if own = rnd(cx, cy, 24); rnd(cx, cy, 23) < o.Ticked {
+					own = tickedDeep * (0.6 + 0.8*own)
+				} else {
+					own = 0.7 + 0.3*own
+				}
+				own = scenecore1.InternalLinearToSRGB(own)
+			}
 			for k := 1; k <= steps; k++ {
 				up := float64(k) / steps
 				h := top * up
@@ -98,13 +116,51 @@ func newPattern(o Options, stride float64) *strands {
 						if i := wrap(ty, patternSize)*patternSize + wrap(tx, patternSize); h > high[i] {
 							high[i], bright[i], dark[i] = h, shine, deep
 							toRoot[i] = [2]float64{x - (float64(tx)+0.5)/patternTexels, y - (float64(ty)+0.5)/patternTexels}
+							if tick != nil {
+								tick[i] = own
+							}
 						}
 					}
 				}
 			}
 		}
 	}
-	return &strands{high, bright, dark, toRoot}
+	mean := 1.0
+	if tick != nil {
+		mean = 0
+		for _, t := range tick {
+			mean += t / float64(len(tick))
+		}
+	}
+	return &strands{high, bright, dark, toRoot, tick, mean}
+}
+
+const (
+	// tickedDeep is how much of the light a dark hair of ticked fur throws back beside a pale one, and tickedBand how much darker the root and the tip of every hair are than the band between them where all hairs are dark ones.
+	tickedDeep = 0.2
+	tickedBand = 0.6
+	// tickedShort and tickedLong are the lengths, as shares of Options.Length, between which hair gains its full contrast, and tickedLeast how much of it the shortest has: on the face and the paws the hairs of one place are nearly alike.
+	tickedShort, tickedLong = 0.25, 0.8
+	tickedLeast             = 0.3
+)
+
+// contrast is how much of their difference the hairs of ticked fur show where their length is share of Options.Length.
+func contrast(share float64) float64 {
+	t := min(max((share-tickedShort)/(tickedLong-tickedShort), 0), 1)
+	return tickedLeast + (1-tickedLeast)*t*t*(3-2*t)
+}
+
+// ticks is how bright the own colour of strand texel i is, in sRGB, where the hairs show so much of their difference. What they lose of it leaves the coat as bright as it was.
+func (p *strands) ticks(i int, contrast float64) float64 {
+	if p.tick == nil {
+		return 1
+	}
+	return p.mean + (p.tick[i]-p.mean)*contrast
+}
+
+// banded is how bright a hair of fur with so many dark hairs is at height h: its root and its tip are darker than the band between them.
+func banded(ticked, h float64) float64 {
+	return 1 - tickedBand*ticked*(1-math.Exp(-math.Pow((h-0.58)/0.24, 2)))
 }
 
 // paleDepth is how much darker than the rest the darkest hair of white fur is, and hueDepth how much more so that of fur which throws nothing back. Few are as dark, so that they tell the hairs apart without greying the coat.
@@ -135,7 +191,7 @@ func shone(deep, dark float64, albedo [3]float64) [3]float64 {
 func (p *strands) tile(albedo [3]float64) image.Image {
 	img := image.NewNRGBA(image.Rect(0, 0, patternSize, patternSize))
 	for i, h := range p.high {
-		g := p.shine(i, albedo)
+		g := scale(p.shine(i, albedo), p.ticks(i, 1))
 		img.SetNRGBA(i%patternSize, i/patternSize, color.NRGBA{R: byte8(g[0]), G: byte8(g[1]), B: byte8(g[2]), A: uint8(math.Round(255 * (patternCutoff + (1-patternCutoff)*h)))})
 	}
 	return img

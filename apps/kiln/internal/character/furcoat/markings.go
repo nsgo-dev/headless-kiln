@@ -219,7 +219,8 @@ func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, byStride []*s
 			for x := range ch.size[0] {
 				// The texel shows the highest strand in it, and is as high as they are on average.
 				cell := func(px int) int { return int(math.Floor((float64(px*step) + 0.5) / patternTexels)) }
-				level := roots.level[roots.index(cell(ch.lo[0]+x), cell(ch.lo[1]+y))]
+				root := roots.index(cell(ch.lo[0]+x), cell(ch.lo[1]+y))
+				level := roots.level[root]
 				p := byStride[level]
 				high, top, at, tx, ty := 0.0, -1.0, 0, 0, 0
 				for b := range step {
@@ -235,12 +236,12 @@ func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, byStride []*s
 				// A strand that lies down carries the colour of its root along; the top of one that stands is over its root, and has the colour of the very place, or each marking would end in the blocks of the strands' cells.
 				far := min(float64(level)*strideStep/carryStride, 1)
 				col, own := roots.at((float64(tx)+0.5)/patternTexels+far*p.toRoot[at][0], (float64(ty)+0.5)/patternTexels+far*p.toRoot[at][1])
-				bright, rise := p.shine(at, own), high/float64(step*step)
+				bright, rise := scale(p.shine(at, own), p.ticks(at, contrast(roots.long[root]))), high/float64(step*step)
 				if plain != nil && plain[y*ch.size[0]+x].flat > 0 {
 					// Round a painted line the coat is the surface itself: no hair, no gap and nothing out of its place.
 					q := &plain[y*ch.size[0]+x]
 					col = add(scale(col, 1-q.flat), scale(q.col, q.flat))
-					bright, rise = add(scale(bright, 1-q.flat), scale(p.even(linearOf(col)), q.flat)), rise+(1-rise)*q.flat
+					bright, rise = add(scale(bright, 1-q.flat), scale(p.even(linearOf(col)), q.flat*p.mean)), rise+(1-rise)*q.flat
 				}
 				if plain != nil {
 					// The coat ends where the surface says and not along the edges of its triangles.
@@ -341,11 +342,12 @@ func (s *source) lines(c *coarse, ch *chart, texel float64) []plainTexel {
 	return out
 }
 
-// cells are the colours, in sRGB, of the strands in a rectangle of the pattern, by the cell each has its root in, and the strideLevel of the coat there.
+// cells are the colours, in sRGB, of the strands in a rectangle of the pattern, by the cell each has its root in, and the strideLevel of the coat and the length of its hair, as a share of Options.Length, there.
 type cells struct {
 	lo, size [2]int
 	col, lin [][3]float64
 	level    []int
+	long     []float64
 }
 
 // index is the place of cell x, y, or of the nearest one of the rectangle.
@@ -378,9 +380,9 @@ func (s *source) rootColours(c *coarse, ch *chart, o Options, step int) *cells {
 	n := g.size[0] * g.size[1]
 	g.col = make([][3]float64, n)
 	known, within := make([]bool, n), make([]bool, n)
-	g.level = make([]int, n)
+	g.level, g.long = make([]int, n), make([]float64, n)
 	for i := range g.level {
-		g.level[i] = strideLevel(c.stride[c.idx[3*ch.tris[0]]])
+		g.level[i], g.long[i] = strideLevel(c.stride[c.idx[3*ch.tris[0]]]), c.len[c.idx[3*ch.tris[0]]]/o.Length
 	}
 	for _, t := range ch.tris {
 		v := c.idx[3*t : 3*t+3]
@@ -408,6 +410,7 @@ func (s *source) rootColours(c *coarse, ch *chart, o Options, step int) *cells {
 					wa, wb := max(a, 0), max(b, 0)
 					wa, wb = wa/max(wa+wb, 1), wb/max(wa+wb, 1)
 					g.level[i], within[i] = strideLevel((1-wa-wb)*c.stride[v[0]]+wa*c.stride[v[1]]+wb*c.stride[v[2]]), inside
+					g.long[i] = ((1-wa-wb)*c.len[v[0]] + wa*c.len[v[1]] + wb*c.len[v[2]]) / o.Length
 				}
 				if !inside {
 					continue

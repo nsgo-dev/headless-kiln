@@ -197,7 +197,7 @@ func TestBareNames(t *testing.T) {
 
 // TestOptions checks the limits and how the budget is shared.
 func TestOptions(t *testing.T) {
-	for _, o := range []Options{{}, {Length: math.NaN()}, {Length: 1, Clump: 1.1}, {Length: 1, Variation: -1}, {Length: 1, Density: -1}, {Length: 1, Comb: [3]float64{3}}, {Length: 1, Shells: 3}, {Length: 1, Triangles: -1}} {
+	for _, o := range []Options{{}, {Length: math.NaN()}, {Length: 1, Clump: 1.1}, {Length: 1, Ticked: 1.1}, {Length: 1, Flat: -0.1}, {Length: 1, Variation: -1}, {Length: 1, Density: -1}, {Length: 1, Comb: [3]float64{3}}, {Length: 1, Shells: 3}, {Length: 1, Triangles: -1}} {
 		if o.Validate() == nil {
 			t.Errorf("%+v passes", o)
 		}
