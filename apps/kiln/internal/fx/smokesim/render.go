@@ -143,6 +143,8 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 	if share == 0 {
 		share = 1
 	}
+	// A flame that gives way or takes over draws back to its hottest gas, as one does that runs out of fuel or has just been lit: all of it at a small share of its heat would hang there as a dark red ghost.
+	low := (1 - share) * (1 - share)
 	ds, scale := s.DX/float64(fine), float64(fine)
 	licks := s.licks()
 	rows := newPool(o.Height)
@@ -159,7 +161,7 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 				d := share * sample(fl, dens, fx, fy, fz)
 				flame := 0.0
 				if flames != nil {
-					flame = share * sample(fl, flames, fx, fy, fz)
+					flame = max(sample(fl, flames, fx, fy, fz)-low, 0) / (1 - low)
 					if flame > 0 && licks != nil {
 						flame = min(flame*licks(x, y, z), 1)
 					}
@@ -302,7 +304,7 @@ func blackbody(t float64) [3]float64 {
 	return stops[len(stops)-1].rgb
 }
 
-// join adds the gas shown in a to the gas shown in dst, both premultiplied, as light and cover add up through one another. Two frames of a loop that each show their share of the gas join to one in which the old flames redden and burn out while the new ones rise; blending the finished pictures would leave a grey veil of them.
+// join adds the gas shown in a to the gas shown in dst, both premultiplied, as light and cover add up through one another. Two frames of a loop that each show their share of the gas join to one in which the old flames burn out while the new ones rise; blending the finished pictures would leave a grey veil of them.
 func join(dst, a []uint8, channel func(i int) bool) {
 	for i := range dst {
 		if channel(i) {

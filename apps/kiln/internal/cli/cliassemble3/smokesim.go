@@ -71,9 +71,9 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&cellSize, "cell-size", 128, "frame size in `pixels` along its longer side (8-1024); the other follows the domain's aspect")
 	fs.StringVar(&view, "view", smokesim.ViewFront, "orthographic `view`: front (along -z), side (along -x) or top (down -y)")
 	fs.StringVar(&flow, "type", smokesim.FlowSmoke, "flow `type`: smoke, fire, or both (Blender's Fire + Smoke)")
-	fs.StringVar(&emitter, "emitter", smokesim.ShapeSphere, "emitter `shape`: sphere, box, plane or mesh:<file.glb|.gltf|.obj|.stl>")
-	fs.StringVar(&posStr, "emitter-pos", "", "emitter centre `x,y,z` in metres, x and z from the domain's centre, y from its floor (default 0,0.1*height,0)")
-	fs.StringVar(&sizeStr, "emitter-size", "", "emitter `size` in metres, one value or x,y,z: a sphere's diameter, a box's extent, a plane's width and depth, or a mesh's longest side (default a quarter of the narrower floor side)")
+	fs.StringVar(&emitter, "emitter", "", "emitter `shape`: disc, a rough patch lying flat, sphere, box, plane or mesh:<file.glb|.gltf|.obj|.stl>, which burns and smokes from its surface (default disc, sphere with -solver nsgo)")
+	fs.StringVar(&posStr, "emitter-pos", "", "emitter centre `x,y,z` in metres, x and z from the domain's centre, y from its floor (default on the floor for a disc, else 0,0.1*height,0)")
+	fs.StringVar(&sizeStr, "emitter-size", "", "emitter `size` in metres, one value or x,y,z: a disc's width, thickness and depth, or its diameter alone, a sphere's diameter, a box's extent, a plane's width and depth, or a mesh's longest side (default a quarter of the narrower floor side, 0.4 of it for a disc)")
 	fs.StringVar(&velStr, "emitter-vel", "0,0,0", "emitter initial velocity `x,y,z` in m/s")
 	fs.Float64Var(&temperature, "temperature", 1, "heat the emitter sets (Blender's Temperature Difference)")
 	fs.Float64Var(&density, "density", 1, "smoke density the emitter sets (>= 0)")
@@ -183,17 +183,31 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		if light == [3]float64{} {
 			return clicore.Usagef("-light must not be zero")
 		}
-		pos := [3]float64{0, 0.1 * domain[1], 0}
-		if posStr != "" {
-			if pos, err = clispatial.ParseVec3CSV(posStr); err != nil {
-				return clicore.Usagef("-emitter-pos: %v", err)
+		if emitter == "" {
+			if emitter = smokesim.ShapeDisc; solver == smokesim.SolverNSGo {
+				emitter = smokesim.ShapeSphere
 			}
 		}
-		s := min(domain[0], domain[2]) / 4
+		s, disc := min(domain[0], domain[2])/4, emitter == smokesim.ShapeDisc
+		if disc {
+			s *= 1.6
+		}
 		size := [3]float64{s, s, s}
 		if sizeStr != "" {
 			if size, err = clispatial.ParseSmokeSize(sizeStr); err != nil {
 				return clicore.Usagef("-emitter-size: %v", err)
+			}
+		}
+		if disc && !strings.Contains(sizeStr, ",") {
+			size[1] /= 6
+		}
+		pos := [3]float64{0, 0.1 * domain[1], 0}
+		if disc {
+			pos[1] = 0.03*domain[1] + size[1]/2
+		}
+		if posStr != "" {
+			if pos, err = clispatial.ParseVec3CSV(posStr); err != nil {
+				return clicore.Usagef("-emitter-pos: %v", err)
 			}
 		}
 		col, err := climesh.ParseNamedHexColor("-smoke-color", smokeColor)

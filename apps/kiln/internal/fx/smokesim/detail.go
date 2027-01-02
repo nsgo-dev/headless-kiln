@@ -78,7 +78,7 @@ func newDetail(s *Sim) *detail {
 	// The emitters are voxelized again rather than interpolated, so that their edges are as fine as the grid.
 	fine := &Sim{NX: d.nx, NY: d.ny, NZ: d.nz, DX: s.DX / fineRatio}
 	for _, e := range s.o.Emitters {
-		d.cover = append(d.cover, narrow(fine.voxelize(e)))
+		d.cover = append(d.cover, narrow(fine.voxelize(e, meshSkin*fineRatio)))
 	}
 	if d.fuel != nil {
 		d.lit = make([]float32, n)

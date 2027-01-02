@@ -1,4 +1,4 @@
-// Package smokesim bakes Blender-style Mantaflow smoke and fire. Its own gas solver (gas.go) keeps the small eddies that make smoke billow; NSGo Game's fluid3d, which a game runs live and which also runs on the GPU, can step the gas instead. To either kiln adds Blender's absolute-value flow emission from spheres, boxes, planes and voxelized meshes, and Mantaflow's fuel, reaction and flame burn. Both solvers are bit-exact on every architecture; the burn and the renderer here are bit-exact within a GOARCH, splitting every loop into z slices written or summed in slice order.
+// Package smokesim bakes Blender-style Mantaflow smoke and fire. Its own gas solver (gas.go) keeps the small eddies that make smoke billow; NSGo Game's fluid3d, which a game runs live and which also runs on the GPU, can step the gas instead. To either kiln adds Blender's absolute-value flow emission from discs, spheres, boxes, planes and voxelized meshes, and Mantaflow's fuel, reaction and flame burn. Both solvers are bit-exact on every architecture; the burn and the renderer here are bit-exact within a GOARCH, splitting every loop into z slices written or summed in slice order.
 package smokesim
 
 import (
@@ -30,6 +30,7 @@ const (
 
 // Emitter shapes; a mesh emitter carries its triangles in Emitter.Mesh.
 const (
+	ShapeDisc   = "disc"
 	ShapeSphere = "sphere"
 	ShapeBox    = "box"
 	ShapePlane  = "plane"
@@ -53,7 +54,7 @@ type Emitter struct {
 	Shape string
 	// Center is the shape's centre; a mesh's bounding box is centred on it.
 	Center [3]float64
-	// Size is the full extent of a box, the diameter of a sphere (Size[0]) and the width and depth of a plane (one cell thick); a mesh is scaled uniformly so its longest side is the largest component.
+	// Size is the full extent of a box or of a disc lying flat, which is as wide as Size[0] and Size[2] and as thick as Size[1], the diameter of a sphere (Size[0]) and the width and depth of a plane (one cell thick); a mesh is scaled uniformly so its longest side is the largest component.
 	Size     [3]float64
 	Mesh     *Mesh
 	Velocity [3]float64
@@ -133,7 +134,7 @@ func (o *Options) Validate() error {
 	}
 	for i, e := range o.Emitters {
 		switch e.Shape {
-		case ShapeSphere, ShapeBox, ShapePlane:
+		case ShapeDisc, ShapeSphere, ShapeBox, ShapePlane:
 		case ShapeMesh:
 			if e.Mesh == nil || len(e.Mesh.Tris) == 0 {
 				return fmt.Errorf("emitter %d: mesh has no triangles", i)
@@ -144,7 +145,7 @@ func (o *Options) Validate() error {
 		if anyNotFinite(append(append(e.Center[:], e.Size[:]...), e.Velocity[:]...)...) || anyNotFinite(e.Temperature, e.Density, e.FuelAmount, e.Burst) {
 			return fmt.Errorf("emitter %d: values must be finite", i)
 		}
-		if !(e.Size[0] > 0) || e.Size[1] < 0 || e.Size[2] < 0 || (e.Shape == ShapeBox && !(e.Size[1] > 0 && e.Size[2] > 0)) || (e.Shape == ShapePlane && !(e.Size[2] > 0)) {
+		if !(e.Size[0] > 0) || e.Size[1] < 0 || e.Size[2] < 0 || ((e.Shape == ShapeBox || e.Shape == ShapeDisc) && !(e.Size[1] > 0 && e.Size[2] > 0)) || (e.Shape == ShapePlane && !(e.Size[2] > 0)) {
 			return fmt.Errorf("emitter %d: size must be > 0, got %v", i, e.Size)
 		}
 		if e.Density < 0 || e.FuelAmount < 0 || e.Burst < 0 || e.Temperature < 0 {
@@ -235,8 +236,12 @@ func New(o Options) (*Sim, error) {
 		s.back[i] = make([]float64, n)
 	}
 	s.pool = newPool(nz + 1)
+	skin := meshSkin
+	if o.Solver == SolverNSGo {
+		skin = 0
+	}
 	for _, e := range o.Emitters {
-		s.cover = append(s.cover, s.voxelize(e))
+		s.cover = append(s.cover, s.voxelize(e, skin))
 	}
 	if o.Solver != SolverNSGo {
 		s.gas = newGas(s)

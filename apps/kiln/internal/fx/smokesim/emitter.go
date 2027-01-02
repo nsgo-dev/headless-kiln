@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// voxelize returns the fraction of each cell e fills: from 3x3x3 samples per cell for the analytic shapes, and from exact inside spans along x of 2x2 rays per cell row for a mesh, found by crossing parity. The coverage could be a fluid3d SourceMask, but emit writes the grids itself (see emit).
-func (s *Sim) voxelize(e Emitter) []float64 {
+// voxelize returns the fraction of each cell e fills: from 3x3x3 samples per cell for the analytic shapes, and from exact inside spans along x of 2x2 rays per cell row for a mesh, found by crossing parity, and then only as deep as skin whole cells below its surface, or all of it at 0. The coverage could be a fluid3d SourceMask, but emit writes the grids itself (see emit).
+func (s *Sim) voxelize(e Emitter, skin int) []float64 {
 	cov := make([]float64, s.NX*s.NY*s.NZ)
 	size := s.Size()
 	// toGrid maps metres in the domain's frame to cells from its corner.
@@ -16,6 +16,9 @@ func (s *Sim) voxelize(e Emitter) []float64 {
 	c := toGrid(e.Center)
 	if e.Shape == ShapeMesh {
 		s.voxelizeMesh(e, toGrid, cov)
+		if skin > 0 {
+			s.hollow(cov, skin)
+		}
 		return cov
 	}
 	half := [3]float64{e.Size[0] / 2 / s.DX, e.Size[1] / 2 / s.DX, e.Size[2] / 2 / s.DX}
@@ -29,6 +32,9 @@ func (s *Sim) voxelize(e Emitter) []float64 {
 		dx, dy, dz := x-c[0], y-c[1], z-c[2]
 		if e.Shape == ShapeSphere {
 			return dx*dx+dy*dy+dz*dz <= half[0]*half[0]
+		}
+		if e.Shape == ShapeDisc {
+			return math.Abs(dy) <= half[1] && math.Hypot(dx/half[0], dz/half[2]) <= 1
 		}
 		return math.Abs(dx) <= half[0] && math.Abs(dy) <= half[1] && math.Abs(dz) <= half[2]
 	}
@@ -122,4 +128,36 @@ func crossX(a, b, c [3]float64, y, z float64) (float64, bool) {
 		return 0, false
 	}
 	return a[0] + u*(b[0]-a[0]) + v*(c[0]-a[0]), true
+}
+
+// hollow empties the cells of cov deeper than deep cells inside, counting steps across faces.
+func (s *Sim) hollow(cov []float64, deep int) {
+	const inner = math.MaxInt32
+	from := make([]int, len(cov))
+	var edge []int
+	for c, v := range cov {
+		if from[c] = inner; v < 1 {
+			from[c], edge = 0, append(edge, c)
+		}
+	}
+	for d := 1; d <= deep; d++ {
+		var next []int
+		for _, c := range edge {
+			i, j, k := c%s.NX, c/s.NX%s.NY, c/(s.NX*s.NY)
+			for _, n := range [6][3]int{{i - 1, j, k}, {i + 1, j, k}, {i, j - 1, k}, {i, j + 1, k}, {i, j, k - 1}, {i, j, k + 1}} {
+				if n[0] < 0 || n[1] < 0 || n[2] < 0 || n[0] >= s.NX || n[1] >= s.NY || n[2] >= s.NZ {
+					continue
+				}
+				if c := s.Cell(n[0], n[1], n[2]); from[c] == inner {
+					from[c], next = d, append(next, c)
+				}
+			}
+		}
+		edge = next
+	}
+	for c, d := range from {
+		if d == inner {
+			cov[c] = 0
+		}
+	}
 }

@@ -4,16 +4,8 @@ import "math"
 
 // What an emitter gives off with SolverSharp is uneven where there is turbulence. Its fuel and heat come in patches, patchCells across it and finer, that move by patchRate patches a second and take away up to patchDepth of them, and they thin out towards its rim, over rimWidth of its half width and as roughly as rimRough, so that the flames are tallest in the middle and end in tongues of their own instead of showing the emitter's shape. Smoke comes in deeper patches and over a wider rim, and its density is as uneven by smokeDepth of that. Gas richer than what the bed now gives off falls to it bedFollow times a second.
 const (
-	patchCells = 3
-	patchRate  = 5
-	patchSeed  = 31
-	patchDepth = 0.5
-	rimWidth   = 0.5
-	rimRough   = 1.2
-	smokePatch = 0.7
-	smokeRim   = 0.6
-	smokeDepth = 0.9
-	bedFollow  = 8
+	patchSeed = 31
+	bedFollow = 8
 )
 
 // Gas leaves the bed with bedDim of its glow still to come and takes fire over kindleRise of the emitter's width.
@@ -39,6 +31,9 @@ func (s *Sim) bed(e *Emitter, x, y, z, cell float64) float64 {
 	if s.o.Flow == FlowSmoke {
 		depth, width, weights = smokePatch, smokeRim, [...]float64{0.55, 0.3, 0.15, 0}
 	}
+	if e.Shape == ShapeMesh {
+		depth = max(depth, meshPatch)
+	}
 	for o, w := range weights {
 		f := rough * float64(int(1)<<o)
 		if w *= fade(min(max(1/(f*cell)-2, 0), 1)); w == 0 {
@@ -58,7 +53,10 @@ func (s *Sim) bed(e *Emitter, x, y, z, cell float64) float64 {
 		return fade(min(max(left+rimRough*n*min(2*left, 1), 0), 1))
 	}
 	if e.Shape == ShapeSphere {
-		return share * rim(1-math.Sqrt(dx*dx+dy*dy+dz*dz)/hx)
+		return share * rim(1-math.Sqrt(dx*dx+dy*dy+dz*dz)/hx-ragged*max(0.5+n, 0))
+	}
+	if e.Shape == ShapeDisc {
+		return share * rim(1-math.Hypot(dx/hx, dz/hz)-ragged*max(0.5+n, 0)) * rim((hy-dy)/min(hx, hy, hz))
 	}
 	// A box or plane burns with round ends, a square one as a disc.
 	half := min(hx, hz)

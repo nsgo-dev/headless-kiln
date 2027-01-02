@@ -113,7 +113,7 @@ func eddy(t *[3][]float32, x, y, z float64) (float32, float32, float32) {
 	return out[0], out[1], out[2]
 }
 
-// The turbulence stirs the gas wherever there is some, not only at its source, with eddies from stirLargest of the emitter's size down to two cells, each half the size of the last, so that a jet breaks up along its whole length instead of swinging as one. stirRate is how often a second it adds its speed in full. A fire on a box or a plane is stirred at its foot only by stirFoot of that and in full from stirRise of its size up, so that one body stands on the fuel and breaks into tongues above, and by eddies that push 2^stirTilt times harder for each halving, which tear the tongues rather than bend the fire.
+// The turbulence stirs the gas wherever there is some, not only at its source, with eddies from stirLargest of the emitter's size down to two cells, each half the size of the last, so that a jet breaks up along its whole length instead of swinging as one. stirRate is how often a second it adds its speed in full. A fire on a disc, a box or a plane is stirred at its foot only by stirFoot of that and in full from stirRise of its size up, so that one body stands on the fuel and breaks into tongues above, and by eddies that push 2^stirTilt times harder for each halving, which tear the tongues rather than bend the fire.
 const (
 	stirLargest = 0.5
 	stirRate    = 16
@@ -182,7 +182,7 @@ func (s *Sim) stir(dt float64) {
 		if s.o.Flow != FlowSmoke {
 			foot := math.Inf(1)
 			for _, e := range s.o.Emitters {
-				if e.Shape == ShapeBox || e.Shape == ShapePlane {
+				if e.Shape != ShapeSphere && e.Shape != ShapeMesh {
 					foot = min(foot, e.Center[1]-e.Size[1]/2)
 				}
 			}

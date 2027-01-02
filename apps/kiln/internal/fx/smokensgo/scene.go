@@ -199,7 +199,7 @@ func Build(o Options) (*sceneformat.SceneDoc, *Report, error) {
 	return doc, rep, nil
 }
 
-// emitterBox places emitter e as a fluid3d source: a sphere's diameter or a box's extent, a plane as a box two cells thick so a cell centre always falls inside, and a mesh as the box around it.
+// emitterBox places emitter e as a fluid3d source: a sphere's diameter or a box's extent, a disc as the box around it, a plane as a box two cells thick so a cell centre always falls inside, and a mesh as the box around it.
 func emitterBox(e smokesim.Emitter, dx float64) (center, scale [3]float64, shape sceneformat.SmokeSourceShape) {
 	center, shape = e.Center, sceneformat.SmokeSourceBox
 	switch e.Shape {
@@ -395,6 +395,8 @@ func unmapped(o Options, dx float64, fire bool, domain *sceneformat.SmokeDomainD
 			add("-emitter-vel", fmt.Sprintf("%s,%s,%s", g(e.Velocity[0]), g(e.Velocity[1]), g(e.Velocity[2])), "approximated", "NSGo Game sources blend the velocity toward theirs at 10 per second where kiln's set it")
 		}
 		switch e.Shape {
+		case smokesim.ShapeDisc:
+			add("-emitter", e.Shape, "approximated", "smokeDomain sources are spheres or boxes, so a disc emits from the box around it")
 		case smokesim.ShapePlane:
 			add("-emitter", e.Shape, "approximated", fmt.Sprintf("a plane emits from a box source two cells (%s m) thick", g(2*dx)))
 		case smokesim.ShapeMesh:

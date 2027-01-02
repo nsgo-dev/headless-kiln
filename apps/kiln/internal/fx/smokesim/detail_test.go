@@ -209,7 +209,7 @@ func TestFuelThinsTowardsTheRim(t *testing.T) {
 	}
 }
 
-// TestLoopBurnsOut: where a loop's end gives way to its start the old flames redden as they fade, as burning out does; blended as pictures they left a grey veil.
+// TestLoopBurnsOut: where a loop's end gives way to its start the flames draw back to their hottest gas and stay bright there. Blended as pictures they left a grey veil, and dimmed as a whole a dark red ghost.
 func TestLoopBurnsOut(t *testing.T) {
 	s, r := run(t, fireOptions(1), 14), testRender()
 	r.Width, r.Height = 64, 64
@@ -218,21 +218,25 @@ func TestLoopBurnsOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.share = 0.25
-	faint, err := s.Render(r)
+	part, err := s.Render(r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	green := func(f Frame) (ratio, sum float64) {
-		red, green := 0.0, 0.0
+	// flames is how many pixels glow and the green of the brightest.
+	flames := func(f Frame) (area int, green uint8) {
 		for p := 0; p < len(f.Color.Pix); p += 4 {
-			red, green = red+float64(f.Color.Pix[p]), green+float64(f.Color.Pix[p+1])
+			if f.Color.Pix[p] > 24 {
+				area++
+			}
+			green = max(green, f.Color.Pix[p+1])
 		}
-		return green / red, red
+		return area, green
 	}
-	a, bright := green(full)
-	b, dim := green(faint)
-	if b > 0.8*a || dim > 0.8*bright || dim == 0 {
-		t.Fatalf("a quarter of the gas shows green %.2f of its red against %.2f, red %.0f against %.0f", b, a, dim, bright)
+	a, bright := flames(full)
+	b, heart := flames(part)
+	t.Logf("glowing pixels %d -> %d, brightest green %d -> %d", a, b, bright, heart)
+	if b == 0 || b > a*4/5 || int(heart) < int(bright)*3/5 {
+		t.Fatalf("a quarter of the gas glows in %d pixels of %d, with a green of %d against %d", b, a, heart, bright)
 	}
 	pix := []uint8{100, 0, 255, 51}
 	join(pix, []uint8{0, 100, 90, 51}, func(int) bool { return true })
