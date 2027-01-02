@@ -77,7 +77,7 @@ func TestCoverSculptShape(t *testing.T) {
 		t.Fatalf("the shape has %d primitives, the sculpt %d", len(g.Prims), len(f.Prims))
 	}
 	for i := 1; i < len(f.Prims); i++ {
-		a, b := f.Prims[i].Pos, g.Prims[i].Pos
+		a, b := scenesculpt.PlateFace(&f.Prims[i]), scenesculpt.PlateFace(&g.Prims[i])
 		if scale := scenesculpt.Norm3(b) / scenesculpt.Norm3(a); scale < 1.4 || scale > 1.65 {
 			t.Errorf("%s goes from %v to %v, want about 1.6 times as far out", f.Paths[i], a, b)
 		}

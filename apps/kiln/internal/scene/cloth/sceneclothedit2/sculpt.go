@@ -370,6 +370,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	tubeSegs := 0
 	var snaps []scenesculpt.SculptSnapUse
 	coverPlans := map[int][]scenesculpt.CoverPlan{}
+	var covers []laidCover
+	var planted planter
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -393,7 +395,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err != nil {
 				return nil, err
 			}
-			bodies, err := coverBodies(prims, groups, bones, on, g, expanded[i].Sub("cover", "on"))
+			fuse := &coverFuse{plans: doc.CoverPlans[src]}
+			bodies, err := fusedBodies(prims, groups, bones, on, g, expanded[i].Sub("cover", "on"), fuse)
 			if err != nil {
 				return nil, err
 			}
@@ -401,6 +404,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err != nil {
 				return nil, err
 			}
+			covers = append(covers, fuse.laid(src, expanded[i].P.Cover.On, prims, groups, on, int32(g), plans))
 			coverPlans[src] = plans
 			expanded = slices.Replace(expanded, i, i+1, plates...)
 		}
@@ -412,11 +416,19 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			expanded = slices.Replace(expanded, i, i+1, ribs...)
 		}
 		if w := expanded[i].Worn; w != nil {
+			if w.Group >= 0 {
+				groups[w.Group].Members = append(groups[w.Group].Members, int32(i))
+			}
 			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
 			continue
 		}
 		e := &expanded[i]
 		p := e.P
+		if e.On != "" {
+			if err := planted.stand(doc, e, prims, groups, srcs, groupByName); err != nil {
+				return nil, err
+			}
+		}
 		xf := e.Xf
 		field := func(key string) string { return e.Sub(key) }
 		for _, fv := range []struct {
@@ -505,6 +517,18 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if eye && mAxis != "" && onPlane(&p, xf, scenesculpt.AxisIdx(mAxis)) {
 			// An eye in the middle of the face is the only one.
 			mAxis = ""
+		}
+		layer := sh == "layer"
+		if layer {
+			if p.K == nil {
+				kVal = 0
+			}
+			if mAxis != "" && p.Mirror == nil {
+				if ax := scenesculpt.AxisIdx(mAxis); math.Abs(p.Pos[ax]) < .1*p.Radii[ax] {
+					// One across the mirror plane is whole, and frays differently on its two sides.
+					mAxis = ""
+				}
+			}
 		}
 		garment := sh == scenetailor.Shape
 		if plumed && op != "union" {
@@ -783,8 +807,15 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if cp.Panel, err = scenesculpt.CompilePanel(e.Sub, &p); err != nil {
 				return nil, err
 			}
+			if e.Plate && len(p.Wrap) > 0 {
+				cp.Panel.Narrow()
+			}
 		case "band", "beard":
 			if err := layPrim(&cp, doc, &p, xf, lay, e.Sub, op); err != nil {
+				return nil, err
+			}
+		case "layer":
+			if err := layCoat(&cp, doc, &p, xf, prims, groups, srcs, e.Src, groupByName, e.Sub, op); err != nil {
 				return nil, err
 			}
 		case "garment":
@@ -812,7 +843,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
 		}
 		if lay == nil {
-			if err := refuseLayKeys(&p, e.Sub, eye || garment || plumed); err != nil {
+			if err := refuseLayKeys(&p, e.Sub, eye || garment || layer || plumed); err != nil {
 				return nil, err
 			}
 		}
@@ -831,7 +862,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				key string
 				set bool
 			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}, {"conform", p.Conform != nil}, {"roll", p.Roll != 0}} {
-				if p.Sets(fv.key, fv.set) && !((lay != nil || garment) && (fv.key == "thickness" || fv.key == "roll" && (sh == "band" || garment))) {
+				if p.Sets(fv.key, fv.set) && !((lay != nil || garment || layer) && (fv.key == "thickness" || fv.key == "roll" && (sh == "band" || garment))) {
 					return nil, scenesculpt.SculptFieldErr(field(fv.key), "only a panel has %s, not a %s", fv.key, p.Shape)
 				}
 			}
@@ -851,7 +882,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if !plumed && p.Feathers != nil {
 			return nil, scenesculpt.SculptFieldErrFix(field("feathers"), "write shape: wing, fan, plume or plumage, or drop feathers", "a %s has no feathers", p.Shape)
 		}
-		if xf != nil && sh != "tube" && lay == nil && !eye && !garment && !plumed {
+		if xf != nil && sh != "tube" && lay == nil && !eye && !garment && !layer && !plumed {
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}
@@ -917,6 +948,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		}
+		for _, paint := range coatFringe(&cp, prims, groups) {
+			carried = append(carried, e.WornBy(paint)...)
+		}
 		lo, hi := scenesculpt.PrimBounds(&cp)
 		if cp.Group >= 0 {
 			if gdet := groups[cp.Group].Detail; gdet != nil {
@@ -966,6 +1000,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 	}
 	notes = append(notes, materialEdgeNotes(surfaces, prims, srcs)...)
+	notes = append(notes, coverNotes(covers, prims, groups, srcs, names)...)
+	notes = append(notes, footNotes(doc, prims, groups, srcs, paths, names)...)
 	for gi := range groups {
 		if len(doc.Groups[gi].Deform) == 0 || groupMin[gi][0] > groupMax[gi][0] {
 			continue

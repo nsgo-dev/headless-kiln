@@ -247,13 +247,15 @@ type SculptPrimitive struct {
 	Roll    float64  `yaml:"roll"`
 	// Trim colours a band along the edge of a tube's ribbon, a panel or a band, and stitches it (sculpt_trim.go).
 	Trim *SculptTrim `yaml:"trim"`
-	// On names the primitive or group before it that a band goes round or a beard grows on (scenelay), Around the angles an open band runs between, and Line, Tips, Tufts and Fullness shape a beard.
+	// On names the primitive or group before it that a band goes round or a beard grows on (scenelay), or the ones a layer covers, Around the angles an open band runs between, and Line, Tips, Tufts and Fullness shape a beard.
 	On       string       `yaml:"on"`
 	Around   *[2]float64  `yaml:"around"`
 	Line     [][3]float64 `yaml:"line"`
 	Tips     [][3]float64 `yaml:"tips"`
 	Tufts    *int         `yaml:"tufts"`
 	Fullness *float64     `yaml:"fullness"`
+	// Ragged is how frayed a layer's edge is and how tufted its top, 0 to 1 (scenelay.Coat).
+	Ragged *float64 `yaml:"ragged"`
 	// Lobes divides an ellipsoid, a sphere or a tube into panels that meet in grooves, Ribs makes a tube the ribs along them, and Joints swells a tube at evenly spaced knots (sculpt_lobes.go).
 	Lobes  *SculptLobes  `yaml:"lobes"`
 	Ribs   *SculptRibs   `yaml:"ribs"`
@@ -761,7 +763,7 @@ func PrimThickness(cp *CompiledPrim) float64 {
 		return 2 * cp.Tube.Rmax
 	case "panel":
 		return 2 * cp.Panel.half * cp.Panel.Scale
-	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return cp.Lay.Thickness()
 	}
 	return math.Inf(1)
@@ -1034,7 +1036,7 @@ func primShapeBounds(cp *CompiledPrim) (lo, hi [3]float64) {
 		return tubeBounds(cp.Tube)
 	case "panel":
 		return panelBounds(cp)
-	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return cp.Lay.Bounds()
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
@@ -1138,7 +1140,7 @@ func evalPlain(p *CompiledPrim, x, y, z float64) float64 {
 	case "panel":
 		lx, ly, lz := p.Local(x, y, z)
 		return p.Panel.Dist([3]float64{lx, ly, lz})
-	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return p.Lay.Dist([3]float64{x, y, z})
 	default:
 		return 1e9

@@ -27,6 +27,14 @@ type compiledPanel struct {
 	// body is the solid a conforming panel lies on (sculpt_conform.go), nil for none, and roll the radius of the bead its rim rolls into, 0 for none.
 	Body *PanelBody `json:"-" yaml:"-" xml:"-"`
 	roll float64
+	// narrow tells a small piece of a wide wrap, such as a plate of a cover.
+	narrow bool
+}
+
+// Narrow fits the panel's box to what it fills of its wrap, which for a small piece of a wide one is far less than the pad of a sheet that goes all the way round.
+func (pn *compiledPanel) Narrow() {
+	pn.narrow = true
+	pn.Bounds()
 }
 
 // compilePanel validates a panel primitive's outline, thickness, wrap and aspect.
@@ -403,7 +411,10 @@ func (pn *compiledPanel) Bounds() {
 		}
 	}
 	pad := pn.half*1.5 + 2*pn.roll
-	if pn.Wrap != nil {
+	if pn.narrow {
+		// Between grid samples the sheet strays from their chord by less than a quarter of their distance.
+		pad += .25 * (uhi - ulo + vhi - vlo) / steps
+	} else if pn.Wrap != nil {
 		// Between grid samples the swept surface curves by less than a hundredth of its radius.
 		rmax := 0.0
 		for _, w := range pn.Wrap {

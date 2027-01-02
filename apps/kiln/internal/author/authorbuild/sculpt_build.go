@@ -578,43 +578,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 				Fix:      "decimate less (a larger triangles budget or -target-tris), or raise resolution, so the mesh stays closer to the detailed surface",
 			})
 		}
-		for _, l := range nm.Layers {
-			if l.Texels >= l.Need {
-				continue
-			}
-			line, col := scenesculpt.SculptFieldLine(raw, l.Path)
-			// The texels across a layer grow with the map's size, so the fix names the smallest size up to the largest map that carries it.
-			lower := " or lower its octaves"
-			if l.Need == scenesculpt.SculptStripeMinTexels {
-				lower = ""
-			}
-			fix := fmt.Sprintf("raise the layer's scale%s, since even a %d-texel map gives its finest octave fewer than %g texels on this surface, or make it layer: mesh at a resolution that samples it", lower, scenecore3.MaxTextureSize, l.Need)
-			for size := nm.Size * 2; size <= scenecore3.MaxTextureSize; size *= 2 {
-				if l.Texels*float64(size)/float64(nm.Size) >= l.Need {
-					fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale%s", size, lower)
-					break
-				}
-			}
-			loss := "the map aliases the layer into noise"
-			if l.Need == scenesculpt.SculptStripeMinTexels {
-				loss = "the map fades the stripes"
-				if l.Texels <= scenesculpt.SculptStripeGoneTexels {
-					loss = "the map leaves the stripes out"
-				}
-			}
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Warning,
-				Code:     diag.CodeSculptNormalMapCoarse,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Line:     line,
-				Column:   col,
-				Field:    l.Path,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %g it needs, so %s", l.Path, nm.Size, l.Finest, l.Texels, l.Need, loss),
-				Fix:      fix,
-			})
-		}
+		doc.Diagnostics = append(doc.Diagnostics, coarseNormals(&nm, inPath, sdoc.Name, raw, field.Tag)...)
 	case field.HasNormalLayers():
 		why := "-normal-map off"
 		if !sculptKeepsNormalMaps(format) {

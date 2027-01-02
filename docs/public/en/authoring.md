@@ -2932,6 +2932,41 @@ primitives:
 - It starts flush with the face along the whole line, so the cheek shows no cut edge, and its tufts close up towards the tip. The maps add fine strands, so it needs no `surface`.
 - It moves with the head. Keep the tip a centimetre in front of the chest.
 
+### Moss, snow and icing
+
+`shape: layer` drapes a layer over whatever surface lies inside an ellipsoid, and a repeat's `on` stands things on it:
+
+<!-- kiln: mossy.sculpt.yaml -->
+```yaml
+version: 1
+name: mossy
+resolution: 128
+triangles: 24000
+materials:
+  - {name: rock, surface: stone, color: '#8d8a84'}
+  - {name: moss, surface: moss}
+groups:
+  - {name: moss, surface: separate}
+  - {name: caps, surface: separate}
+primitives:
+  - {name: boulder, shape: ellipsoid, material: rock, pos: [0, 0.16, 0], radii: [0.34, 0.22, 0.28]}
+  - {name: slab, shape: box, material: rock, k: 0.03, pos: [0.24, 0.07, 0.16], size: [0.3, 0.14, 0.26], round: 0.02}
+  - {name: moss, shape: layer, group: moss, material: moss, pos: [0.04, 0.3, 0.02], radii: [0.34, 0.2, 0.3], thickness: 0.03}
+  - {name: stems, shape: capsule, group: caps, color: '#efe3c8', a: [0, -0.02, 0], b: [0, 0.06, 0], radius: 0.008, repeat: {at: [[-0.1, 0.4, 0.1], [-0.05, 0.4, 0.13, 0.7], [0.16, 0.3, 0.08]], on: moss}}
+  - {name: caps, shape: ellipsoid, group: caps, color: '#b8452f', pos: [0, 0.065, 0], radii: [0.028, 0.018, 0.028], repeat: {at: [[-0.1, 0.4, 0.1], [-0.05, 0.4, 0.13, 0.7], [0.16, 0.3, 0.08]], on: moss}}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `pos`, `radii`, `rot` | The ellipsoid whose inside the layer covers: put it over the surface, its radii a little larger than the area. |
+| `thickness` | How deep the layer is in the middle; it thins to nothing at its edge. |
+| `ragged` | 1 when absent: an edge that frays into lobes running down the slope, with crumbs beyond it that the maps draw on what it lies on, and a tufted top, for moss. 0.3 suits snow, 0 is a smooth top with a clean edge, for icing. |
+| `on` | The parts or groups it lies on, separated by commas. Each stands for the whole surface it is part of, and the layer runs across the gap between two. The main solid when absent. |
+
+- Write it after what it covers. It fills the body inside, which hides that, so it needs no gap closed under it.
+- Give it the `material` and, for a finer grid, a separate group of its own. Lobes and tufts are a few thicknesses long, so a thicker layer is coarser, too.
+- With the document's `mirror` a layer across the plane is made once, and one on a side twice.
+
 ### Eyes
 
 `shape: eye` is a whole eye in one line: white, lid line, an iris that is dark above and lit below, pupil and highlights. With the document's `mirror` it makes both eyes, and the light stands on the same side of each:
@@ -3118,6 +3153,7 @@ primitives:
 | --- | --- |
 | `count` | How many copies, 2 to 256. |
 | `at` | The places of the copies instead of `count`: a list of `[x, y, z]` or `[x, y, z, scale]`. Write the primitive about the origin. With `snap: {align: true}` a whole scatter of spots or rivets is one primitive. |
+| `on` | With `at` or `along`: the part or group the copies stand on, built before them. Each copy moves straight up or down until its place is on that surface, or to the nearest point of it where that is much nearer, and leans out a little where it is steep. Start the primitive a little below y 0, so its foot goes in. Parts with the same places and the same `on`, such as a stem and its cap, move together. `sculpt-foot-floats` warns about a stem left in the air. |
 | `offset` | `[x, y, z]` in metres the last copy moves by, 0 when absent, or keys (below). |
 | `rot` | `[x, y, z]` in radians the last copy turns by about `pivot`, in the order `rot` uses (Rz · Ry · Rx), 0 when absent, or keys. |
 | `scale` | The last copy's uniform scale about `pivot`, positive, 1 when absent, or keys. |
@@ -3230,7 +3266,8 @@ primitives:
 | `seed` | Another draw of `jitter` and `colors`. |
 
 - The primitive is a `panel`, or an `ellipsoid`, `box` or `sphere` for studs and scutes, its y along the way up and its z outwards; its other keys go to every plate, and `pos` and `rot` move and turn each in its own axes. Put the plates in a group with `surface: separate`: it keeps their edges crisp, and the pockets of air under lifted plates then do not count as stray pieces of the body.
-- A plate whose middle lies inside another solid is left out, so write the limbs and head before the cover and the plates stop where they begin.
+- The cover lies on the surface the body makes together with the parts blended into it, so write those before it. It runs on over a swell, such as a shoulder or a hump: a part of the body's colour and material whose `k` is at least half of what it stands out by and that is nowhere steep. It climbs the foot of any other part's blend and stops there, so the limbs, the neck and the head stay bare; a plate whose middle lies inside another solid is left out. To cover those too, put them in one group with the body and name the group. `sculpt-cover-hidden` warns when two fifths of the plates are left out, or when parts written after the cover bury a tenth of them.
+- In a group with `shells: member` each plate is sampled by its own thickness, at most at the group's `resolution`, so that can be as fine as the group's largest members want.
 - A plate moves as one rigid piece with its body: with the body's `bone`, or with a tube's `bones` at its place along them. Give it a `bone` of its own to change that.
 - A body that spans the mirror plane is covered all round, without a seam; the plates of a mirrored limb are mirrored with it.
 - Each plate draws its `surface` in a place and at a turn of its own, so no crack or stain runs on from one to the next, and the colour and normal maps darken the joints between plates and wear their rims pale, as wide as `thickness` asks. So a sculpt with a cover bakes its maps, as one with a [surface](#named-surfaces) does, even when its plates have a colour alone.
@@ -6727,6 +6764,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-mirror-bone` | build | warning | A mirrored sculpt primitive sets `bone` to a bone of one side while its namesake on the other side is declared, but no `mirrorBone`, so its reflection follows the wrong side's bone. The fix is that `mirrorBone`, or `mirror: true` on the one bone in place of declaring both. |
 | `sculpt-order` | build | warning | A sculpt's cover, band, beard or eye lies on a primitive or group later in the file, so it was built right after that body. Moving it below the body in the file builds the same without the warning, and naming a body above it lies it on that. |
 | `sculpt-member-cut` | build | warning | A cut in a `shells: member` group stands between members and reaches several before it, all of which it cuts. Leave it when it should; a smaller cut, or a group of their own for one member and its cut, keeps it to one. |
+| `sculpt-foot-floats` | build | warning | The foot of a small upright part, such as a stem, hangs in the air: it touches nothing, and nothing holds the part by its upper half. Add `on` to its `repeat` and to those of the parts that go with it, or move it. |
+| `sculpt-cover-hidden` | build | warning | Two fifths of a sculpt's cover would lie inside other parts of its body's solid and were left out, or a tenth of it is buried by parts written after it. Move the cover below those, or put them in one group with the body and name the group; leave it where they should stay bare. |
 | `sculpt-resolution-lowered` | build | warning | A sculpt's surfaces would together sample more than 8 million triangles, so the shells of the group named, which sample the most, were sampled at the finest resolution that fits. The fix is that `resolution` on the group, or a lower one on the other surfaces. |
 | `sculpt-color-blend-ignored` | build | warning | A sculpt primitive sets a `colorBlend` that has no colour edge to apply to, so the colours are the same without it: the first primitive's (an edge blends over the `colorBlend` of the later primitive that meets it) or a blend group's first member's, a group's that holds the first primitive, or that of a subtract or intersect, primitive or group, that sets neither `color` nor `material` and so keeps the colour of what it cuts. The fix is the `colorBlend` of the primitives that meet it, or the document's, or a `color` or `material` on the cut. |
 | `sculpt-fragment` | build | warning | A piece of a sculpt's main solid does not connect to its largest piece, so the mesh is several pieces: a part that does not reach the body, or a thin part or connection the grid broke. It is placed on the line of the primitive owning the piece's centroid and gives the piece's size and gap; the fix names the resolution or thickness that keeps it whole, or how far to move the primitive, or a `surface: separate` group for a part meant to stand apart. |
@@ -6755,7 +6794,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `toon-material-unsure` | mesh | warning | `kiln mesh -toon` kept a material of a model of several whole as the part most of its surface reads as, but less than three quarters of it does, and no word of its name says which part it draws; the fix names the material for what it draws. |
 | `shape-set-misnamed` | inspect | error | `kiln shape check` found morph targets that match the set only under another name; the fix gives the `kiln shape rename -map` that renames them. |
 | `sculpt-draft-detail` | export | info | The maps of a draft (`kiln sculpt -draft`, or `kiln review` without `-glb`) are too coarse for the named weave, grain, plait, stitches, ornament or detail layer, which the full build shows. |
-| `sculpt-normal-map-coarse` | export | warning | The normal map `kiln sculpt` baked spans a `layer: normal` detail layer's finest octave with fewer than 2 texels on the surface the layer moves, so the map aliases it into noise, or has fewer than 3.5 from one stripe of a `stripes` layer to the next, so it fades them; a small part gets few texels, as every chart gets the same texels per metre. The fix names the `-normal-map` size that carries it, or is a coarser layer or a mesh layer. |
+| `sculpt-normal-map-coarse` | export | warning | The normal map `kiln sculpt` baked spans a `layer: normal` detail layer's finest octave with fewer than 2 texels on the surface the layer moves, so the map aliases it into noise, or has fewer than 3.5 from one stripe of a `stripes` layer to the next, so it fades them; a small part gets few texels, as every chart gets the same texels per metre. One warning names the part drawn worst and the others. The fix names the `-normal-map` size that carries it, or is a coarser layer or a mesh layer. |
 | `sculpt-normal-map-miss` | export | warning | More than 1% of the texels of the normal map `kiln sculpt` baked found no surface along the mesh normal within the cage, so they show the nearest surface's normal, which can be the wrong side of a thin part. The fix is to decimate less or raise the resolution, so the mesh stays near the surface. |
 | `sculpt-empty-group` | build | warning | A sculpt declares a blend group no primitive joins with `group`, so the group changes nothing. The fix is `group: <name>` on the primitives that belong to it, or dropping the group. |
 | `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |

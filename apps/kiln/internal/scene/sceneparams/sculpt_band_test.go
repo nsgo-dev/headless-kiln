@@ -231,7 +231,7 @@ func TestSculptBandErrors(t *testing.T) {
 		{"{shape: band, on: ball, op: subtract, width: .02, thickness: .01}", "not a subtract"},
 		{"{shape: band, on: ball, width: .02, thickness: .01, radius: .1}", "a band takes no radius"},
 		{"{shape: band, on: in, width: .02, thickness: .01}", "has a deform"},
-		{"{shape: sphere, radius: .1, on: ball}", "only a band, a beard, an eye, a garment or feathers has on, not a sphere"},
+		{"{shape: sphere, radius: .1, on: ball}", "only a band, a beard, a layer, an eye, a garment or feathers has on, not a sphere"},
 		{"{shape: box, size: [1, 1, 1], width: .1}", "only a tube has width"},
 		{"{shape: beard, on: ball, thickness: .01, tips: [[0, -.3, .1]]}", "line needs at least 3 points"},
 		{"{shape: beard, on: ball, thickness: .01, line: [[.09, 0, 0], [.05, 0, .09], [0, 0, .1]]}", "needs a tip"},
