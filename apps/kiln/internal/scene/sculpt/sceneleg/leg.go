@@ -77,7 +77,7 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 		if p.Leg != nil {
 			o = *p.Leg
 		}
-		pose, standing := scenelay.PoseLeg(p.A, p.B)
+		pose, _ := scenelay.PoseLeg(p.A, p.B)
 		if o.Hind == nil {
 			// Of two legs of one body the one further back is the hind leg.
 			hind := slices.ContainsFunc(doc.Primitives, func(q scenesculpt.SculptPrimitive) bool {
@@ -99,13 +99,11 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 		if p.FootGroup = strings.TrimSpace(p.Group); p.FootGroup != "" {
 			continue
 		}
-		name, res, fillet := free(p.Name+"Foot", func(n string) bool {
+		// Leg and foot follow the same sections where they meet, so no fillet joins them.
+		name, res, none := free(p.Name+"Foot", func(n string) bool {
 			return slices.ContainsFunc(d.Groups, func(g scenesculpt.SculptGroup) bool { return strings.TrimSpace(g.Name) == n })
 		}), resolution, 0.0
-		if standing {
-			fillet = scenelay.FootFillet(styleOf(p), *o.Hind, pose)
-		}
-		d.Groups = append(slices.Clip(d.Groups), scenesculpt.SculptGroup{Name: name, Surface: "separate", Resolution: &res, Hand: &fillet, Foot: true})
+		d.Groups = append(slices.Clip(d.Groups), scenesculpt.SculptGroup{Name: name, Surface: "separate", Resolution: &res, Hand: &none, Foot: true})
 		p.FootGroup = name
 	}
 	return &d

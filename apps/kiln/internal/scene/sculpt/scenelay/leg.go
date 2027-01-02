@@ -43,16 +43,16 @@ type legShape struct {
 // The measures follow photographs and mounted skeletons of a red fox, a goat and a brown bear, and for the others the same bones at their own lengths.
 var legShapes = map[string][2]legShape{
 	"paw": {
-		{joint: .72, lean: -.02, split: .15, at: .05, elbow: [3]float64{-.088, .535, .022}, joints: [4][3]float64{{.045, .68, 0}, {-.066, .535, 0}, {.006, .205, 0}, {.040, .065, 0}}, sections: []legSection{
+		{joint: .72, lean: -.02, split: .225, at: .05, elbow: [3]float64{-.088, .535, .022}, joints: [4][3]float64{{.045, .68, 0}, {-.066, .535, 0}, {.006, .205, 0}, {.040, .065, 0}}, sections: []legSection{
 			{-.01, .80, .055, .085, .040, -.01}, {.03, .70, .080, .125, .060, 0}, {.005, .60, .074, .118, .058, 0}, {-.022, .52, .062, .078, .048, 0}, {-.012, .45, .053, .052, .040, 0}, {0, .36, .040, .037, .031, 0}, {.004, .27, .030, .029, .0255, 0}, {.007, .205, .031, .034, .029, 0}, {.016, .145, .0265, .029, .0275, 0}, {.031, .09, .0275, .034, .034, 0}, {.043, .06, .024, .034, .036, 0}, {.047, .045, .021, .030, .032, 0}, {.049, .034, .012, .018, .021, 0}}},
 		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.032, .440, .022}, cord: .0095, joints: [4][3]float64{{0, .80, 0}, {.095, .55, 0}, {-.095, .305, 0}, {-.030, .060, 0}}, sections: []legSection{
 			{-.005, .87, .090, .090, .050, -.01}, {.015, .75, .140, .122, .074, 0}, {.045, .63, .125, .108, .068, 0}, {.07, .535, .078, .112, .054, 0}, {.038, .46, .056, .088, .043, 0}, {-.010, .385, .036, .045, .030, 0}, {-.055, .325, .026, .026, .022, 0}, {-.083, .27, .029, .032, .026, 0}, {-.078, .205, .024, .027, .0225, 0}, {-.062, .14, .0235, .027, .0245, 0}, {-.043, .09, .0265, .034, .032, 0}, {-.029, .06, .024, .034, .035, 0}, {-.025, .045, .021, .030, .031, 0}, {-.023, .034, .012, .018, .020, 0}}},
 	},
 	"cat": {
-		{joint: .72, lean: -.02, split: .135, at: .045, elbow: [3]float64{-.090, .51, .027}, joints: [4][3]float64{{.050, .67, 0}, {-.068, .51, 0}, {.004, .17, 0}, {.034, .058, 0}}, sections: []legSection{
-			{-.05, .945, .065, .075, .020, -.038}, {-.03, .86, .070, .090, .040, -.025}, {0, .77, .082, .11, .06, -.008}, {.02, .67, .09, .12, .068, 0}, {0, .58, .08, .112, .066, 0}, {-.02, .5, .067, .084, .058, 0}, {-.012, .43, .058, .06, .05, 0}, {-.004, .34, .048, .047, .043, 0}, {0, .25, .042, .041, .039, 0}, {.004, .17, .042, .043, .04, 0}, {.012, .115, .039, .042, .041, 0}, {.026, .078, .038, .044, .045, 0}, {.036, .052, .028, .038, .041, 0}, {.04, .036, .014, .02, .025, 0}}},
-		{joint: .80, lean: .02, split: .135, at: -.027, heel: [3]float64{-.110, .285, .021}, calf: [3]float64{-.032, .395, .030}, cord: .015, joints: [4][3]float64{{0, .78, 0}, {.100, .56, 0}, {-.085, .28, 0}, {-.038, .058, 0}}, sections: []legSection{
-			{-.005, .87, .09, .09, .05, -.01}, {.015, .74, .15, .125, .08, 0}, {.05, .61, .132, .112, .08, 0}, {.068, .51, .092, .116, .066, 0}, {.038, .43, .066, .095, .056, 0}, {-.008, .355, .047, .057, .043, 0}, {-.048, .295, .039, .039, .036, 0}, {-.07, .245, .041, .042, .038, 0}, {-.07, .18, .035, .037, .035, 0}, {-.06, .12, .035, .038, .036, 0}, {-.045, .08, .037, .043, .042, 0}, {-.036, .052, .028, .037, .04, 0}, {-.032, .036, .014, .019, .024, 0}}},
+		{joint: .72, lean: -.02, split: .135, at: .045, elbow: [3]float64{-.088, .51, .024}, joints: [4][3]float64{{.050, .67, 0}, {-.068, .51, 0}, {.004, .17, 0}, {.028, .052, 0}}, sections: []legSection{
+			{-.05, .945, .065, .075, .02, -.038}, {-.03, .86, .07, .09, .04, -.025}, {0, .77, .082, .11, .06, -.008}, {.02, .67, .088, .115, .066, 0}, {0, .58, .076, .104, .062, 0}, {-.02, .5, .06, .076, .053, 0}, {-.012, .43, .051, .053, .045, 0}, {-.004, .34, .042, .041, .038, 0}, {0, .25, .036, .0355, .034, 0}, {.004, .17, .036, .037, .0345, 0}, {.01, .115, .033, .036, .035, 0}, {.021, .074, .032, .037, .0375, 0}, {.029, .05, .024, .032, .034, 0}, {.032, .035, .012, .017, .021, 0}}},
+		{joint: .80, lean: .02, split: .135, at: -.027, heel: [3]float64{-.108, .285, .0185}, calf: [3]float64{-.032, .395, .027}, cord: .013, joints: [4][3]float64{{0, .78, 0}, {.100, .56, 0}, {-.085, .28, 0}, {-.034, .052, 0}}, sections: []legSection{
+			{-.005, .87, .09, .09, .05, -.01}, {.015, .74, .14, .118, .076, 0}, {.05, .61, .125, .106, .074, 0}, {.068, .51, .088, .112, .062, 0}, {.038, .43, .062, .09, .052, 0}, {-.008, .355, .043, .053, .039, 0}, {-.048, .295, .035, .035, .032, 0}, {-.07, .245, .036, .037, .0335, 0}, {-.07, .18, .0305, .032, .031, 0}, {-.06, .12, .03, .033, .032, 0}, {-.043, .076, .031, .0365, .036, 0}, {-.033, .05, .0235, .031, .033, 0}, {-.029, .035, .012, .016, .02, 0}}},
 	},
 	"bear": {
 		{joint: .72, lean: -.03, split: .20, at: .055, elbow: [3]float64{-.11, .49, .035}, joints: [4][3]float64{{.050, .66, 0}, {-.080, .49, 0}, {.005, .14, 0}, {.060, .060, 0}}, sections: []legSection{
@@ -67,7 +67,7 @@ var legShapes = map[string][2]legShape{
 			{-.005, .88, .090, .090, .050, -.01}, {.015, .76, .145, .120, .074, 0}, {.042, .65, .122, .102, .065, 0}, {.06, .565, .076, .104, .050, 0}, {.024, .485, .052, .076, .039, 0}, {-.028, .41, .032, .037, .027, 0}, {-.065, .352, .0245, .022, .0205, 0}, {-.086, .295, .029, .032, .0255, 0}, {-.084, .245, .0235, .026, .0215, 0}, {-.076, .18, .0185, .021, .0172, 0}, {-.071, .13, .020, .0235, .0195, 0}, {-.067, .098, .0245, .0285, .025, 0}, {-.055, .070, .0215, .022, .0235, 0}, {-.049, .056, .018, .019, .022, 0}}},
 	},
 	"hare": {
-		{joint: .66, lean: -.01, split: .15, at: .05, elbow: [3]float64{-.075, .42, .020}, joints: [4][3]float64{{.035, .60, 0}, {-.055, .42, 0}, {.008, .15, 0}, {.038, .060, 0}}, sections: []legSection{
+		{joint: .66, lean: -.01, split: .215, at: .05, elbow: [3]float64{-.075, .42, .020}, joints: [4][3]float64{{.035, .60, 0}, {-.055, .42, 0}, {.008, .15, 0}, {.038, .060, 0}}, sections: []legSection{
 			{-.01, .74, .060, .080, .045, -.01}, {.02, .62, .078, .105, .058, 0}, {.0, .50, .066, .090, .052, 0}, {-.018, .41, .052, .064, .042, 0}, {-.008, .33, .042, .042, .034, 0}, {.002, .24, .033, .031, .029, 0}, {.008, .17, .029, .029, .028, 0}, {.02, .115, .027, .029, .029, 0}, {.036, .07, .025, .032, .033, 0}, {.044, .052, .021, .030, .034, 0}, {.048, .034, .012, .018, .020, 0}}},
 		{joint: .62, lean: .02, split: .16, at: .03, joints: [4][3]float64{{-.005, .60, 0}, {.150, .37, 0}, {-.110, .085, 0}, {.100, .035, 0}}, sections: []legSection{
 			{-.02, .74, .100, .110, .060, -.01}, {.02, .62, .165, .160, .086, 0}, {.06, .49, .185, .175, .090, 0}, {.10, .37, .145, .175, .078, 0}, {.095, .27, .095, .150, .058, 0}, {.02, .195, .062, .090, .043, 0}, {-.07, .135, .046, .056, .036, 0}, {-.125, .09, .042, .044, .034, 0}, {-.14, .06, .034, .034, .032, 0}}},
@@ -199,29 +199,43 @@ func smoothSections(rows []legSection) []legSection {
 	return append(out, rows[len(rows)-1])
 }
 
+// curve is the points of a tube with more laid between them on a smooth curve through them.
+func curve(points ...[5]float64) [][5]float64 {
+	var out [][5]float64
+	for i := range len(points) - 1 {
+		a, b, c, d := points[max(i-1, 0)], points[i], points[i+1], points[min(i+2, len(points)-1)]
+		for k := range sectionSteps {
+			t := float64(k) / sectionSteps
+			var q [5]float64
+			for j := range q {
+				q[j] = b[j] + t/2*(c[j]-a[j]+t*(2*a[j]-5*b[j]+4*c[j]-d[j]+t*(3*(b[j]-c[j])+d[j]-a[j])))
+			}
+			out = append(out, q)
+		}
+	}
+	return append(out, points[len(points)-1])
+}
+
 // mixSections is the section t of the way from a to b.
 func mixSections(a, b legSection, t float64) legSection {
 	mix := func(u, v float64) float64 { return u + t*(v-u) }
 	return legSection{mix(a.f, b.f), mix(a.y, b.y), mix(a.front, b.front), mix(a.back, b.back), mix(a.half, b.half), mix(a.out, b.out)}
 }
 
-// footFillet is how far the surface of a foot runs over into the leg's, shared the stretch over which one sinks into the other, and sinkSteps how many rows follow it: few would leave rings.
+// A leg and its foot are two surfaces of different fineness. Over the stretch lap below the split both follow the same sections, so they are one surface there, and beyond it each dives by sunk into the other over the height dip.
 const (
-	footFillet = .012
-	shared     = .048
-	sinkSteps  = 32
+	lap  = .030
+	dip  = .014
+	sunk = .022
 )
 
-// sunk is how deep the leg, or else its foot, lies at the height y: over the stretch they share the one sinks as the other comes up, each by what the fillet between them adds there, so the two run on as one.
-func (m *legMaker) sunk(y float64, foot bool) float64 {
-	t := min(max((m.split-y)/shared, 0), 1)
-	// apart is how much deeper the leg lies than the foot; a fillet of k adds (k-|apart|)²/4k.
-	apart := footFillet * (2*t*t*(3-2*t) - 1)
+// dive is how deep the leg, or else its foot, lies under the surface the two share at the height y.
+func (m *legMaker) dive(y float64, foot bool) float64 {
+	beyond := m.split - lap - y
 	if foot {
-		apart = -apart
+		beyond = y - m.split
 	}
-	rest := footFillet - math.Abs(apart)
-	return rest*rest/(4*footFillet) + max(apart, 0)
+	return sunk * max(beyond, 0) / dip
 }
 
 // limb adds the leg's own tube between two heights, as the part of a kind.
@@ -235,7 +249,7 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 			depth, half = depth*(1+t*(m.foot/m.broad-1)), half*(1+t*(m.foot/m.broad-1))
 		}
 		c := m.place(s.f+(s.front-s.back)/2*m.broad, s.y, s.out)
-		deep := m.sunk(s.y, kind == LegFoot)
+		deep := m.dive(s.y, kind == LegFoot)
 		depth, half = max(depth-deep, .3*depth), max(half-deep, .3*half)
 		r, w := half, depth-half
 		if w < 0 {
@@ -251,10 +265,10 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 	// A row closer to a cut than this is the cut.
 	const same = 7e-4
 	rows := smoothSections(m.sections)
-	// The leg is cut at its ends and where it shares its thickness with its foot, which changes fast.
+	// The leg is cut at its ends and where it leaves its foot.
 	var cuts []float64
-	for k := range sinkSteps + 1 {
-		if y := m.split - shared*float64(k)/sinkSteps; y <= from+same && y >= to-same {
+	for _, y := range []float64{m.split + dip, m.split, m.split - lap, m.split - lap - dip} {
+		if y <= from+same && y >= to-same {
 			cuts = append(cuts, y)
 		}
 	}
@@ -317,18 +331,6 @@ func LegJoints(style string, hind bool, o *LegSpec, p LegPose) []LegJoint {
 	return append(out, LegJoint{names[4], toe})
 }
 
-// FootFillet is how far in metres the surface of the foot of a leg of a style, standing as p does, runs over into the leg's.
-func FootFillet(style string, hind bool, p LegPose) float64 {
-	s := legShapes[style][0]
-	if hind {
-		s = legShapes[style][1]
-	}
-	if s.joint == 0 {
-		return 0
-	}
-	return footFillet * p.Length / s.joint
-}
-
 // SockAt is how much of the sock's colour a leg standing as p does has at the height of q: 1 at the foot and 0 from below the elbow up.
 func SockAt(p LegPose, q [3]float64) float64 {
 	t := min(max((.46-(q[1]-p.Foot[1])/(p.Joint[1]-p.Foot[1]))/.18, 0), 1)
@@ -359,7 +361,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 		style = LegStyles[0]
 	}
 	m := newLegMaker(style, hind, o, p)
-	m.limb(LegSkin, 2, m.split-shared)
+	m.limb(LegSkin, 2, m.split-lap-dip)
 	side, b := p.Aside, m.broad
 	if e := m.elbow; e[2] > 0 {
 		m.put(LegSkin, .022, side, [5]float64{-.02, e[1] - .05, 0, 1.3 * e[2] * b, 0}, [5]float64{e[0], e[1], 0, e[2] * b, 0})
@@ -375,7 +377,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 		m.put(LegSkin, .012, side, cord...)
 		m.put(LegSkin, .012, side, [5]float64{h[0] + .024, h[1], 0, .6 * m.cord, .016}, [5]float64{h[0] + .042, h[1] + .05, 0, .6 * m.cord, .022}, [5]float64{h[0] + .075, h[1] + .10, 0, .7 * m.cord, .024})
 	}
-	m.limb(LegFoot, m.split, 0)
+	m.limb(LegFoot, m.split+dip, 0)
 	switch style {
 	case "paw":
 		m.paw(hind, 1)
@@ -413,10 +415,10 @@ func (m *legMaker) paw(hind bool, slim float64) {
 	for _, d := range [4]struct{ x, back, turn, r float64 }{{-.0425, .026, .35, .0150}, {-.0155, 0, .10, .0160}, {.0155, 0, -.10, .0160}, {.0425, .026, -.35, .0150}} {
 		x, r := slim*d.x, slim*d.r
 		at := func(f, y, x, r float64) [5]float64 { return [5]float64{o + f, y, x, r, 0} }
-		tip := [3]float64{.104 - d.back, .0175, 1.13 * x}
-		m.put(LegFoot, .007, side, at(.014-.3*d.back, .088, .50*x, .72*r), at(.043-.7*d.back, .062, .84*x, .94*r), at(.072-d.back, .050, 1.02*x, 1.05*r), at(tip[0]-.014, .0255, 1.11*x, 1.02*r), at(tip[0], tip[1], tip[2], .86*r))
-		m.put(LegClaw, 0, side, at(tip[0]+.006, .0245, tip[2], .0062), at(tip[0]+.018, .0255, tip[2], .0056), at(tip[0]+.027, .0195, tip[2], .0036), at(tip[0]+.033, .0105, tip[2], .0008))
-		m.put(LegPad, 0, side, at(tip[0]-.016, .0095, tip[2], .0095*slim), at(tip[0]-.002, .0090, tip[2], .0085*slim))
+		tip := [3]float64{.104 - d.back, .0225, 1.13 * x}
+		m.put(LegFoot, .007, side, at(.014-.3*d.back, .088, .50*x, .72*r), at(.043-.7*d.back, .062, .84*x, .94*r), at(.072-d.back, .050, 1.02*x, 1.05*r), at(tip[0]-.014, .0295, 1.11*x, 1.02*r), at(tip[0], tip[1], tip[2], .86*r))
+		m.put(LegClaw, 0, side, at(tip[0]+.006, .0290, tip[2], .0062), at(tip[0]+.018, .0295, tip[2], .0056), at(tip[0]+.027, .0225, tip[2], .0036), at(tip[0]+.033, .0120, tip[2], .0012))
+		m.put(LegPad, 0, side, at(tip[0]-.017, .0110, tip[2], .0115*slim), at(tip[0]-.003, .0105, tip[2], .0105*slim))
 	}
 	for _, x := range []float64{-1, 1} {
 		m.put(LegPad, 0, side, [5]float64{o + .036, .0135, x * .0190 * slim, .0125 * slim, 0}, [5]float64{o + .050, .0125, x * .0120 * slim, .0130 * slim, 0})
@@ -430,24 +432,24 @@ func (m *legMaker) paw(hind bool, slim float64) {
 
 // softPaw adds a cat's foot: four round toes close together, the outer two a little back, whose claws are drawn in.
 func (m *legMaker) softPaw() {
-	o, side, flat := m.at-.045, m.p.Aside, [3]float64{0, 1, 0}
-	m.put(LegFoot, .012, flat, [5]float64{o + .014, .064, 0, .018, .016}, [5]float64{o + .042, .044, 0, .016, .026}, [5]float64{o + .060, .032, 0, .012, .026})
-	for _, d := range [4]struct{ x, back, r float64 }{{-.0400, .024, .0215}, {-.0145, 0, .0225}, {.0145, 0, .0225}, {.0400, .024, .0215}} {
+	o, side, flat := m.at-.038, m.p.Aside, [3]float64{0, 1, 0}
+	m.put(LegFoot, .010, flat, [5]float64{o + .012, .054, 0, .0150, .0135}, [5]float64{o + .035, .040, 0, .0130, .022}, [5]float64{o + .050, .033, 0, .0095, .022})
+	for _, d := range [4]struct{ x, back, r float64 }{{-.0335, .020, .0180}, {-.0122, 0, .0190}, {.0122, 0, .0190}, {.0335, .020, .0180}} {
 		at := func(f, y, x, r float64) [5]float64 { return [5]float64{o + f, y, x * d.x, r * d.r, 0} }
-		m.put(LegFoot, .006, side, at(.014-.3*d.back, .084, .55, .72), at(.040-.7*d.back, .066, .85, .94), at(.062-d.back, .050, 1, 1.03), at(.080-d.back, .034, 1.02, 1.04), at(.088-d.back, .0255, 1.02, .94))
-		m.put(LegPad, 0, side, at(.072-d.back, .0095, 1.02, .50), at(.088-d.back, .0095, 1.02, .46))
+		m.put(LegFoot, .005, side, at(.012-.3*d.back, .072, .55, .72), at(.034-.7*d.back, .058, .85, .94), at(.052-d.back, .047, 1, 1.03), at(.067-d.back, .036, 1.02, 1.04), at(.074-d.back, .0305, 1.02, .92))
+		m.put(LegPad, 0, side, at(.059-d.back, .0115, 1.02, .64), at(.072-d.back, .0112, 1.02, .60))
 	}
 	for _, x := range []float64{-1, 1} {
-		m.put(LegPad, 0, side, [5]float64{o + .024, .0130, x * .0180, .0120, 0}, [5]float64{o + .038, .0125, x * .0115, .0125, 0})
+		m.put(LegPad, 0, side, [5]float64{o + .019, .0130, x * .0155, .0125, 0}, [5]float64{o + .031, .0125, x * .0100, .0125, 0})
 	}
-	m.put(LegPad, 0, side, [5]float64{o + .034, .0125, 0, .0130, 0}, [5]float64{o + .050, .0120, 0, .0120, 0})
+	m.put(LegPad, 0, side, [5]float64{o + .027, .0130, 0, .0135, 0}, [5]float64{o + .040, .0122, 0, .0122, 0})
 }
 
 // sole adds a foot that stands on all of itself, from back to front, high at the ankle and half as wide as wide, with n toes that end in claws of a length and a radius.
 func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64) {
 	long, flat := front-back, [3]float64{0, 1, 0}
 	at := func(f, y, r, half float64) [5]float64 { return [5]float64{f, y, 0, r, math.Max(half-r, 0)} }
-	m.put(LegFoot, .05, flat, at(back+.030, .030, .029, .56*wide), at(back+.055, .034, .034, .76*wide), at(back+.42*long, .6*high, .6*high, .84*wide), at(back+.66*long, .036, .034, .92*wide), at(front-.066, .027, .025, .90*wide))
+	m.put(LegFoot, .05, flat, curve(at(back+.030, .034, .028, .56*wide), at(back+.055, .039, .033, .76*wide), at(back+.42*long, .6*high+.005, .6*high, .84*wide), at(back+.66*long, .041, .033, .92*wide), at(front-.066, .032, .024, .90*wide))...)
 	side := m.p.Aside
 	for i := range n {
 		u := 2*float64(i)/float64(n-1) - 1
@@ -460,14 +462,14 @@ func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64) {
 		if u*u == 1 {
 			r *= .9
 		}
-		m.put(LegFoot, .007, side, [5]float64{tip - .083, .042, .88 * x, .90 * r, 0}, [5]float64{tip - .040, .038, 1.02 * x, 1.0 * r, 0}, [5]float64{tip - .012, .0285, 1.07 * x, r, 0}, [5]float64{tip, .0225, 1.07 * x, .88 * r, 0})
+		m.put(LegFoot, .007, side, [5]float64{tip - .083, .042, .88 * x, .90 * r, 0}, [5]float64{tip - .040, .038, 1.02 * x, 1.0 * r, 0}, [5]float64{tip - .012, .0320, 1.07 * x, r, 0}, [5]float64{tip, .0275, 1.07 * x, .88 * r, 0})
 		l := claw * (1 - .12*math.Abs(u))
-		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0325, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0375, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0285, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .008, 1.07 * x, .08 * clawR, 0})
-		m.put(LegPad, 0, side, [5]float64{tip - .016, .0095, 1.07 * x, .0095, 0}, [5]float64{tip - .002, .0090, 1.07 * x, .0085, 0})
+		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0360, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0400, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0300, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .009, 1.07 * x, .15 * clawR, 0})
+		m.put(LegPad, 0, side, [5]float64{tip - .018, .0125, 1.07 * x, .0130, 0}, [5]float64{tip - .003, .0120, 1.07 * x, .0120, 0})
 	}
-	m.put(LegPad, 0, flat, [5]float64{front - .090, .0115, 0, .0115, .78*wide - .0115}, [5]float64{front - .070, .0110, 0, .0110, .80*wide - .0110})
+	m.put(LegPad, 0, flat, [5]float64{front - .092, .0140, 0, .0145, .78*wide - .0145}, [5]float64{front - .068, .0135, 0, .0140, .80*wide - .0140})
 	if long > .25 {
-		m.put(LegPad, 0, flat, [5]float64{back + .045, .0115, 0, .0115, .34 * wide}, [5]float64{back + .5*long, .0100, 0, .0100, .46 * wide})
+		m.put(LegPad, 0, flat, [5]float64{back + .016, .0140, 0, .0140, .22 * wide}, [5]float64{back + .050, .0140, 0, .0145, .40 * wide}, [5]float64{back + .5*long, .0120, 0, .0125, .46 * wide})
 	}
 }
 
