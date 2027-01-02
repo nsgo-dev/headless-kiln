@@ -14,7 +14,8 @@ func TestWhyOnCPU(t *testing.T) {
 		why  lightbake.CameraFallback
 		want string
 	}{
-		{lightbake.CameraFallback{Reason: "light linking", Feature: "light linking", Object: "brazier", Node: "embers"}, "the GPU path tracer cannot trace lightMask or shadowMask, which keep a light off embers; to stay on the GPU, take the masks out of the scene"},
+		{lightbake.CameraFallback{Reason: "light linking of more than 31 layers", Feature: "light linking of more than 31 layers"}, "the GPU path tracer cannot trace lights with a lightMask or shadowMask among more than 31 different layers; to stay on the GPU, put the objects on fewer layers"},
+		{lightbake.CameraFallback{Reason: "fur", Feature: "fur", Object: "fox", Node: "coat"}, "the GPU path tracer cannot trace the fur strands of coat; to stay on the GPU, leave its fur out"},
 		{lightbake.CameraFallback{Reason: "material 3: dispersion", Feature: "dispersion", Object: "prism"}, "the GPU path tracer cannot trace the dispersion of prism; to stay on the GPU, set its dispersion to 0"},
 		{lightbake.CameraFallback{Reason: "transmissive shadows", Feature: "transmissive shadows"}, "the GPU path tracer cannot trace -transmissive-shadows through a part of it; to stay on the GPU, leave -transmissive-shadows out"},
 		{lightbake.CameraFallback{Reason: "the GPU failed: lost", Feature: "the GPU failed: lost"}, "the GPU path tracer left this scene to the CPU: the GPU failed: lost"},

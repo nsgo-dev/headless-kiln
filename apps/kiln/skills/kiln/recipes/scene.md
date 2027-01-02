@@ -82,7 +82,7 @@ kiln gen kit ground -biome meadow -size 9 -prop tent.glb@-0.7,-1.9,12 -o site.gl
 kiln render site.glb -size 1280x720 -orbit 30,14 -o site.png
 ```
 
-`-prop file@x,z,yaw,scale` may be repeated; `-at x,z` prints the height of the ground there. The tent is complete, with floor, flaps and pegs: add none by hand. A material that must stay as it is: `kiln texture -auto x.glb -skip brass -o x.glb`, one read wrongly: `-as body=brushed`, all of it weaker: `-strength 0.5`.
+`-prop file@x,z,yaw,scale` may be repeated; `-at x,z` prints the height of the ground there. The tent has its floor, flaps and pegs. A material that must stay as it is: `kiln texture -auto x.glb -skip brass -o x.glb`, one read wrongly: `-as body=brushed`, all of it weaker: `-strength 0.5`.
 
 ## A level from a map
 
@@ -99,11 +99,11 @@ Add props, brighter lights and a camera at eye height to the scene it wrote. Col
 
 ## Good numbers
 
-The sun through the window, with a patch of it on the sofa or the rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; no black corners (raise `exposure`); things near and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
+The sun through the window, with a patch of it on the sofa or the rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; no black corners (raise `exposure`); things near and far; something on every table and a picture on a bare wall; chairs turned as people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
 
 ## What goes wrong
 
 - `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp alone.
-- Lamps and flames glow but light nothing: put a `point` light at each, over embers an `area` light facing up (`rotX: 1.57`), for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
+- Lamps and flames glow but light nothing: put a `point` light at each, inside a lamp with `specular: 0`, or wet and polished things show it as a hard dot; over embers an `area` light facing up (`rotX: 1.57`), for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. No `shadows: true` in a `floorlamp`: it throws hard cones on the walls.
 
 Stop when nothing floats or cuts another piece and the picture reads as a thumbnail.
