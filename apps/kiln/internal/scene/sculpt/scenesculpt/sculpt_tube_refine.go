@@ -236,9 +236,9 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	last := &sts[len(sts)-1]
 	// An end is rounded by more rings the thicker it is.
 	domes := func(st *TubeStation) []float64 {
-		out := make([]float64, max(int(skinDomes*(st.R+st.W)/widest), 2))
+		out := make([]float64, max(int(skinDomes*(st.R+st.W)/widest), 3))
 		for i := range out {
-			out[i] = math.Sin(math.Pi / 2 * float64(i+1) / float64(len(out)+1))
+			out[i] = math.Sin(0.9 * math.Pi / 2 * float64(i+1) / float64(len(out)))
 		}
 		return out
 	}
@@ -543,8 +543,12 @@ func (t *compiledTube) stands(q *TubeStation, u float64) float64 {
 	return q.R * ((1-t.Edge)*x + t.Edge*math.Sqrt(x))
 }
 
-// rimWeight is how much more a rim counts than the same length of any other line along a lock: it is the outline, where a cut corner shows first.
-const rimWeight = 4
+const (
+	// rimWeight is how much more a rim counts than the same length of any other line along a lock: it is the outline, where a cut corner shows first.
+	rimWeight = 4
+	// shadeWeight is how far off the surface, as a share of the lock's width, a corner looks as wrong as one whose normal is off by a whole unit: the light follows the normals, so a long triangle from the side of a lock to its rounded end would show the end's shade far up the side.
+	shadeWeight = 0.05
+)
 
 // Coarse is m, a Skin of p, in at most tris triangles: of its rings and of the lines along it, those that lose the least of its shape are kept whole, with the corners and normals they have. A rim stays one line from end to end then, where a general decimation leaves notches in it.
 func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
@@ -560,6 +564,12 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 	rings := (len(m.Positions) - first) / around
 	apex := (len(m.Positions)-first)%around == 1
 	at := func(i, k int) math3d.Vec3 { return m.Positions[first+i*around+k%around] }
+	faces := func(i, k int) math3d.Vec3 { return m.Normals[first+i*around+k%around] }
+	widest := 0.0
+	for _, st := range p.Tube.Stations(0) {
+		widest = max(widest, st.R+st.W)
+	}
+	shade := Sq(shadeWeight * 2 * widest)
 
 	// cell is how much of the surface each corner stands for.
 	cell := make([]float64, rings*around)
@@ -571,15 +581,18 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 			cell[i*around+k] = float64(long) * float64(wide) / 4
 		}
 	}
-	// loss is what the surface loses at a corner when a line from a to b takes its place.
-	loss := func(i, k int, a, b math3d.Vec3) float64 {
-		v, ab := at(i, k%around), b.Sub(a)
+	// loss is what the surface loses at corner k of ring i when a line from corner ka of ring ia to kb of ib takes its place.
+	loss := func(i, k, ia, ka, ib, kb int) float64 {
+		a, b := at(ia, ka), at(ib, kb)
+		v, ab := at(i, k), b.Sub(a)
 		h := float32(0)
 		if l := ab.Dot(ab); l > 0 {
 			h = min(max(v.Sub(a).Dot(ab)/l, 0), 1)
 		}
 		d := v.Sub(a.Add(ab.Scale(h)))
-		return float64(d.Dot(d)) * cell[i*around+k%around]
+		na, nb := faces(ia, ka), faces(ib, kb)
+		n := faces(i, k).Sub(na.Add(nb.Sub(na).Scale(h)))
+		return (float64(d.Dot(d)) + shade*float64(n.Dot(n))) * cell[i*around+k%around]
 	}
 
 	// The lines are chosen on one side from rim to rim, and the other side has the same.
@@ -587,7 +600,7 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 		sum := 0.0
 		for i := 0; i < rings; i += 3 {
 			for k := a + 1; k < b; k++ {
-				sum += loss(i, k, at(i, a), at(i, b)) + loss(i, around-k, at(i, around-a), at(i, around-b))
+				sum += loss(i, k, i, a, i, b) + loss(i, around-k, i, around-a, i, around-b)
 			}
 		}
 		return 3 * sum
@@ -600,7 +613,7 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 				n := min(b-a-1, 6)
 				sum := 0.0
 				for j := range n {
-					sum += loss(a+1+(2*j+1)*(b-a-1)/(2*n), k, at(a, k), at(b, k))
+					sum += loss(a+1+(2*j+1)*(b-a-1)/(2*n), k, a, k, b, k)
 				}
 				along[(k*rings+a)*rings+b] = sum * float64(b-a-1) / float64(n)
 			}
