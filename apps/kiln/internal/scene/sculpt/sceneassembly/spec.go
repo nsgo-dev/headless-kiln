@@ -94,7 +94,7 @@ func buildFormats() {
 			"Axes: +Y up, +Z front, +X right; m, rad.",
 			"Types: s str, b bool, i int, n num, v3 [n,n,n], hex '#rrggbb'. ! req, =def, a|b choice.",
 			scenemarina.ExprNote,
-			"Primitives fold in order: union/subtract/intersect blend by k; paint only colours the nearest surface.",
+			"Primitives fold in order, blending by k; paint only colours the nearest surface.",
 		},
 		Root:  root,
 		Exprs: true,

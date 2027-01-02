@@ -15,17 +15,21 @@ func standing(t *testing.T) LegPose {
 	return p
 }
 
-// toesOf are the solids of a foot that carry a claw, in the order the style makes them.
+// toesOf are the solids of a foot that carry a claw, in the order the style makes them; a toe's pad may come between it and its claw.
 func toesOf(parts []LegPart) (out []LegPart) {
-	for i := range parts {
-		if i > 0 && parts[i].Kind == LegClaw && parts[i-1].Kind == LegFoot {
-			out = append(out, parts[i-1])
+	toe := -1
+	for i, p := range parts {
+		switch {
+		case p.Kind == LegFoot:
+			toe = i
+		case p.Kind == LegClaw && toe >= 0:
+			out, toe = append(out, parts[toe]), -1
 		}
 	}
 	return out
 }
 
-// TestLegToesStandApart keeps an animal's toes, as far as they are free, two cells of the foot's grid or more apart, and each ends in a claw before it.
+// TestLegToesStandApart keeps an animal's toes, as far as they are free, two cells of the foot's grid or more apart, and the toes of a paw, which touch, far enough for a groove between them; each ends in a claw.
 func TestLegToesStandApart(t *testing.T) {
 	for _, c := range []struct {
 		style string
@@ -41,7 +45,11 @@ func TestLegToesStandApart(t *testing.T) {
 		for i := 1; i < min(len(toes), 5) && !(c.style == "paw" && i == 4); i++ {
 			a, b := toes[i-1].Points, toes[i].Points
 			p, q := a[len(a)-1], b[len(b)-1]
-			if d := math.Hypot(p[0]-q[0], p[2]-q[2]) - p[3] - q[3]; d < .005 {
+			d, least := math.Hypot(p[0]-q[0], p[2]-q[2])-p[3]-q[3], .005
+			if c.style == "paw" {
+				least = -.35 * (p[3] + q[3])
+			}
+			if d < least {
 				t.Errorf("%s, hind %t: the tips of toes %d and %d stand %.4f of the leg apart", c.style, c.hind, i-1, i, d)
 			}
 		}
