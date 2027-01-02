@@ -14,6 +14,11 @@ import (
 
 // VisitPositions calls fn with the world position at the current pose of every vertex of objectID's visible drawables (all visible drawables when objectID is empty), skinned parts through their joints, in drawable, part and vertex order. It returns an error only when objectID does not exist in b.
 func VisitPositions(b *scenemodel.Built, objectID string, fn func(math3d.Vec3)) error {
+	return VisitPosed(b, objectID, nil, fn)
+}
+
+// VisitPosed is VisitPositions for the pose posed was measured in, which must be b's present one.
+func VisitPosed(b *scenemodel.Built, objectID string, posed scenecore6.PosedParts, fn func(math3d.Vec3)) error {
 	if b == nil {
 		return nil
 	}
@@ -24,13 +29,13 @@ func VisitPositions(b *scenemodel.Built, objectID string, fn func(math3d.Vec3)) 
 			return fmt.Errorf("unknown object id %q", objectID)
 		}
 	}
-	var jm []math3d.Mat4
 	for _, d := range b.Drawables {
 		if d == nil || d.LODLevel() > 0 || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) || (root != nil && !scenecore4.IsDescendantOrSelf(d.Node, root)) {
 			continue
 		}
+		var jm []math3d.Mat4
 		for pi := range d.Parts {
-			for _, wp := range scenecore6.PartWorldPositions(d, pi, &jm) {
+			for _, wp := range posed.Of(d, pi, &jm) {
 				fn(wp)
 			}
 		}
@@ -40,11 +45,16 @@ func VisitPositions(b *scenemodel.Built, objectID string, fn func(math3d.Vec3)) 
 
 // drawableWorldBounds returns the world bounds of d's vertices at the current pose, skinned parts through their joints (see partWorldPositions).
 func DrawableWorldBounds(d *scenemodel.Drawable) (math3d.AABB, bool) {
+	return DrawablePosedBounds(d, nil)
+}
+
+// DrawablePosedBounds is DrawableWorldBounds for the pose posed was measured in, which must be d's present one.
+func DrawablePosedBounds(d *scenemodel.Drawable, posed scenecore6.PosedParts) (math3d.AABB, bool) {
 	var box math3d.AABB
 	have := false
 	var jm []math3d.Mat4
 	for pi := range d.Parts {
-		for _, wp := range scenecore6.PartWorldPositions(d, pi, &jm) {
+		for _, wp := range posed.Of(d, pi, &jm) {
 			if !have {
 				box = math3d.AABB{Min: wp, Max: wp}
 				have = true

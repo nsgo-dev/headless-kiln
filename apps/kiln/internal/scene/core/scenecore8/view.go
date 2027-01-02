@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -15,6 +16,11 @@ import (
 // TargetBounds computes the world-space AABB of objectID (including all descendant drawables, point clouds and lines), or of all visible drawables, point clouds and lines in b when objectID is empty.
 // Returns (bounds, found, err) where err is non-nil only when objectID does not exist in b.
 func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, error) {
+	return TargetPosedBounds(b, objectID, nil)
+}
+
+// TargetPosedBounds is TargetBounds for the pose posed was measured in, which must be b's present one.
+func TargetPosedBounds(b *scenemodel.Built, objectID string, posed scenecore6.PosedParts) (math3d.AABB, bool, error) {
 	if b == nil {
 		return math3d.AABB{}, false, nil
 	}
@@ -44,7 +50,7 @@ func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, erro
 		if root != nil && !scenecore4.IsDescendantOrSelf(d.Node, root) {
 			continue
 		}
-		if lb, ok := scenecore7.DrawableWorldBounds(d); ok {
+		if lb, ok := scenecore7.DrawablePosedBounds(d, posed); ok {
 			include(lb)
 		}
 	}

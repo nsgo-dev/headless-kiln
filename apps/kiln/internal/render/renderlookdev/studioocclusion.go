@@ -83,25 +83,27 @@ func (g *GroundShadow) Occlude(dst image.Image, cam *scene3d.Camera, o StudioFlo
 
 // look follows a camera ray to the first solid surface and measures how open that is to the room along rays, which are spread around +Y.
 func (g *GroundShadow) look(orig, dir math3d.Vec3, rays *[groundTile * groundTile]math3d.Vec3) occluded {
-	t, id := g.bvh.nearest(orig, dir, math.MaxFloat32)
+	t, id := g.bvh.first(orig, dir)
 	if id < 0 {
 		return occluded{}
 	}
 	tri := &g.bvh.tris[id]
 	p := orig.Add(dir.Scale(t))
 	toCamera := func(n math3d.Vec3) math3d.Vec3 {
-		if n.Dot(dir) > 0 {
+		if dot(n, dir) > 0 {
 			return n.Scale(-1)
 		}
 		return n
 	}
-	face := toCamera(tri.e1.Cross(tri.e2).Norm())
+	face := toCamera(norm(tri.e1.Cross(tri.e2)))
 	n := face
 	if tri.smooth {
 		u, v := tri.barycentric(p)
-		if s := tri.n[0].Scale(1 - u - v).Add(tri.n[1].Scale(u)).Add(tri.n[2].Scale(v)); s.LenSq() > 1e-6 {
-			n = s.Norm()
-			switch along := n.Dot(face); {
+		a, b, c, w := &tri.n[0], &tri.n[1], &tri.n[2], 1-u-v
+		s := math3d.Vec3{X: products(a.X, w, b.X, u, c.X, v), Y: products(a.Y, w, b.Y, u, c.Y, v), Z: products(a.Z, w, b.Z, u, c.Z, v)}
+		if dot(s, s) > 1e-6 {
+			n = norm(s)
+			switch along := products(n.X, face.X, n.Y, face.Y, n.Z, face.Z); {
 			case along > 0.5:
 			case along < -0.5:
 				n = n.Scale(-1)
@@ -116,74 +118,66 @@ func (g *GroundShadow) look(orig, dir math3d.Vec3, rays *[groundTile * groundTil
 	if tri.glow {
 		return out
 	}
+	out.open = g.open(p, n, face, rays)
+	return out
+}
+
+// norm is v.Norm by products.
+func norm(v math3d.Vec3) math3d.Vec3 {
+	l := float32(math.Sqrt(float64(dot(v, v))))
+	if l == 0 {
+		return math3d.Vec3{}
+	}
+	return v.Scale(1 / l)
+}
+
+// open is how open to the room the surface at p is that faces n and lies in a triangle facing face.
+func (g *GroundShadow) open(p, n, face math3d.Vec3, rays *[groundTile * groundTile]math3d.Vec3) float32 {
 	side := math3d.Vec3{X: 1}
 	if max(n.X, -n.X) > 0.7 {
 		side = math3d.Vec3{Z: 1}
 	}
-	tu := side.Cross(n).Norm()
+	tu := norm(side.Cross(n))
 	tv := n.Cross(tu)
-	from := p.Add(n.Scale(2e-3))
-	var lost, count float32
+	fan := rayFan{from: p.Add(n.Scale(2e-3))}
+	from := fan.from
+	var costs [groundTile * groundTile]float32
 	for i := range rays {
 		r := rays[i]
-		d := tu.Scale(r.X).Add(n.Scale(r.Y)).Add(tv.Scale(r.Z))
-		if d.Dot(face) < 0.02 {
+		d := math3d.Vec3{X: products(n.X, r.Y, tu.X, r.X, tv.X, r.Z), Y: products(n.Y, r.Y, tu.Y, r.X, tv.Y, r.Z), Z: products(n.Z, r.Y, tu.Z, r.X, tv.Z, r.Z)}
+		if products(d.X, face.X, d.Y, face.Y, d.Z, face.Z) < 0.02 {
 			// A coarse mesh with smooth normals sends some rays through its own faces.
 			continue
 		}
-		count++
 		reach, cost := float32(occlusionReach), float32(1)
 		if d.Y < 0 && from.Y > 0 {
 			if down := -from.Y / d.Y; down < reach {
 				reach, cost = down, occlusionFloor
 			}
 		}
-		if hit, id := g.bvh.nearest(from, d, reach); id >= 0 {
-			reach, cost = hit, 1
+		costs[fan.n] = cost
+		fan.add(d, reach)
+	}
+	g.bvh.nearest(&fan)
+	var lost, count float32
+	for i := range fan.n {
+		cost := costs[i]
+		if fan.hit[i] >= 0 {
+			cost = 1
 		}
-		lost += cost * (1 - reach/occlusionReach)
+		count++
+		lost += cost * (1 - fan.limit[i]/occlusionReach)
 	}
 	if count > 0 {
-		out.open = 1 - lost/count
+		return 1 - lost/count
 	}
-	return out
+	return 1
 }
 
 // occlusionRays returns, for each pixel of a tile, its share of the directions above a level surface, spread by the cosine it receives light with.
 func occlusionRays() *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3 {
 	_, room := groundRays(math3d.Vec3{Y: 1})
 	return room
-}
-
-// nearest returns how far along dir from orig the first solid surface within limit lies, and its index in tris, -1 for none.
-func (b *scBVH) nearest(orig, dir math3d.Vec3, limit float32) (float32, int32) {
-	inv := safeInvDir(dir)
-	best := int32(-1)
-	var stack [64]int32
-	sp := 1
-	for sp > 0 {
-		sp--
-		n := &b.nodes[stack[sp]]
-		if !rayHitsAABB(orig, inv, n.min, n.max, limit) {
-			continue
-		}
-		if n.count > 0 {
-			for i := n.start; i < n.start+n.count; i++ {
-				if b.tris[i].pass > 0.5 {
-					continue
-				}
-				if t := rayTriDistance(orig, dir, &b.tris[i]); t > 0 && t < limit {
-					limit, best = t, i
-				}
-			}
-			continue
-		}
-		if sp+2 <= len(stack) {
-			stack[sp], stack[sp+1] = n.left, n.right
-			sp += 2
-		}
-	}
-	return limit, best
 }
 
 // barycentric returns the weights of the second and third corner of t at p, a point on it.
