@@ -32,6 +32,8 @@ func buildFormats() {
 				return "Cut"
 			case "Spec":
 				return "Feathers"
+			case "HandSpec":
+				return "Hand"
 			case "SculptTubeGather":
 				return "Gather"
 			}
@@ -71,14 +73,15 @@ func buildFormats() {
 		{Name: "torus", Params: []formspec.Param{formspec.P("pos", ""), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
 		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("bones", ""), formspec.P("mirrorBones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("ribs", ""), formspec.P("joints", ""), formspec.P("lobes", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
 		{Name: "panel", Params: []formspec.Param{formspec.P("pos", ""), formspec.PDoc("outline", "or cover"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
-		{Name: "band", Params: []formspec.Param{formspec.PReq("on"), formspec.P("pos", ""), formspec.P("rot", ""), formspec.PReq("width"), formspec.PReq("thickness"), formspec.P("around", ""), formspec.P("roll", "0"), formspec.P("ornament", ""), formspec.P("trim", "")}, Doc: "belt round on, across its +Y"},
+		{Name: "band", Params: []formspec.Param{formspec.PReq("on"), formspec.P("pos", ""), formspec.P("rot", ""), formspec.PReq("width"), formspec.PReq("thickness"), formspec.P("around", ""), formspec.P("roll", "0"), formspec.P("ornament", ""), formspec.P("trim", "")}, Doc: "belt across on's +Y"},
 		{Name: "beard", Params: []formspec.Param{formspec.PReq("on"), formspec.PReq("line"), formspec.PReq("tips"), formspec.PReq("thickness"), formspec.P("tufts", "12"), formspec.P("fullness", "3.2")}},
-		{Name: "eye", Params: []formspec.Param{formspec.PReq("pos"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "half height"}, {Name: "style", Default: "cartoon", Type: formspec.Enum(scenelay.EyeStyleNames...)}, formspec.P("eye", "")}, Doc: "both eyes, on the face nearest pos; color: iris; op: paint: flat"},
-		{Name: "garment", Params: []formspec.Param{{Name: "style", Default: "waistcoat", Type: formspec.Enum(scenelay.GarmentStyles...)}, formspec.P("cut", ""), formspec.P("on", ""), formspec.P("thickness", ""), formspec.P("roll", "0"), formspec.P("trim", "")}, Doc: "cut to the body; no pos"},
+		{Name: "eye", Params: []formspec.Param{formspec.PReq("pos"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "half height"}, {Name: "style", Default: "cartoon", Type: formspec.Enum(scenelay.EyeStyleNames...)}, formspec.P("eye", "")}, Doc: "both, on the face nearest pos; color: iris; op: paint: flat"},
+		{Name: "garment", Params: []formspec.Param{{Name: "style", Default: "waistcoat", Type: formspec.Enum(scenelay.GarmentStyles...)}, formspec.P("cut", ""), formspec.P("on", ""), formspec.P("thickness", ""), formspec.P("roll", "0"), formspec.P("trim", "")}, Doc: "no pos"},
 		{Name: "wing", Params: []formspec.Param{formspec.PDoc("pos", "shoulder"), formspec.PReq("length"), formspec.P("dir", ""), formspec.P("feathers", "")}},
 		{Name: "fan", Params: []formspec.Param{formspec.PReq("pos"), formspec.PReq("length")}, Doc: "tail"},
 		{Name: "plume", Params: []formspec.Param{formspec.P("points", ""), formspec.P("up", "")}, Doc: "crest"},
 		{Name: "plumage", Params: []formspec.Param{formspec.PReq("on")}},
+		{Name: "hand", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "style", Default: scenelay.HandStyles[0], Type: formspec.Enum(scenelay.HandStyles...)}, formspec.P("hand", "")}, Doc: "wrist to tips"},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
 		Name:  "sculpt",

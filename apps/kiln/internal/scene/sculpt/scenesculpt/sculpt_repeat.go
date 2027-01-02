@@ -225,6 +225,14 @@ func (e *expandedPrim) WornBy(cp *CompiledPrim) []expandedPrim {
 	return []expandedPrim{{Path: e.Path, Src: e.Src, J: e.J, Worn: cp}}
 }
 
+// Made is p, a primitive kiln made for e, in e's place in the list.
+func (e *expandedPrim) Made(p SculptPrimitive) expandedPrim {
+	out := *e
+	out.P, out.P.keys = p, nil
+	out.scalePoints()
+	return out
+}
+
 // Scale is how many times as large e is built as it is written.
 func (e *expandedPrim) Scale() float64 {
 	if e.Xf == nil {

@@ -2258,6 +2258,7 @@ Each primitive has a `shape` and the keys that shape reads:
 | `box` | `pos`, `size` (full dimensions), `round` (the bevel radius added around it, 0 when absent, so the outside is `size` plus twice `round`) |
 | `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
 | `tube` | `points`, 2 to 256, each a `pos` the centre line passes through, a `radius`, a `width` (0 when absent), a `twist` in radians (0 when absent) and an optional `frame` the point is written in; or instead `from`, then `to` or `dir` and `length`, with `radius`, `width` and `twist` as numbers or `[t, value]` keys, `bend`, `segments` and `profile`; `section`, `edge`, `up` and `closed` are optional; see [Tubes and ribbons](#tubes-and-ribbons) |
+| `hand` | `a` the wrist and `b` the tip of the middle finger, `style`, `radius`, `up` and `hand`; see [Hands](#hands) |
 
 - `name` is an optional identifier for the primitive, made of letters, digits, `_`, `.` and `-` and unique in the file. Diagnostics and `-json` print it after the primitive's path, `primitives[3](wing.l)`, and a repeat's copy j is `name#j`, `primitives[3]#2(wing.l#2)`; a diagnostic's `field` stays the bare path. A primitive without a name is labelled in diagnostics and `-preview-by` legends by its group's name, else its frame's, and its shape, `primitives[2](crest.ellipsoid)`, `primitives[4](head.sphere)` or `primitives[0](sphere)` (characters a name cannot hold become `_`), so a message still says what it is about; `-json`'s `field` keys print only real names.
 - `op` is `union` (the default), `subtract`, `intersect` or `paint`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract`, `intersect` or `paint`. A `paint` colours the surface inside its shape without moving it; see [Paint](#paint).
@@ -2800,6 +2801,40 @@ primitives:
 - Without a `group` each garment becomes a surface of its own, so its edges stay crisp, and without a `material` it is cloth in its `color`.
 - A garment written after another lies over it: a shirt, then trousers, then a waistcoat.
 - It moves with the body under it in every clip, and `kiln rig` tells it from the body by its name, which is its style unless you give one.
+
+### Hands
+
+`shape: hand` is a whole hand in one line, from the wrist at `a` to the tip of the middle finger at `b`:
+
+<!-- kiln: gloved.sculpt.yaml -->
+```yaml
+version: 1
+name: gloved
+resolution: 128
+triangles: 8000
+mirror: x
+color: '#f0c6a4'
+primitives:
+  - {name: chest, shape: ellipsoid, pos: [0, 1.1, 0], radii: [0.15, 0.17, 0.1]}
+  - {name: arm, shape: tube, points: [{pos: [0.12, 1.18, 0], radius: 0.05}, {pos: [0.3, 1.02, 0], radius: 0.042}, {pos: [0.45, 0.85, 0.01], radius: 0.03}]}
+  - {name: glove, shape: hand, style: glove, color: '#8b5a33', a: [0.44, 0.862, 0.009], b: [0.555, 0.735, 0.02]}
+```
+
+The fingers differ in length, stand a little apart and curl as a hand at rest does, the thumb comes out of a ball at the root of the palm, and the knuckles arch over a hollow palm. `style` is `bare` (the default), `glove`, `toon`, a fat cartoon glove with three fingers, or `mitten`; all but a bare hand have a rolled cuff that goes over the arm.
+
+| Key | Meaning |
+| --- | --- |
+| `radius` | The wrist's; when absent it follows the arm that ends there, a little slimmer than it for a bare hand and around it for a glove. |
+| `up` | The way the back of the hand looks. When absent the thumb points to the front, or up on an arm that reaches forward. |
+| `hand: {curl}` | 0, at rest, to 1, a fist with the thumb across the fingers. |
+| `hand: {spread}` | How far the fingers fan out, 0 to 2, 1 when absent. |
+| `hand: {broad}` | How broad and thick the hand is for its length, 0.5 to 2, 1 when absent. |
+| `hand: {side}` | `left` or `right`, when it is not the side of the body it stands on, the left being +x. |
+
+- Without a `group` it becomes a surface of its own, sampled finely enough to keep the fingers apart, and gets a larger share of `triangles` than its size would give it. A bare hand on an arm of its own colour and material runs over into it without a seam, over `k`.
+- Let `a` lie just inside the end of the arm, and keep `b` about 0.1 of the figure's height further.
+- On an animal the hand stays bare, whatever its material is called, since fur would close the gaps between the fingers; a `fur` key on its material grows it there too.
+- An open hand rigs with fingers (`kiln rig -fingers`), which `kiln grip` and the clips close; one modelled as a fist stays one.
 
 ### Lobes, ribs and joints
 

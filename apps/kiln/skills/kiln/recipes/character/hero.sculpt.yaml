@@ -37,11 +37,10 @@ primitives:
 - {name: waist, shape: ellipsoid, material: tunic, pos: [0,.94,0], radii: [.105,.11,.08], k: .05}
 - {name: hips, shape: ellipsoid, material: trousers, pos: [0,.82,0], radii: [.125,.085,.09], k: .03}
 - {name: upperArm, frame: arm, shape: capsule, material: shirt, a: [.02,0,0], b: [.256,0,0], radius: .05, radiusB: .056}
-- {name: forearm, frame: arm, shape: capsule, material: leather, a: [.29,0,0], b: [.445,0,0], radius: .042, radiusB: .034, k: .004}
+- {name: forearm, frame: arm, shape: capsule, material: leather, a: [.29,0,0], b: [.43,0,0], radius: .042, radiusB: .035, k: .004}
 - {name: cuff, frame: arm, shape: torus, material: dark, pos: [.295,0,0], rot: [0,0,1.571], radius: .04, tubeRadius: .01, k: .004}
-- {name: palm, frame: arm, shape: ellipsoid, pos: [.5,0,.004], radii: [.054,.026,.046], k: .012}
-- {name: finger, frame: arm, shape: capsule, a: [.53,0,.042], b: [.605,-.008,.046], radius: .0155, radiusB: .013, k: .006, repeat: {count: 4, offset: [0,0,-.082]}}
-- {name: thumb, frame: arm, shape: capsule, a: [.48,-.004,.035], b: [.525,-.014,.084], radius: .018, radiusB: .014, k: .012}
+- {name: wristCuff, frame: arm, shape: torus, material: dark, pos: [.452,0,0], rot: [0,0,1.571], radius: .032, tubeRadius: .011, k: .004}
+- {name: hand, frame: arm, shape: hand, a: [.46,0,0], b: [.63,0,0]}
 - {name: thigh, shape: capsule, material: trousers, a: [.07,.8,0], b: [.085,.47,.005], radius: .082, radiusB: .052, k: .03}
 - {name: shin, shape: capsule, material: trousers, a: [.085,.47,.005], b: [.09,.3,-.005], radius: .052, radiusB: .05}
 - {name: bootLeg, shape: capsule, material: leather, a: [.088,.34,-.012], b: [.09,.1,-.01], radius: .066, radiusB: .044, k: .004}

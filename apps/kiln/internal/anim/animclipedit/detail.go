@@ -53,6 +53,10 @@ func NewDetail(doc *gltf.Document, rp *RigPose, arms []animcore.GaitArm) *Detail
 		mid, ok1 := at("MiddleProximal")
 		index, ok2 := at("IndexProximal")
 		little, ok3 := at("LittleProximal")
+		if !ok3 {
+			// A cartoon hand has three fingers.
+			little, ok3 = at("RingProximal")
+		}
 		thumb, ok4 := at("ThumbDistal")
 		if !ok1 || !ok2 || !ok3 || !ok4 {
 			continue

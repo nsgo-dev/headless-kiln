@@ -50,6 +50,9 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
 		m := pieces[k].Mesh
 		tris[k], areas[k], weights[k] = len(m.Indices)/3, scenesculpt.MeshArea(m), ShareWeight(m)
+		if tag := pieces[k].Tag; tag > 0 && f.Groups[f.Shells[tag-1].Group].Hand != nil {
+			weights[k] *= scenesculpt.HandShare
+		}
 	}); err != nil {
 		return nil, rep, err
 	}

@@ -34,12 +34,10 @@ primitives:
 - {name: neck, shape: capsule, a: [0,1.3,-.01], b: [0,1.17,-.01], radius: .042}
 # body
 - {name: hips, shape: ellipsoid, material: trousers, pos: [0,.82,0], radii: [.1,.085,.08], k: .03}
-- {name: palm, frame: arm, shape: ellipsoid, pos: [.5,0,.004], radii: [.054,.026,.046], k: .012}
-- {name: finger, frame: arm, shape: capsule, a: [.53,0,.042], b: [.605,-.008,.046], radius: .0155, radiusB: .013, k: .006, repeat: {count: 4, offset: [0,0,-.082]}}
-- {name: thumb, frame: arm, shape: capsule, a: [.48,-.004,.035], b: [.525,-.014,.084], radius: .018, radiusB: .014, k: .012}
+- {name: hand, frame: arm, shape: hand, k: 0, a: [.46,0,0], b: [.63,0,0]}
 - {name: spine, shape: capsule, material: trousers, a: [0,.84,0], b: [0,1.12,0], radius: .06, radiusB: .04}
 - {name: collarbone, shape: capsule, material: trousers, a: [0,1.12,0], b: [.13,1.13,0], radius: .035}
-- {name: armInside, frame: arm, shape: capsule, a: [0,0,0], b: [.48,0,0], radius: .032, radiusB: .028}
+- {name: armInside, frame: arm, shape: capsule, a: [0,0,0], b: [.43,0,0], radius: .032, radiusB: .029}
 - {name: thigh, shape: capsule, material: trousers, a: [.07,.8,0], b: [.085,.47,.005], radius: .082, radiusB: .052, k: .03}
 - {name: shin, shape: capsule, material: trousers, a: [.085,.47,.005], b: [.09,.3,-.005], radius: .052, radiusB: .05}
 - {name: bootLeg, shape: capsule, material: leather, a: [.088,.34,-.012], b: [.09,.1,-.01], radius: .066, radiusB: .044, k: .004}
