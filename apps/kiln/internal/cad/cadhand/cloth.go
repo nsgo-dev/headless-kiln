@@ -527,7 +527,12 @@ func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 		row := make([]int, len(ring))
 		for k, q := range ring {
 			p, u := s.bend(at(q[0]), up)
-			row[k] = m.AddVert(p.Add(u.Scale(q[1] - t/2)))
+			// Inside a fold it stays this side of the middle the fold bends round, or it would cross itself, and close on the cloth at least.
+			off, bow := q[1]-t/2, s.bow(at(q[0]), up)
+			if most := .8 / max(math.Abs(bow), 1e-9); off*bow < 0 && math.Abs(off) > most {
+				off = math.Copysign(min(math.Abs(off), max(most, t/2+math.Copysign(1.1*t/2, -off))), off)
+			}
+			row[k] = m.AddVert(p.Add(u.Scale(off)))
 		}
 		rows = append(rows, row)
 	}
@@ -597,6 +602,15 @@ func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 		}
 	}
 	return outwards(m)
+}
+
+// bow is one over the radius of the fold at q, above 0 where the cloth bends away from its front.
+func (s *Sheet) bow(q, up cadcore.Vec3) float64 {
+	step := s.across.Sub(up.Scale(s.across.Dot(up))).Norm().Scale(.01 * s.pitch)
+	p, a := s.bend(q.Sub(step), up)
+	r, b := s.bend(q.Add(step), up)
+	d := r.Sub(p)
+	return b.Sub(a).Dot(d) / d.LenSq()
 }
 
 // outwards turns the faces of the closed mesh m to look out of it.
