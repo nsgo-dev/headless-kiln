@@ -69,6 +69,27 @@ func FromImage(img image.Image, u, v gpu.AddressMode, nearest bool) *Sampler {
 		return bt
 	}
 	pix := make([]uint8, w*h*4)
+	if rgba, ok := img.(*image.RGBA); ok {
+		// What the loop below makes of an *image.RGBA, without an interface call for every texel.
+		for y := range h {
+			from, to := rgba.Pix[rgba.PixOffset(b.Min.X, b.Min.Y+y):][:w*4], pix[y*w*4:][:w*4]
+			for o := 0; o < len(to); o += 4 {
+				c, out := from[o:o+4:o+4], to[o:o+4:o+4]
+				switch a := uint32(c[3]) * 0x101; a {
+				case 0:
+				case 0xffff:
+					copy(out, c)
+				default:
+					for k := range 3 {
+						out[k] = uint8(min((uint32(c[k])*0x101*0xffff/a)>>8, 255))
+					}
+					out[3] = uint8(a >> 8)
+				}
+			}
+		}
+		bt.Pixels = pix
+		return bt
+	}
 	for y := range h {
 		for x := range w {
 			r, g, bl, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()

@@ -7,9 +7,11 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -284,17 +286,31 @@ type scBVHNode struct {
 type scBVH struct {
 	tris  []scTri
 	nodes []scBVHNode
+	// faces holds of each of tris what the rays test.
+	faces []scFace
 }
 
 func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 	var tris []scTri
 	textures := map[*scenemodel.Texture]*texsample.Sampler{}
+	type posed struct {
+		mesh  render3d.Mesh
+		world math3d.Mat4
+	}
+	var shown []*scenemodel.Drawable
+	var poses [][]posed
 	for _, d := range b.Drawables {
 		if d == nil || d.LODLevel() > 0 || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
+		shown, poses = append(shown, d), append(poses, make([]posed, len(d.Parts)))
+	}
+	scenecore6.EachPosedPart(shown, func(k, pi int, _ []math3d.Mat4) {
+		poses[k][pi].mesh, poses[k][pi].world = shown[k].PosedMesh(pi)
+	})
+	for k, d := range shown {
 		for pi := range d.Parts {
-			m, wm := d.PosedMesh(pi)
+			m, wm := poses[k][pi].mesh, poses[k][pi].world
 			if len(m.Positions) < 3 {
 				continue
 			}
@@ -372,35 +388,54 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 	return tris
 }
 
+// scKey stands for a triangle while the tree over them is built.
+type scKey struct {
+	min, max, mid math3d.Vec3
+	id            int32
+}
+
+// buildSCBVH builds the tree over tris, which it puts in the order of its leaves.
 func buildSCBVH(tris []scTri) *scBVH {
-	b := &scBVH{
-		tris:  tris,
-		nodes: make([]scBVHNode, 0, len(tris)*2),
-	}
-	b.buildNode(0, len(tris))
+	keys := make([]scKey, len(tris))
+	eachPart(len(tris), func(from, to int) {
+		for i := from; i < to; i++ {
+			t := &tris[i]
+			keys[i] = scKey{min: t.min, max: t.max, mid: math3d.Vec3{X: t.cx, Y: t.cy, Z: t.cz}, id: int32(i)}
+		}
+	})
+	b := &scBVH{tris: make([]scTri, len(tris)), faces: make([]scFace, len(tris))}
+	b.nodes = growSCNodes(make([]scBVHNode, 0, len(tris)), keys, 0)
+	eachPart(len(tris), func(from, to int) {
+		for i := from; i < to; i++ {
+			t := &tris[keys[i].id]
+			b.tris[i], b.faces[i] = *t, scFace{v0: t.v0, e1: t.e1, e2: t.e2, pass: t.pass}
+		}
+	})
 	return b
 }
 
-func (b *scBVH) buildNode(start, end int) int32 {
-	nodeIdx := int32(len(b.nodes))
-	b.nodes = append(b.nodes, scBVHNode{})
+// scSplit is how many triangles a subtree needs to be worth a goroutine of its own.
+const scSplit = 8192
 
-	bMin := b.tris[start].min
-	bMax := b.tris[start].max
-	cMin := math3d.Vec3{X: b.tris[start].cx, Y: b.tris[start].cy, Z: b.tris[start].cz}
-	cMax := cMin
-	for i := start + 1; i < end; i++ {
-		t := &b.tris[i]
+// growSCNodes appends to nodes the tree over keys, which it sorts into its leaves and which start at index start of all of them.
+func growSCNodes(nodes []scBVHNode, keys []scKey, start int) []scBVHNode {
+	nodeIdx := int32(len(nodes))
+	nodes = append(nodes, scBVHNode{})
+
+	bMin, bMax := keys[0].min, keys[0].max
+	cMin, cMax := keys[0].mid, keys[0].mid
+	for i := 1; i < len(keys); i++ {
+		t := &keys[i]
 		bMin.X, bMin.Y, bMin.Z = min(bMin.X, t.min.X), min(bMin.Y, t.min.Y), min(bMin.Z, t.min.Z)
 		bMax.X, bMax.Y, bMax.Z = max(bMax.X, t.max.X), max(bMax.Y, t.max.Y), max(bMax.Z, t.max.Z)
-		cMin.X, cMin.Y, cMin.Z = min(cMin.X, t.cx), min(cMin.Y, t.cy), min(cMin.Z, t.cz)
-		cMax.X, cMax.Y, cMax.Z = max(cMax.X, t.cx), max(cMax.Y, t.cy), max(cMax.Z, t.cz)
+		cMin.X, cMin.Y, cMin.Z = min(cMin.X, t.mid.X), min(cMin.Y, t.mid.Y), min(cMin.Z, t.mid.Z)
+		cMax.X, cMax.Y, cMax.Z = max(cMax.X, t.mid.X), max(cMax.Y, t.mid.Y), max(cMax.Z, t.mid.Z)
 	}
 
-	count := end - start
+	count := len(keys)
 	if count <= 4 {
-		b.nodes[nodeIdx] = scBVHNode{min: bMin, max: bMax, left: -1, right: -1, start: int32(start), count: int32(count)}
-		return nodeIdx
+		nodes[nodeIdx] = scBVHNode{min: bMin, max: bMax, left: -1, right: -1, start: int32(start), count: int32(count)}
+		return nodes
 	}
 
 	extX := cMax.X - cMin.X
@@ -422,30 +457,54 @@ func (b *scBVH) buildNode(start, end int) int32 {
 		pivot = (cMin.Z + cMax.Z) * 0.5
 	}
 
-	mid := start
-	for i := start; i < end; i++ {
+	mid := 0
+	for i := range keys {
 		var c float32
 		switch axis {
 		case 0:
-			c = b.tris[i].cx
+			c = keys[i].mid.X
 		case 1:
-			c = b.tris[i].cy
+			c = keys[i].mid.Y
 		default:
-			c = b.tris[i].cz
+			c = keys[i].mid.Z
 		}
 		if c < pivot {
-			b.tris[mid], b.tris[i] = b.tris[i], b.tris[mid]
+			keys[mid], keys[i] = keys[i], keys[mid]
 			mid++
 		}
 	}
-	if mid == start || mid == end {
-		mid = start + count/2
+	if mid == 0 || mid == count {
+		mid = count / 2
 	}
 
-	left := b.buildNode(start, mid)
-	right := b.buildNode(mid, end)
-	b.nodes[nodeIdx] = scBVHNode{min: bMin, max: bMax, left: left, right: right}
-	return nodeIdx
+	left := int32(len(nodes))
+	var right int32
+	if count < 2*scSplit {
+		nodes = growSCNodes(nodes, keys[:mid], start)
+		right = int32(len(nodes))
+		nodes = growSCNodes(nodes, keys[mid:], start+mid)
+	} else {
+		var far []scBVHNode
+		var wg sync.WaitGroup
+		wg.Go(func() { far = growSCNodes(make([]scBVHNode, 0, count-mid), keys[mid:], start+mid) })
+		nodes = growSCNodes(nodes, keys[:mid], start)
+		wg.Wait()
+		right = int32(len(nodes))
+		for _, n := range far {
+			if n.count == 0 {
+				n.left, n.right = n.left+right, n.right+right
+			}
+			nodes = append(nodes, n)
+		}
+	}
+	nodes[nodeIdx] = scBVHNode{min: bMin, max: bMax, left: left, right: right}
+	return nodes
+}
+
+// eachPart calls do with ranges that make up 0 to n, on every core when there are enough of them.
+func eachPart(n int, do func(from, to int)) {
+	const size = 4096
+	spreadRows((n+size-1)/size, func(i int) { do(i*size, min((i+1)*size, n)) })
 }
 
 // safeInvDir returns 1/d per axis, infinite on an axis d runs parallel to, which rayHitsAABB tests apart.
@@ -476,25 +535,4 @@ func scSlab(o, inv, lo, hi, tMin, tMax float32, ok bool) (float32, float32, bool
 	}
 	t1, t2 := (lo-o)*inv, (hi-o)*inv
 	return max(tMin, min(t1, t2)), min(tMax, max(t1, t2)), ok
-}
-
-// rayTriDistance is the t > 0 at which the ray orig + t*dir meets tri, or 0 where it does not.
-func rayTriDistance(orig, dir math3d.Vec3, tri *scTri) float32 {
-	pvec := dir.Cross(tri.e2)
-	det := tri.e1.Dot(pvec)
-	if math.Abs(float64(det)) < 1e-14 {
-		return 0
-	}
-	invDet := 1 / det
-	tvec := orig.Sub(tri.v0)
-	u := tvec.Dot(pvec) * invDet
-	if u < 0 || u > 1 {
-		return 0
-	}
-	qvec := tvec.Cross(tri.e1)
-	v := dir.Dot(qvec) * invDet
-	if v < 0 || u+v > 1 {
-		return 0
-	}
-	return max(tri.e2.Dot(qvec)*invDet, 0)
 }

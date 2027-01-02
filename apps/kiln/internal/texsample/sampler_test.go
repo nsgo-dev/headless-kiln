@@ -1,6 +1,7 @@
 package texsample
 
 import (
+	"bytes"
 	"image"
 	"math"
 	"testing"
@@ -53,4 +54,23 @@ func fourTexels(s *Sampler, u, v float64, srgb bool) [4]float64 {
 		out[i] = (1-tx)*(1-ty)*a[i] + tx*(1-ty)*b[i] + (1-tx)*ty*c[i] + tx*ty*d[i]
 	}
 	return out
+}
+
+// anyImage hides what kind of image it holds.
+type anyImage struct{ image.Image }
+
+// An *image.RGBA is read texel by texel as any other image is, whatever its bounds, its stride and its alpha.
+func TestFromImageReadsRGBAAsAnyImage(t *testing.T) {
+	whole := image.NewRGBA(image.Rect(-3, -2, 61, 70))
+	for i := 0; i < len(whole.Pix); i += 4 {
+		a := i / 4 % 256
+		whole.Pix[i], whole.Pix[i+1], whole.Pix[i+2], whole.Pix[i+3] = byte(i*7%(a+1)), byte(i*13%(a+1)), byte(a), byte(a)
+	}
+	for _, img := range []image.Image{whole, whole.SubImage(image.Rect(5, 1, 40, 66))} {
+		got := FromImage(img, gpu.AddressRepeat, gpu.AddressRepeat, false)
+		want := FromImage(anyImage{img}, gpu.AddressRepeat, gpu.AddressRepeat, false)
+		if got.Width != want.Width || got.Height != want.Height || !bytes.Equal(got.Pixels, want.Pixels) {
+			t.Errorf("%v: the texels of an *image.RGBA differ from those of the same image read through its interface", img.Bounds())
+		}
+	}
 }
