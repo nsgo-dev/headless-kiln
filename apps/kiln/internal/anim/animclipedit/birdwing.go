@@ -16,11 +16,10 @@ type quill struct {
 	primary   bool
 }
 
-// patch is a joint that carries a few of the small coverts along the front of the wing.
+// patch is a joint that carries the coverts of the upper side across the wing from its front to the longest of them: where it is at rest, the way those point, and the tip of them.
 type patch struct {
-	joint int
-	// at is where it is at rest.
-	at math3d.Vec3
+	joint        int
+	at, dir, tip math3d.Vec3
 }
 
 // quillWing is a wing kiln rig -template bird gave a joint for each flight feather. Folded is where its joints are against the chest when the wing lies closed on the body, those of the arm first.
@@ -95,7 +94,8 @@ func (c *creaturePose) findQuills(doc *gltf.Document, rig *anim3d.Rig) {
 			if !ok {
 				break
 			}
-			patches[s] = append(patches[s], patch{joint: j, at: c.rp.RestG[j].Pos})
+			at := c.rp.RestG[j].Pos
+			patches[s] = append(patches[s], patch{joint: j, at: at, tip: at})
 		}
 		for k := range found[s] {
 			tips[found[s][k].joint] = &found[s][k]
@@ -108,13 +108,31 @@ func (c *creaturePose) findQuills(doc *gltf.Document, rig *anim3d.Rig) {
 		}
 	}
 	var body []math3d.Vec3
-	for _, v := range skinnedVertices(doc, c.rp) {
+	skin := skinnedVertices(doc, c.rp)
+	for _, v := range skin {
 		if q := tips[v.joint]; q != nil {
 			if v.at.Sub(q.root).LenSq() > q.tip.Sub(q.root).LenSq() {
 				q.tip = v.at
 			}
 		} else if trunk[v.joint] {
 			body = append(body, v.at)
+		}
+	}
+	for s := range patches {
+		on := map[int]*patch{}
+		for k := range patches[s] {
+			p, near := &patches[s][k], math.Inf(1)
+			for _, q := range found[s] {
+				if d := math.Abs(float64(p.at.Sub(q.root).Dot(c.left))); d < near {
+					near, p.dir = d, q.tip.Sub(q.root).Norm()
+				}
+			}
+			on[p.joint] = p
+		}
+		for _, v := range skin {
+			if p := on[v.joint]; p != nil && v.at.Sub(p.tip).Dot(p.dir) > 0 {
+				p.tip = v.at
+			}
 		}
 	}
 	for s, side := range birdSides {
@@ -205,12 +223,15 @@ func (c *creaturePose) closeWing(p string, s float64, quills []quill, patches []
 			t := 1 - share(k, primaries)
 			tip = [2]float64{mixed(-.08, -.02, t) * l, max(mixed(.33, .56, t)*l, .07*l+long)}
 			root = [2]float64{mixed(-.02, .08, t) * l, tip[1] - long}
+			lean = .1
 		} else {
 			t := 1 - share(k-primaries, len(quills)-primaries)
 			root = [2]float64{mixed(-.125, .08, t) * l, .04 * l}
-			tip = [2]float64{mixed(-.08, .02, t) * l, root[1] + long}
-			z += .009*l + .0016*l*float64(k-primaries)
-			lean, dip = .1, .017*l
+			// The short inner ones start further back, where the coverts still hide their roots.
+			tip = [2]float64{mixed(-.08, .02, t) * l, min(mixed(.43, .37, t)*l, .13*l+long)}
+			root[1] = tip[1] - long
+			z += .011 * l
+			lean, dip = .12, .012*l
 		}
 		root[0], tip[0] = root[0]+ridge, tip[0]+ridge
 		a, b := at(root[0], root[1], z-dip), at(tip[0], tip[1], z)
@@ -223,6 +244,14 @@ func (c *creaturePose) closeWing(p string, s float64, quills []quill, patches []
 		}
 		lift := out.Scale(float32(.4 * sink))
 		a, b = a.Add(lift), b.Add(lift)
+		// The end of it lies over the plumage of the rump, which the fitted side runs under.
+		clear := 0.0
+		for i := 5; i < 10; i++ {
+			u := float64(i) / 9
+			q := a.Lerp(b, float32(u))
+			clear = max(clear, (side.top(mixed(root[0], tip[0], u), mixed(root[1], tip[1], u))-float64(q.Sub(mid).Dot(out)))/u)
+		}
+		b = b.Add(out.Scale(float32(clear)))
 		dir := b.Sub(a).Norm()
 		turn := turned(q.tip.Sub(q.root), dir, mixed(root[0], tip[0], .5), mixed(root[1], tip[1], .5), lean)
 		set(q.joint, b.Sub(dir.Scale(float32(long))), turn)
@@ -232,24 +261,27 @@ func (c *creaturePose) closeWing(p string, s float64, quills []quill, patches []
 		q := quills[len(quills)-1]
 		set(j, at(ridge, .08*l, -.01*l), turned(q.tip.Sub(q.root), back, ridge, .15*l, 0))
 	}
-	// The coverts before the flight feathers close up as those do, about as far before them as they were.
-	ahead, dirs, usual := make([]float64, len(patches)), make([]math3d.Vec3, len(patches)), 0.0
-	for k, p := range patches {
-		near := math.Inf(1)
-		for _, q := range quills[min(primaries, len(quills)-1):] {
-			if gap := math.Abs(float64(p.at.Sub(q.root).Dot(out))); gap < near {
-				near, dirs[k] = gap, q.tip.Sub(q.root)
-				ahead[k] = -float64(p.at.Sub(q.root).Dot(mean.Norm()))
-			}
-		}
-		usual += ahead[k] / float64(len(patches))
+	// The coverts lie over the roots of the flight feathers in columns beside each other, with their longest tips in one line, and their front goes into the plumage of the breast. There are more of them than fit: every other one goes in under its neighbours.
+	most := 0.0
+	for _, p := range patches {
+		most = max(most, float64(p.tip.Sub(p.at).Len()))
 	}
 	for k, p := range patches {
-		t := 1 - share(k, len(patches))
-		x, y := ridge+mixed(-.1, .09, t)*l, .04*l-mixed(usual, ahead[k], .5)
-		// Their front edge goes into the plumage.
-		along := back.Add(out.Scale(float32(side.slope(x, y, 1) + .08)))
-		set(p.joint, at(x, y, .015*l), turned(dirs[k], along, x, y, 0))
+		t, z := 1-share(k, len(patches)), .026*l
+		if len(patches) > 8 && k&1 == 1 {
+			z -= .006 * l
+		}
+		x, y := ridge+mixed(-.11, .085, t)*l, mixed(.19, .215, t)*l
+		long := float64(p.tip.Sub(p.at).Len())
+		if long < .5*most {
+			// The small ones at the wrist have no long ones to hide them, and go in under the next.
+			x, y, z = x-.06*l, .13*l, z-.03*l
+		}
+		// The front of them is down among the outermost feathers of the breast.
+		rise := min(max((side.height(x, y)+z-side.top(x, y-long)+.012*l)/max(long, 1e-6), .08), .22)
+		along := back.Add(out.Scale(float32(side.slope(x, y-.1*l, 1) + rise)))
+		turn := turned(p.dir, along, x, y-.1*l, .1)
+		set(p.joint, at(x, y, z).Sub(turn.RotateVec3(p.tip.Sub(p.at))), turn)
 	}
 	return w
 }
@@ -270,6 +302,22 @@ func frameTurn(from, up, to, look math3d.Vec3) math3d.Quat {
 type bodySide struct {
 	l, least float64
 	k        [6]float64
+	far      [sideX * sideY]float64
+}
+
+// The cells in which closedSide gathers the outermost vertices of the side.
+const sideCell, sideLow, sideX, sideY = .025, -.1, 14, 28
+
+// top is how far the outermost plumage round a place stands off the middle of the body.
+func (b *bodySide) top(x, y float64) float64 {
+	h := 0.0
+	i, j := int(math.Round((x/b.l-sideLow)/sideCell)), int(math.Round((y/b.l-sideLow)/sideCell))
+	for _, c := range [4][2]int{{i - 1, j - 1}, {i, j - 1}, {i - 1, j}, {i, j}} {
+		if c[0] >= 0 && c[0] < sideX && c[1] >= 0 && c[1] < sideY {
+			h = max(h, b.far[c[1]*sideX+c[0]])
+		}
+	}
+	return b.l * h
 }
 
 func (b *bodySide) height(x, y float64) float64 {
@@ -300,30 +348,28 @@ func (b *bodySide) slope(x, y float64, axis int) float64 {
 
 // closedSide fits the side of the body the folded wing lies on, over the outermost of its vertices.
 func closedSide(body []math3d.Vec3, shoulder, mid, out, back, down math3d.Vec3, l float64) *bodySide {
-	const cell, lowX, lowY = .025, -.1, -.1
-	const nx, ny = 14, 28
-	var far [nx * ny]float64
+	var far [sideX * sideY]float64
 	most := 0.0
 	for _, v := range body {
 		q := v.Sub(shoulder)
 		x, y, z := float64(q.Dot(down))/l, float64(q.Dot(back))/l, float64(v.Sub(mid).Dot(out))/l
-		i, j := int(math.Floor((x-lowX)/cell)), int(math.Floor((y-lowY)/cell))
-		if i < 0 || i >= nx || j < 0 || j >= ny {
+		i, j := int(math.Floor((x-sideLow)/sideCell)), int(math.Floor((y-sideLow)/sideCell))
+		if i < 0 || i >= sideX || j < 0 || j >= sideY {
 			continue
 		}
-		far[j*nx+i] = max(far[j*nx+i], z)
+		far[j*sideX+i] = max(far[j*sideX+i], z)
 		most = max(most, z)
 	}
-	side := &bodySide{l: l, least: .3 * most}
+	side := &bodySide{l: l, least: .3 * most, far: far}
 	type sample struct {
 		row  [6]float64
 		z, w float64
 	}
 	var samples []sample
-	for j := range ny {
-		for i := range nx {
-			if z := far[j*nx+i]; z > .4*most {
-				x, y := lowX+(float64(i)+.5)*cell, lowY+(float64(j)+.5)*cell
+	for j := range sideY {
+		for i := range sideX {
+			if z := far[j*sideX+i]; z > .4*most {
+				x, y := sideLow+(float64(i)+.5)*sideCell, sideLow+(float64(j)+.5)*sideCell
 				samples = append(samples, sample{[6]float64{1, x, y, x * x, x * y, y * y}, z, 1})
 			}
 		}

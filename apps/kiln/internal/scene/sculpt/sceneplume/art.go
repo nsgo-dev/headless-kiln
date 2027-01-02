@@ -86,22 +86,31 @@ func (p *Plumage) Color(q Vec) RGB {
 	c := p.run(part)
 	base := c
 	// The small feathers over the root of a wing or a tail have neither bars nor tips.
-	plain := p.palette.step && f.part < .3
+	plain := p.palette.step && f.part < .4
 	if p.art.Bars > 0 && p.art.Bar != nil && !plain {
 		// Bars is for the longest feathers; shorter ones have as many as fit at the same distance.
-		x := f.leaves(s, y) * max(math.Round(float64(p.art.Bars)*f.length/p.longest), 1)
+		// They lean less than the barbs, so that those of feathers side by side meet.
+		x := (s - .2*math.Abs(y)/f.length) * max(math.Round(float64(p.art.Bars)*f.length/p.longest), 1)
 		x -= math.Floor(x)
-		c = blend(c, *p.art.Bar, smooth(.5, .58, x)*(1-smooth(.92, 1, x)))
+		c = blend(c, *p.art.Bar, smooth(.56, .63, x)*(1-smooth(.93, 1, x)))
 	}
 	if p.art.Tip != nil && !plain {
-		from := 1 - clamp(1.7*f.half[1]/f.length, .05, .28)
+		from := 1 - clamp(1.2*f.half[1]/f.length, .05, .22)
+		if p.Shape == "wing" && f.part == 1 {
+			// A row of primaries shows nothing but their ends, which would make one broad patch.
+			from = .7 + .3*from
+		}
 		c = blend(c, *p.art.Tip, smooth(from, from+.3*(1-from), f.leaves(s, .5*y)))
 	}
 	rim := smooth(.74, .96, max(math.Abs(t), smooth(.55, 1, s)*.98))
 	light := .3*base[0] + .6*base[1] + .1*base[2]
 	// A feather that melts into the coat loses its own tone towards its edge.
 	shade := 1 + f.patch + f.tone*(1-f.soft*smooth(.3, 1, max(math.Abs(t), smooth(.35, 1, s))))
-	if !p.plate {
+	if p.scale {
+		// The root of a scale is darker, in the shade of the one before it, and so is the seam along its rim.
+		shade *= lerp(.55, 1.12, smooth(.2, .75, s)) * (1 - .45*rim)
+	}
+	if !p.plate && !p.scale {
 		// The barbs differ a little from one to the next, and the root lies in the shade of the feathers before it.
 		shade *= 1 + .07*math.Sin(2*math.Pi*f.leaves(s, y)*f.length/f.pitch()) + .05*math.Sin(11*f.leaves(s, y)*f.length/f.pitch()/math.Pi+40*f.tone)
 		shade *= 1 - .3*min(p.palette.over, 1)*(1-.7*f.soft)*(1-smooth(.15, .95, s))
@@ -115,7 +124,7 @@ func (p *Plumage) Color(q Vec) RGB {
 	switch {
 	case p.art.Edge != nil:
 		c = blend(c, *p.art.Edge, .85*rim)
-	case !p.plate:
+	case !p.plate && !p.scale:
 		c = blend(c, RGB{1, 1, 1}, .1*(1-f.soft)*rim*(1-light))
 	}
 	if r := f.shaftAt(s); math.Abs(y) < 1.3*r {
@@ -126,7 +135,7 @@ func (p *Plumage) Color(q Vec) RGB {
 		switch {
 		case p.art.Shaft != nil:
 			c = blend(c, *p.art.Shaft, k)
-		case p.plate:
+		case p.plate, p.scale:
 		case light < .25:
 			c = blend(c, blend(base, RGB{.75, .7, .6}, .3), .4*k)
 		default:

@@ -22,6 +22,7 @@ type Plumage struct {
 	palette palette
 	art     Art
 	plate   bool
+	scale   bool
 	// grown lays the feathers anew, larger by a factor, where that makes them fewer.
 	grown func(by float64) (*Plumage, error)
 	by    float64
@@ -83,10 +84,17 @@ func (p *Plumage) putArm(at func(v, angle float64) Vec) {
 
 // ready finishes the feathers and makes their mesh, in all its detail.
 func (p *Plumage) ready(s *Spec, size float64) (*Plumage, error) {
-	p.size, p.plate = size, s.plate()
+	p.size, p.plate, p.scale = size, s.plate(), s.scale()
 	for _, f := range p.feathers {
 		if p.plate {
 			f.blunt, f.thick, f.camber, f.metal, f.soft = f.blunt*1.25, f.thick*1.5, 0, true, 0
+		}
+		if p.scale {
+			// A scale is thick, domed and comes to a blunt point.
+			f.tip, f.blunt, f.thick, f.camber, f.soft = .62, 1.55, f.thick*1.6, .2*f.half[1], 0
+			if f.broad {
+				f.tip, f.blunt, f.camber = .34, 2.4, 0
+			}
 		}
 		if f.root == (Vec{}) {
 			f.root = f.at(0, 0, 0)
@@ -398,6 +406,18 @@ func (p *Plumage) relief(f *feather, s, y, t float64, top bool, texel float64) f
 		}
 		return h
 	}
+	if p.scale {
+		// A keel runs down the middle of a scale, and its rim is rounded; a broad plate has the rim alone.
+		h := 0.0
+		if f.broad {
+			half = .4 * f.length
+		} else if r := max(.3*half, 3*texel); top && math.Abs(y) < r {
+			h = .1 * half * (1 - .6*s) * (1 + math.Cos(math.Pi*y/r)) / 2
+		}
+		round := min(max(.25*half, 4*texel), half)
+		rim := clamp(min((1-math.Abs(t))*f.half[1]*f.outline(s), (1-s)*f.length)/round, 0, 1)
+		return h - .1*half*(1-rim)*(1-rim)
+	}
 	h, pitch := 0.0, f.pitch()
 	if show := smooth(1.5, 3, pitch/texel); show > 0 {
 		h = .05 * pitch * show * math.Sin(2*math.Pi*f.leaves(s, y)*f.length/pitch)
@@ -441,9 +461,9 @@ func (p *Plumage) Normal(q, n Vec, texel float64) Vec {
 	return unit(out, n)
 }
 
-// Shade is how much of the shade the feathers throw on each other the maps keep: contour feathers melt into a coat, those of a wing stand apart.
+// Shade is how much of the shade the feathers throw on each other the maps keep: contour feathers melt into a coat, scales and those of a wing stand apart.
 func (p *Plumage) Shade() float64 {
-	if p.Shape == "plumage" && !p.plate {
+	if p.Shape == "plumage" && !p.plate && !p.scale {
 		return .6
 	}
 	return 1

@@ -590,9 +590,9 @@ func steepRig(t *testing.T, legs int) *gltf.Document {
 	return b.doc
 }
 
-const birdQuills = 12
+const birdQuills, birdCoverts = 12, 6
 
-// featheredBirdRig is birdRig with a skinned body and a joint for each of twelve flight feathers a wing, as kiln rig -template bird names them: four primaries fanned out from the hand and eight secondaries straight back from the arm.
+// featheredBirdRig is birdRig with a skinned body and a joint for each of twelve flight feathers and six patches of coverts a wing, as kiln rig -template bird names them: four primaries fanned out from the hand, eight secondaries straight back from the arm, and the coverts over the roots of those.
 func featheredBirdRig(t *testing.T) *gltf.Document {
 	t.Helper()
 	b := &boneDoc{doc: birdRig(t)}
@@ -635,6 +635,17 @@ func featheredBirdRig(t *testing.T) *gltf.Document {
 			d := root.Sub(parent)
 			j := b.Add(fmt.Sprintf("%sQuill%02d", sd.n, k+1), bone[sd.n+arm], d.X, d.Y, d.Z, 0)
 			at, on = append(at, root, root.Add(math3d.Vec3{X: float32(sd.s * 0.13 * sin), Z: float32(-0.13 * cos)})), append(on, j, j)
+		}
+		for k := range birdCoverts {
+			x, arm := 0.19-0.025*float64(k), "WingUpper"
+			if x >= 0.12 {
+				arm = "WingLower"
+			}
+			parent := b.doc.Nodes[bone[sd.n+arm]].WorldMatrix.TransformPoint(math3d.Vec3{})
+			root := math3d.Vec3{X: float32(sd.s * x), Y: 0.344, Z: 0.105}
+			d := root.Sub(parent)
+			j := b.Add(fmt.Sprintf("%sCovert%02d", sd.n, k+1), bone[sd.n+arm], d.X, d.Y, d.Z, 0)
+			at, on = append(at, root, root.Add(math3d.Vec3{Z: -0.05})), append(on, j, j)
 		}
 	}
 	if err := b.doc.ComputeWorldMatrices(); err != nil {
@@ -686,6 +697,18 @@ func TestCreatureFeatheredBird(t *testing.T) {
 	tail := rp.RestG[jointOf(t, rp, "Tail")].Pos
 	for side, s := range map[string]float32{"Left": 1, "Right": -1} {
 		shoulder := rp.RestG[jointOf(t, rp, side+"WingUpper")].Pos
+		for k := range birdCoverts {
+			j := jointOf(t, rp, fmt.Sprintf("%sCovert%02d", side, k+1))
+			inv := rp.RestG[j].Inverse()
+			at := rp.RestG[j].Pos
+			for _, f := range idle {
+				front, tip := f[j].TransformPoint(inv.TransformPoint(at)), f[j].TransformPoint(inv.TransformPoint(at.Add(math3d.Vec3{Z: -0.05})))
+				x, y, z := float64(front.X)/0.045, float64(front.Y-0.3)/0.05, float64(front.Z-0.03)/0.11
+				if off := x*x + y*y + z*z; off > 1.35 || tip.Z > front.Z-0.04 || tip.X*s > 0.07 {
+					t.Fatalf("%s coverts %d lie from %.3g to %.3g, want their front down on the breast", side, k+1, front, tip)
+				}
+			}
+		}
 		for k := range birdQuills {
 			j := jointOf(t, rp, fmt.Sprintf("%sQuill%02d", side, k+1))
 			var rest []math3d.Vec3

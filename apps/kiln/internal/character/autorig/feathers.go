@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	// fewestFlights is the fewest flight feathers that make a wing of feathers, and flightLeast the least one is long, as a share of the longest: the coverts are shorter. Up to covertMost of it, a covert is one of the small ones along the front of the wing, which wingPatches joints carry between them.
+	// fewestFlights is the fewest flight feathers that make a wing of feathers, and flightLeast the least one is long, as a share of the longest: the coverts are shorter. Up to covertMost of it, a covert is one of the small ones round the front of the wing. Those of the upper side are on wingPatches joints between them.
 	fewestFlights = 6
 	flightLeast   = .44
 	covertMost    = .16
@@ -165,6 +165,10 @@ func quills(m Mesh, wings [2][]*Piece, bones []Bone, infl []Influence) []Bone {
 		}
 		wrist := length(sub(bones[arm[0]].Tail, bones[arm[0]].Head)) + length(sub(bones[arm[1]].Tail, bones[arm[1]].Head))
 		var patches [wingPatches][]*vane
+		patch := func(f *vane) {
+			k := min(int(max(1-f.along/(.93*wrist), 0)*wingPatches), wingPatches-1)
+			patches[k] = append(patches[k], f)
+		}
 		shoulder := flights[len(flights)-1]
 		var inner []*vane
 		for _, f := range all {
@@ -183,8 +187,7 @@ func quills(m Mesh, wings [2][]*Piece, bones []Bone, infl []Influence) []Bone {
 					bind(f.p, arm[f.arm])
 					continue
 				}
-				k := min(int((1-f.along/(.93*wrist))*wingPatches), wingPatches-1)
-				patches[k] = append(patches[k], f)
+				patch(f)
 				continue
 			}
 			best, near := 0, math.Inf(1)
@@ -197,10 +200,16 @@ func quills(m Mesh, wings [2][]*Piece, bones []Bone, infl []Influence) []Bone {
 					best, near = k, d
 				}
 			}
-			if g := flights[best]; g != f && g.ofHand(side) {
-				// The coverts of the primaries lie under the secondaries when the wing is closed: they go in with the hand.
-				bind(f.p, arm[2])
-				continue
+			if g := flights[best]; g != f {
+				if g.ofHand(side) {
+					// The coverts of the primaries lie under the secondaries when the wing is closed: they go in with the hand.
+					bind(f.p, arm[2])
+					continue
+				}
+				if f.above(m, g) {
+					patch(f)
+					continue
+				}
 			}
 			bind(f.p, first+best)
 		}
@@ -228,11 +237,14 @@ func quills(m Mesh, wings [2][]*Piece, bones []Bone, infl []Influence) []Bone {
 		for _, patch := range patches {
 			// Those on the lower side fold away with the arm.
 			low, high := math.Inf(1), math.Inf(-1)
+			small := func(f *vane) bool { return f.long < covertMost*longest }
 			for _, f := range patch {
-				low, high = min(low, f.p.Center[1]), max(high, f.p.Center[1])
+				if small(f) {
+					low, high = min(low, f.p.Center[1]), max(high, f.p.Center[1])
+				}
 			}
 			patch = slices.DeleteFunc(patch, func(f *vane) bool {
-				if f.p.Center[1] >= (low+high)/2 {
+				if !small(f) || f.p.Center[1] >= (low+high)/2 {
 					return false
 				}
 				bind(f.p, arm[f.arm])
@@ -323,6 +335,19 @@ func (f *vane) ofHand(side string) bool {
 		out = -out
 	}
 	return out > primaryOut*f.long
+}
+
+// above reports whether the covert f lies on the upper side of the flight feather g.
+func (f *vane) above(m Mesh, g *vane) bool {
+	d := scale(sub(g.tip, g.root), 1/g.long)
+	at := dot(sub(f.p.Center, g.root), d)
+	h, n := 0.0, 0.0
+	for _, v := range g.p.Vertices {
+		if math.Abs(dot(sub(m.Positions[v], g.root), d)-at) < .2*g.long {
+			h, n = h+m.Positions[v][1], n+1
+		}
+	}
+	return n == 0 || f.p.Center[1] > h/n
 }
 
 // under reports whether f ends over g, well before the end of it.

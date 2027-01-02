@@ -73,6 +73,11 @@ func (p *Plumage) cover(s *Spec, b CoatBody, seed int64) (float64, error) {
 	grow := max(s.grow, 1)
 	size = vec2{size[0] * grow, size[1] * grow}
 	wide, rough, lift := or(s.Width, .62), s.ruffle(), or(s.Lift, 1)
+	step := .36
+	if s.Count != nil {
+		// Plates stand further apart, and lie on the body alone: another part goes through them.
+		rough, step, b.Skin = .25*rough, .6, b.Solid
+	}
 	at := func(t float64) (Vec, Vec) {
 		q := clamp(t, 0, 1) * float64(len(line)-1)
 		k := min(int(q), len(line)-2)
@@ -126,15 +131,15 @@ func (p *Plumage) cover(s *Spec, b CoatBody, seed int64) (float64, error) {
 			for i := range ring {
 				apart = max(apart, norm(sub(ring[i], last[i])))
 			}
-			if apart < .45*l {
+			if apart < 1.25*step*l {
 				break
 			}
 			t = (t + before) / 2
 			ring, run, along, ok = ringAt(t)
 		}
 		before = t
-		t += .36 * l / total
-		if !ok || run[rays] < half {
+		t += step * l / total
+		if !ok || s.Count == nil && run[rays] < half {
 			continue
 		}
 		last, laid = ring, true
@@ -143,6 +148,11 @@ func (p *Plumage) cover(s *Spec, b CoatBody, seed int64) (float64, error) {
 			n = max(n, 5)
 		}
 		shift := .5 * float64(row&1)
+		if s.Count != nil {
+			// Plates in columns, each as broad as its share of the way round.
+			n, shift = *s.Count, .5
+			half = .53 * run[rays] / float64(n)
+		}
 		for j := range n + 1 {
 			w := (float64(j) + shift) / float64(n)
 			if w > 1 || whole && w > 1-1e-9 {
@@ -167,7 +177,7 @@ func (p *Plumage) cover(s *Spec, b CoatBody, seed int64) (float64, error) {
 				}
 				crowded = roots[q].row < row && norm(sub(roots[q].p, root)) < .22*l
 			}
-			if crowded {
+			if crowded && s.Count == nil {
 				continue
 			}
 			over := 0.0
@@ -292,6 +302,12 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		f.cuts = []cut{{s: .6 + .25*rnd(seed, id, 5), side: int(2 * rnd(seed, id, 6)), deep: .5 + .3*rnd(seed, id, 7)}}
 	}
 	over := .5 * clear * float64(id&1)
+	if f.broad = s.Count != nil && 2*half > l; f.broad {
+		clear *= 1.6
+		p.plank(f, b, half, func(k int) (Vec, Vec, Vec) { return st[k].p, st[k].side, st[k].up }, func(s float64) float64 { return clear*(.6+2.4*s+layers) + over })
+		f.root = st[0].p
+		return f, true
+	}
 	// The flat faces of the vane cut off the round of the body, which they stay above.
 	for k := range st {
 		sag := max(-st[k].drop[0], -st[k].drop[1], 0) * half * half / 4
@@ -318,6 +334,40 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 	}
 	f.root = st[0].p
 	return f, true
+}
+
+// across is how many places a broad plate is laid on the body at from its middle to either edge.
+const across = 4
+
+// plank lays the broad plate f, whose middle runs through steps places, round the body: from each of them it walks over the skin to both edges. rise is how far off the skin it lies at a fraction of its length.
+func (p *Plumage) plank(f *feather, b CoatBody, half float64, middle func(k int) (at, side, up Vec), rise func(s float64) float64) {
+	var at, up [steps + 1][2*across + 1]Vec
+	sag := 0.0
+	for k := range at {
+		c, side, n := middle(k)
+		at[k][across], up[k][across] = c, n
+		for _, sign := range []int{-1, 1} {
+			q, m, d := c, n, mul(side, float64(sign))
+			for j := 1; j <= across; j++ {
+				q, m = b.Skin.settle(add(q, mul(d, half/across)), m)
+				d = off(d, m, d)
+				at[k][across+sign*j], up[k][across+sign*j] = q, m
+			}
+			sag = max(sag, dot(sub(c, q), n)/(4*across*across))
+		}
+	}
+	f.at = func(s, y, z float64) Vec {
+		x, w := clamp(s, 0, 1)*steps, clamp(y/half, -1, 1)*across+across
+		k, j := min(int(x), steps-1), min(int(w), 2*across-1)
+		t, u := x-float64(k), w-float64(j)
+		// along is the column j of places at s.
+		along := func(j int) Vec {
+			j = min(max(j, 0), 2*across)
+			return bent(at[max(k-1, 0)][j], at[k][j], at[k+1][j], at[min(k+2, steps)][j], t)
+		}
+		n := unit(mix(mix(up[k][j], up[k+1][j], t), mix(up[k][j+1], up[k+1][j+1], t), u), up[k][j])
+		return add(bent(along(j-1), along(j), along(j+1), along(j+2), u), mul(n, rise(s)+sag+z))
+	}
 }
 
 // bent is the point t of the way from b to c on the smooth curve through a, b, c and d.

@@ -9,7 +9,7 @@ import (
 type Spec struct {
 	// Fold closes a wing, from 0 spread to 1 folded on the body.
 	Fold float64 `yaml:"fold"`
-	// Count is how many feathers a fan or a plume has, and the three after it how many of each kind a wing has.
+	// Count is how many feathers a fan or a plume has and in how many columns those of a plumage lie, and the three after it how many of each kind a wing has.
 	Count       *int `yaml:"count"`
 	Primaries   *int `yaml:"primaries"`
 	Secondaries *int `yaml:"secondaries"`
@@ -27,7 +27,7 @@ type Spec struct {
 	Ruffle *float64 `yaml:"ruffle"`
 	Splits *float64 `yaml:"splits"`
 	Arm    *float64 `yaml:"arm"`
-	// Style is soft for feathers or plate for sheet metal cut to their outline.
+	// Style is soft for feathers, plate for sheet metal cut to their outline or scale for the keeled scales of a reptile.
 	Style string `yaml:"style"`
 	// Colors run from a wing's shoulder to its tips, a plumage's head to its tail, a fan's root to its feathers or a plume's root to its tip; Tip, Edge, Shaft and Bar colour those parts of each feather, with Bars bars across it.
 	Colors []string `yaml:"colors"`
@@ -62,7 +62,7 @@ var uses = map[string][]string{
 	"wing":    {"fold", "primaries", "secondaries", "tertials", "pointed", "arm"},
 	"fan":     {"count", "spread", "pointed", "width"},
 	"plume":   {"count", "spread", "width"},
-	"plumage": {"size", "range", "around", "width"},
+	"plumage": {"count", "size", "range", "around", "width"},
 }
 
 // check refuses a value out of its range and a key the shape has no use for.
@@ -81,9 +81,9 @@ func (s *Spec) check(shape string) error {
 		}
 	}
 	switch s.Style {
-	case "", "soft", "plate":
+	case "", "soft", "plate", "scale":
 	default:
-		return bad("style", "use soft or plate", "unknown style %q (want soft or plate)", s.Style)
+		return bad("style", "use soft, plate or scale", "unknown style %q (want soft, plate or scale)", s.Style)
 	}
 	for _, n := range []struct {
 		key    string
@@ -133,16 +133,21 @@ func orInt(v *int, d int) int {
 
 func (s *Spec) plate() bool { return s.Style == "plate" }
 
-// ruffle and splits are what the feathers differ by: plates are all cut alike.
+func (s *Spec) scale() bool { return s.Style == "scale" }
+
+// ruffle and splits are what the feathers differ by: plates are all cut alike, and scales lie in rows and have no barbs to part.
 func (s *Spec) ruffle() float64 {
 	if s.plate() {
 		return or(s.Ruffle, 0)
+	}
+	if s.scale() {
+		return or(s.Ruffle, .2)
 	}
 	return or(s.Ruffle, .35)
 }
 
 func (s *Spec) splits() float64 {
-	if s.plate() {
+	if s.plate() || s.scale() {
 		return or(s.Splits, 0)
 	}
 	return or(s.Splits, .25)
