@@ -112,6 +112,8 @@ type Cover struct {
 	Root, Tip *[3]float64
 	// Face marks an eye, a nose, a claw or the like, round which the fur of an animal is short.
 	Face bool
+	// Line is how near a thin line painted on a face is, such as a mouth or a brow, which the fur leaves clear: 1 at its edge and more inside, falling to 0 one Options.Length away.
+	Line float64
 }
 
 // Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.
@@ -252,7 +254,7 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 		mean = add(mean, scale(c.tip[i], 1/float64(n)))
 	}
 	if colours == nil {
-		colours = pattern(o)
+		colours = pattern(o, mean)
 	}
 	mat := scenemodel.Material{
 		Name:        PartName,
@@ -273,18 +275,25 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 	return scenemodel.Part{Mesh: m, MeshID: id, VertexColors: colors, Material: mat, MaterialID: id, Skin: skin}, targets
 }
 
-// shade is the colour at height h of fur that runs from root to tip, linear colours: deeper at the roots, where coloured fur also grows more saturated while white fur stays white.
+// shade is the colour at height h of fur that runs from root to tip, linear colours: deeper at the roots, where coloured fur also grows more saturated while white fur stays white (see lit): what lights a root comes off the tips round it.
 func shade(root, tip [3]float64, h float64) [3]float64 {
 	t := h * h * (3 - 2*h)
-	pale := min(root[0], root[1], root[2], 1)
-	floor := 0.6 + 0.2*max(pale, 0)
-	dark := floor + (1-floor)*math.Pow(h, 0.9)
+	open := 0.6 + 0.4*math.Pow(h, 0.9)
 	var out [3]float64
 	for k := range 3 {
 		v := root[k] + (tip[k]-root[k])*t
-		out[k] = math.Pow(max(v, 0), 1+0.12*(1-h)) * dark
+		out[k] = math.Pow(max(v, 0), 1+0.12*(1-h)) * lit(open, tip[k])
 	}
 	return out
+}
+
+// palest is the most a hair throws back, without which white strands would not stand apart where nothing else shades them.
+const palest = 0.95
+
+// lit is how bright a hair looks among others that leave open to the light a share of it, when each throws back albedo of what falls on it: the light the others keep off comes back from them, so dark fur has depth and white fur next to none. Shade baked any deeper would count twice in a renderer that traces light, which shades the shells by themselves and loses some at every bounce.
+func lit(open, albedo float64) float64 {
+	albedo = min(max(albedo, 0), palest)
+	return open / (1 - albedo*(1-open))
 }
 
 // lie is how the tip of the fur at vertex i moves along the surface, as a share of its length: along the comb, and a little to a side that changes over about three lengths, so the coat is not laid by a machine.

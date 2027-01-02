@@ -215,6 +215,44 @@ func TestNamedFur(t *testing.T) {
 	}
 }
 
+// TestPaintedFace checks that the fur of a face leaves a thin painted mouth clear, and that a wide marking of the same colour on it, or a line as thin far from the face, wears it.
+func TestPaintedFace(t *testing.T) {
+	var rep SculptReport
+	o := DefaultSculptOptions()
+	o.Format = "glb"
+	src := strings.NewReplacer(" FUR", "", "KIND", "red").Replace(otterish) + `- {op: paint, shape: capsule, a: [-.05,.8,.2], b: [.05,.8,.2], radius: .006, color: '#201010', colorBlend: 0}
+- {op: paint, shape: capsule, a: [-.05,.3,.22], b: [.05,.3,.22], radius: .006, color: '#201010', colorBlend: 0}
+- {op: paint, shape: sphere, pos: [-.15,1.03,.08], radius: .05, color: '#201010', colorBlend: 0}
+`
+	b, err := BuildSculpt(context.Background(), "animal.sculpt.yaml", []byte(src), o, &rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b == nil || len(rep.Fur) != 1 || rep.Fur[0].MapWidth == 0 {
+		t.Fatalf("%+v %v", rep.Fur, rep.Diagnostics)
+	}
+	d := b.Scene.Built.Drawables[0]
+	p := &d.Parts[len(d.Parts)-1]
+	n := len(p.Mesh.Positions) / furcoat.Shells(p)
+	var mouth, belly, mark float32
+	for v := range n {
+		root := p.Mesh.Positions[v]
+		stands := p.Mesh.Positions[len(p.Mesh.Positions)-n+v].Sub(root).Len()
+		switch {
+		case root.X > -.045 && root.X < .045 && root.Y > .796 && root.Y < .804 && root.Z > .1:
+			mouth = max(mouth, stands)
+		case root.X > -.1 && root.X < .1 && root.Y > .2 && root.Y < .4 && root.Z > .1:
+			belly = max(belly, stands)
+		case root.Sub(vec(-.15, 1.03, .08)).Len() < .04:
+			mark = max(mark, stands)
+		}
+	}
+	long := float32(rep.Fur[0].Length)
+	if mouth == 0 || mouth > .15*long || belly < .4*long || mark < .3*long {
+		t.Errorf("fur of %.3f m is %.4f m long on the mouth, %.4f on a line over the belly and %.4f on a patch of the head", long, mouth, belly, mark)
+	}
+}
+
 func second[A, B any](_ A, b B) B { return b }
 
 // TestGroupFur checks fur on a group: a mane longer than the body's fur in the body's own colour, the coat of a separate group, and false for a bare one.

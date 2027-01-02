@@ -9,10 +9,10 @@ import (
 )
 
 // raisePasses is how often raise looks again after lifting: a corner moves along its own normal, which at the tip of an ear is far from that of the triangle it has to lift.
-const raisePasses = 4
+const raisePasses = 8
 
-// raise lifts the corners of c until no furry skin stands out of the coarse mesh, where it would show as a bald patch in the fur. No corner goes further than limit, and a place farther than that from the mesh is none of its surface.
-func (s *source) raise(c *coarse, limit float64) {
+// raise lifts the corners of c until no furry skin stands out of the coarse mesh, where it would show as a bald patch in the fur. Corner i goes no further than most[i], and a place farther than limit from the mesh is none of its surface.
+func (s *source) raise(c *coarse, limit float64, most []float64) {
 	if len(c.idx) == 0 {
 		return
 	}
@@ -44,12 +44,12 @@ func (s *source) raise(c *coarse, limit float64) {
 			break
 		}
 		for i, e := range want {
-			most := limit
+			far := most[i]
 			if c.bare[i] > 0.1 {
 				// At its edge the fur runs out flat on the skin.
-				most = 0.2 * limit
+				far = min(far, 0.2*limit)
 			}
-			c.lift[i] = min(c.lift[i]+e, most)
+			c.lift[i] = min(c.lift[i]+e, far)
 		}
 	}
 }
@@ -68,7 +68,10 @@ func (s *source) standing(mesh *scenecore7.SurfaceBVH, outs [][3]float64, reach 
 		if ti < 0 {
 			return -1, 0
 		}
-		return ti, dot(sub(q, mesh.Tris[ti][0]), outs[ti])
+		// At a ridge the plane of either triangle may say nothing of a place beyond both.
+		f := &mesh.Tris[ti]
+		on, _, _ := scenecore4.ClosestPointOnTri(q, f[0], f[1], f[2])
+		return ti, max(dot(sub(q, f[0]), outs[ti]), dot(sub(q, on), n))
 	}
 	scenesculpt.ParallelChunks(len(s.tris), func(lo, hi int) {
 		for ti := lo; ti < hi; ti++ {

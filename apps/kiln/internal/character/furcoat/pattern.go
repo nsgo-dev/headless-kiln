@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 const (
@@ -17,11 +19,11 @@ const (
 	undercoat = 0.2
 )
 
-// strands are the strands of a seamless pattern seen from above: how high the fur reaches at each texel, how bright the strand there is, in sRGB, and the way to its root in cells, 0 where there is only undercoat. roots are the places of the roots in their cells.
+// strands are the strands of a seamless pattern seen from above: how high the fur reaches at each texel, how bright the strand there is among dark ones, how dark it is among pale ones, from 0 to 1, and the way to its root in cells, 0 where there is only undercoat. roots are the places of the roots in their cells.
 type strands struct {
-	high, bright []float64
-	toRoot       [][2]float64
-	roots        [][2]float64
+	high, bright, dark []float64
+	toRoot             [][2]float64
+	roots              [][2]float64
 }
 
 // newPattern draws the strands for o. They bend to the middle of their tuft as they rise, so each tuft closes to a point.
@@ -52,10 +54,10 @@ func newPattern(o Options) *strands {
 		return mx, my, d1 / d2, light
 	}
 	high := make([]float64, patternSize*patternSize)
-	bright := make([]float64, patternSize*patternSize)
+	bright, dark := make([]float64, patternSize*patternSize), make([]float64, patternSize*patternSize)
 	toRoot, roots := make([][2]float64, patternSize*patternSize), make([][2]float64, patternCells*patternCells)
 	for i := range high {
-		high[i], bright[i] = undercoat, 0.9
+		high[i], bright[i], dark[i] = undercoat, scenecore1.SrgbToLinear(0.9), 0.75
 	}
 	const steps = 32
 	for cy := range patternCells {
@@ -64,7 +66,8 @@ func newPattern(o Options) *strands {
 			roots[cy*patternCells+cx] = [2]float64{x - float64(cx), y - float64(cy)}
 			mx, my, border, light := tuft(x, y)
 			top := (1 - o.Variation*rnd(cx, cy, 3)) * (1 - 0.5*o.Clump*border*border)
-			shine := (0.96 - 0.1*rnd(cx, cy, 4) + 0.04*light) * (1 - o.Mottle*(0.25*light+rnd(cx, cy, 5)))
+			deep := rnd(cx, cy, 4)
+			shine := scenecore1.SrgbToLinear((0.96 - 0.1*deep + 0.04*light) * (1 - o.Mottle*(0.25*light+rnd(cx, cy, 5))))
 			for k := 1; k <= steps; k++ {
 				up := float64(k) / steps
 				h := top * up
@@ -78,7 +81,7 @@ func newPattern(o Options) *strands {
 							continue
 						}
 						if i := wrap(ty, patternSize)*patternSize + wrap(tx, patternSize); h > high[i] {
-							high[i], bright[i] = h, shine
+							high[i], bright[i], dark[i] = h, shine, deep
 							toRoot[i] = [2]float64{x - (float64(tx)+0.5)/patternTexels, y - (float64(ty)+0.5)/patternTexels}
 						}
 					}
@@ -86,16 +89,40 @@ func newPattern(o Options) *strands {
 			}
 		}
 	}
-	return &strands{high, bright, toRoot, roots}
+	return &strands{high, bright, dark, toRoot, roots}
 }
 
-// pattern is the strands as one seamless image: alpha is how high the fur reaches at a texel, and the grey a strand's brightness.
-func pattern(o Options) image.Image {
+// paleDepth is how much darker than the rest the darkest hair of white fur is, and hueDepth how much more so that of fur which throws nothing back. Few are as dark, so that they tell the hairs apart without greying the coat.
+const (
+	paleDepth = 0.2
+	hueDepth  = 0.5
+)
+
+// shine is how bright strand texel i shows, in sRGB, in fur that throws back a share of each channel of the light: a coloured hair in the shade of the others is deeper in colour too, since what reaches it comes off them.
+func (p *strands) shine(i int, albedo [3]float64) [3]float64 {
+	return shone(p.bright[i], p.dark[i]*p.dark[i]*p.dark[i], albedo)
+}
+
+// even is how bright such fur is on average where it is flat, as round a painted line, which keeps the two alike.
+func (p *strands) even(albedo [3]float64) [3]float64 { return shone(0.7, 0.25, albedo) }
+
+// shone is how bright a hair is, in sRGB, that is as bright as deep in black fur and as dark, from 0 to 1, among pale ones.
+func shone(deep, dark float64, albedo [3]float64) [3]float64 {
+	for k, a := range albedo {
+		a = min(max(a, 0), 1)
+		shaded, pale := lit(deep, a), 1-(paleDepth+hueDepth*(1-a))*dark
+		albedo[k] = scenecore1.InternalLinearToSRGB(shaded + (pale-shaded)*a)
+	}
+	return albedo
+}
+
+// pattern is the strands as one seamless image for fur of a mean albedo: alpha is how high the fur reaches at a texel, and the colour how bright the strand there is.
+func pattern(o Options, albedo [3]float64) image.Image {
 	p := newPattern(o)
 	img := image.NewNRGBA(image.Rect(0, 0, patternSize, patternSize))
 	for i, h := range p.high {
-		g := uint8(math.Round(255 * p.bright[i]))
-		img.SetNRGBA(i%patternSize, i/patternSize, color.NRGBA{R: g, G: g, B: g, A: uint8(math.Round(255 * (patternCutoff + (1-patternCutoff)*h)))})
+		g := p.shine(i, albedo)
+		img.SetNRGBA(i%patternSize, i/patternSize, color.NRGBA{R: byte8(g[0]), G: byte8(g[1]), B: byte8(g[2]), A: uint8(math.Round(255 * (patternCutoff + (1-patternCutoff)*h)))})
 	}
 	return img
 }
