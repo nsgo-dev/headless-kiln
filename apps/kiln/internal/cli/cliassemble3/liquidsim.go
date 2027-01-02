@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -58,11 +59,13 @@ type LiquidsimResult struct {
 	Sheet string `json:"sheet,omitempty"`
 	// ParticleFiles lists the per-frame point clouds written with -particles.
 	ParticleFiles []string `json:"particleFiles,omitempty"`
+	// VolumeFiles lists the per-frame level sets written with -volume.
+	VolumeFiles []string `json:"volumeFiles,omitempty"`
 }
 
 func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
-		out, particlesDir                      string
+		out, particlesDir, volumeDir           string
 		domain, liquid, inflow, obstacle       string
 		resolution, frames, fps                int
 		gravityStr, velocityStr                string
@@ -96,6 +99,7 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.StringVar(&velocityStr, "velocity", "0,0,0", "initial velocity `x,y,z` in m/s of liquid and inflow volumes")
 	fs.IntVar(&inflowFrames, "inflow-frames", 0, "stop the inflows after `N` frames (0 keeps them on)")
 	fs.StringVar(&particlesDir, "particles", "", "also write each frame's particles to `dir` as binary PLY point clouds with velocities")
+	fs.StringVar(&volumeDir, "volume", "", "also write each frame's surface to `dir` as an OpenVDB level set, surface, Z up, which Blender, Houdini and Unreal Engine mesh or render themselves")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none or a clip moves an obstacle) or auto (gpu when there is one and the obstacles stay put, else cpu, recorded as deviceFallback)")
 
@@ -240,6 +244,20 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		if sheet != "" {
 			opts.Sheet = liquidSheetFrames(frames)
 		}
+		if volumeDir != "" {
+			if err := os.MkdirAll(volumeDir, 0o755); err != nil {
+				return fail(err)
+			}
+			opts.Level = func(frame int, l sceneboids.LiquidLevel) error {
+				data, err := clispatial.EncodeLiquidVDB(l)
+				if err != nil {
+					return err
+				}
+				p := filepath.Join(volumeDir, fmt.Sprintf("%s_%04d.vdb", stem, frame))
+				doc.VolumeFiles = append(doc.VolumeFiles, p)
+				return mediaexr.WriteFile(p, data)
+			}
+		}
 		bake, err := sceneboids.BakeLiquid(sc, opts)
 		if errors.Is(err, sceneboids.ErrLiquidMovingGPU) && dev == rendercore.DeviceAuto {
 			doc.DeviceDoc = clicore.DeviceDocOf(rendercore.CPUDeviceInfo(rendercore.DeviceAuto, "the GPU liquid solver cannot move obstacles"))
@@ -302,6 +320,9 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			}
 			if len(st.Moving) > 0 {
 				fmt.Fprintf(w, "%s moved %s\n", played, strings.Join(st.Moving, ", "))
+			}
+			if len(doc.VolumeFiles) > 0 {
+				fmt.Fprintf(w, "wrote %d level sets to %s\n", len(doc.VolumeFiles), volumeDir)
 			}
 			if len(doc.ParticleFiles) > 0 {
 				fmt.Fprintf(w, "wrote %d particle clouds to %s\n", len(doc.ParticleFiles), particlesDir)
