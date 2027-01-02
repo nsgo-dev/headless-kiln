@@ -41,7 +41,7 @@ type row struct {
 	wide float64
 }
 
-// Work sinks the flutes into m. Both sides of a shell move alike, so that it keeps its thickness.
+// Work sinks the flutes into m. Both sides of a thin shell move alike, so that it keeps its thickness, and the inside of a thick one stays.
 func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	switch {
 	case o.Count < 1 || o.Count > 200:
@@ -124,9 +124,10 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
 	moved := make([]bool, len(out.Verts))
 	round := bulges(out, corners)
+	tree := cadcore.BuildMeshBVH(m)
 	for i, v := range out.Verts {
 		out.Verts[i] = v.Add(round[i])
-		if d := r.depth(v); math.Abs(d) > 1e-12*wide {
+		if d := r.depth(v) * r.skin(tree, v); math.Abs(d) > 1e-12*wide {
 			out.Verts[i] = out.Verts[i].Sub(r.way(v).Scale(d))
 			moved[i] = true
 		}
@@ -238,6 +239,16 @@ func (r *row) depth(v cadcore.Vec3) float64 {
 		d *= ease((1 - t) / r.out)
 	}
 	return d
+}
+
+// skin is how far v follows the outside of the part over it: all the way under a wall three flutes' depth thick, and not at all from twice that on.
+func (r *row) skin(tree *cadcore.TriBVH, v cadcore.Vec3) float64 {
+	way, far := r.way(v), 3*(r.wide+math.Abs(r.along(v))+r.high-r.low)
+	hit := tree.Raycast(v.Add(way.Scale(far)), way.Neg(), 0, far)
+	if !hit.Hit {
+		return 1
+	}
+	return min(max(2-(far-hit.Dist)/(3*math.Abs(r.Depth)), 0), 1)
 }
 
 // ease goes from 0 at 0 to 1 at 1 and is level at both, so that no edge shows where a flute runs out.
