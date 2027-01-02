@@ -37,16 +37,15 @@ func FoldAt(u, t float64, name string, seed int64) float64 {
 // Sheet is one piece of cloth: the front of a thin part, as an open surface, and how thick it is.
 type Sheet struct {
 	front *cadcore.PolyMesh
-	// flat are the front's vertices before it was laid in folds, and bend is where the folds take a place of the flat front and the way out of it there, nil without any.
+	// flat are the front's vertices before it was laid in folds, and bend is where the folds take place q of the flat front, whose way out is up, and the way out of it there, nil without any.
 	flat  []cadcore.Vec3
-	bend  func(q cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3)
+	bend  func(q, up cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3)
 	thick float64
 	wide  float64
-	// across is the way from fold to fold, creases are the places along it where the cuts are and rise is how far a hem stands out at least, to clear the facets between them.
-	across  cadcore.Vec3
-	creases []float64
-	rise    float64
-	body    *cadcore.PolyMesh
+	// across is the way from fold to fold, pitch how far apart they are, tall how long they hang and rise how far a hem stands out at least, to clear the flat cells of the cloth.
+	across            cadcore.Vec3
+	pitch, tall, rise float64
+	body              *cadcore.PolyMesh
 }
 
 // NewSheet takes m for cloth, or returns nil where m is no thin sheet.
@@ -244,31 +243,22 @@ func Fold(ss []*Sheet, o Folds) {
 			way += u.Dot(n)
 		}
 		way = math.Copysign(1, way)
-		for k, p := range s.flat {
+		lay := func(q, u cadcore.Vec3) cadcore.Vec3 {
 			// Each place stands out its own way, so that a valance falls in the folds of the awning it hangs on. What stands out is missing from the length.
-			h := z(p)
-			s.front.Verts[k] = p.Add(level[k].Scale(way * h)).Sub(down.Scale(.18 * (p.Dot(down) - lo.Y) / tall * math.Abs(h)))
+			h := z(q)
+			return q.Add(u.Scale(way * h)).Sub(down.Scale(.18 * (q.Dot(down) - lo.Y) / tall * math.Abs(h)))
+		}
+		for k, p := range s.flat {
+			s.front.Verts[k] = lay(p, level[k])
 		}
 		split(s.front)
-		s.across, s.rise, s.creases = side, .02*pitch, nil
-		places := make([]float64, len(s.flat))
-		for i, p := range s.flat {
-			places[i] = p.Dot(side)
+		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, max(.02*pitch, .09*depth)
+		s.bend = func(q, u cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
+			const near = 1e-3
+			a := side.Sub(u.Scale(side.Dot(u))).Norm().Scale(near * pitch)
+			b := u.Cross(a)
+			return lay(q, u), lay(q.Add(a), u).Sub(lay(q.Sub(a), u)).Cross(lay(q.Add(b), u).Sub(lay(q.Sub(b), u))).Norm()
 		}
-		slices.Sort(places)
-		for i := 0; i < len(places); {
-			k := i
-			for k < len(places) && places[k]-places[i] < .01*pitch/foldCuts {
-				k++
-			}
-			// One or two are a corner of the outline and no cut.
-			if k-i > 2 {
-				s.creases = append(s.creases, places[i])
-			}
-			i = k
-		}
-		facets := s.facets()
-		s.bend = facets.at
 	}
 }
 
@@ -295,81 +285,6 @@ func halves(m *cadcore.PolyMesh, v []int) [][3]int {
 		return [][3]int{{v[0], v[1], v[2]}, {v[0], v[2], v[3]}}
 	}
 	return [][3]int{{v[1], v[2], v[3]}, {v[1], v[3], v[0]}}
-}
-
-// facet is a triangle of the flat front, with its normal, how far the folds move its corners and the way out of the folds there.
-type facet struct {
-	p, d, up [3]cadcore.Vec3
-	n        cadcore.Vec3
-	area     float64
-}
-
-type facets []facet
-
-// facets are those of the front in folds. What is laid on the cloth goes by them, since the smooth fold runs above one and below the next.
-func (s *Sheet) facets() facets {
-	up := s.normals()
-	var out facets
-	for _, f := range s.front.Faces {
-		for _, t := range s.front.TriangulateFace(f.Verts) {
-			var c facet
-			for k, v := range t {
-				c.p[k], c.d[k], c.up[k] = s.flat[v], s.front.Verts[v].Sub(s.flat[v]), up[v]
-			}
-			n := c.p[1].Sub(c.p[0]).Cross(c.p[2].Sub(c.p[0]))
-			if c.area = n.Len(); c.area > 0 {
-				c.n = n.Scale(1 / c.area)
-				out = append(out, c)
-			}
-		}
-	}
-	return out
-}
-
-// at is where the facet at q, or the next one to it, takes it, and the way out there.
-func (fs facets) at(q cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
-	far, over := math.Inf(1), math.Inf(1)
-	var best *facet
-	var w [3]float64
-	for i := range fs {
-		f := &fs[i]
-		// How far q lies from the facet, and how far over the line of one of its sides: of the facets round a corner it is as far from all, and goes by the one it is most nearly in.
-		var v [3]float64
-		d, out := math.Inf(1), 0.0
-		for k := range 3 {
-			a, b := f.p[(k+1)%3], f.p[(k+2)%3]
-			e := b.Sub(a)
-			c := e.Cross(q.Sub(a)).Dot(f.n)
-			v[k] = c / f.area
-			out = max(out, -c/e.Len())
-			d = min(d, q.Sub(a.Add(e.Scale(min(max(q.Sub(a).Dot(e)/e.LenSq(), 0), 1)))).Len())
-		}
-		if out == 0 {
-			d = math.Abs(q.Sub(f.p[0]).Dot(f.n))
-		}
-		if near := 1e-9 * (1 + far); best == nil || d < far-near || d < far+near && out < over {
-			best, far, over, w = f, min(d, far), out, v
-		}
-	}
-	if best == nil {
-		return q, cadcore.Vec3{}
-	}
-	if over > 0 {
-		// The cloth goes on past its border as the facet there does, but a sliver would throw it far.
-		sum := 0.0
-		for k := range w {
-			w[k] = max(w[k], -.25)
-			sum += w[k]
-		}
-		for k := range w {
-			w[k] /= sum
-		}
-	}
-	at, up := q, cadcore.Vec3{}
-	for k := range w {
-		at, up = at.Add(best.d[k].Scale(w[k])), up.Add(best.up[k].Scale(w[k]))
-	}
-	return at, up.Norm()
 }
 
 // cut parts the faces of the sheet m by planes across d, about most apart, where they are longer than that. Each piece is one face, so that a second cut across the first leaves cells of four corners and no slivers.
@@ -519,7 +434,11 @@ func (s *Sheet) Hem(width float64) *cadcore.PolyMesh {
 	for _, l := range s.loops() {
 		// On the inside of a tight fold what stands out too far crosses itself: one that lies closer is tried before a narrower one.
 		for try := range 12 {
-			h := s.band(l, level, width/math.Pow(1.5, float64(try/3)), math.Pow(.4, float64(try%3)))
+			turn := s.band
+			if s.bend != nil {
+				turn = s.laid
+			}
+			h := turn(l, level, width/math.Pow(1.5, float64(try/3)), math.Pow(.4, float64(try%3)))
 			if h == nil {
 				continue
 			}
@@ -536,18 +455,6 @@ func (s *Sheet) Hem(width float64) *cadcore.PolyMesh {
 		return nil
 	}
 	out.Finished = true
-	return out
-}
-
-// between are the places across the folds from x to y, in that order, where the cloth bends.
-func (s *Sheet) between(x, y float64) []float64 {
-	near := 1e-6 * s.wide
-	from, _ := slices.BinarySearch(s.creases, min(x, y)+near)
-	to, _ := slices.BinarySearch(s.creases, max(x, y)-near)
-	out := slices.Clone(s.creases[from:max(from, to)])
-	if y < x {
-		slices.Reverse(out)
-	}
 	return out
 }
 
@@ -570,63 +477,177 @@ func (s *Sheet) straight(l []int, off float64) []int {
 	return out
 }
 
-// band is the hem along one border. It is turned on the flat cloth, whose normals are level, and laid in folds with it. Each rail round it has points of its own: those too near to a corner for how far in it lies are left out. It stands out by close times what looks best.
-func (s *Sheet) band(l []int, level []cadcore.Vec3, w, close float64) *cadcore.PolyMesh {
-	if s.bend == nil {
-		l = s.straight(l, .04*w)
-	}
+// border is the edge of a flat cloth: its points, the way out of the cloth there and, in its plane, the way in. At a corner a rail lies mitre times as far in, and reach times as far along, which is less than nothing where the border turns outwards.
+type border struct {
+	p, up, in    []cadcore.Vec3
+	mitre, reach []float64
+	corner       []bool
+	corners      int
+	// along is how far round each point lies, and one more the whole way.
+	along []float64
+}
+
+func (s *Sheet) border(l []int, level []cadcore.Vec3) *border {
 	n := len(l)
-	p, up, in := make([]cadcore.Vec3, n), make([]cadcore.Vec3, n), make([]cadcore.Vec3, n)
+	b := &border{p: make([]cadcore.Vec3, n), up: make([]cadcore.Vec3, n), in: make([]cadcore.Vec3, n), mitre: make([]float64, n), reach: make([]float64, n), corner: make([]bool, n), along: make([]float64, n+1)}
 	for i, v := range l {
-		p[i], up[i] = s.flat[v], level[v]
+		b.p[i], b.up[i] = s.flat[v], level[v]
 	}
-	// At a corner a rail lies mitre times as far in, and reach times as far along, which is less than nothing where the border turns outwards.
-	mitre, reach := make([]float64, n), make([]float64, n)
-	corner := make([]bool, n)
-	corners := 0
-	along := make([]float64, n+1)
-	for i := range n {
-		a, b := p[i].Sub(p[(i+n-1)%n]), p[(i+1)%n].Sub(p[i])
-		along[i+1] = along[i] + b.Len()
-		a, b = a.Sub(up[i].Scale(a.Dot(up[i]))).Norm(), b.Sub(up[i].Scale(b.Dot(up[i]))).Norm()
-		in[i] = up[i].Cross(a.Add(b)).Norm()
-		mitre[i] = 1 / max(math.Sqrt(max(1+a.Dot(b), 0)/2), .4)
-		reach[i] = math.Copysign(math.Sqrt(mitre[i]*mitre[i]-1), a.Cross(b).Dot(up[i]))
-		if corner[i] = a.Dot(b) < .8; corner[i] {
-			corners++
+	for i, up := range b.up {
+		from, to := b.p[i].Sub(b.p[(i+n-1)%n]), b.p[(i+1)%n].Sub(b.p[i])
+		b.along[i+1] = b.along[i] + to.Len()
+		from, to = from.Sub(up.Scale(from.Dot(up))).Norm(), to.Sub(up.Scale(to.Dot(up))).Norm()
+		b.in[i] = up.Cross(from.Add(to)).Norm()
+		b.mitre[i] = 1 / max(math.Sqrt(max(1+from.Dot(to), 0)/2), .4)
+		b.reach[i] = math.Copysign(math.Sqrt(b.mitre[i]*b.mitre[i]-1), from.Cross(to).Dot(up))
+		if b.corner[i] = from.Dot(to) < .8; b.corner[i] {
+			b.corners++
 		}
 	}
+	return b
+}
+
+// hemCuts is how many pieces of a hem go over one fold.
+const hemCuts = 12
+
+// laid is the hem along one border of a cloth in folds. Between two corners each rail is parted in the same way, so that the hem is as wide all along and bends with the folds and not over them where the border runs slantwise across them.
+func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.PolyMesh {
+	l = s.straight(l, 1e-4*w)
+	n := len(l)
 	if n < 3 {
 		return nil
 	}
-	round := along[n]
+	b := s.border(l, level)
+	t := s.thick
+	h := t/2 + close*max(.4*t, .07*w, min(s.rise, .2*w))
+	out := h - t/2
+	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle.
+	ring := [][2]float64{{-out, .55 * h}, {.2 * w, h}, {.72 * w, h}, {w, .35 * t}, {w, -.35 * t}, {.72 * w, -h}, {.2 * w, -h}, {-out, -.55 * h}}
+	m := cadcore.NewPolyMesh()
+	var rows [][]int
+	// put lays the ring where at takes each of its points on the flat cloth.
+	put := func(up cadcore.Vec3, at func(in float64) cadcore.Vec3) {
+		row := make([]int, len(ring))
+		for k, q := range ring {
+			p, u := s.bend(at(q[0]), up)
+			row[k] = m.AddVert(p.Add(u.Scale(q[1] - t/2)))
+		}
+		rows = append(rows, row)
+	}
+	first := max(slices.Index(b.corner, true), 0)
+	for start := first; start < first+n; {
+		// A run goes from one corner to the next, or all the way round without any.
+		end := start + 1
+		for end < first+n && !b.corner[end%n] {
+			end++
+		}
+		far := make([]float64, end-start+1)
+		for i := start; i < end; i++ {
+			far[i-start+1] = far[i-start] + b.along[i%n+1] - b.along[i%n]
+		}
+		long := far[len(far)-1]
+		var before, after float64
+		if b.corners > 0 {
+			before, after = b.reach[start%n], b.reach[end%n]
+			if long < 1.02*w*(before+after) {
+				return nil
+			}
+		}
+		put(b.up[start%n], func(in float64) cadcore.Vec3 {
+			return b.p[start%n].Add(b.in[start%n].Scale(in * b.mitre[start%n]))
+		})
+		for i := start; i < end; i++ {
+			d := b.p[(i+1)%n].Sub(b.p[i%n])
+			parts := max(1, math.Ceil(hemCuts*math.Abs(d.Dot(s.across))/s.pitch-1e-6), math.Ceil(d.Len()/(.12*s.tall)-1e-6))
+			for k := range int(parts) {
+				if k == 0 && i == start {
+					continue
+				}
+				x := far[i-start] + d.Len()*float64(k)/parts
+				put(b.up[i%n].Lerp(b.up[(i+1)%n], float64(k)/parts).Norm(), func(in float64) cadcore.Vec3 {
+					x := x
+					if b.corners > 0 {
+						x = in*before + x*(1-in*(before+after)/long)
+					}
+					j := 0
+					for j+2 < len(far) && far[j+1] <= x {
+						j++
+					}
+					p, q := (start+j)%n, (start+j+1)%n
+					f := (x - far[j]) / (far[j+1] - far[j])
+					// By a corner the way in is that of the side alone.
+					side := b.up[p].Cross(b.p[q].Sub(b.p[p])).Norm()
+					from, to := b.in[p], b.in[q]
+					if b.corner[p] {
+						from = side
+					}
+					if b.corner[q] {
+						to = side
+					}
+					return b.p[p].Lerp(b.p[q], f).Add(from.Lerp(to, min(max(f, 0), 1)).Norm().Scale(in))
+				})
+			}
+		}
+		start = end
+	}
+	for i, a := range rows {
+		b := rows[(i+1)%len(rows)]
+		for k := range ring {
+			q := (k + 1) % len(ring)
+			for _, t := range halves(m, []int{a[k], a[q], b[q], b[k]}) {
+				m.AddFace(t[:], "", true)
+			}
+		}
+	}
+	return outwards(m)
+}
+
+// outwards turns the faces of the closed mesh m to look out of it.
+func outwards(m *cadcore.PolyMesh) *cadcore.PolyMesh {
+	if m.CheckTopology().Volume < 0 {
+		for i := range m.Faces {
+			slices.Reverse(m.Faces[i].Verts)
+		}
+	}
+	return m
+}
+
+// band is the hem along one border of a cloth without folds. Each rail round it has points of its own: those too near to a corner for how far in it lies are left out. It stands out by close times what looks best.
+func (s *Sheet) band(l []int, level []cadcore.Vec3, w, close float64) *cadcore.PolyMesh {
+	l = s.straight(l, .04*w)
+	n := len(l)
+	if n < 3 {
+		return nil
+	}
+	b := s.border(l, level)
+	round := b.along[n]
 	keep := func(i int, q float64) bool {
-		if corner[i] || corners == 0 {
+		if b.corner[i] || b.corners == 0 {
 			return true
 		}
 		for k := range n {
-			if !corner[k] {
+			if !b.corner[k] {
 				continue
 			}
-			d := math.Abs(along[i] - along[k])
-			if min(d, round-d) < 1.1*q*reach[k] {
+			d := math.Abs(b.along[i] - b.along[k])
+			if min(d, round-d) < 1.1*q*b.reach[k] {
 				return false
 			}
 		}
 		return true
 	}
 	t := s.thick
-	rise := close * max(.4*t, .07*w, min(s.rise, .15*w))
+	rise := close * max(.4*t, .07*w)
 	h := t/2 + rise
 	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle.
 	ring := [][2]float64{{-rise, .55 * h}, {.5 * w, h}, {w, .35 * t}, {w, -.35 * t}, {.5 * w, -h}, {-rise, -.55 * h}}
-	if s.bend != nil || w > .1*s.wide {
-		// A broad one is flat, and one in folds follows them.
+	if w > .1*s.wide {
+		// A broad one is flat.
 		ring = [][2]float64{{-rise, .55 * h}, {.2 * w, h}, {.72 * w, h}, {w, .35 * t}, {w, -.35 * t}, {.72 * w, -h}, {.2 * w, -h}, {-rise, -.55 * h}}
 	}
 	m := cadcore.NewPolyMesh()
 	// The rails are sewn together from a corner on, which all of them have.
-	first := max(slices.Index(corner, true), 0)
+	first := max(slices.Index(b.corner, true), 0)
 	type rail struct {
 		at   []float64
 		vert []int
@@ -634,38 +655,21 @@ func (s *Sheet) band(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 	rails := make([]rail, len(ring))
 	for k, q := range ring {
 		r := &rails[k]
-		var last, lastUp cadcore.Vec3
-		put := func(at float64, p, u cadcore.Vec3) {
-			if s.bend != nil {
-				p, u = s.bend(p)
-			}
-			r.at = append(r.at, at)
-			r.vert = append(r.vert, m.AddVert(p.Add(u.Scale(q[1]-t/2))))
-		}
 		for j := range n + 1 {
 			i := (first + j) % n
 			if !keep(i, q[0]) {
 				continue
 			}
-			at := along[i] - along[first]
+			at := b.along[i] - b.along[first]
 			if i < first || j == n {
 				at += round
-			}
-			p, u := p[i].Add(in[i].Scale(q[0]*mitre[i])), up[i]
-			if len(r.at) > 0 && s.bend != nil {
-				// The rail bends where the cloth does, or that would come through between two of its points.
-				from, x, y := r.at[len(r.at)-1], last.Dot(s.across), p.Dot(s.across)
-				for _, c := range s.between(x, y) {
-					f := (c - x) / (y - x)
-					put(from+(at-from)*f, last.Lerp(p, f), lastUp.Lerp(u, f).Norm())
-				}
 			}
 			if j == n {
 				r.at, r.vert = append(r.at, at), append(r.vert, r.vert[0])
 				break
 			}
-			put(at, p, u)
-			last, lastUp = p, u
+			r.at = append(r.at, at)
+			r.vert = append(r.vert, m.AddVert(b.p[i].Add(b.in[i].Scale(q[0]*b.mitre[i])).Add(b.up[i].Scale(q[1]-t/2))))
 		}
 		if len(r.at) < 4 {
 			return nil
@@ -691,10 +695,5 @@ func (s *Sheet) band(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 			}
 		}
 	}
-	if m.CheckTopology().Volume < 0 {
-		for i := range m.Faces {
-			slices.Reverse(m.Faces[i].Verts)
-		}
-	}
-	return m
+	return outwards(m)
 }
