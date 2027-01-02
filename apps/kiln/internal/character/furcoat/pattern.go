@@ -78,14 +78,22 @@ func newPattern(o Options, stride float64) *strands {
 			x, y := float64(cx)+root[0], float64(cy)+root[1]
 			mx, my, border, light := tuft(x, y)
 			top := (1 - o.Variation*rnd(cx, cy, 3)) * (1 - 0.5*o.Clump*border*border)
+			guard := rnd(cx, cy, 21) < trialGuard
+			if trialGuard > 0 && !guard {
+				top *= trialWool
+			}
 			deep := rnd(cx, cy, 4)
-			shine := scenecore1.SrgbToLinear((0.96 - 0.1*deep + 0.04*light) * (1 - o.Mottle*(0.25*light+rnd(cx, cy, 5))))
+			shine := scenecore1.SrgbToLinear((0.96 - 0.1*deep + 0.04*light) * (1 - o.Mottle*(0.25*light+rnd(cx, cy, 5))) * (1 - trialTone*rnd(cx, cy, 22)))
+			if guard {
+				shine *= 1 - trialDark
+				deep = 1
+			}
 			for k := 1; k <= steps; k++ {
 				up := float64(k) / steps
 				h := top * up
 				bend := 0.35 * o.Clump * math.Pow(h, 1.4)
 				px, py := (x+(mx-x)*bend)*patternTexels, (y+(my-y)*bend)*patternTexels
-				r := 0.65 * patternTexels * (1 - 0.9*up)
+				r := 0.65 * trialThin * patternTexels * (1 - 0.9*up)
 				// half is how far the slice reaches each way along the lean, to meet those of the shells above and below.
 				half := 0.5 * stride * h * patternTexels
 				for ty := int(math.Floor(py - half - r)); ty <= int(math.Ceil(py+half+r)); ty++ {

@@ -261,6 +261,9 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 					col[k] /= own[k]
 				}
 			}
+			for k := range col {
+				col[k] *= banded(reach)
+			}
 			colors = append(colors, math3d.Vec4{X: float32(col[0]), Y: float32(col[1]), Z: float32(col[2]), W: float32(patternCutoff / (patternCutoff + (1-patternCutoff)*reach))})
 		}
 		if skin != nil {
@@ -341,6 +344,7 @@ func (c *coarse) lie(i int, o Options) [3]float64 {
 	v := o.CombAt(c.pos[i], rest)
 	size := 3 * o.Length
 	p := scale(c.pos[i], 1/size)
+	v = scale(v, trialLean)
 	v = add(v, scale([3]float64{noise(p, o.Seed, 1), noise(p, o.Seed, 2), noise(p, o.Seed, 3)}, 0.6*(0.4+0.6*o.Clump)))
 	return sub(v, scale(n, scenecore3.Dot3(v, n)))
 }
