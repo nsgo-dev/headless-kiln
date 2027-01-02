@@ -25,6 +25,8 @@ const (
 	// liftMost is how far the lowest shell may stand off the skin to cover what the coarse mesh cuts off, as a share of the length, and liftThin the same as a share of the thickness of a thin part, which the shells would swell.
 	liftMost = 0.36
 	liftThin = 0.25
+	// liftHair is the same as a share of the length the fur has at the place.
+	liftHair = 1.5
 )
 
 // lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place. near is c.neighbours().
@@ -112,6 +114,8 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if t > 0 {
 			most[i] = min(most[i], liftThin*t)
 		}
+		// Next to no fur hides no lift: on a wall as thin as an ear's it would crumple the small triangles there.
+		most[i] = min(most[i], liftHair*c.len[i])
 	}
 	s.raise(c, liftMost*full, most)
 	for i := range c.lift {
@@ -204,7 +208,7 @@ func (c *coarse) dropBare(cut bool) {
 		if cut {
 			furry = min(c.bare[i], c.bare[j], c.bare[k]) < bareFade
 		}
-		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest && !c.crumpled(i, j, k) {
+		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest {
 			idx = append(idx, c.idx[t:t+3]...)
 		}
 	}
@@ -220,11 +224,6 @@ func (c *coarse) dropBare(cut bool) {
 	}
 	c.idx = idx
 	c.pick(from)
-}
-
-// crumpled reports whether the triangle of i, j and k faces away from the skin it lies on, as where the edge of the fur runs round the end of a narrow hollow: it would stand up there as a flap.
-func (c *coarse) crumpled(i, j, k uint32) bool {
-	return dot(unit(cross(sub(c.pos[j], c.pos[i]), sub(c.pos[k], c.pos[i]))), unit(add(add(c.nrm[i], c.nrm[j]), c.nrm[k]))) < 0.5
 }
 
 // pick makes the vertices from, in order, the vertices of c.
