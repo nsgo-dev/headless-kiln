@@ -1,29 +1,38 @@
 version: 1
 name: motor_bracket
 units: mm
-params: {w: 60, base: 70, wall: 65, t: 6, bolt: 6.6, bore: 22, pitch: 31, axis: 38}
+# every size of the drawing; the rest follows from these
+params: {w: 62, base: 78, wall: 68, t: 7, rib: 5, bolt: 6.6, bore: 22, pitch: 31, axis: 40}
 materials:
-  machined_aluminium: {color: '#c3c7cb', roughness: 0.35, metallic: 1}
+  anodised_aluminium: {color: '#8a949c', roughness: 0.5, metallic: 1}
+  # what a tool cuts after the anodising is bare and bright
+  bright_aluminium: {color: '#dfe2e4', roughness: 0.3, metallic: 1}
 parts:
   - name: bracket
-    material: machined_aluminium
+    material: anodised_aluminium
     # L profile in the XY plane, extruded across the width (Z)
     primitive: extrude2d
-    profile: [[0, 0], [base, 0], [base, t], [t, t], {fillet: 8}, [t, wall], [0, wall]]
+    profile: [[0, 0], [base, 0], [base, t], [t, t], {fillet: 10}, [t, wall], [0, wall]]
     height: w
     rotDeg: [90, 0, 0]
     ops:
-      - {op: bevel, frame: world, edges: {axis: y, minX: base - 0.1}, width: 10, segments: 6}
-      - {op: bevel, frame: world, edges: {axis: x, minY: wall - 0.1}, width: 10, segments: 6}
-      # gussets, then every hole last so nothing fills it
+      - {op: bevel, frame: world, edges: {axis: y, minX: base - 0.1}, width: 12, segments: 12}
+      - {op: bevel, frame: world, edges: {axis: x, minY: wall - 0.1}, width: 12, segments: 12}
+      # ribs set in from the sides, each with a window; then every hole, last so nothing fills it
       - op: union
         frame: world
-        part: {primitive: extrude2d, profile: [[t - 1, t - 1], [46, t - 1], [46, t + 3], [t + 3, 54], [t - 1, 54]], height: 5, rotDeg: [90, 0, 0], pattern: {kind: points, points: [[0, 0, w / 2 - 2.5], [0, 0, -w / 2 + 2.5]]}}
+        part:
+          primitive: extrude2d
+          profile: [[t - 1, t - 1], [54, t - 1], [54, t + 2], {fillet: 2}, [t + 2, 56], {fillet: 2}, [t - 1, 56]]
+          holes: [[[14, 14], {fillet: 3}, [39, 14], {fillet: 3}, [14, 40], {fillet: 3}]]
+          height: rib
+          rotDeg: [90, 0, 0]
+          pattern: {kind: linear, count: 2, step: [0, 0, w - 8 - rib], center: true}
       - op: subtract
         frame: world
         parts:
-          - {primitive: cylinder, axis: x, radius: bore / 2, height: 40, segments: 96, move: [0, axis, 0]}
-          - {primitive: cylinder, axis: x, radius: 1.7, height: 40, move: [0, axis, 0], pattern: {kind: grid, count: [1, 2, 2], step: [0, pitch, pitch], center: true}}
-          - {primitive: cylinder, radius: bolt / 2, height: 40, segments: 48, move: [54, 0, 0], pattern: {kind: linear, count: 2, step: [0, 0, 34], center: true}}
-          - {primitive: cylinder, radius: bolt, height: 4, segments: 48, move: [54, t, 0], pattern: {kind: linear, count: 2, step: [0, 0, 34], center: true}}
-      - {op: bevel, edges: {select: sharp, minAngleDeg: 50}, width: 0.4}
+          - {material: bright_aluminium, primitive: cylinder, axis: x, radius: bore / 2, height: 40, segments: 96, move: [0, axis, 0]}
+          - {material: bright_aluminium, primitive: cylinder, axis: x, radius: 1.7, height: 40, move: [0, axis, 0], pattern: {kind: grid, count: [1, 2, 2], step: [0, pitch, pitch], center: true}}
+          - {material: bright_aluminium, primitive: cylinder, radius: bolt / 2, height: 40, segments: 48, move: [66, 0, 0], pattern: {kind: linear, count: 2, step: [0, 0, 36], center: true}}
+          - {material: bright_aluminium, primitive: cylinder, radius: bolt, height: 6, segments: 64, move: [66, t, 0], pattern: {kind: linear, count: 2, step: [0, 0, 36], center: true}}
+      - {op: bevel, edges: {select: sharp, minAngleDeg: 50}, width: 0.5}
