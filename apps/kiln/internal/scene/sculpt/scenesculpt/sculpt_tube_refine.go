@@ -203,6 +203,22 @@ func (p *CompiledPrim) Thinnest() (float64, bool) {
 
 // Sweep is the surface of p, a tube Thinnest knows, as rings of its cross-section along the centre line with closed ends, of about tris triangles and no more where that is enough for it. Each part of it is there however thin it is, which a grid does not say, and its last end runs out to a rounded point.
 func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
+	m, _ := p.sweep(tris)
+	return m
+}
+
+// SweepOff is Sweep with how far its corners lie off p's own surface at most, leaving out the last end, which is drawn out to a point on purpose.
+func (p *CompiledPrim) SweepOff(tris int) (render3d.Mesh, float64) {
+	m, tip := p.sweep(tris)
+	off := 0.0
+	for _, v := range m.Positions[:tip] {
+		off = max(off, math.Abs(EvalPrim(p, float64(v.X), float64(v.Y), float64(v.Z))))
+	}
+	return m, off
+}
+
+// sweep is Sweep with the number of its corners before its last end.
+func (p *CompiledPrim) sweep(tris int) (render3d.Mesh, int) {
 	t := p.Tube
 	sts := t.Stations(0)
 	at := make([]float64, len(sts))
@@ -318,7 +334,7 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 	for i := range m.Normals {
 		m.Normals[i] = m.Normals[i].Norm()
 	}
-	return m
+	return m, 1 + around*(len(rings)-len(points))
 }
 
 // stands is how far the surface of a cross-section like q stands off its middle sheet, u from the centre line along the side.

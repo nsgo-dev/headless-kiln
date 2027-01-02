@@ -49,7 +49,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	areas, weights := make([]float64, len(pieces)), make([]float64, len(pieces))
 	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
 		m := pieces[k].Mesh
-		tris[k], areas[k], weights[k] = len(m.Indices)/3, scenesculpt.MeshArea(m), ShareWeight(m)
+		tris[k], areas[k], weights[k] = max(len(m.Indices)/3, pieces[k].Gridded), scenesculpt.MeshArea(m), ShareWeight(m)
 		if tag := pieces[k].Tag; tag > 0 && f.Groups[f.Shells[tag-1].Group].Hand != nil {
 			weights[k] *= scenesculpt.HandShare
 		}
@@ -61,8 +61,8 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	if err != nil {
 		return nil, rep, err
 	}
-	for _, n := range tris {
-		rep.SampledTriangles += n
+	for k := range pieces {
+		swept[k] = swept[k] || pieces[k].Gridded > 0
 	}
 	// The triangles of the surfaces that ship as they are come off the budget the others share.
 	shared, budget := slices.Clone(tris), opts.TargetTriangles
@@ -99,6 +99,10 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 				}
 			}
 			pc.Mesh = f.SweepTube(pc, target)
+			if pc.Gridded > 0 {
+				// It was never in more triangles than these.
+				tris[k] = len(pc.Mesh.Indices) / 3
+			}
 			return
 		}
 		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && opts.DecimateRatio <= 0 {
@@ -116,6 +120,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	for k := range pieces {
 		pc := &pieces[k]
 		tris := tris[k]
+		rep.SampledTriangles += tris
 		area := scenesculpt.RoundSig(areas[k])
 		if pc.Tag == 0 {
 			rep.Main = &scenesculpt.SculptSurfaceInfo{SampledTriangles: tris, Area: area}
