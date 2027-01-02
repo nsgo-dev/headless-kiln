@@ -32,7 +32,7 @@ var (
 	SculptOrients          = []string{"world", "bone"}
 )
 
-var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos/a/points to gap from solid so far.", Fields: []formspec.Field{
+var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos/a/points to gap from solid.", Fields: []formspec.Field{
 	formspec.Key("gap", formspec.Num()).Def("0").In("m").Note("<0 sinks in"),
 	formspec.Key("dir", formspec.Vec(formspec.Num(), 3)).Note("default: closest"),
 	formspec.Key("mode", formspec.Enum(SculptSnapModes...)).Def("onto"),
@@ -225,7 +225,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptRepeatAlternate.first":   {Default: "every-1"},
 	"SculptRepeatAlternate.offset":  {Unit: "m"},
 	"SculptRepeatAlternate.rot":     {Unit: "rad"},
-	"SculptDetail":                  {Doc: "Surface offset amplitude·pattern(-1..1)."},
+	"SculptDetail":                  {Doc: "Offset amplitude·pattern(-1..1)."},
 	"SculptDetail.type":             {Enum: SculptDetailTypes, Required: true},
 	"SculptDetail.amplitude":        {Required: true, Doc: "<= scale/2"},
 	"SculptDetail.scale":            {Doc: "wavelength"},
@@ -347,7 +347,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptMaterial.alpha":            {Default: "1"},
 	"SculptMaterial.emissiveStrength": {Default: "1"},
 	"SculptPrimitive.thickness":       {Unit: "m"},
-	"SculptPrimitive.on":              {Doc: "band, beard, eye: earlier part or group; garment: what wears it"},
+	"SculptPrimitive.on":              {Doc: "band, beard, eye: earlier part or group; garment: wearer"},
 	"SculptPrimitive.style":           {Enum: slices.Concat(scenelay.EyeStyleNames, scenelay.GarmentStyles, scenelay.HandStyles, scenelay.LegStyles)},
 	"SculptPrimitive.cut":             {Doc: "garment"},
 	"HandSpec.curl":                   {Doc: "1: fist"},
@@ -383,7 +383,7 @@ var SculptNotes = map[string]formspec.Note{
 	"EyeSpec.blink":                   {Doc: "morph target"},
 	"SculptPrimitive.around":          {Unit: "rad", Doc: "open band, from +Z"},
 	"SculptPrimitive.line":            {Doc: "ear to lip, one side"},
-	"SculptPrimitive.tips":            {Doc: "where it ends"},
+	"SculptPrimitive.tips":            {Doc: "ends"},
 	"SculptPrimitive.tufts":           {Default: "12"},
 	"SculptPrimitive.fullness":        {Default: "3.2", Doc: "1 cone..8"},
 	"SculptTrim":                      {},

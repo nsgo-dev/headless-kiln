@@ -88,7 +88,7 @@ func buildFormats() {
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
 		Name:  "sculpt",
-		Title: "kiln sculpt: *.sculpt.yaml, smooth-blended SDF solids; kiln sculpt <file> -o out.glb",
+		Title: "kiln sculpt: *.sculpt.yaml, blended SDF solids; kiln sculpt <file> -o out.glb",
 		Notes: []string{
 			"Axes: +Y up, +Z front, +X right; m, rad.",
 			"Types: s str, b bool, i int, n num, v3 [n,n,n], hex '#rrggbb'. ! req, =def, a|b choice.",
