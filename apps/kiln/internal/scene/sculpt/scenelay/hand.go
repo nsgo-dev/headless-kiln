@@ -53,7 +53,7 @@ var handStyles = map[string]handStyle{
 		fingers: []handFinger{{.5, .012, .155, .445, .051, .145, 0}, {.515, .02, .05, .485, .053, .03, .02}, {.495, .01, -.055, .46, .05, -.07, .05}, {.465, -.01, -.152, .352, .043, -.205, .09}},
 		wrist:   .115, palm: 1,
 		thumb: [4]hj{{.06, -.03, .115, .07}, {.25, -.085, .27, .06}, {.364, -.122, .374, .05}, {.512, -.137, .446, .037}}, web: .016, folds: .05,
-		thin: 1, swell: .03, pads: true, nails: true, bones: true,
+		thin: 1, swell: .05, pads: true, nails: true, bones: true,
 	},
 	"glove": {
 		fingers: []handFinger{{.49, .012, .165, .46, .059, .15, 0}, {.505, .02, .053, .495, .061, .035, .02}, {.485, .01, -.058, .47, .058, -.07, .05}, {.44, -.012, -.165, .375, .051, -.22, .09}},
@@ -190,7 +190,7 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 				l.put(HandPalm, .03, hv{f.x - .17, f.y + .5*r, .97 * f.z, .6 * r}, hv{f.x + .15*r, f.y + (.5+.36*curl)*r, f.z, .82 * r})
 				continue
 			}
-			l.put(HandPalm, .026, hv{f.x - .07, f.y + (.5+.15*curl)*r, .98 * f.z, .62 * r}, hv{f.x + (.1+.2*curl)*r, f.y + (.56+.3*curl)*r, f.z, .76 * r})
+			l.put(HandPalm, .026, hv{f.x - .07, f.y + (.5+.15*curl)*r, .98 * f.z, .62 * r}, hv{f.x + (.1+.35*curl)*r, f.y + (.52+.24*curl)*r, f.z, .82 * r})
 			// The tendon runs from the head back to the wrist, where it sinks in.
 			const thick = .02
 			rise := .004 + .003*curl - thick
@@ -198,7 +198,7 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 		}
 	}
 	// The ball of the thumb and the pad on the other side, with the hollow of the palm between them, and the pad under the knuckles.
-	out := .8 * s.folds
+	out := .8 * s.folds * (1 - curl)
 	l.put(HandPalm, .06, hv{.05, -.03, .045 + out, .05 * t}, hv{.12, -.055, .085 + out, .076 * t}, hv{.2, -.07, .125 + out, .076 * t}, hv{.29, -.08, .165 + out, .05 * t})
 	if s.folds > 0 {
 		// The muscle between the thumb's bone and the index finger's.
