@@ -63,7 +63,7 @@ var (
 )
 
 // gripShort is how far short of the knuckles, in lengths of a finger's first segment, the middle of a held handle lies, and gripLittle how far at least of the one farthest back.
-const gripShort, gripLittle = 0.5, 0.42
+const gripShort, gripLittle = 0.5, 0.38
 
 // DefaultGripSkin is the gap in metres a gripping finger stops at from the prop's surface.
 const DefaultGripSkin = 0.002

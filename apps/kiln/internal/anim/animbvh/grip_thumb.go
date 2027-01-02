@@ -415,16 +415,21 @@ func (h *handPose) layThumb(hr *animcore.HandRig, fr animcore.FingerRig, o GripO
 			return p.Add(way.Scale(off * (c.r + r)))
 		}
 		index, middle := &room.tips[0], &room.tips[1]
-		_, skin := out(middle.b)
-		for _, joint := range []float64{0.5, 0.75, 1} {
-			for _, tip := range []float64{0.25, 0.5, 0.75, 1} {
-				for off := 0.5; off < 1.6; off += 0.1 {
-					l := layTo(on(index, joint, off), on(middle, tip, off))
-					// Past the index finger, outside the middle one and on them.
-					if _, far := out(l.end); !clear(l) || l.press > 0.15*r || far < skin+0.5*r || l.end.Sub(index.b).Dot(across) > 0 {
-						continue
-					}
-					take(l, 2.2-l.bend/60-0.5*math.Abs(l.press+0.1*r)/r)
+		// over takes the thumb laid to joint and tip where it lies on the finger of c, outside it and across it.
+		over := func(c *gripCapsule, joint, tip Vec, good float64) {
+			l := layTo(joint, tip)
+			_, skin := out(c.b)
+			if _, far := out(l.end); !clear(l) || l.press > 0.15*r || far < skin+0.5*r || l.end.Sub(index.b).Dot(across) > 0 {
+				return
+			}
+			take(l, good-l.bend/60-0.5*math.Abs(l.press+0.1*r)/r)
+		}
+		for _, end := range []float64{0.5, 0.75, 1} {
+			for _, tip := range []float64{0, 0.25, 0.5, 0.75, 1} {
+				for off := 0.5; off < 2; off += 0.1 {
+					over(middle, on(index, end, off), on(middle, tip, off), 2.4)
+					// Where it does not reach so far, it lies on the index finger alone.
+					over(index, on(index, end, off).Add(across.Scale(0.6*last)), on(index, tip, off).Sub(across.Scale(0.4*last)), 2)
 				}
 			}
 		}
