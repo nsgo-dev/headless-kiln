@@ -529,6 +529,21 @@ func (f *SculptField) sweptShell(tag int32) (render3d.Mesh, int) {
 	return m, max(int(3*scenesculpt.MeshArea(m)/(sh.Field.InternalVoxel*sh.Field.InternalVoxel)), 1)
 }
 
+// TurnedOver counts the triangles of m, a mesh of the surface tag names, that face into it: those whose corners all say so, for the middle of one may lie deep in a thin rim, where another side is nearer.
+func (f *SculptField) TurnedOver(tag int32, m render3d.Mesh) int {
+	sf := f.SurfaceField(tag)
+	at := func(p math3d.Vec3) float64 { return sf.SDF(float64(p.X), float64(p.Y), float64(p.Z)) }
+	n := 0
+	for i := 0; i < len(m.Indices); i += 3 {
+		a, b, c := m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]
+		step := b.Sub(a).Cross(c.Sub(a)).Norm().Scale(float32(sf.InternalVoxel / 25))
+		if !slices.ContainsFunc([]math3d.Vec3{a, b, c}, func(p math3d.Vec3) bool { return at(p.Add(step)) >= at(p.Sub(step)) }) {
+			n++
+		}
+	}
+	return n
+}
+
 // sweepable reports whether the shell tag names is one tube that thins out to an end, with no more to its shape.
 func (f *SculptField) sweepable(tag int32) bool {
 	sh := &f.Shells[tag-1]

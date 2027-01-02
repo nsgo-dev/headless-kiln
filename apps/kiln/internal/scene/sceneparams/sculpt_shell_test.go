@@ -879,27 +879,16 @@ primitives:
 		at := func(p math3d.Vec3) float64 {
 			return scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z))
 		}
-		// off is how far the middles of m's triangles lie off the tube, by area, and at most, and how many of them face into it.
-		off := func(m render3d.Mesh) (mean, worst float64, turned int, where string) {
+		// off is how far the middles of m's triangles lie off the tube, by area, and at most.
+		off := func(m render3d.Mesh) (mean, worst float64) {
 			var area float64
 			for i := 0; i < len(m.Indices); i += 3 {
 				a, b, c := m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]
 				mid, face := a.Add(b).Add(c).Scale(1.0/3), b.Sub(a).Cross(c.Sub(a))
 				w, d := float64(face.Len()), math.Abs(at(mid))
 				mean, area, worst = mean+w*d, area+w, max(worst, d)
-				// Its middle may lie deep in a thin rim, where the nearest surface is another one, so all its corners have to say so.
-				step, back := face.Norm().Scale(2e-4), 0
-				for _, p := range []math3d.Vec3{a, b, c} {
-					if at(p.Add(step)) < at(p.Sub(step)) {
-						back++
-					}
-				}
-				if back == 3 {
-					turned++
-					where = fmt.Sprint(a, b, c)
-				}
 			}
-			return mean / area, worst, turned, where
+			return mean / area, worst
 		}
 		pieces, _, err := f.PolygonizeFittedShellsCtx(t.Context(), scenesculpt.SculptMaxSampledTriangles)
 		if err != nil {
@@ -915,16 +904,19 @@ primitives:
 			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
 				t.Fatal(err)
 			}
-			mine := sceneclothedit2.WrapSculptAsScene("lock", []scenemodel.Part{{Mesh: pieces[1].Mesh}})
-			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), mine.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
+			mine, err := scenefloristry.ThinSkin(t.Context(), f, &pieces[1], tris)
+			if err != nil {
 				t.Fatal(err)
 			}
-			mean, worst, turned, where := off(mine.Built.Drawables[0].Parts[0].Mesh)
-			gridMean, gridWorst, gridTurned, _ := off(ws.Built.Drawables[0].Parts[0].Mesh)
+			mean, worst := off(mine)
+			turned := f.TurnedOver(1, mine)
+			laid := ws.Built.Drawables[0].Parts[0].Mesh
+			gridMean, gridWorst := off(laid)
+			gridTurned := f.TurnedOver(1, laid)
 			t.Logf("%s in %d triangles: %.2g m off, %.2g at most, %d turned; the grid's %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
 			// What is left of a few thousand triangles is a fraction of a millimetre either way.
 			if mean > max(1.1*gridMean, 1.5e-4) || worst > 1.1*gridWorst || turned > gridTurned {
-				t.Errorf("%s in %d triangles lies %.2g m off its surface, %.2g at most, with %d triangles turned over (%s); the grid's mesh %.2g, %.2g and %d", c.name, tris, mean, worst, turned, where, gridMean, gridWorst, gridTurned)
+				t.Errorf("%s in %d triangles lies %.2g m off its surface, %.2g at most, with %d triangles turned over; the grid's mesh %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
 			}
 		}
 	}

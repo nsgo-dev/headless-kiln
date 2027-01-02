@@ -112,6 +112,10 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && ratio <= 0 {
 			return
 		}
+		if pc.Gridded > 0 {
+			pc.Mesh, errs[k] = ThinSkin(ctx, f, pc, target)
+			return
+		}
 		ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
 		// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 		organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
@@ -159,6 +163,30 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	sc := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial(), VertexColors: carrier}})
 	sc.SculptShellCarrier = true
 	return sc, rep, nil
+}
+
+// skinTries is how many times a tube laid without a grid is decimated at most, each time to a pair of triangles fewer.
+const skinTries = 5
+
+// ThinSkin is pc, a tube laid without a grid, in target triangles. A tube that curls tighter than it is thick may come out with a triangle turned over, and a pair of triangles fewer takes another way there.
+func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenesculpt.SculptPiece, target int) (render3d.Mesh, error) {
+	var best render3d.Mesh
+	least := math.MaxInt
+	for try := range skinTries {
+		ws := sceneclothedit2.WrapSculptAsScene("", []scenemodel.Part{{Mesh: pc.Mesh}})
+		if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target - 2*try}); err != nil {
+			return pc.Mesh, err
+		}
+		m := ws.Built.Drawables[0].Parts[0].Mesh
+		n := f.TurnedOver(pc.Tag, m)
+		if n < least {
+			best, least = m, n
+		}
+		if n == 0 || target-2*try <= scenesculpt.SculptMinShellTriangles {
+			break
+		}
+	}
+	return best, nil
 }
 
 // takeShellTags moves the surface tags BuildSculptShellScene put in the vertex colours of sc's one part into sc.sculptShellTags. A sculpt with shells must come from BuildSculptShellScene.
