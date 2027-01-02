@@ -69,13 +69,16 @@ func (w *Worn) At(in *Point, u Use) (Sample, [3]float64) {
 	return s, g
 }
 
-// ragged is how far wear breaks up into chips, nicks and blots rather than follow the form, from 0 to 1. Wood, leather and cloth are rubbed evenly for a long time before they splinter; the rest is as hard at the first knock as at the last.
+// ragged is how far wear breaks up into chips, nicks and blots rather than follow the form, from 0 to 1. Wood, leather, cloth and metal are rubbed evenly for a long time before they splinter or dent; the rest is as hard at the first knock as at the last.
 func (w *Worn) ragged() float64 {
 	switch w.Body {
 	case Wood, Leather, Cloth:
 		return step(0.3, 0.8, w.Amount)
 	case PolishedWood, Velvet:
 		return step(0.5, 1, w.Amount)
+	case BareMetal, DarkMetal:
+		// A nick in metal flashes, so a few of them along an edge look like a torn one.
+		return step(0.4, 0.9, w.Amount)
 	}
 	return 1
 }
@@ -181,9 +184,13 @@ func (w *Worn) rub(s *Sample, in *Point, q [3]float64, u Use, big, chips float64
 	switch w.Body {
 	case BareMetal:
 		// Away from the edges, air and hands leave a clean metal duller and warmer.
-		dull := w.Amount * step(-0.05, 0.4, big+0.4*chips) * (1 - edge)
-		s.Color = base.toward(base.mul(RGB{0.70, 0.64, 0.54}), 0.7*dull)
-		s.Rough += 0.16*dull + 0.10*scratch
+		dull := min(1, 1.7*a) * step(-0.16, 0.22, 1.3*big+lerp(0.3, 0.45, rag)*chips+0.3*u.Crevice) * (1 - edge)
+		brown := RGB{0.44, 0.34, 0.25}
+		if w.Rusts {
+			brown = RGB{0.50, 0.46, 0.41}
+		}
+		s.Color = base.toward(base.mul(brown), 0.85*dull)
+		s.Rough += 0.24*dull + 0.10*scratch
 		s.Color = s.Color.toward(base.times(1.25), 0.8*edge+0.4*scratch)
 		s.Rough = lerp(s.Rough, min(s.Rough, 0.3), 0.6*edge)
 		if w.Rusts {

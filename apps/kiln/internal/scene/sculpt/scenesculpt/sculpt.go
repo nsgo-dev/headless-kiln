@@ -842,15 +842,20 @@ const (
 	BlendGround
 	// BlendTexel is BlendColour with minK widening the paints' edges alone, for a texel as wide as minK: a wide band between two primitives would let the arm under a thin sleeve show through it.
 	BlendTexel
+	// BlendLook is BlendTexel for a surface that is drawn: a cut with a colour of its own takes the surface only from CutLip voxels behind its edge, so its colour stays inside the hollow where the mesh cuts the corner.
+	BlendLook
 	// BlendLight is BlendTexel without the paints light shines through (CompiledPrim.Sheer): what gives the light under them.
 	BlendLight
 	// BlendUnpainted is BlendColour without any paint: the solids under them.
 	BlendUnpainted
 )
 
+// CutLip is how many voxels of what it cuts a cut leaves in its own colour round its edge, as BlendLook draws it: as far as a mesh of those voxels lies inside a sharp corner.
+const CutLip = 0.7
+
 // Colour is whether the fold of mode blends over the colour bands, as BlendColour does.
 func (mode BlendMode) Colour() bool {
-	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLight || mode == BlendUnpainted
+	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLook || mode == BlendLight || mode == BlendUnpainted
 }
 
 // contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.

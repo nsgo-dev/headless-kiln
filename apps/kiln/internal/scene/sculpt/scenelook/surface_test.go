@@ -411,3 +411,19 @@ func TestStrawLiesInRows(t *testing.T) {
 		}
 	}
 }
+
+// TestALooseStrawIsOneStalk checks that a part thinner than a row of a plait or a weave is drawn as the one straw or rod it is, without dark seams that would read as burns.
+func TestALooseStrawIsOneStalk(t *testing.T) {
+	for _, name := range []string{"straw", "wicker"} {
+		l := lookOf(name)
+		lo, hi := math.Inf(1), 0.0
+		for i := range 400 {
+			in := around(float64(i), 0.05*float64(i)*l.Scale, 0.3*l.Scale, 1e-4)
+			s, _ := l.At(&in)
+			lo, hi = min(lo, s.Color.luma()), max(hi, s.Color.luma())
+		}
+		if hi > 1.4*lo {
+			t.Errorf("a loose end of %s runs from %.3f to %.3f", name, lo, hi)
+		}
+	}
+}

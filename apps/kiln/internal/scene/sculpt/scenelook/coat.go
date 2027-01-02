@@ -312,6 +312,10 @@ func (c *Coat) lay(s *Sample, in *Point, q [3]float64, l *Look) {
 	if stains && k.broad {
 		col = col.toward(col.mul(RGB{0.55, 0.42, 0.34}), 1-body)
 	}
+	if k.powder {
+		// It lay down unevenly, so what is below shows through here and there.
+		sheer *= clamp01(0.84 + 0.45*l.fbm(in, q, k.freq*0.55, 2, seed+17))
+	}
 	s.Color = s.Color.toward(col, sheer*cover)
 	s.Rough = lerp(s.Rough, k.rough, cover)
 	s.Metal = lerp(s.Metal, k.metal, cover)
