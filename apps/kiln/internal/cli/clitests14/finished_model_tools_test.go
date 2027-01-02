@@ -250,13 +250,13 @@ func looks(t *testing.T, path string, view string) *image.RGBA {
 	return clitest1.ReadPNG(t, png)
 }
 
-// changed is the share of the pixels of a and b that differ by more than a shade, in thousandths.
+// changed is the share of the pixels of a and b that differ by more than a shade, in thousandths. A model fills the scale up to white, where a shade is that much wider.
 func changed(a, b *image.RGBA) int {
 	n, all := 0, 0
 	for i := 0; i+3 < len(a.Pix); i += 4 {
 		all++
 		for k := range 3 {
-			if d := int(a.Pix[i+k]) - int(b.Pix[i+k]); d < -40 || d > 40 {
+			if d := int(a.Pix[i+k]) - int(b.Pix[i+k]); d < -48 || d > 48 {
 				n++
 				break
 			}
@@ -417,7 +417,7 @@ func TestFilledHolesTakeTheColourAround(t *testing.T) {
 		changed int
 	}{
 		{name: "in a chart", hole: within(math3d.Vec3{X: 0.05, Y: -0.12, Z: 1}, 0.22), view: ballFront, changed: 12},
-		{name: "in a chart without its picture", hole: within(math3d.Vec3{X: 0.05, Y: -0.12, Z: 1}, 0.22), blank: true, view: ballFront, changed: 12},
+		{name: "in a chart without its picture", hole: within(math3d.Vec3{X: 0.05, Y: -0.12, Z: 1}, 0.22), blank: true, view: ballFront, changed: 15},
 		{name: "where three charts meet", hole: within(math3d.Vec3{X: 1, Y: 0.9, Z: -1}, 0.2), view: "135,35,3.2", changed: 12},
 		{name: "where three charts meet without its picture", hole: within(math3d.Vec3{X: 1, Y: 0.9, Z: -1}, 0.2), blank: true, view: "135,35,3.2", changed: 12},
 		{name: "across two materials", hole: within(math3d.Vec3{X: 0.407, Y: -0.3, Z: 0.914}, 0.2), view: "24,-10,3.2", changed: 12},

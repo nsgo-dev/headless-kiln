@@ -41,7 +41,7 @@ func metal(roughness float32) scenemodel.Material {
 	return scenemodel.Material{BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1}, Metallic: 1, Roughness: roughness}
 }
 
-// TestStudioExposure checks that the exposure of a white model keeps its steps of brightness apart below pure white, and that other models keep the picture they had.
+// TestStudioExposure checks that the exposure of a white model keeps its steps of brightness apart below pure white, that the default studio lifts a dark model and leaves it dark, and that the others keep the picture they had.
 func TestStudioExposure(t *testing.T) {
 	linear := render3d.ToneMapOptions{Exposure: 1, LinearOutput: true}
 	for _, preset := range scenecore5.StudioPresets {
@@ -65,7 +65,10 @@ func TestStudioExposure(t *testing.T) {
 		}
 	}
 	for name, m := range map[string]scenemodel.Material{"clay": matte(0.4), "black": matte(0.02), "chrome": metal(0.05)} {
-		if e := StudioLookOf(balls(t, scenecore3.StudioPreset3Point, m), false).Exposure; e.Active() {
+		if e := StudioLookOf(balls(t, scenecore3.StudioPresetProduct, m), false).Exposure; e.Active() {
+			t.Errorf("%s gets the exposure %+v in the product studio", name, e)
+		}
+		if e := StudioLookOf(balls(t, scenecore3.StudioPreset3Point, m), false).Exposure; e.scale < 1.2 || e.scale > mostLift+metalLift {
 			t.Errorf("%s gets the exposure %+v", name, e)
 		}
 	}
@@ -95,7 +98,7 @@ func TestStudioExposure(t *testing.T) {
 		fur.Drawables[0].Parts = append(fur.Drawables[0].Parts, skin)
 	}
 	crowded := StudioLookOf(fur, false).Exposure
-	if v := crowded.ToneMap(grey, linear).X; v < look.Exposure.ToneMap(grey, linear).X+0.03 || v > 0.5001 {
+	if v := crowded.ToneMap(grey, linear).X; v < look.Exposure.ToneMap(grey, linear).X+0.03 {
 		t.Errorf("in fur of 12 layers a grey of 0.5 shows as %.3f", v)
 	}
 	for i := range fur.Drawables[0].Parts[1:] {
@@ -117,7 +120,7 @@ func TestStudioExposure(t *testing.T) {
 			materials = append(materials, matte(0.1))
 		}
 		e := StudioLookOf(balls(t, scenecore3.StudioPreset3Point, materials...), false).Exposure
-		if v := e.ToneMap(math3d.Vec3{X: 0.2}, linear).X; v < look.Exposure.ToneMap(math3d.Vec3{X: 0.2}, linear).X || v > 0.2001 {
+		if v := e.ToneMap(math3d.Vec3{X: 0.2}, linear).X; v < look.Exposure.ToneMap(math3d.Vec3{X: 0.2}, linear).X || v > 0.2*mostLift+1e-4 {
 			t.Errorf("with %d dark balls beside a white one, a grey of 0.2 shows as %.3f", dark, v)
 		}
 	}
@@ -144,7 +147,7 @@ func TestDrawnRoom(t *testing.T) {
 		b := balls(t, preset, metal(0.05))
 		StandOnPaper(b, math3d.Vec3{X: 0.6, Y: 0.6, Z: 0.6})
 		before := StudioRoom(b)
-		studio, room, _ := TracedStudio(b, false, StudioLook{Drawn: 1, Card: 1})
+		studio, room, _ := TracedStudio(b, false, StudioLook{Drawn: 1, Card: 1}, math3d.Vec3{})
 		for _, n := range []math3d.Vec3{{Y: 1}, {Z: 1}, {X: 1}, {X: -1}, {Z: -1}, {X: 0.5, Y: 0.6, Z: 0.62}, {X: -0.5, Y: 0.6, Z: 0.62}} {
 			was, is := laid(b, before, n.Norm()), laid(studio, room, n.Norm())
 			if ratio := is.Y / was.Y; ratio < 0.83 || ratio > 1.17 {

@@ -16,11 +16,26 @@ import (
 // FitMargin is the frame's side as a multiple of the model's in it: a view fitted to the model fills 87 % of its frame.
 const FitMargin = 1.15
 
+// StageMargin is FitMargin for a model with bounds on the paper of a studio, which has air around it: it fills 84 % of its frame, and something tall and narrow, which has air enough at its sides, 89 %.
+func StageMargin(bounds math3d.AABB) float32 { return 1.19 - 0.065*upright(bounds) }
+
+// upright is 0 for a model about as wide as it is high or wider, and 1 for one that stands like a figure.
+func upright(bounds math3d.AABB) float32 {
+	size := bounds.Size()
+	u := min(max(size.Y/max(size.X, size.Z, 1e-6)-1.1, 0)/0.6, 1)
+	return u * u * (3 - 2*u)
+}
+
 // FitCameraOn is cam moved so that objectID's vertices as posed now, or the whole model's without one, fill the frame but for FitMargin; bounds is what TargetBounds gives for it. Points and lines have no vertices to visit, so a model that reaches farther than its meshes is fitted by the corners of bounds.
 func FitCameraOn(b *scenemodel.Built, objectID string, bounds math3d.AABB, cam *scene3d.Camera, aspect float32) *scene3d.Camera {
+	return FitCameraWithin(b, objectID, bounds, cam, aspect, FitMargin)
+}
+
+// FitCameraWithin is FitCameraOn with margin in place of FitMargin.
+func FitCameraWithin(b *scenemodel.Built, objectID string, bounds math3d.AABB, cam *scene3d.Camera, aspect, margin float32) *scene3d.Camera {
 	var drawn math3d.AABB
 	have := false
-	fitted := scenecore6.FitCamera(cam, aspect, FitMargin, func(fn func(math3d.Vec3)) {
+	fitted := scenecore6.FitCamera(cam, aspect, margin, func(fn func(math3d.Vec3)) {
 		_ = scenecore7.VisitPositions(b, objectID, func(p math3d.Vec3) {
 			if !have {
 				drawn, have = math3d.AABB{Min: p, Max: p}, true
@@ -33,7 +48,7 @@ func FitCameraOn(b *scenemodel.Built, objectID string, bounds math3d.AABB, cam *
 	if have && drawn == bounds {
 		return fitted
 	}
-	return scenecore6.FitCamera(cam, aspect, FitMargin, func(fn func(math3d.Vec3)) {
+	return scenecore6.FitCamera(cam, aspect, margin, func(fn func(math3d.Vec3)) {
 		for _, c := range scenecore4.BoxCorners(bounds) {
 			fn(c)
 		}
@@ -117,4 +132,10 @@ func FittedViewCamera(b *scenemodel.Built, objectID string, bounds math3d.AABB, 
 // FittedOrbitCamera is OrbitCamera at the distance that fits the model itself (see FitCameraOn).
 func FittedOrbitCamera(b *scenemodel.Built, objectID string, bounds math3d.AABB, azDeg, elDeg, fovDeg, aspect float32) *scene3d.Camera {
 	return FitCameraOn(b, objectID, bounds, scenecore7.OrbitCamera(bounds, azDeg, elDeg, 0, fovDeg, aspect), aspect)
+}
+
+// ModelCamera is the camera a model file without one is shown through: at three quarters from the front with a long lens, from above for something low or wide, and for something upright, such as a figure, from a little under the height of its eyes, where it meets the viewer.
+func ModelCamera(bounds math3d.AABB, aspect float32) *scene3d.Camera {
+	u := upright(bounds)
+	return scenecore7.OrbitCamera(bounds, 32, 20-13*u, 0, 30-6*u, aspect)
 }

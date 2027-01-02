@@ -71,7 +71,7 @@ func ApplyShadowCatcher(dst image.Image, b *scenemodel.Built, cam *scene3d.Camer
 	if scenecore7.StudioLit(b) {
 		keyDir = StudioKeyDir(b)
 	}
-	ground := NewGroundShadow(b, keyDir, wb.Min.Y, max(fullW, fullH))
+	ground := NewGroundShadow(b, keyDir, catcherLamp, wb.Min.Y, max(fullW, fullH))
 	if ground == nil {
 		return
 	}
