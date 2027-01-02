@@ -631,7 +631,7 @@ func eyePrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 	if err != nil {
 		return err
 	}
-	place := scenelay.EyePlace{Pos: p.Pos, Up: [3]float64{0, 1, 0}, Half: p.Radius, Bulge: bulge, Axis: -1, Blinks: p.Eye != nil && p.Eye.Blink}
+	place := scenelay.EyePlace{Pos: p.Pos, Up: [3]float64{0, 1, 0}, Half: p.Radius, Bulge: bulge, Axis: -1, Blinks: p.Eye.Blinks()}
 	if xf != nil {
 		place.Pos, place.Up, place.Half = xf.Point(p.Pos), xf.Dir(place.Up), xf.InternalLength(p.Radius)
 	}
@@ -726,17 +726,7 @@ func (f *SculptField) Lens(tag int32) *sceneeyes.Lens {
 	if !ok || e.Painted() {
 		return nil
 	}
-	l := &sceneeyes.Lens{Eye: e, Axis: -1}
-	if cp.MirrorAxis != "" {
-		l.Axis = scenesculpt.AxisIdx(cp.MirrorAxis)
-	}
-	if d := f.Groups[cp.Group].Deform; d != nil {
-		l.Deforms = append(l.Deforms, d)
-	}
-	if f.deform != nil {
-		l.Deforms = append(l.Deforms, f.deform)
-	}
-	return l
+	return &sceneeyes.Lens{Eye: e, Axis: mirrorOf(cp), Deforms: f.deformsOf(cp)}
 }
 
 // Vanes are the feathers that make up the surface tag names, nil for any other surface and for the main solid.

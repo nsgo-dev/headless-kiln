@@ -36,7 +36,7 @@ Clip flags, one call for clips that share them: `-cadence 115` steps a minute, `
 ## Another character
 
 - **Proportions**: the head frame's `pos` and `scale` carry head, face and hair (.85 realistic, 1 heroic, 1.5 chibi). For a child lower head frame, chest, waist, hips and legs and thicken the limbs.
-- **Eyes**: the line `eyes` is both of them. `style` anime, cartoon, natural (grown up, `radius: .014`) or button (toy); `color` is the iris, `radius` half the height, `eye: {tilt: .15, look: [.2,0], irisSize: .9}` the expression. Without `op: paint` they are glossy domes that can `blink: true`.
+- **Eyes**: the line `eyes` is both of them. `style` anime, cartoon, natural (grown up, `radius: .014`) or button (toy); `color` is the iris, `radius` half the height, `eye: {tilt: .15, look: [.2,0], irisSize: .9}` the expression. Without `op: paint` they are glossy domes. Clips blink and turn them.
 - **Arms** are drawn along +x in the frame `arm`; its `rot` z is -.85 for the A-pose, which rigs best, -1.34 hanging. A sleeve or bare arm of one material is one `tube` through shoulder, elbow and wrist with a radius at each, `points: [{pos: [0,0,0], radius: .05}, ...]`.
 - **Hands**: `hand` from wrist `a` to fingertip `b`, `style` glove, toon or mitten, `hand: {curl: 1}` a fist, `broad: 1.3` fat.
 - **Hair**: coloured by the material plus the locks' `gradient` (root, tip). `around` is where locks start (0 front, 3.14 back), `length` how far they fall (.5 long, swings in clips; short is .28, flare 0, flick 0; .22 shaves the nape), `count` and `width` how fine, `flick` turns tips out.

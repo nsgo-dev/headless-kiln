@@ -153,6 +153,21 @@ type ClipResult struct {
 	Pair *animbvh.PairReport `json:"pair,omitempty"`
 }
 
+// FaceSummary is what the eyes of a clip kiln generated do by themselves, as the end of its line.
+func (r *ClipResult) FaceSummary() string {
+	switch {
+	case r.Gait != nil:
+		return r.Gait.Face.Summary()
+	case r.Quadruped != nil:
+		return r.Quadruped.Face.Summary()
+	case r.Creature != nil:
+		return r.Creature.Face.Summary()
+	case r.Tween != nil:
+		return r.Tween.Face.Summary()
+	}
+	return ""
+}
+
 // bakeClipSprings simulates the rig's springs into an, or keys them live, as -springs asks, returning warnings for a rig whose spring setup is missing or from an older kiln rig; required makes a missing setup an error.
 func BakeClipSprings(model *gltf.Document, an scenecore4.GLBNodeAnimation, loop bool, bm *anim3d.BoneMap, springs, in string, required bool) (scenecore4.GLBNodeAnimation, *animbvh.SpringReport, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic

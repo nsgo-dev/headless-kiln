@@ -2,27 +2,25 @@ package animclipedit
 
 import (
 	"math"
-	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// detail is the layer Gait lays over a humanoid's body for the joints the 17 roles a gait drives leave still on a full VRM skeleton: the fingers, the wrists, the eyes and the jaw, and the face's blink shape. Each part is found by its VRM name and left out when the rig lacks it.
+// detail is the layer Gait lays over a humanoid's body for the joints the 17 roles a gait drives leave still on a full VRM skeleton: the fingers, the wrists, the eyes and the jaw, and the shapes of the face that move its eyes. Each part is found by its VRM name and left out when the rig lacks it.
 type Detail struct {
 	rp    *RigPose
 	jaw   int
 	eyes  [2]int
 	Hands [2]animcore.HandRig `json:"-" yaml:"-" xml:"-"`
-	// face is the node whose mesh has a blink morph target, -1 without one; targets is its mesh's target count and blink the target's index.
-	face, targets, blink int
+	// Face is what moves the eyes, nil for a model with nothing that does.
+	Face *FaceParts `json:"-" yaml:"-" xml:"-"`
 	// Grip is how each finger joint of a hand that holds something is turned from its rest, as Turn takes it, whatever the pose's own curl; nil for an empty hand.
 	Grip [2]map[int]math3d.Quat `json:"-" yaml:"-" xml:"-"`
 }
 
-// newDetail finds the detail layer's joints on rp's rig and the blink shape on doc's meshes.
+// newDetail finds the detail layer's joints on rp's rig and the eyes' shapes on doc's meshes.
 func NewDetail(doc *gltf.Document, rp *RigPose, arms []animcore.GaitArm) *Detail {
 	bone := func(name string) int {
 		if j, ok := rp.Rig.BoneIndex(name); ok {
@@ -30,7 +28,7 @@ func NewDetail(doc *gltf.Document, rp *RigPose, arms []animcore.GaitArm) *Detail
 		}
 		return -1
 	}
-	d := &Detail{rp: rp, jaw: bone("Jaw"), eyes: [2]int{bone("LeftEye"), bone("RightEye")}, face: -1}
+	d := &Detail{rp: rp, jaw: bone("Jaw"), eyes: [2]int{bone("LeftEye"), bone("RightEye")}, Face: NewFaceParts(doc, rp.Rig)}
 	for i, side := range []string{"Left", "Right"} {
 		h := animcore.HandRig{Hand: bone(side + "Hand"), Lower: bone(side + "LowerArm"), Hang: math3d.QuatIdentity()}
 		for _, a := range arms {
@@ -115,17 +113,6 @@ func NewDetail(doc *gltf.Document, rp *RigPose, arms []animcore.GaitArm) *Detail
 			d.Hands[i].Fingers = append(d.Hands[i].Fingers, fr)
 		}
 	}
-	for ni := range doc.Nodes {
-		n := &doc.Nodes[ni]
-		if n.Mesh < 0 || n.Mesh >= len(doc.Meshes) {
-			continue
-		}
-		names := doc.Meshes[n.Mesh].MorphTargetNames()
-		if b := slices.Index(names, "blink"); b >= 0 {
-			d.face, d.targets, d.blink = ni, len(names), b
-			break
-		}
-	}
 	return d
 }
 
@@ -179,18 +166,4 @@ func (d *Detail) Apply(local []math3d.Transform, s animcore.DetailState) {
 			}
 		}
 	}
-}
-
-// weights returns the blink channel of a clip keyed at times from the blink of each detail state, nil when the rig has no blink shape or the eyes never close.
-func (d *Detail) Weights(states []animcore.DetailState) *scenecore2.GLBNodeChannel {
-	if d.face < 0 || !slices.ContainsFunc(states, func(s animcore.DetailState) bool { return s.Blink > 0 }) {
-		return nil
-	}
-	ch := &scenecore2.GLBNodeChannel{Node: d.face, Path: "weights", Values: make([]float32, 0, len(states)*d.targets)}
-	for _, s := range states {
-		w := make([]float32, d.targets)
-		w[d.blink] = float32(min(1, max(0, s.Blink)))
-		ch.Values = append(ch.Values, w...)
-	}
-	return ch
 }

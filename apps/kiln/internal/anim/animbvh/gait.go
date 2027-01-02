@@ -468,9 +468,7 @@ func (g *gaitPose) Sample(times []float64, o animcore.GaitOptions, rep animcore.
 		rep.PushKnee = animcore.R6(min(straight[0], straight[1]))
 	}
 	an := rp.Animation("", clip)
-	if ch := g.det.Weights(states); ch != nil {
-		an.Channels = append(an.Channels, *ch)
-	}
+	rep.Face = g.det.Face.Liven(rp, o.Map, math3d.Vec3{}, clip, &an, states)
 	for _, e := range rep.Events {
 		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}
@@ -571,10 +569,10 @@ func (g *gaitPose) Pose(t, drop float64) (animcore.BodyPose, [2]animcore.FootPos
 		b.Detail = func(d *animcore.DetailState) {
 			d.Hand = [2]float64{animcore.RelaxedCurl + 0.04*math.Sin(2*math.Pi*tau), animcore.RelaxedCurl + 0.04*math.Sin(2*math.Pi*tau+2)}
 			// The eyes wander between a few points, blinking as the weight sets off across, and hold them against the head's turn.
-			y, pt := animcore.GazeAt(t, []animcore.Fixation{{T: 0, Yaw: 0, Pitch: 0}, {T: 0.13 * D, Yaw: -4, Pitch: -1}, {T: 0.42 * D, Yaw: -1, Pitch: 0}, {T: 0.63 * D, Yaw: 3, Pitch: 1}, {T: 0.93 * D, Yaw: 0, Pitch: 0}})
+			y, pt := animcore.GazeAt(t, []animcore.Fixation{{T: 0, Yaw: 0, Pitch: 0}, {T: 0.13 * D, Yaw: -4, Pitch: -1}, {T: 0.42 * D, Yaw: -1, Pitch: 0}, {T: 0.71 * D, Yaw: 3, Pitch: 1}, {T: 0.93 * D, Yaw: 0, Pitch: 0}})
 			d.Yaw, d.Pitch = y-0.5*headYaw, pt
 			if D >= 2 {
-				d.Blink = animcore.BlinkAt(t, []float64{0.13*D - 0.02, 0.63*D - 0.02})
+				d.Blink = animcore.BlinkAt(t, []float64{0.13*D - 0.02, 0.71*D - 0.02})
 			}
 		}
 	} else {

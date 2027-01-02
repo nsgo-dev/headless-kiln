@@ -32,6 +32,6 @@ primitives:
 - {name: nape, frame: head, op: paint, shape: ellipsoid, pos: [0,-.02,-.16], radii: [.2,.2,.1], mirror: false, colorBlend: .03, color: '#8d8f96'}
 - {name: ear, frame: head, shape: ellipsoid, material: black, pos: [.115,.115,-.02], radii: [.04,.042,.02], rot: [0,0,-.5], k: .012, detail: *fur}
 - {name: earTip, frame: head, op: paint, shape: torus, material: white, pos: [.115,.115,-.014], radius: .042, tubeRadius: .01, rot: [1.57,0,-.5]}
-- {name: eyes, frame: head, shape: eye, style: button, pos: [.066,.02,.13], radius: .019, eye: {blink: true}}
+- {name: eyes, frame: head, shape: eye, style: button, pos: [.066,.02,.13], radius: .019}
 # clothes
 - {name: waistcoat, shape: garment, style: waistcoat, material: vest, trim: {width: .012, color: '#e3b04a'}, cut: {buttons: 3, back: petals}}

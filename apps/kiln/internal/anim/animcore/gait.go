@@ -131,9 +131,11 @@ type GaitBone struct {
 
 // GaitReport is what Gait generated.
 type GaitReport struct {
-	Kind     string  `json:"kind"`
-	Duration float64 `json:"duration"`
-	Frames   int     `json:"frames"`
+	// Face is what the eyes do by themselves.
+	Face     *FaceReport `json:"face,omitempty"`
+	Kind     string      `json:"kind"`
+	Duration float64     `json:"duration"`
+	Frames   int         `json:"frames"`
 	// LegLength is the rigs' mean hip-to-ankle length the defaults scale with.
 	LegLength float64 `json:"legLength"`
 	// Stride to ArmSwing are the walk or run parameters used, after defaults and rounding the cycle to whole frames; Speed is the hips' travel in metres per second, 0 in place.

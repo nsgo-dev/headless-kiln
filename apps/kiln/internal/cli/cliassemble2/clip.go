@@ -751,6 +751,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		an.Name = name
+		summary += doc.FaceSummary()
 		if springs != animbvh.SpringsOff {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {

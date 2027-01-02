@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,14 +94,19 @@ func TestOneLineMakesBothEyes(t *testing.T) {
 	}
 }
 
-// TestEyesBlink checks that blink: true makes the morph target that closes the lenses, that it moves nothing else, and that the lens then lies under the face but for its lid line.
+// eyeShapes are the morph targets every sculpt with eyes has.
+var eyeShapes = []string{"blink", "lookLeft", "lookRight", "lookUp", "lookDown"}
+
+// TestEyesBlink checks that eyes have the morph targets that close and turn them without being asked, and none with blink: false; that the blink closes the lenses and moves nothing else, and that the lens then lies under the face but for its lid line.
 func TestEyesBlink(t *testing.T) {
-	b, rep := buildEyed(t, "eye: {blink: true},")
-	if b.Morphs == nil || len(b.Morphs.Names) != 1 || b.Morphs.Names[0] != "blink" {
-		t.Fatalf("morphs %+v, want blink", b.Morphs)
+	b, rep := buildEyed(t, "")
+	if b.Morphs == nil || !slices.Equal(b.Morphs.Names, eyeShapes) {
+		t.Fatalf("morphs %+v, want %v", b.Morphs, eyeShapes)
 	}
-	if rep.Shapes[0].Vertices == 0 {
-		t.Error("the blink moves nothing")
+	for _, s := range rep.Shapes {
+		if s.Vertices == 0 {
+			t.Errorf("%s moves nothing", s.Name)
+		}
 	}
 	over, under := 0, 0
 	for pi, p := range b.Scene.Built.Drawables[0].Parts {
@@ -127,22 +133,108 @@ func TestEyesBlink(t *testing.T) {
 	if over == 0 || under < over {
 		t.Errorf("shut, %d vertices lie over the face and %d under it", over, under)
 	}
-	if b, _ := buildEyed(t, ""); b.Morphs != nil {
-		t.Error("an eye without blink has a morph target")
+	if b, _ := buildEyed(t, "eye: {blink: false},"); b.Morphs != nil {
+		t.Error("an eye with blink: false has a morph target")
+	}
+}
+
+// TestPaintedEyesBlink checks that an eye painted on the face closes with the face under it: the face has vertices enough to fold, no seam opens where it was refined, and shut the white lies in a band far lower than the open eye.
+func TestPaintedEyesBlink(t *testing.T) {
+	for _, style := range []string{"cartoon", "anime", "natural"} {
+		b, rep := buildEyed(t, "op: paint, style: "+style+",")
+		if b.Morphs == nil || !slices.Equal(b.Morphs.Names, eyeShapes) {
+			t.Fatalf("%s: morphs %+v, want %v", style, b.Morphs, eyeShapes)
+		}
+		for _, s := range rep.Shapes {
+			if s.Vertices < 20 {
+				t.Errorf("%s: %s moves %d vertices", style, s.Name, s.Vertices)
+			}
+		}
+		if rep.Triangles > 3450 {
+			t.Errorf("%s: %d triangles for a budget of 3000", style, rep.Triangles)
+		}
+		// Edges by where their ends are, which a seam of the texture does not change.
+		edges := map[[2]math3d.Vec3]int{}
+		open, shut, inside := 0., 0., 0
+		for pi, p := range b.Scene.Built.Drawables[0].Parts {
+			m := &p.Mesh
+			for i := 0; i+2 < len(m.Indices); i += 3 {
+				for k := range 3 {
+					edges[[2]math3d.Vec3{m.Positions[m.Indices[i+k]], m.Positions[m.Indices[i+(k+1)%3]]}]++
+				}
+			}
+			for v, d := range b.Morphs.Targets[pi][0].Positions {
+				q := m.Positions[v]
+				if q.Z < 0 || math.Abs(math.Abs(float64(q.X))-.06) > .012 || math.Abs(float64(q.Y)-.32) > .03 {
+					if d != (math3d.Vec3{}) && math.Hypot(math.Abs(float64(q.X))-.06, float64(q.Y)-.32) > .12 {
+						t.Fatalf("%s: the blink moves the head at %v", style, q)
+					}
+					continue
+				}
+				inside++
+				open = max(open, math.Abs(float64(q.Y)-.32))
+				shut = max(shut, math.Abs(float64(q.Y+d.Y)-.305))
+			}
+		}
+		// A natural eye is lower than the box.
+		if style != "natural" && (inside < 20 || shut > .6*open) {
+			t.Errorf("%s: %d vertices across the eye reach %.3g m from its middle open and %.3g from the lid line shut", style, inside, open, shut)
+		}
+		for e := range edges {
+			if edges[[2]math3d.Vec3{e[1], e[0]}] == 0 {
+				t.Fatalf("%s: the edge from %v to %v has one side", style, e[0], e[1])
+			}
+		}
+	}
+}
+
+// TestPlainEyesBlink checks that two spheres named for what they are close and turn like an eye, with a pupil that lies on them, whether they are a surface of their own or melt into the head, and that a brow over them stays.
+func TestPlainEyesBlink(t *testing.T) {
+	for _, group := range []string{"", ", group: face"} {
+		src := strings.Replace(eyedSculpt, "primitives:", "groups: [{name: face, surface: separate}]\nprimitives:", 1)
+		src = src[:strings.Index(src, "  - {name: eyes")] + fmt.Sprintf(`  - {name: eye, shape: sphere, color: '#f0f0f0', k: 0, pos: [0.06, 0.32, 0.12], radius: 0.03%[1]s}
+  - {name: pupil, shape: sphere, color: '#101010', k: 0, pos: [0.06, 0.32, 0.145], radius: 0.012%[1]s}
+  - {name: brow, shape: capsule, color: '#101010', k: 0, a: [0.03, 0.38, 0.12], b: [0.09, 0.38, 0.11], radius: 0.006%[1]s}
+`, group)
+		var rep SculptReport
+		b, err := BuildSculpt(context.Background(), "plain.sculpt.yaml", []byte(src), DefaultSculptOptions(), &rep)
+		if err != nil || b == nil {
+			t.Fatalf("%q: %v %v", group, err, rep.Diagnostics)
+		}
+		if b.Morphs == nil || !slices.Equal(b.Morphs.Names, eyeShapes) {
+			t.Fatalf("%q: morphs %+v, want %v", group, b.Morphs, eyeShapes)
+		}
+		top, browMoves := -1., false
+		for pi, p := range b.Scene.Built.Drawables[0].Parts {
+			for v, d := range b.Morphs.Targets[pi][0].Positions {
+				q := p.Mesh.Positions[v]
+				if q.Y > .376 && d.Len() > .004 {
+					browMoves = true
+				}
+				if math.Hypot(math.Abs(float64(q.X))-.06, float64(q.Y)-.32) < .027 && q.Z > .135 {
+					top = max(top, float64(q.Y+d.Y))
+				}
+			}
+		}
+		if top < 0 || top > .325 {
+			t.Errorf("%q: shut, the eye reaches up to %.3g, want it under its middle at .32", group, top)
+		}
+		if browMoves {
+			t.Errorf("%q: the brow blinks along", group)
+		}
 	}
 }
 
 // TestEyeMistakes checks that what an eye cannot be is refused at the key with a way out.
 func TestEyeMistakes(t *testing.T) {
 	for keys, want := range map[string]string{
-		"style: manga,":                  "style",
-		"rot: [0, 0.2, 0],":              "rot",
-		"snap: {gap: 0.01},":             "snap",
-		"op: subtract,":                  "op",
-		"op: paint, eye: {blink: true},": "blink",
-		"eye: {bulge: 9},":               "bulge",
-		"eye: {white: milk},":            "white",
-		"eye: {look: [2, 0]},":           "look",
+		"style: manga,":        "style",
+		"rot: [0, 0.2, 0],":    "rot",
+		"snap: {gap: 0.01},":   "snap",
+		"op: subtract,":        "op",
+		"eye: {bulge: 9},":     "bulge",
+		"eye: {white: milk},":  "white",
+		"eye: {look: [2, 0]},": "look",
 	} {
 		var rep SculptReport
 		b, err := BuildSculpt(context.Background(), "eyed.sculpt.yaml", fmt.Appendf(nil, eyedSculpt, keys), DefaultSculptOptions(), &rep)

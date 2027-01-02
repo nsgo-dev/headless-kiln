@@ -2,8 +2,10 @@ package authorbuild
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"slices"
 	"strconv"
@@ -32,6 +34,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -335,6 +338,14 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if targetTris == 0 && decimate == 0 {
 		targetTris = sdoc.Triangles
 	}
+	eyes := field.Eyes()
+	// The painted eyes take up to an eighth of the budget to close with, and do with longer edges where that is too little.
+	coarse := 1.0
+	if want := sceneeyes.FoldTriangles * eyes.Painted(); !o.Draft && targetTris > 0 && want > 0 {
+		got := min(want, targetTris/8)
+		targetTris -= got
+		coarse = math.Sqrt(float64(want) / float64(max(got, 1)))
+	}
 	surf, err := extractSculpt(ctx, &sdoc, field, o, info, decimate, targetTris)
 	if err != nil {
 		if isCanceled(err) {
@@ -351,6 +362,18 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	doc.Diagnostics = append(doc.Diagnostics, scenefloristry.StrayDiagnostics(inPath, raw, field, surf.Strays)...)
 	extraction := surf.Extraction
+	if !o.Draft {
+		// A painted eye closes with the face under it, which needs triangles enough to fold.
+		if added := sceneeyes.Refine(&surf.Mesh, &surf.Tags, func(tag int32, p [3]float64) (float64, bool) {
+			edge, ok := eyes.FoldEdge(tag, p)
+			return coarse * edge, ok
+		}); added > 0 && surf.name != "" {
+			// What is measured on the surfaces is kept under their name.
+			h := fnv.New64a()
+			_ = binary.Write(h, binary.LittleEndian, surf.Mesh.Positions[len(surf.Mesh.Positions)-added:])
+			surf.name += fmt.Sprintf(" eyes %x", h.Sum64())
+		}
+	}
 	b.Scene = surf.scene(sdoc.Name, field)
 	sc := b.Scene
 	doc.FeatureVertices = extraction.FeatureVertices
@@ -628,14 +651,14 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		shapeCrossings(sc, b.Morphs)
 		doc.Shapes = b.Morphs.Shapes
 		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptShapeDiagnostics(inPath, raw, b.Morphs.Shapes)...)
-		if !sceneexportmesh.FormatKeepsMorphs(format) {
+		if n := scenesculpt.AuthoredShapes(b.Morphs.Shapes); n > 0 && !sceneexportmesh.FormatKeepsMorphs(format) {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 				Severity: diag.Warning,
 				Code:     diag.CodeSculptShapeDropped,
 				Stage:    diag.StageExport,
 				File:     inPath,
 				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: an .%s keeps no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, len(shapes)),
+				Message:  fmt.Sprintf("%s: an .%s keeps no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, n),
 				Fix:      "write a .glb, .fbx, .dae or USD file to keep them",
 			})
 		}

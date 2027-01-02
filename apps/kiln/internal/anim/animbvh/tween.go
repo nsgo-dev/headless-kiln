@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -113,13 +114,15 @@ type TweenOptions struct {
 
 // TweenReport describes what BuildTweenClip generated.
 type TweenReport struct {
-	Name        string               `json:"name,omitempty"`
-	Keys        int                  `json:"keys"`
-	Duration    float64              `json:"duration"`
-	Frames      int                  `json:"frames"`
-	FPS         int                  `json:"fps"`
-	MorphTracks int                  `json:"morphTracks,omitempty"`
-	Events      []animcore.GaitEvent `json:"events,omitempty"`
+	Name        string  `json:"name,omitempty"`
+	Keys        int     `json:"keys"`
+	Duration    float64 `json:"duration"`
+	Frames      int     `json:"frames"`
+	FPS         int     `json:"fps"`
+	MorphTracks int     `json:"morphTracks,omitempty"`
+	// Face is what the eyes do by themselves.
+	Face   *animcore.FaceReport `json:"face,omitempty"`
+	Events []animcore.GaitEvent `json:"events,omitempty"`
 }
 
 // ParseTweenSpec decodes a pose-to-pose tween YAML specification strictly.
@@ -452,6 +455,8 @@ func BuildTweenClip(doc *gltf.Document, o TweenOptions) (scenecore4.GLBNodeAnima
 		}
 		an.Channels = append(an.Channels, ch)
 	}
+
+	rep.Face = animclipedit.NewFaceParts(doc, rig, slices.Collect(maps.Keys(morphLocs))...).Liven(rp, bm, math3d.Vec3{}, c, &an, nil)
 
 	// Emit named clip events.
 	for _, k := range spec.Keys {

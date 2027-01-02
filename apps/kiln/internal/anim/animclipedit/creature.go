@@ -75,10 +75,12 @@ type CreatureOptions struct {
 
 // CreatureReport is what Creature generated.
 type CreatureReport struct {
-	Body     string  `json:"body"`
-	Gait     string  `json:"gait"`
-	Duration float64 `json:"duration"`
-	Frames   int     `json:"frames"`
+	// Face is what the eyes do by themselves.
+	Face     *animcore.FaceReport `json:"face,omitempty"`
+	Body     string               `json:"body"`
+	Gait     string               `json:"gait"`
+	Duration float64              `json:"duration"`
+	Frames   int                  `json:"frames"`
 	// Size is what the defaults scale with: a serpent's body length, a hexapod's or spider's mean leg reach, a bird's wingspan, a limbs body's mean limb length.
 	Size float64 `json:"size"`
 	// Cycle is one cycle in seconds, Stride the metres travelled in it and Speed the travel in metres per second (also when InPlace, where the engine moves the creature at it).
@@ -235,7 +237,7 @@ func creatureClip(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnim
 		return none, rep, errors.New("clip creature: the body plan is unknown: the rig is a quadruped, which clip quadruped animates; -gait sway moves its limbs one by one")
 	}
 	if o.Map == nil && (o.Gait == CreatureSway || CreatureBody(rig) == CreatureLimbs) {
-		return limbsClip(rig, o)
+		return limbsClip(doc, rig, o)
 	}
 	c, err := newCreaturePose(rig, o.Map, &rep)
 	if err != nil {
@@ -322,6 +324,7 @@ func creatureClip(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnim
 		rep.Clearance = animcore.R6(clearance)
 	}
 	an := c.rp.Animation("", clip)
+	rep.Face = NewFaceParts(doc, rig).Liven(c.rp, o.Map, c.fwd, clip, &an, nil)
 	for _, e := range rep.Events {
 		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}

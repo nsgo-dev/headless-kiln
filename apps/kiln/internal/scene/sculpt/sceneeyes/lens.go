@@ -112,3 +112,44 @@ func (l *Lens) Morph(to *Lens, shut bool, p, n [3]float64) (q, m [3]float64) {
 	q, m = flip(q), flip(m)
 	return to.bend(q), to.turned(q, m)
 }
+
+// Move is where the vertex p of the lens's mesh, or of the face under a painted eye, whose normal is n, goes as the eye closes (shut) or turns to look, in the axes of scenesculpt.SculptShape.Look.
+func (l *Lens) Move(shut bool, look [2]float64, p, n [3]float64) (q, m [3]float64) {
+	if !l.Eye.Blinks() {
+		return p, n
+	}
+	if shut && !l.Eye.Painted() {
+		return l.Morph(l, true, p, n)
+	}
+	at, mirrored := l.written(p)
+	flip := func(v [3]float64) [3]float64 {
+		if mirrored {
+			v[l.Axis] = -v[l.Axis]
+		}
+		return v
+	}
+	n0 := flip(n)
+	if shut {
+		q, m = l.Eye.Fold(at), n0
+	} else {
+		q, m = l.Eye.Look(at, n0, look[0], look[1], mirrored)
+	}
+	if q == at {
+		return p, n
+	}
+	q, m = flip(q), flip(m)
+	if l.Eye.Painted() {
+		// The face keeps its own shading, which the slide along it hardly turns.
+		return l.bend(q), n
+	}
+	return l.bend(q), l.turned(q, m)
+}
+
+// FoldEdge is how long the face's edges may be at p for a painted eye there to close, which ok says there is.
+func (l *Lens) FoldEdge(p [3]float64) (edge float64, ok bool) {
+	if !l.Eye.Painted() || !l.Eye.Blinks() {
+		return 0, false
+	}
+	at, _ := l.written(p)
+	return l.Eye.FoldEdge(at)
+}

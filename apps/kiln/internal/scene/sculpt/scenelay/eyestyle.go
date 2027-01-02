@@ -18,9 +18,12 @@ type EyeSpec struct {
 	// Look moves the iris, in half-heights: to the viewer's right in both eyes, and up. Tilt lifts the eye's outer corner, in radians.
 	Look [2]float64 `yaml:"look"`
 	Tilt float64    `yaml:"tilt"`
-	// Blink gives the model a morph target named blink that closes the eye.
-	Blink bool `yaml:"blink"`
+	// Blink is whether the eye closes and looks about in the morph targets kiln sculpt gives every model with eyes, which it does when absent.
+	Blink *bool `yaml:"blink"`
 }
+
+// Blinks reports whether an eye with the key o, nil for none, closes and looks about.
+func (o *EyeSpec) Blinks() bool { return o == nil || o.Blink == nil || *o.Blink }
 
 // EyeStyle is a drawing to start from and its colours, sRGB #rrggbb.
 type EyeStyle struct {

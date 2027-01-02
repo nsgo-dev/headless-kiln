@@ -127,6 +127,7 @@ func (f *locomotionFlags) Run(a *App, fs *flag.FlagSet, op, in, out, name, mapFi
 		if rep.Distance > 0 {
 			summary += fmt.Sprintf(", %.4g m travelled", rep.Distance)
 		}
+		summary += rep.Face.Summary()
 		if springs != animbvh.SpringsOff {
 			// A transition is a one-shot, its springs settling from rest unless -spring-loop yes.
 			sp, ds := (*animbvh.SpringReport)(nil), []diag.Diagnostic(nil)

@@ -20,8 +20,9 @@ type SculptShape struct {
 	Name       string                     `yaml:"name"`
 	Frames     map[string]SculptFramePose `yaml:"frames"`
 	Primitives map[string]SculptShapeEdit `yaml:"primitives"`
-	// Blink is whether the shape also closes the sculpt's eyes that blink (sceneeyes).
-	Blink bool `yaml:"-"`
+	// Blink is whether the shape also closes the sculpt's eyes that blink, and Look where it turns them: to the viewer's right and up, each from -1 to 1 (sceneeyes).
+	Blink bool       `yaml:"-"`
+	Look  [2]float64 `yaml:"-"`
 }
 
 // SculptShapeEdit is a shape's change to one primitive: Move is added to its position (pos, a capsule's a and b, a tube's points, its from and to or its strands' guides) in the coordinates it is written in, and every other key it sets replaces the primitive's own. Only the keys that shape the primitive's surface (sculptFitFields) can be set.
@@ -38,6 +39,11 @@ type SculptShapeEdit struct {
 	TubeRadius *float64    `yaml:"tubeRadius"`
 	Round      *float64    `yaml:"round"`
 	K          *float64    `yaml:"k"`
+}
+
+// EyesOnly reports whether the shape changes nothing but the eyes.
+func (s *SculptShape) EyesOnly() bool {
+	return len(s.Frames) == 0 && len(s.Primitives) == 0 && (s.Blink || s.Look != [2]float64{})
 }
 
 // shapeEditEntry is one key a SculptShapeEdit sets and its numbers.
@@ -268,8 +274,21 @@ type SculptShapeInfo struct {
 	SelfIntersections int         `json:"selfIntersections,omitempty"`
 	Crossing          *[3]float64 `json:"crossing,omitempty"`
 	UnmatchedAt       [3]float64  `json:"-" yaml:"-" xml:"-"`
-	// Blink is whether the shape closes eyes.
-	Blink bool `json:"-" yaml:"-" xml:"-"`
+	// Eyes is whether the shape moves the eyes.
+	Eyes bool `json:"-" yaml:"-" xml:"-"`
+	// EyesOnly is whether it moves nothing else.
+	EyesOnly bool `json:"-" yaml:"-" xml:"-"`
+}
+
+// AuthoredShapes is how many of shapes change more than the eyes, which every sculpt with eyes has shapes for: what a format without morph targets loses of the file.
+func AuthoredShapes(shapes []SculptShapeInfo) int {
+	n := 0
+	for i := range shapes {
+		if !shapes[i].EyesOnly {
+			n++
+		}
+	}
+	return n
 }
 
 // SculptShapeDiagnostics reports, on each shape's line, a shape whose target moves no vertex (sculpt-shape-no-effect), one some vertices found no surface of (sculpt-shape-unmatched) and one that makes the mesh cross itself (sculpt-shape-self-intersect).
@@ -280,7 +299,7 @@ func SculptShapeDiagnostics(file string, data []byte, shapes []SculptShapeInfo) 
 		out = append(out, diag.Diagnostic{Severity: diag.Warning, Code: code, Stage: diag.StageBuild, File: file, Line: line, Column: col, Field: s.Field, Message: s.Field + ": " + msg, Fix: fix})
 	}
 	for _, s := range shapes {
-		if s.Vertices == 0 {
+		if s.Vertices == 0 && !s.EyesOnly {
 			add(s, diag.CodeSculptShapeNoEffect, fmt.Sprintf("shape %q moves no vertex of the mesh by more than a hundredth of a voxel, so its morph target does nothing", s.Name),
 				"change a primitive whose surface shows, by more than a voxel: a buried or cut-away primitive shapes nothing, and a snapped one snaps back onto its target")
 		}

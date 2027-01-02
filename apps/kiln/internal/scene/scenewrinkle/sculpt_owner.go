@@ -309,6 +309,10 @@ func (o *SculptOwnership) UseShapes(ctx context.Context, sc *sceneclothedit1.Sce
 		if len(idle) == 0 {
 			return nil
 		}
+		if sf == f {
+			// A shape of the eyes alone brings no other surface to light.
+			continue
+		}
 		keeps := sf.NewKeeps(scenesculpt.BlendShape, 0)
 		shapes := make([]atomic.Bool, len(f.Prims))
 		for pi := range parts {

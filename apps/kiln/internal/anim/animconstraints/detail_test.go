@@ -2,6 +2,7 @@ package animconstraints
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"testing"
 
@@ -183,6 +184,87 @@ func TestGaitDetail(t *testing.T) {
 			if len(blink) == 0 || blink[0] != blink[len(blink)-1] {
 				t.Errorf("%s blink %v, want blinks that loop", kind, blink)
 			}
+		}
+	}
+}
+
+// TestTweenMovesTheEyes checks that a clip of an author's own keys blinks at uneven moments without being told, turns the eyes ahead of the head and narrows them at a blow, that the key for a blink, even to keep it open, is the author's, and that a walk of one cycle does not blink.
+func TestTweenMovesTheEyes(t *testing.T) {
+	tween := func(spec string) (scenecore4.GLBNodeAnimation, animbvh.TweenReport, *animclipedit.RigPose, [][]math3d.Transform) {
+		t.Helper()
+		doc := vrmRig(t)
+		s, err := animbvh.ParseTweenSpec([]byte(spec))
+		if err != nil {
+			t.Fatal(err)
+		}
+		an, rep, err := animbvh.BuildTweenClip(doc, animbvh.TweenOptions{Spec: s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rig, err := anim3d.NewRigAllSkins(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rp := animclipedit.NewRigPose(rig)
+		frames, err := animbvh.ClipFrames(rp, an)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return an, rep, rp, frames
+	}
+	an, rep, rp, frames := tween(`keys:
+- {t: 0, ease: sine-in-out}
+- {t: 1, ease: sine-in-out}
+- {t: 1.4, ease: sine-in-out, bones: {Head: {rotation: [0, 40, 0]}}}
+- {t: 2.6, ease: sine-in-out, bones: {Head: {rotation: [0, 40, 0]}}}
+- {t: 3.1}
+- {t: 4}
+`)
+	if rep.Face == nil || len(rep.Face.Blinks) != 2 || !rep.Face.Gaze || rep.Face.Squint {
+		t.Fatalf("face %+v, want two blinks and a gaze", rep.Face)
+	}
+	// The first blink goes with the turn.
+	if b := rep.Face.Blinks[0]; b < 0.9 || b > 1.1 {
+		t.Errorf("the eyes blink at %v, want the first as the head sets off at 1 s", rep.Face.Blinks)
+	}
+	shut := 0
+	for _, w := range blinkKeys(t, an) {
+		if w > 0.95 {
+			shut++
+		}
+	}
+	if shut < 2 || shut > 8 {
+		t.Errorf("the eyes are shut in %d of %d keys", shut, len(an.Times))
+	}
+	eye, head := boneOf(t, rp, "LeftEye"), boneOf(t, rp, "Head")
+	side := func(f, j int) float64 {
+		q := frames[f][j].Rot.Mul(rp.RestLocal[j].Rot.Inverse())
+		return float64(q.RotateVec3(math3d.Vec3{Z: 1}).X)
+	}
+	if e, h := side(29, eye), side(29, head); e < 0.05 || h > 0.01 {
+		t.Errorf("just before the turn the eyes look %.3g to the left and the head %.3g, want the eyes first", e, h)
+	}
+	if e := side(60, eye); math.Abs(e) > 0.2 {
+		t.Errorf("held aside, the head has its eyes %.3g off", e)
+	}
+
+	blow := "- {t: 0, bones: {RightUpperArm: {rotation: [0, 0, 0]}}%s}\n- {t: 1, bones: {RightUpperArm: {rotation: [60, 0, 0]}}}\n- {t: 1.12, bones: {RightUpperArm: {rotation: [-110, 0, 0]}}}\n- {t: 3}\n"
+	if _, rep, _, _ := tween("keys:\n" + fmt.Sprintf(blow, "")); rep.Face == nil || !rep.Face.Squint || len(rep.Face.Blinks) != 1 {
+		t.Errorf("a blow's face %+v, want narrowed eyes and a blink", rep.Face)
+	}
+	an, rep, _, _ = tween("keys:\n" + fmt.Sprintf(blow, ", morph: {blink: 0}"))
+	for k, w := range blinkKeys(t, an) {
+		if w != 0 {
+			t.Fatalf("key %d shuts the eyes by %g, which the author holds open; face %+v", k, w, rep.Face)
+		}
+	}
+	if _, rep, _, _ := gaitFrames(t, vrmRig(t), animcore.GaitWalk); rep.Face != nil {
+		t.Errorf("one cycle of a walk has the face %+v", rep.Face)
+	}
+	for _, kind := range []string{"wave", "cheer"} {
+		_, rep, _, _ := gaitFrames(t, vrmRig(t), kind)
+		if rep.Duration >= 1.5 && (rep.Face == nil || len(rep.Face.Blinks) == 0) {
+			t.Errorf("%s of %.3g s has the face %+v, want a blink", kind, rep.Duration, rep.Face)
 		}
 	}
 }

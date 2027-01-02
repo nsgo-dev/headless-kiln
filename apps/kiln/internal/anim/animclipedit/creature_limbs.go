@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -32,7 +33,7 @@ type creatureLimb struct {
 }
 
 // limbsClip makes the sway or idle of a body of any bone chains: every limb bends and circles, the bend travelling out along it, the limbs round the body rising one after another in two waves, and a limb that rests on the ground rising from it instead of sinking in.
-func limbsClip(rig *anim3d.Rig, o CreatureOptions) (scenecore4.GLBNodeAnimation, CreatureReport, error) {
+func limbsClip(doc *gltf.Document, rig *anim3d.Rig, o CreatureOptions) (scenecore4.GLBNodeAnimation, CreatureReport, error) {
 	var none scenecore4.GLBNodeAnimation
 	gait := o.Gait
 	if gait == "" {
@@ -122,7 +123,9 @@ func limbsClip(rig *anim3d.Rig, o CreatureOptions) (scenecore4.GLBNodeAnimation,
 	rep.Limbs, rep.Size, rep.Bounce = len(limbs), animcore.R6(rep.Size), animcore.R6(bob)
 	rep.Cycle = animcore.R6(cycle)
 	rep.Duration, rep.Frames = animcore.R6(cycle*float64(o.Cycles)), len(times)
-	return rp.Animation("", clip), rep, nil
+	an := rp.Animation("", clip)
+	rep.Face = NewFaceParts(doc, rig).Liven(rp, o.Map, math3d.Vec3{}, clip, &an, nil)
+	return an, rep, nil
 }
 
 // creatureLimbs returns the bone chains of rp in joint order and the joint most of them leave, which moves the whole body, or -1 when the only chain is the whole skeleton.

@@ -63,9 +63,11 @@ type QuadrupedFootfall struct {
 
 // QuadrupedReport is what Quadruped generated.
 type QuadrupedReport struct {
-	Gait     string  `json:"gait"`
-	Duration float64 `json:"duration"`
-	Frames   int     `json:"frames"`
+	// Face is what the eyes do by themselves.
+	Face     *animcore.FaceReport `json:"face,omitempty"`
+	Gait     string               `json:"gait"`
+	Duration float64              `json:"duration"`
+	Frames   int                  `json:"frames"`
 	// LegLength is the mean height of the hip and shoulder joints above the paws, which the defaults and the Froude number scale with.
 	LegLength float64 `json:"legLength"`
 	// Cycle is one gait cycle in seconds, Stride the metres travelled in it, Speed the travel in metres per second (also when InPlace, where the engine moves the creature at it) and Froude the dimensionless speed v²/(g·LegLength) gaits change at.
@@ -383,6 +385,7 @@ func quadrupedClip(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAn
 		rep.Clearance = animcore.R6(clearance)
 	}
 	an := q.rp.Animation("", clip)
+	rep.Face = NewFaceParts(doc, rig).Liven(q.rp, o.Map, q.fwd, clip, &an, nil)
 	for _, e := range rep.Events {
 		an.Events = append(an.Events, scenecore2.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
 	}

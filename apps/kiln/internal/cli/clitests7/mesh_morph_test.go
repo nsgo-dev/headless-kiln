@@ -271,7 +271,9 @@ func TestMeshAddShapePresets(t *testing.T) {
 		t.Fatalf("%d shapes reported, want 67", len(mr.Shapes))
 	}
 	names := clitest2.LoadGLBDoc(t, out).Meshes[0].TargetNames()
-	if len(names) != 67 || names[0] != "viseme_sil" || names[15] != "eyeBlinkLeft" || names[66] != "tongueOut" {
+	// The sculpt gives its eyes their own shapes first.
+	eyes := []string{"blink", "lookLeft", "lookRight", "lookUp", "lookDown"}
+	if len(names) != 72 || !slices.Equal(names[:5], eyes) || names[5] != "viseme_sil" || names[20] != "eyeBlinkLeft" || names[71] != "tongueOut" {
 		t.Fatalf("targets %v", names)
 	}
 
@@ -308,7 +310,7 @@ parts:
 		t.Fatalf("kiln assemble: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
 	}
 	got := clitest2.LoadGLBDoc(t, glb).Meshes[0].TargetNames()
-	if want := append(slices.Clone(scenecore1.VisemeShapeNames), "cheekBulge"); !slices.Equal(got, want) {
+	if want := append(append(eyes, scenecore1.VisemeShapeNames...), "cheekBulge"); !slices.Equal(got, want) {
 		t.Fatalf("assembly targets %v, want %v", got, want)
 	}
 }

@@ -32,8 +32,10 @@ type SculptShapeField struct {
 	// moved is whether any primitive moved, and band the width the moved primitives' weights blend over (carry).
 	moved bool
 	band  float64
-	// blink is whether the shape closes the eyes that blink.
-	blink bool
+	// blink is whether the shape closes the eyes that blink, look where it turns them and eyesOnly whether it changes nothing else, so that Field is the sculpt's own.
+	blink    bool
+	look     [2]float64
+	eyesOnly bool
 }
 
 // CompileSculptShapes checks doc's shapes and compiles each into the field the sculpt has with it applied, at the resolution CompileSculpt compiled base for. A value problem is a *SculptFieldError naming the shape's key; a problem the shape causes elsewhere names the primitive's key and says which shape caused it.
@@ -66,13 +68,17 @@ func CompileSculptShapes(doc *scenesculpt.SculptDoc, resOverride int, base *scen
 			return nil, scenesculpt.SculptFieldErrFix(path, "add name: the morph target's name, which animations key as morph.<name>", "every shape needs a name")
 		case !scenesculpt.SculptNameRE.MatchString(name):
 			return nil, scenesculpt.SculptFieldErrFix(loaderr.Join(path, "name"), "use letters, digits, _, . and - only", "a shape's name is made of letters, digits, _, . and -, got %q", name)
-		case len(s.Frames) == 0 && len(s.Primitives) == 0 && !s.Blink:
+		case len(s.Frames) == 0 && len(s.Primitives) == 0 && !s.EyesOnly():
 			return nil, scenesculpt.SculptFieldErrFix(path, "list the frames or primitives it changes", "shape %q changes nothing", name)
 		}
 		if j, dup := seen[name]; dup {
 			return nil, scenesculpt.SculptFieldErrFix(loaderr.Join(path, "name"), "give each shape its own name", "shapes[%d] is already named %q", j, name)
 		}
 		seen[name] = si
+		if s.EyesOnly() {
+			out = append(out, &SculptShapeField{Name: name, Path: path, Field: base, blink: s.Blink, look: s.Look, eyesOnly: true})
+			continue
+		}
 
 		v := *doc
 		v.Shapes = nil
@@ -132,7 +138,7 @@ func CompileSculptShapes(doc *scenesculpt.SculptDoc, resOverride int, base *scen
 		if len(f.Prims) != len(base.Prims) || len(f.Shells) != len(base.Shells) {
 			return nil, scenesculpt.SculptFieldErr(path, "shape %q changes how many primitives or shells the sculpt has", name)
 		}
-		sf := &SculptShapeField{Name: name, Path: path, Field: f, blink: s.Blink, Moves: make([]*scenesculpt.ShapeMove, len(base.Prims))}
+		sf := &SculptShapeField{Name: name, Path: path, Field: f, blink: s.Blink, look: s.Look, Moves: make([]*scenesculpt.ShapeMove, len(base.Prims))}
 		sf.band = base.SkinBlend
 		for i := range base.Prims {
 			m := scenesculpt.PrimMove(&base.Prims[i], &f.Prims[i])
@@ -186,7 +192,12 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 	// rest is each vertex in sculpt space moved onto the sculpt's surface, and restG the field's gradient there.
 	rest := make([][][3]float64, len(parts))
 	restG := make([][][3]float64, len(parts))
+	eyesOnly := !slices.ContainsFunc(shapes, func(s *SculptShapeField) bool { return !s.eyesOnly })
 	for pi := range parts {
+		out.Targets[pi] = make([]render3d.MorphTarget, len(shapes))
+		if eyesOnly {
+			continue
+		}
 		pos := parts[pi].Mesh.Positions
 		rest[pi] = make([][3]float64, len(pos))
 		restG[pi] = make([][3]float64, len(pos))
@@ -201,8 +212,8 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 		}); err != nil {
 			return nil, err
 		}
-		out.Targets[pi] = make([]render3d.MorphTarget, len(shapes))
 	}
+	eyes := base.Eyes()
 	lenses := make([]*sceneeyes.Lens, len(base.Shells)+1)
 	for k := range base.Shells {
 		lenses[k+1] = base.Lens(int32(k + 1))
@@ -210,7 +221,7 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 	for si, s := range shapes {
 		out.Names = append(out.Names, s.Name)
 		line, _ := scenesculpt.SculptFindField(data, s.Path)
-		info := scenesculpt.SculptShapeInfo{Name: s.Name, Field: s.Path, Line: line, Blink: s.blink}
+		info := scenesculpt.SculptShapeInfo{Name: s.Name, Field: s.Path, Line: line, Eyes: s.blink || s.look != [2]float64{}, EyesOnly: s.eyesOnly}
 		for pi := range parts {
 			m := &parts[pi].Mesh
 			n := len(m.Positions)
@@ -228,6 +239,25 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 						return
 					}
 					tag := sc.ShellTag(pi, v)
+					if s.eyesOnly {
+						matched[v] = true
+						at := inv.TransformPoint(m.Positions[v])
+						p, n0 := scenecore3.V64(at), [3]float64{0, 0, 1}
+						if hasNormals {
+							n0 = scenesculpt.Unit3(scenecore3.V64(inv.TransformDir(m.Normals[v])))
+						}
+						q, n1 := eyes.Move(tag, s.blink, s.look, p, n0)
+						d := scenecore3.Sub3(q, p)
+						if scenesculpt.Norm3(d) <= 1e-3*scenesculpt.ShapeTolerance*voxel {
+							continue
+						}
+						t.Positions[v] = toWorld.TransformDir(math3d.Vec3{X: float32(d[0]), Y: float32(d[1]), Z: float32(d[2])})
+						if hasNormals && n1 != n0 {
+							w := toWorld.TransformDir(math3d.Vec3{X: float32(n1[0]), Y: float32(n1[1]), Z: float32(n1[2])}).Norm()
+							t.Normals[v] = w.Sub(m.Normals[v])
+						}
+						continue
+					}
 					if l := lenses[max(tag, 0)]; l != nil {
 						// A lens's vertices go where the same places of it are in the shape, rather than to the nearest point of that.
 						matched[v] = true
@@ -237,6 +267,10 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 							n0 = scenesculpt.Unit3(scenecore3.V64(inv.TransformDir(m.Normals[v])))
 						}
 						q, n1 := l.Morph(s.Field.Lens(tag), s.blink, p, n0)
+						if s.look != [2]float64{} {
+							e, _ := eyes.Move(tag, false, s.look, p, n0)
+							q = scenecore1.Add3(q, scenecore3.Sub3(e, p))
+						}
 						d := scenecore3.Sub3(q, p)
 						if scenesculpt.Norm3(d) <= 1e-6*l.Eye.Half() {
 							continue
@@ -260,6 +294,11 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 					}
 					q, g, ok := s.Field.SurfaceField(tag).Project(goal, voxel)
 					matched[v] = ok
+					if s.blink || s.look != [2]float64{} {
+						// The eyes that are part of this surface move from where the shape leaves them.
+						e, _ := eyes.Move(tag, s.blink, s.look, p, [3]float64{0, 0, 1})
+						q = scenecore1.Add3(q, scenecore3.Sub3(e, p))
+					}
 					d := scenecore3.Sub3(q, p)
 					if scenesculpt.Norm3(d) <= scenesculpt.ShapeTolerance*voxel {
 						continue

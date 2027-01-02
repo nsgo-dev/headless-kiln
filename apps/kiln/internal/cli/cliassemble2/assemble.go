@@ -36,6 +36,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -228,14 +229,14 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 				clicore.LocateFields(inPath, raw, pdiags)
 				if b != nil {
 					sc, skinned = b.Scene, b.Field.HasBones()
-					if b.Morphs != nil && !sceneexportmesh.FormatKeepsMorphs(format) {
+					if b.Morphs != nil && !sceneexportmesh.FormatKeepsMorphs(format) && scenesculpt.AuthoredShapes(b.Morphs.Shapes) > 0 {
 						pdiags = append(pdiags, diag.Diagnostic{
 							Severity: diag.Warning,
 							Code:     diag.CodeSculptShapeDropped,
 							Stage:    diag.StageExport,
 							File:     srcPath,
 							Object:   part.ID,
-							Message:  fmt.Sprintf("part %q: an .%s carries no morph targets, so the output leaves out the sculpt's %d shapes", part.ID, format, len(b.Morphs.Shapes)),
+							Message:  fmt.Sprintf("part %q: an .%s carries no morph targets, so the output leaves out the sculpt's %d shapes", part.ID, format, scenesculpt.AuthoredShapes(b.Morphs.Shapes)),
 							Fix:      "write a .glb, .fbx, .dae or USD file to keep them",
 						})
 					}

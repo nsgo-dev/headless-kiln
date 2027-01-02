@@ -15,6 +15,12 @@ import (
 // BlinkShape is the name of the shape that closes the eyes.
 const BlinkShape = "blink"
 
+// looks are the shapes that turn the eyes, under the names VRM gives them: left and right are the figure's own, which faces the viewer.
+var looks = []struct {
+	name string
+	to   [2]float64
+}{{"lookLeft", [2]float64{1, 0}}, {"lookRight", [2]float64{-1, 0}}, {"lookUp", [2]float64{0, 1}}, {"lookDown", [2]float64{0, -1}}}
+
 // resolution is what the eyes' group is sampled at where something asks: a lens's mesh is its own.
 const resolution = 96
 
@@ -35,12 +41,13 @@ func styleOf(p *scenesculpt.SculptPrimitive) (scenelay.EyeStyle, bool) {
 	return s, ok
 }
 
-// Complete is doc with what its eyes leave out filled in: a lens without a group gets a group of surfaces of their own, one without a material a glossy one, an eye without a colour its style's iris, and eyes that blink the shape that closes them. In a draft a painted eye is a flat lens. A document without eyes comes back as it is, and so does one that is complete.
+// Complete is doc with what its eyes leave out filled in: a lens without a group gets a group of surfaces of their own, one without a material a glossy one, an eye without a colour its style's iris, and every eye, a plain ball named one too (IsBall) unless the file has shapes for its eyes, the shapes that close and turn it. In a draft a painted eye is a flat lens. A document without eyes comes back as it is, and so does one that is complete.
 func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
-	if doc == nil || !slices.ContainsFunc(doc.Primitives, func(p scenesculpt.SculptPrimitive) bool { eye, _ := Is(&p); return eye }) {
+	if doc == nil || !slices.ContainsFunc(doc.Primitives, func(p scenesculpt.SculptPrimitive) bool { eye, _ := Is(&p); return eye || IsBall(&p) }) {
 		return doc
 	}
 	d := *doc
+	own := slices.ContainsFunc(doc.Shapes, func(s scenesculpt.SculptShape) bool { return ownName.MatchString(lower(s.Name)) })
 	d.Primitives = slices.Clone(doc.Primitives)
 	group, material, blinks := "", "", false
 	for i := range d.Primitives {
@@ -50,18 +57,19 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 		}
 		eye, lens := Is(p)
 		if !eye {
+			blinks = blinks || IsBall(p) && !own
 			continue
 		}
-		own := strings.TrimSpace(p.Material)
+		blinks = blinks || p.Eye.Blinks()
+		mat := strings.TrimSpace(p.Material)
 		if s, ok := styleOf(p); ok && strings.TrimSpace(p.Color) == "" && !slices.ContainsFunc(d.Materials, func(m scenesculpt.SculptMaterial) bool {
-			return own != "" && strings.TrimSpace(m.Name) == own && m.Color != ""
+			return mat != "" && strings.TrimSpace(m.Name) == mat && m.Color != ""
 		}) {
 			p.Color = s.Color
 		}
 		if op := lower(p.Op); !lens || op != "" && op != "union" {
 			continue
 		}
-		blinks = blinks || p.Eye != nil && p.Eye.Blink
 		if strings.TrimSpace(p.Group) == "" {
 			if group == "" {
 				group = Free("eyes", func(n string) bool {
@@ -72,7 +80,7 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 			}
 			p.Group = group
 		}
-		if own == "" {
+		if mat == "" {
 			if material == "" {
 				material = Free("eye", func(n string) bool {
 					return slices.ContainsFunc(d.Materials, func(m scenesculpt.SculptMaterial) bool { return strings.TrimSpace(m.Name) == n })
@@ -83,21 +91,28 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 			p.Material = material
 		}
 	}
-	if blinks {
+	if blinks && len(doc.Shapes)+1+len(looks) <= scenesculpt.SculptMaxShapes {
 		d.Shapes = slices.Clone(doc.Shapes)
-		at := slices.IndexFunc(d.Shapes, func(s scenesculpt.SculptShape) bool { return strings.TrimSpace(s.Name) == BlinkShape })
-		if at < 0 {
-			at = len(d.Shapes)
-			d.Shapes = append(d.Shapes, scenesculpt.SculptShape{Name: BlinkShape})
+		// A shape of the file's own with the name keeps what it changes, and moves the eyes as well.
+		shape := func(name string) *scenesculpt.SculptShape {
+			at := slices.IndexFunc(d.Shapes, func(s scenesculpt.SculptShape) bool { return strings.TrimSpace(s.Name) == name })
+			if at < 0 {
+				at = len(d.Shapes)
+				d.Shapes = append(d.Shapes, scenesculpt.SculptShape{Name: name})
+			}
+			return &d.Shapes[at]
 		}
-		d.Shapes[at].Blink = true
+		shape(BlinkShape).Blink = true
+		for _, l := range looks {
+			shape(l.name).Look = l.to
+		}
 	}
 	return &d
 }
 
 // raise makes the painted eye p a lens as flat as they come: a draft's colours are as coarse as its grid, which would blur the drawing, while a lens has a mesh of its own to carry it.
 func raise(p *scenesculpt.SculptPrimitive, groups []scenesculpt.SculptGroup) {
-	if eye, lens := Is(p); !eye || lens || p.Eye != nil && (p.Eye.Blink || p.Eye.Bulge != nil) {
+	if eye, lens := Is(p); !eye || lens || p.Eye != nil && p.Eye.Bulge != nil {
 		return
 	}
 	o := scenelay.EyeSpec{}
@@ -216,9 +231,6 @@ func Art(p *scenesculpt.SculptPrimitive, color math3d.Vec4, field func(parts ...
 		return nil, 0, scenesculpt.SculptFieldErrFix(field("eye", "tilt"), "use radians from -1.2 to 1.2", "tilt lifts the eye's outer corner by up to 1.2 radians, got %v", o.Tilt)
 	}
 	a.Tilt = o.Tilt
-	if o.Blink && !lens {
-		return nil, 0, scenesculpt.SculptFieldErrFix(field("eye", "blink"), "drop op: paint, or drop blink", "a painted eye is part of the face, so it cannot close")
-	}
 	a.Ready()
 	return &a, bulge, nil
 }

@@ -67,6 +67,8 @@ type PairRole struct {
 	HipDrop    float64              `json:"hipDrop"`
 	PlantError float64              `json:"plantError"`
 	Events     []animcore.GaitEvent `json:"events,omitempty"`
+	// Face is what the character's eyes do by themselves.
+	Face *animcore.FaceReport `json:"face,omitempty"`
 }
 
 // PairContact is one hand of one character held on the other: Holder's Hand (left or right) on Target, from the On event to the Off event; Error is the largest distance in metres between the hand's touching point and the point it holds over that span, and AtEvents the largest at those two events' frames.
@@ -376,9 +378,7 @@ func Pair(a, b *gltf.Document, o PairOptions) ([2]scenecore4.GLBNodeAnimation, P
 	}
 	for i, bd := range bodies {
 		an := bd.g.rp.Animation("", clips[i])
-		if ch := bd.g.det.Weights(states[i]); ch != nil {
-			an.Channels = append(an.Channels, *ch)
-		}
+		rep.Roles[i].Face = bd.g.det.Face.Liven(bd.g.rp, [2]*anim3d.BoneMap{o.MapA, o.MapB}[i], math3d.Vec3{}, clips[i], &an, states[i])
 		all := slices.Clone(events)
 		all = append(all, bd.events...)
 		slices.SortStableFunc(all, func(x, y animcore.GaitEvent) int {
