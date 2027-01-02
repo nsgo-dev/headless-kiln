@@ -352,3 +352,66 @@ func coatReaches(f *sceneclothedit2.SculptField) []float64 {
 	}
 	return out
 }
+
+// TestCoatsBesideChartBorders checks that what a coat sees beside the border of a chart, where part of the grid it looks from lies on other charts, is near what it would see from the texel itself.
+func TestCoatsBesideChartBorders(t *testing.T) {
+	const size = 256
+	f := compilePBRSculpt(t, strings.Replace(hollowSrc, "aoRadius: 0.08", "aoRadius: 0.2", 1))
+	sc, xf := prepSculptForBake(t, f, size)
+	inv, _ := xf.Inverse()
+	var meshes []render3d.Mesh
+	for i := range sc.Built.Drawables[0].Parts {
+		meshes = append(meshes, sc.Built.Drawables[0].Parts[i].Mesh)
+	}
+	at, err := scenepagoda.NewAtlasBake(context.Background(), f, meshes, sc.SculptShellTags, xf, inv, size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := newHollows(context.Background(), f, at, nil, nil, f.NewSurfaceShader(meshes, inv, size), f.AORadius())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.finer() == nil {
+		t.Fatalf("a bake that looks round at every %dth texel has no closer looks", h.step)
+	}
+	v, direct := h.view(), h.view()
+	s := scenepagoda.Samplers().Get().(*scenepagoda.Sampler)
+	ground := make([]float64, 16)
+	n, far := 0, 0
+	for y := range size {
+		for x := range size {
+			b, ok := at.Place(x, y)
+			if !ok {
+				continue
+			}
+			at.Settle(s, &b)
+			normal := at.ShadingAt(s, &b)
+			got := v.at(x, y, &b, normal, 1, ground)
+			if len(got) != 1 {
+				t.Fatalf("the coat looks %d ways", len(got))
+			}
+			if n++; math.Abs(got[0].Open-float64(direct.look(0, &b, normal).others)) > 0.15 {
+				far++
+			}
+		}
+	}
+	// Away from the borders the coat goes between its looks, which a small bake like this one takes a few times over its reach.
+	if n == 0 || far > n/100 {
+		t.Errorf("at %d of %d texels the coat sees something else than from the texel itself", far, n)
+	}
+	// Across a rim a triangle of the mesh has a normal of its own, by which the coat does not go.
+	var b scenepagoda.BakeTexel
+	for o := range size * size {
+		if q, ok := at.Place(o%size, o/size); ok && h.near()[0] != nil && !h.near()[0].Alone(q.Point, q.Tag) {
+			b = q
+			break
+		}
+	}
+	at.Settle(s, &b)
+	normal := at.ShadingAt(s, &b)
+	was := direct.look(0, &b, normal)
+	b.Normal = [3]float64{-b.Normal[1], b.Normal[2], b.Normal[0]}
+	if now := direct.look(0, &b, normal); now != was {
+		t.Errorf("with another triangle the coat sees %v instead of %v", now, was)
+	}
+}
