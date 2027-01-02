@@ -6713,6 +6713,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `panorama-ortho` | scene | error | `-panorama equirect` cannot render through an orthographic camera. |
 | `panorama-fov-ignored` | scene | warning | The camera sets `fov`, which `-panorama equirect` ignores. |
 | `dof-dropped` | render | warning | The scene camera sets `dof`, which a free camera (`-orbit`, `-cam-pos`, `-view` or `-frame-object`) renders without unless `-dof-focus`, `-dof-range` or `-dof-blur` sets it. |
+| `samples-to-spare` | render | warning | A path-traced picture with `-denoise` takes 256 samples or more. The denoiser needs 64, the default, and more only where grain or sparkles finer than a pixel stay speckled. |
 | `bake-no-static` | bake | error | `kiln bake` found no visible object with `lightmap: {static: true}`. |
 | `bake-no-light` | bake or scene | error or warning | Nothing lights the lightmaps, so they would be black: `kiln bake` fails and `kiln check` warns when the scene has no light with `bake: static` or `mixed`, no ambient light or sky and no emissive lightmapped object, naming the lights left out; `kiln bake` warns when the lights it has reach no lightmapped object. |
 | `bake-failed` | bake | error | `kiln bake` failed to bake the scene's lightmaps or light probes. |

@@ -6,6 +6,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -282,6 +283,24 @@ func TestDOFTurntable(t *testing.T) {
 	for _, bad := range [][]string{{"-dof-focus", "nope"}, {"-dof-range", "0"}, {"-dof-blur", "-2"}} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"turntable", dofFocusScene, "-frames", "2", "-size", clitest1.TinySize, "-o", t.TempDir()}, bad...)...); code != clicore.ExitUsage {
 			t.Errorf("turntable %v: exit %d, want %d", bad, code, clicore.ExitUsage)
+		}
+	}
+}
+
+// TestSamplesToSpare checks that a denoised picture of many samples is told what fewer would do, and that one without the denoiser, which needs them, is not.
+func TestSamplesToSpare(t *testing.T) {
+	for _, c := range []struct {
+		args string
+		want int
+	}{
+		{"-spp 256 -denoise", 1},
+		{"-spp 255 -denoise", 0},
+		{"-spp 256", 0},
+		{"-spp 256 -denoise -denoise-filter atrous", 0},
+	} {
+		_, diags := dofRender(t, append(strings.Fields(c.args), "-renderer", "pathtrace", "-size", "16x9", "-bounces", "1")...)
+		if n := clitest2.CodesOf(diags)[diag.CodeSamplesToSpare]; n != c.want {
+			t.Errorf("%s reports %s %d times, want %d: %+v", c.args, diag.CodeSamplesToSpare, n, c.want, diags)
 		}
 	}
 }
