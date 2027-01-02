@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
-	"unicode"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 )
 
 // Text is lettering: one or more lines, which run down and follow one another to the left when it is Vertical.
@@ -13,6 +14,11 @@ type Text struct {
 	Vertical bool
 	// Align is left, right or, for anything else, center: where the lines of a text across the page lie, and where it lies on the origin.
 	Align string
+	// Font draws the letters that the brush has no strokes for, or all when Whole is set, in the brush's ink.
+	Font  *typeface.Face
+	Whole bool
+	// Clean leaves the letters of Font as they are printed, without the unevenness of a brush.
+	Clean bool
 }
 
 // The sizes of letters in ems: how high a capital and how wide the square of a kana is, and how far apart lines are.
@@ -24,20 +30,21 @@ const (
 
 // Ink letters t with an em of 1, its middle on the origin: between the top of its first line and the foot of its last, and across by Align.
 func (t Text) Ink() (*Ink, error) {
-	if missing := Missing(t.Text); len(missing) > 0 {
-		return nil, fmt.Errorf("the brush has no strokes for %s: it writes Latin letters, digits, hiragana, katakana and the kanji %s", quoted(missing), strings.Join(letters(kanji), ""))
+	w, err := t.writer()
+	if err != nil {
+		return nil, err
 	}
-	lines := strings.Split(strings.Trim(strings.ReplaceAll(t.Text, "\r", ""), "\n"), "\n")
+	lines := typeface.Lines(t.Text)
 	out := &Ink{}
 	n := 0
 	for i, l := range lines {
 		var marks []Mark
 		if t.Vertical {
-			marks = column(l, &n)
+			marks = w.column(l, &n)
 			moveAll(marks, Pt{-float64(i) * lineStep, 0})
 		} else {
 			var wide float64
-			marks, wide = row(l, &n)
+			marks, wide = w.row(l, &n)
 			by := Pt{0, -float64(i) * lineStep}
 			switch t.Align {
 			case "left":
@@ -73,15 +80,7 @@ func (t Text) Ink() (*Ink, error) {
 	return moved, nil
 }
 
-func boxed(r rune) bool { return r > 0x2e80 }
-
-func quoted(rs []rune) string {
-	var out []string
-	for _, r := range rs {
-		out = append(out, string(r))
-	}
-	return strings.Join(out, " ")
-}
+func boxed(r rune) bool { return typeface.Boxed(r) }
 
 // placed puts a letter of hundredths where it is written: a hair askew and uneven, as hands write, always the same for the n-th letter of a text.
 func (g *glyph) placed(scale float64, by Pt, n int, r rune) []Mark {
@@ -90,14 +89,20 @@ func (g *glyph) placed(scale float64, by Pt, n int, r rune) []Mark {
 	h *= 2246822519
 	h ^= h >> 13
 	odd := func(k uint) float64 { return float64(h>>(8*k)&255)/127.5 - 1 }
-	turn, scale := .016*odd(0), scale*(1+.018*odd(1))
-	by.Y += .012 * odd(2)
+	turn := 0.0
+	if !g.clean {
+		turn, scale = .016*odd(0), scale*(1+.018*odd(1))
+		by.Y += .012 * odd(2)
+	}
 	mid := Pt{50, 50}
 	sin, cos := math.Sincos(turn)
 	rot := func(p Pt) Pt { return Pt{p.X*cos - p.Y*sin, p.X*sin + p.Y*cos} }
 	at := func(p Pt) Pt { return rot(p.sub(mid)).add(mid).mul(scale).add(by) }
 	out := make([]Mark, len(g.marks))
 	for i, m := range g.marks {
+		if m.form != nil {
+			m.form.place(complex(cos, sin), mid, scale, by)
+		}
 		for j := range m.Pts {
 			m.Pts[j], m.R[j], m.At[j] = at(m.Pts[j]), m.R[j]*scale, m.At[j]*scale
 		}
@@ -113,6 +118,9 @@ func (g *glyph) placed(scale float64, by Pt, n int, r rune) []Mark {
 
 func moveAll(ms []Mark, by Pt) {
 	for _, m := range ms {
+		if m.form != nil {
+			m.form.place(1, Pt{}, 1, by)
+		}
 		for i := range m.Pts {
 			m.Pts[i] = m.Pts[i].add(by)
 		}
@@ -125,12 +133,12 @@ func moveAll(ms []Mark, by Pt) {
 }
 
 // column writes a line downwards, each letter in the middle of a square below the last.
-func column(l string, n *int) []Mark {
+func (w *writer) column(l string, n *int) []Mark {
 	var out []Mark
 	y := 0.0
 	for _, r := range l {
 		*n++
-		g, ok := letter(r, true)
+		g, ok := w.letter(r, true)
 		if !ok {
 			y -= .5
 			continue
@@ -149,13 +157,13 @@ func column(l string, n *int) []Mark {
 }
 
 // row writes a line across the page from x = 0 on y = 0 and returns how long it is. Letters that do not fill a square stand as far apart as they look even: by the space between them, not by their boxes.
-func row(l string, n *int) ([]Mark, float64) {
+func (w *writer) row(l string, n *int) ([]Mark, float64) {
 	var out []Mark
 	pen := 0.0
 	var last *sides
 	for _, r := range l {
 		*n++
-		g, ok := letter(r, false)
+		g, ok := w.letter(r, false)
 		switch {
 		case !ok && boxed(r):
 			pen, last = pen+1, nil
@@ -242,14 +250,4 @@ func (a *sides) gap(b *sides) float64 {
 		}
 	}
 	return g
-}
-
-func letters(m map[rune]string) []string {
-	var out []string
-	for _, r := range Letters() {
-		if _, ok := m[r]; ok && !unicode.IsSpace(r) {
-			out = append(out, string(r))
-		}
-	}
-	return out
 }

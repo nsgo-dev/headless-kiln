@@ -29,6 +29,7 @@ type Mark struct {
 	// Runs says the brush lifts at the end, so the ink runs out.
 	Runs   bool
 	cuts   [2]*cut
+	form   *form
 	lo, hi Pt
 }
 
@@ -278,6 +279,8 @@ type glyph struct {
 	marks []Mark
 	ink   float64
 	box   bool
+	// clean says the letter stands straight, as printed.
+	clean bool
 }
 
 func (g *glyph) moved(s float64, by Pt) *glyph {
@@ -433,7 +436,7 @@ func letter(r rune, upright bool) (*glyph, bool) {
 	return nil, false
 }
 
-// Missing returns the characters of text that no strokes are known for.
+// Missing returns the characters of text that the brush has no strokes for.
 func Missing(text string) []rune {
 	var out []rune
 	for _, r := range text {
