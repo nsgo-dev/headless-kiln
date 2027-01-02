@@ -21,7 +21,7 @@ var (
 	anchorNames       = []string{"min", "center", "max"}
 	patternKinds      = []string{"linear", "radial", "grid", "points", "along", "mirror"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
-	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi", "glaze"}
+	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi", "glaze", "crystal"}
 	// profileShapes are the outlines a profile names.
 	profileShapes = []string{"rect", "circle", "slot", "oval", "arch", "polygon", "spiral", "smooth"}
 	// coverForms, coverFaces and coverBonds are what a cover lays, where and how (package cadlay).
