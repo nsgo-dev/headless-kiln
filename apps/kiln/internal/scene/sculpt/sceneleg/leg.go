@@ -103,7 +103,7 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 			return slices.ContainsFunc(d.Groups, func(g scenesculpt.SculptGroup) bool { return strings.TrimSpace(g.Name) == n })
 		}), resolution, 0.0
 		if standing {
-			fillet = scenelay.FootFillet * pose.Length
+			fillet = scenelay.FootFillet(styleOf(p), *o.Hind, pose)
 		}
 		d.Groups = append(slices.Clip(d.Groups), scenesculpt.SculptGroup{Name: name, Surface: "separate", Resolution: &res, Hand: &fillet, Foot: true})
 		p.FootGroup = name

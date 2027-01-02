@@ -40,7 +40,7 @@ var legShapes = map[string][2]legShape{
 	"paw": {
 		{joint: .72, lean: -.02, split: .15, at: .05, elbow: [3]float64{-.088, .535, .022}, sections: []legSection{
 			{-.01, .80, .055, .085, .040, -.01}, {.03, .70, .080, .125, .060, 0}, {.005, .60, .074, .118, .058, 0}, {-.022, .52, .062, .078, .048, 0}, {-.012, .45, .053, .052, .040, 0}, {0, .36, .040, .037, .031, 0}, {.004, .27, .030, .029, .0255, 0}, {.007, .205, .031, .034, .029, 0}, {.016, .145, .0265, .029, .0275, 0}, {.031, .09, .0275, .034, .034, 0}, {.044, .06, .022, .034, .036, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.018, .445, .034}, cord: .0095, sections: []legSection{
+		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.006, .470, .034}, cord: .0095, sections: []legSection{
 			{-.005, .87, .090, .090, .050, -.01}, {.015, .75, .140, .122, .074, 0}, {.045, .63, .125, .108, .068, 0}, {.07, .535, .078, .112, .054, 0}, {.038, .46, .056, .088, .043, 0}, {-.010, .385, .036, .045, .030, 0}, {-.055, .325, .026, .026, .022, 0}, {-.083, .27, .029, .032, .026, 0}, {-.078, .205, .024, .027, .0225, 0}, {-.062, .14, .0235, .027, .0245, 0}, {-.043, .09, .0265, .034, .032, 0}, {-.029, .06, .022, .034, .035, 0}}},
 	},
 	"bear": {
@@ -52,7 +52,7 @@ var legShapes = map[string][2]legShape{
 	"cloven": {
 		{joint: .72, lean: -.02, split: .15, at: .035, elbow: [3]float64{-.083, .565, .021}, sections: []legSection{
 			{.0, .81, .065, .090, .045, -.01}, {.045, .71, .078, .150, .064, 0}, {.015, .61, .070, .125, .058, 0}, {-.015, .545, .058, .072, .047, 0}, {-.004, .475, .046, .047, .037, 0}, {0, .39, .033, .033, .0275, 0}, {.001, .325, .0265, .026, .0235, 0}, {.004, .277, .030, .0295, .0285, 0}, {.003, .235, .0225, .026, .0215, 0}, {.003, .175, .0175, .0215, .0172, 0}, {.003, .13, .019, .0235, .0195, 0}, {.005, .098, .0245, .0285, .025, 0}, {.016, .070, .0215, .022, .0235, 0}, {.022, .056, .018, .019, .022, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.036, heel: [3]float64{-.124, .345, .015}, calf: [3]float64{-.020, .475, .030}, cord: .008, sections: []legSection{
+		{joint: .80, lean: 0, split: .15, at: -.036, heel: [3]float64{-.124, .345, .015}, calf: [3]float64{-.008, .500, .030}, cord: .008, sections: []legSection{
 			{-.005, .88, .090, .090, .050, -.01}, {.015, .76, .145, .120, .074, 0}, {.042, .65, .122, .102, .065, 0}, {.06, .565, .076, .104, .050, 0}, {.024, .485, .052, .076, .039, 0}, {-.028, .41, .032, .037, .027, 0}, {-.065, .352, .0245, .022, .0205, 0}, {-.086, .295, .029, .032, .0255, 0}, {-.084, .245, .0235, .026, .0215, 0}, {-.076, .18, .0185, .021, .0172, 0}, {-.071, .13, .020, .0235, .0195, 0}, {-.067, .098, .0245, .0285, .025, 0}, {-.055, .070, .0215, .022, .0235, 0}, {-.049, .056, .018, .019, .022, 0}}},
 	},
 	"hare": {
@@ -164,7 +164,7 @@ func (m *legMaker) put(kind LegKind, k float64, up [3]float64, points ...[5]floa
 }
 
 // sectionSteps is how many rows smoothSections lays from one section to the next: a tube runs straight between its points where its thickness changes little, and the creases of fewer show as rings round a smooth leg.
-const sectionSteps = 5
+const sectionSteps = 6
 
 // smoothSections is the sections with rows laid between them on a smooth curve through them.
 func smoothSections(rows []legSection) []legSection {
@@ -194,23 +194,27 @@ func mixSections(a, b legSection, t float64) legSection {
 	return legSection{mix(a.f, b.f), mix(a.y, b.y), mix(a.front, b.front), mix(a.back, b.back), mix(a.half, b.half), mix(a.out, b.out)}
 }
 
-// FootFillet is how far, as a share of the leg, the surface of a foot runs over into the leg's, and sunk how deep in each other the ends of the two lie: over the stretch they share, one sinks as the other comes up, so that the fillet, which adds a quarter of its reach where both are level, leaves the leg as thick there as above and below.
+// footFillet is how far the surface of a foot runs over into the leg's, and shared the stretch over which one sinks into the other.
 const (
-	FootFillet = .012
-	sunk       = .0065
-	shared     = .034
+	footFillet = .012
+	shared     = .036
 )
+
+// sunk is how deep the leg, or else its foot, lies at the height y: over the stretch they share the one sinks as the other comes up, each by what the fillet between them adds there, so the two run on as one.
+func (m *legMaker) sunk(y float64, foot bool) float64 {
+	t := min(max((m.split-y)/shared, 0), 1)
+	// apart is how much deeper the leg lies than the foot; a fillet of k adds (k-|apart|)²/4k.
+	apart := footFillet * (2*t*t*(3-2*t) - 1)
+	if foot {
+		apart = -apart
+	}
+	rest := footFillet - math.Abs(apart)
+	return rest*rest/(4*footFillet) + max(apart, 0)
+}
 
 // limb adds the leg's own tube between two heights, as the part of a kind.
 func (m *legMaker) limb(kind LegKind, from, to float64) {
 	q := LegPart{Kind: kind, Up: m.p.Aside, Oval: true}
-	deep := func(y float64) float64 {
-		t := min(max((m.split-y)/shared, 0), 1)
-		if kind == LegFoot {
-			t = 1 - t
-		}
-		return sunk * t
-	}
 	at := func(s legSection) {
 		depth, half := m.broad*(s.front+s.back)/2, m.broad*s.half
 		if y := s.y; y < .2 {
@@ -219,7 +223,8 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 			depth, half = depth*(1+t*(m.foot/m.broad-1)), half*(1+t*(m.foot/m.broad-1))
 		}
 		c := m.place(s.f+(s.front-s.back)/2*m.broad, s.y, s.out)
-		depth, half = depth-deep(s.y), half-deep(s.y)
+		deep := m.sunk(s.y, kind == LegFoot)
+		depth, half = max(depth-deep, .3*depth), max(half-deep, .3*half)
 		r, w := half, depth-half
 		if w < 0 {
 			r, w = (half+depth)/2, 0
@@ -252,6 +257,18 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 func (m *legMaker) oval(kind LegKind, up [3]float64, points ...[5]float64) {
 	m.put(kind, 0, up, points...)
 	m.parts[len(m.parts)-1].Oval = true
+}
+
+// FootFillet is how far in metres the surface of the foot of a leg of a style, standing as p does, runs over into the leg's.
+func FootFillet(style string, hind bool, p LegPose) float64 {
+	s := legShapes[style][0]
+	if hind {
+		s = legShapes[style][1]
+	}
+	if s.joint == 0 {
+		return 0
+	}
+	return footFillet * p.Length / s.joint
 }
 
 // SockAt is how much of the sock's colour a leg standing as p does has at the height of q: 1 at the foot and 0 from below the elbow up.
