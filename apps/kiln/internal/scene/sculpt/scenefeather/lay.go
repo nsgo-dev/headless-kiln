@@ -25,6 +25,8 @@ type Body struct {
 	Line          []vec
 	Blocked, Bare func(p vec) bool
 	Hidden        func(p, n vec) bool
+	// Over is how high a folded wing stands over a place, and how much the plumage there goes over it.
+	Over func(p, n vec) (high, share float64)
 	// Coated is whether another plumage lies on it already.
 	Coated bool
 }
@@ -417,7 +419,7 @@ func (l *placer) coat(bodies []Body) (*sceneplume.Plumage, error) {
 			}
 		}
 		reach := scenesculpt.Dist3(b.Lo, b.Hi)
-		out = append(out, sceneplume.CoatBody{Solid: b.Dist, Skin: b.Skin, Line: line, Capped: capped, Reach: reach, Blocked: b.Blocked, Bare: b.Bare, Hidden: b.Hidden, Coated: b.Coated})
+		out = append(out, sceneplume.CoatBody{Solid: b.Dist, Skin: b.Skin, Line: line, Capped: capped, Reach: reach, Blocked: b.Blocked, Bare: b.Bare, Hidden: b.Hidden, Over: b.Over, Coated: b.Coated})
 	}
 	return sceneplume.Coat(l.s, out, l.seed())
 }

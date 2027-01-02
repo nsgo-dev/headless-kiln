@@ -19,6 +19,8 @@ type CoatBody struct {
 	Blocked func(p Vec) bool
 	Bare    func(p Vec) bool
 	Hidden  func(p, n Vec) bool
+	// Over is how high a folded wing stands over the place p of the body, and how much the plumage there lies over its edge instead of under it.
+	Over func(p, n Vec) (high, share float64)
 }
 
 // most is the most feathers one plumage may have.
@@ -280,7 +282,8 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 			}
 		}
 	}
-	if b.Hidden != nil {
+	lifted, over := b.lifts(half, func(k int) (at, side, up Vec) { return st[k].p, st[k].side, st[k].up })
+	if b.Hidden != nil && !over {
 		// A feather goes only where all of it lies under others.
 		seen := false
 		for k := range st {
@@ -301,10 +304,10 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 	if .35*s.splits() > rnd(seed, id, 4) {
 		f.cuts = []cut{{s: .6 + .25*rnd(seed, id, 5), side: int(2 * rnd(seed, id, 6)), deep: .5 + .3*rnd(seed, id, 7)}}
 	}
-	over := .5 * clear * float64(id&1)
+	high := .5 * clear * float64(id&1)
 	if f.broad = s.Count != nil && 2*half > l; f.broad {
 		clear *= 1.6
-		p.plank(f, b, half, func(k int) (Vec, Vec, Vec) { return st[k].p, st[k].side, st[k].up }, func(s float64) float64 { return clear*(.6+2.4*s+layers) + over })
+		p.plank(f, b, half, func(k int) (Vec, Vec, Vec) { return st[k].p, st[k].side, st[k].up }, func(s float64) float64 { return clear*(.6+2.4*s+layers) + high })
 		f.root = st[0].p
 		return f, true
 	}
@@ -316,7 +319,7 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 				sag += -turn * steps * l / 64
 			}
 		}
-		over = max(over, sag+.2*clear*float64(id&1))
+		high = max(high, sag+.2*clear*float64(id&1))
 	}
 	f.at = func(s, y, z float64) Vec {
 		x := clamp(s, 0, 1) * steps
@@ -328,12 +331,35 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		}
 		at, side, up := bent(st[max(k-1, 0)].p, a.p, c.p, st[min(k+2, steps)].p, t), unit(mix(a.side, c.side, t), a.side), unit(mix(a.up, c.up, t), a.up)
 		// A feather lies on the next row at its tip, and under the one before it at its root.
-		rise := clear*(.6+2.4*s+layers) + over
+		rise := clear*(.6+2.4*s+layers) + high
+		if over {
+			rise += mix(lifted[k], lifted[k+1], t)[1] + math.Abs(y)/half*(mix(lifted[k], lifted[k+1], t)[2*e]-mix(lifted[k], lifted[k+1], t)[1])
+		}
 		drop := lerp(a.drop[e], c.drop[e], t) * y * y
 		return add(add(at, mul(side, y)), mul(up, rise+drop+z))
 	}
 	f.root = st[0].p
 	return f, true
+}
+
+// lifts is how high a feather rides over the edge of a folded wing at each of its stations, at one edge, in the middle and at the other, and whether it grows where the plumage goes over the wing and meets it at all.
+func (b *CoatBody) lifts(half float64, at func(k int) (at, side, up Vec)) (o [steps + 1]Vec, over bool) {
+	if b.Over == nil {
+		return o, false
+	}
+	var high [steps + 1]Vec
+	for k := range high {
+		c, side, up := at(k)
+		for e := range high[k] {
+			h, share := b.Over(add(c, mul(side, half*float64(e-1))), up)
+			if k == 0 && e == 1 && share < .5 {
+				return o, false
+			}
+			high[k][e] = h
+			over = over || h > 0
+		}
+	}
+	return high, over
 }
 
 // across is how many places a broad plate is laid on the body at from its middle to either edge.

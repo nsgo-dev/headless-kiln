@@ -80,3 +80,39 @@ primitives:
 		t.Errorf("%.1f%% of %d places on the skin are bare", 100*share, n)
 	}
 }
+
+// TestPlumageOverFoldedWing folds a wing on a body with plumage: the feathers of the breast lie over its front edge and those of the shoulder over its upper one, above the wing and not through it.
+func TestPlumageOverFoldedWing(t *testing.T) {
+	f := compileSculptYAML(t, `version: 1
+mirror: x
+primitives:
+- {name: body, shape: ellipsoid, pos: [0, .3, 0], radii: [.07, .08, .17]}
+- {name: wing, shape: wing, on: body, pos: [.05, .33, .11], length: .36, feathers: {fold: 1}}
+- {name: coat, shape: plumage, on: body, feathers: {size: [.03, .04]}}
+`)
+	wing := primNamed(t, f, "wing").Lay.(*sceneplume.Plumage)
+	coat := primNamed(t, f, "coat").Lay.(*sceneplume.Plumage)
+	over, under := 0, 0
+	for z := -.12; z < .15; z += .004 {
+		for a := .2; a < 2.6; a += .04 {
+			r := math.Sqrt(1 - z*z/(.17*.17))
+			q := [3]float64{.07 * r * math.Sin(a), .3 + .08*r*math.Cos(a), z}
+			n := scenesculpt.Unit3([3]float64{q[0] / (.07 * .07), (q[1] - .3) / (.08 * .08), q[2] / (.17 * .17)})
+			high, share := wing.Tucked(q, n)
+			if high < .001 || share < .95 {
+				continue
+			}
+			for c := range q {
+				q[c] += n[c] * high
+			}
+			if coat.Covers(q, n, .03) {
+				over++
+			} else {
+				under++
+			}
+		}
+	}
+	if n := over + under; n < 40 || float64(over) < .85*float64(n) {
+		t.Errorf("the plumage of the body lies over %d of %d places along the edges of the folded wing", over, n)
+	}
+}

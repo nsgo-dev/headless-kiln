@@ -23,6 +23,10 @@ type Plumage struct {
 	art     Art
 	plate   bool
 	scale   bool
+	// fold is the outline of a wing that is folded, and lies the sheet it is in.
+	fold *closed
+	lies *sheet
+	lid  *lid
 	// grown lays the feathers anew, larger by a factor, where that makes them fewer.
 	grown func(by float64) (*Plumage, error)
 	by    float64
