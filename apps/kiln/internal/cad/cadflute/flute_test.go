@@ -52,12 +52,12 @@ func TestColumn(t *testing.T) {
 	if after.Volume >= before.Volume || after.Volume < .8*before.Volume {
 		t.Errorf("the volume goes from %.3f to %.3f", before.Volume, after.Volume)
 	}
-	if hi := highest(out, -.9, .9, -180, 180); math.Abs(hi-1) > 1e-6 {
+	if hi := highest(out, -1.05, 1.05, -180, 180); math.Abs(hi-1) > 1e-6 {
 		t.Errorf("the ridges stand at %.4f, want 1", hi)
 	}
 	outer := math.Inf(1)
 	for _, v := range out.Verts {
-		if r := math.Hypot(v.X, v.Z); math.Abs(v.Y) < .9 && r > .93 {
+		if r := math.Hypot(v.X, v.Z); math.Abs(v.Y) < 1.05 && r > .93 {
 			outer = min(outer, r)
 		}
 	}
@@ -112,7 +112,7 @@ func TestPlate(t *testing.T) {
 	}
 	low := 0
 	for _, v := range out.Verts {
-		if d := 1 - math.Hypot(v.X, v.Z); v.Y > .3 && v.Y < .7 && d > .03 && d < .05 {
+		if d := 1 - math.Hypot(v.X, v.Z); v.Y > .2 && v.Y < .8 && d > .03 && d < .05 {
 			low++
 			r.Turn = turn
 			if a := math.Abs(r.turn(v, 0)); a > .6-.1 {
