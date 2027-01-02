@@ -110,6 +110,23 @@ func TestCrystalsStayOverACut(t *testing.T) {
 	}
 }
 
+// TestCrystalsStandAtTheBorder checks that the short crystals round a clump stand up from the body, while those in it lean every way.
+func TestCrystalsStandAtTheBorder(t *testing.T) {
+	d := Druse{Length: .12, At: &Vec{0, .4, 0}, Radius: .14}
+	inner, outer := 0.0, 0.0
+	for _, g := range grown(t, d, boulder(.2)).crystals {
+		lean := math.Acos(min(1, dot(unit(sub(g.root, Vec{0, .2, 0}), Vec{}), g.axes[2]))) * 180 / math.Pi
+		if out := d.border(g.root, 5); out == 0 {
+			inner = max(inner, lean)
+		} else if out > .95 {
+			outer = max(outer, lean)
+		}
+	}
+	if inner < 25 || outer == 0 || outer > 22 {
+		t.Errorf("crystals lean by up to %.0f degrees in the clump and %.0f round it", inner, outer)
+	}
+}
+
 // TestCrystalsFit checks that a budget makes the crystals fewer, and that no budget brings them back.
 func TestCrystalsFit(t *testing.T) {
 	p := grown(t, Druse{Length: .08}, boulder(.2))

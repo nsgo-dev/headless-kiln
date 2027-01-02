@@ -1,6 +1,7 @@
 package scenesurface
 
 import (
+	"cmp"
 	"container/heap"
 	"context"
 	"errors"
@@ -177,7 +178,9 @@ func (h *crystals) grow(o Options) float64 {
 		}
 	}
 	h.of, h.along = make([]*gem, len(h.tris)), make([][3]float64, len(h.tris))
-	var long []float64
+	type size struct{ long, area float64 }
+	var sizes []size
+	whole := 0.0
 	for k, list := range of {
 		g := h.stem(list, middle)
 		g.look = scenelook.NewLook(scenelook.Named(scenelook.Crystal), o.Strength, 0.25, nil, o.Seed+int64(k)*7919)
@@ -186,14 +189,18 @@ func (h *crystals) grow(o Options) float64 {
 			h.of[t] = g
 		}
 		h.gems = append(h.gems, g)
-		long = append(long, g.long)
+		area := g.long * g.thick(h, list)
+		sizes, whole = append(sizes, size{g.long, area}), whole+area
 	}
-	if len(long) == 0 {
-		return 0
+	slices.SortFunc(sizes, func(a, b size) int { return cmp.Compare(b.long, a.long) })
+	// A cluster is looked at as a whole: its larger crystals say how fine its maps are, however many small ones stand about them.
+	seen := 0.0
+	for _, s := range sizes {
+		if seen += s.area; seen >= 0.4*whole {
+			return s.long
+		}
 	}
-	slices.Sort(long)
-	// A cluster is looked at as a whole: its larger crystals say how fine its maps are.
-	return long[len(long)*3/4]
+	return 0
 }
 
 // thick is how wide the gem is across its length, twice the mean distance of its surface from its centre line.

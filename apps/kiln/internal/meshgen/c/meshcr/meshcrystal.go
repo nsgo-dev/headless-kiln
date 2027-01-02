@@ -31,6 +31,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		sides        int
 		glow         bool
 		base         bool
+		small        bool
 		crystalColor string
 		baseColor    string
 		seed         int64
@@ -44,6 +45,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&sides, "sides", defaults.Sides, "prism cross-section `sides` (4..8)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "add emissive glow to the crystal material")
 	fs.BoolVar(&base, "base", defaults.Base, "generate faceted bedrock or boulder base submesh")
+	fs.BoolVar(&small, "small", defaults.Small, "grow many small crystals about the large ones of a cluster, spire or geode that has its base")
 	fs.StringVar(&crystalColor, "crystal-color", defaults.CrystalColor, "crystal `#RRGGBB` sRGB hex color")
 	fs.StringVar(&baseColor, "base-color", defaults.BaseColor, "rock base `#RRGGBB` sRGB hex color")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic RNG `seed` for shard angles, heights and rock facets")
@@ -79,6 +81,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Sides:        sides,
 			Glow:         glow,
 			Base:         base,
+			Small:        small,
 			CrystalColor: crystalColor,
 			BaseColor:    baseColor,
 			Seed:         seed,
@@ -94,8 +97,8 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeshCrystalReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, height=%.2fm, shards=%d, sides=%d, glow=%t, base=%t, vertices=%d, triangles=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Height, rep.Shards, rep.Sides, rep.Glow, rep.Base,
+			fmt.Fprintf(a.Stdout, "%s (style=%s, height=%.2fm, shards=%d, sides=%d, glow=%t, base=%t, small=%d, vertices=%d, triangles=%d, submeshes=%d)\n",
+				rep.Output, rep.Style, rep.Height, rep.Shards, rep.Sides, rep.Glow, rep.Base, rep.Small,
 				rep.Vertices, rep.Triangles, rep.Submeshes)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)

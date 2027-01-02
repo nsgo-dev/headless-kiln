@@ -41,12 +41,14 @@ const (
 // MeshCrystalOptions configures procedural cave crystal, spire, geode, ore node,
 // and floating arcane shard mesh generation.
 type MeshCrystalOptions struct {
-	Style        string
-	Height       float64
-	Shards       int
-	Sides        int
-	Glow         bool
-	Base         bool
+	Style  string
+	Height float64
+	Shards int
+	Sides  int
+	Glow   bool
+	Base   bool
+	// Small grows small crystals about the large ones of a cluster, a spire or a geode with a base.
+	Small        bool
 	CrystalColor string
 	BaseColor    string
 	Seed         int64
@@ -61,6 +63,7 @@ type MeshCrystalReport struct {
 	Sides        int        `json:"sides"`
 	Glow         bool       `json:"glow"`
 	Base         bool       `json:"base"`
+	Small        int        `json:"small"`
 	CrystalColor string     `json:"crystalColor"`
 	BaseColor    string     `json:"baseColor"`
 	Seed         int64      `json:"seed"`
@@ -82,6 +85,7 @@ func DefaultMeshCrystalOptions() MeshCrystalOptions {
 		Sides:        mcryDefaultSides,
 		Glow:         true,
 		Base:         true,
+		Small:        true,
 		CrystalColor: mcryDefaultCrystalColor,
 		BaseColor:    mcryDefaultBaseColor,
 		Seed:         mcryDefaultSeed,
@@ -143,6 +147,11 @@ func BuildMeshCrystalGLB(opts MeshCrystalOptions) ([]byte, MeshCrystalReport, er
 		mcryBuildOre(crystalBuf, baseBuf, norm, rng)
 	case mcryStyleFloating:
 		mcryBuildFloating(crystalBuf, baseBuf, norm, rng)
+	}
+
+	small := 0
+	if norm.Small {
+		small = mcryAddSmall(crystalBuf, baseBuf, norm)
 	}
 
 	builders := []*mcryBuilder{crystalBuf}
@@ -235,6 +244,7 @@ func BuildMeshCrystalGLB(opts MeshCrystalOptions) ([]byte, MeshCrystalReport, er
 		Sides:        norm.Sides,
 		Glow:         norm.Glow,
 		Base:         norm.Base,
+		Small:        small,
 		CrystalColor: norm.CrystalColor,
 		BaseColor:    norm.BaseColor,
 		Seed:         norm.Seed,
@@ -322,6 +332,8 @@ type mcryBuilder struct {
 	nrm []math3d.Vec3
 	uv  []math3d.Vec2
 	idx []uint32
+	// prisms are the crystals added.
+	prisms []mcryPrismSpec
 }
 
 func (b *mcryBuilder) AddTri(p0, p1, p2 mcryVec3, uv0, uv1, uv2 [2]float32) {
@@ -446,6 +458,7 @@ type mcryPrismSpec struct {
 
 // mcryAddPrism emits a flat-shaded faceted crystal prism with outward normals and clean UVs.
 func mcryAddPrism(b *mcryBuilder, spec mcryPrismSpec, rng *rand.Rand) {
+	b.prisms = append(b.prisms, spec)
 	n := spec.sides
 	f := mcryMakeFrame(spec.origin, spec.dir, spec.twist)
 
@@ -723,13 +736,20 @@ func mcryBuildSpire(cry, base *mcryBuilder, opts MeshCrystalOptions, rng *rand.R
 	}
 }
 
+// The hollow of a geode is a bowl of radius mcryGeodeHollow about a point mcryGeodeMiddle above the ground, which opens along mcryGeodeAxis.
+const (
+	mcryGeodeHollow = 0.40
+	mcryGeodeMiddle = 0.44
+)
+
+func mcryGeodeAxis() mcryVec3 { return mcryNorm(mcryVec3{0, 0.76, 0.65}) }
+
 // mcryBuildGeode builds a split-open hollow rocky boulder shell lined inside with dense crystal teeth.
 func mcryBuildGeode(cry, base *mcryBuilder, opts MeshCrystalOptions, rng *rand.Rand) {
 	outerR := 0.56
-	innerR := 0.40
+	innerR := mcryGeodeHollow
 	// Tilt the open cavity forward-upward so the crystal teeth face the viewer.
-	cavityAxis := mcryNorm(mcryVec3{0, 0.76, 0.65})
-	cavityFrame := mcryMakeFrame(mcryVec3{0, 0.44, 0}, cavityAxis, 0)
+	cavityFrame := mcryMakeFrame(mcryVec3{0, mcryGeodeMiddle, 0}, mcryGeodeAxis(), 0)
 
 	if opts.Base {
 		mcryAddGeodeShell(base, cavityFrame, outerR, innerR, rng)
