@@ -66,13 +66,15 @@ func Loops(m render3d.Mesh, joints []Joint, most int) render3d.Mesh {
 	m.Positions, m.Normals, m.Indices = slices.Clone(m.Positions), slices.Clone(m.Normals), slices.Clone(m.Indices)
 	// over is how many times too long the edge from a to b is.
 	over := func(a, b uint32) float32 {
-		p, q := m.Positions[a], m.Positions[b]
-		mid, d := p.Add(q).Scale(.5), q.Sub(p)
+		p := m.Positions[a]
+		d := m.Positions[b].Sub(p)
+		size := max(d.Dot(d), 1e-20)
 		worst := float32(0)
 		for i := range joints {
 			j := &joints[i]
-			off := mid.Sub(j.At)
-			if off.Len() > loopReach*j.R {
+			// An edge that only ends near the joint bends with it too.
+			near := min(max(j.At.Sub(p).Dot(d)/size, 0), 1)
+			if p.Add(d.Scale(near)).Sub(j.At).Len() > loopReach*j.R {
 				continue
 			}
 			if l := d.Dot(j.Along); l < 0 {
