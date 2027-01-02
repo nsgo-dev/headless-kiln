@@ -196,8 +196,8 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 			l.put(HandPalm, .026, hv{f.x - .07, f.y + (.5+.15*curl)*r, .98 * f.z, .62 * r}, hv{f.x + (.1+.35*curl)*r, f.y + (.52+.24*curl)*r, f.z, .82 * r})
 			// The tendon runs from the head back to the middle of the wrist, where it sinks in, and shows least halfway.
 			const thick = .02
-			rise := .008*tendons[i] - .007 + .005*curl - thick
-			l.put(HandPalm, .016, hv{.1, .08 - thick, .16 * f.z, thick}, hv{.26, .5*f.y + .083 + rise, .56 * f.z, thick}, hv{.39, f.y + .072 + rise, .84 * f.z, thick}, hv{f.x - .03, f.y + (.72+.25*curl)*r, .99 * f.z, .5 * r})
+			rise := .008*tendons[i] - .01 + .008*curl - thick
+			l.put(HandPalm, .016, hv{.1, .075 - thick, .16 * f.z, thick}, hv{.26, .5*f.y + .083 + rise, .56 * f.z, thick}, hv{.39, f.y + .072 + rise, .84 * f.z, thick}, hv{f.x - .03, f.y + (.72+.25*curl)*r, .99 * f.z, .5 * r})
 		}
 	}
 	// The ball of the thumb and the pad on the other side, with the hollow of the palm between them, and the pad under the knuckles.

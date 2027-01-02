@@ -13,9 +13,9 @@ import (
 
 const (
 	// LoopShare is the share of a hand's triangles that Loops lays round its joints.
-	LoopShare = .45
+	LoopShare = .5
 	// loopEvery is how far apart, in radii of a finger, the rings round a joint lie, loopWide how long an edge may be that runs along a ring, and loopReach how far from the joint they go.
-	loopEvery, loopWide, loopReach = .5, .75, 1.2
+	loopEvery, loopWide, loopReach = .5, .75, 1.5
 	// knuckleReach is how far from a knuckle its rings go. The skin over it is stretched round the head of the bone, and runs on into the back of the hand.
 	knuckleReach = 1.6
 	loopPasses   = 12
