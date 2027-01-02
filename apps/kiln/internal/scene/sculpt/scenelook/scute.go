@@ -20,7 +20,7 @@ func (n Inset) moved(t [3]float64, by float64) Inset {
 const (
 	scuteRings  = 14
 	scutePatch  = 0.78
-	scuteTexels = 2.3
+	scuteTexels = 3
 )
 
 func drawScute(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -50,7 +50,7 @@ func drawScute(s *Sample, in *Point, q [3]float64, l *Look) {
 		// A line that parts two rings is as deep as the year before it was hard.
 		hard := lerp(0.25, 1, unit01(hash3(int64(math.Floor(x+0.5)), 0, 0, id)))
 		worn := lerp(0.15, 1, step(-0.35, 0.3, noise(scaled(q, 0.42), l.Seed+505))) * (1 - 0.7*rubbed)
-		seen := l.see(in, 0.8*wide/l.Scale) * worn * hard
+		seen := l.see(in, 0.55*wide/l.Scale) * worn * hard
 		// A groove narrower than a texel or two would break into beads, so it widens to an even wave there.
 		sharp := 1.0
 		if in.Texel > 0 {
@@ -68,12 +68,12 @@ func drawScute(s *Sample, in *Point, q [3]float64, l *Look) {
 		return
 	}
 	col := s.Color.times(max(0.35, 1+0.35*big+0.22*grit+0.12*tone))
-	col = col.toward(col.mul(RGB{1.14, 1.0, 0.8}), 0.6*step(0, 0.5, noise(scaled(q, 0.22), l.Seed+507)))
+	col = col.toward(col.mul(RGB{1.1, 1.0, 0.86}), 0.6*step(0, 0.5, noise(scaled(q, 0.22), l.Seed+507)))
 	if in.Inset.Mid > 0 {
 		// Black pigment lies in blotches, more of it towards the middle, and stops short at a ring here and there.
 		ink := 0.55*in.Inset.At + 0.75*noise(scaled(q, 0.24), l.Seed+508) + 0.3*noise(scaled(q, 0.7), l.Seed+509) + 0.10*tone
 		dark := step(0.02, 0.24, ink) * (1 - 0.25*rubbed)
-		col = col.toward(col.mul(RGB{0.15, 0.15, 0.17}), 0.92*dark)
+		col = col.toward(col.mul(RGB{0.07, 0.07, 0.085}), 0.92*dark)
 	}
 	col = col.toward(col.times(1.3), 0.35*clamp01(in.Curv))
 	s.Color = col.toward(s.Color.dark(0.2), 0.7*groove)
