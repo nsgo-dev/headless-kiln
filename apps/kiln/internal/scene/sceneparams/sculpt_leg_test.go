@@ -18,22 +18,32 @@ primitives:
 func TestSculptLeg(t *testing.T) {
 	f := compileSculptYAML(t, legBody+"- {name: fore, shape: leg, a: [.08, .5, .25], b: [.08, 0, .26]}\n- {name: back, shape: leg, a: [.08, .52, -.25], b: [.08, 0, -.25]}\n")
 	feet, horn := map[int]int{}, 0
+	legLow, footHigh := math.Inf(1), math.Inf(-1)
 	for i := range f.Prims {
 		p := &f.Prims[i]
 		if f.Materials[p.Mat].Name == "claw" {
 			horn++
 		}
 		if p.Group < 0 {
-			if lo, _ := scenesculpt.PrimBounds(p); lo[1] < .03 {
+			lo, _ := scenesculpt.PrimBounds(p)
+			if lo[1] < .03 {
 				t.Errorf("%s reaches the ground outside its foot", f.Names[f.Srcs[i]])
 			}
+			legLow = math.Min(legLow, lo[1])
 			continue
 		}
 		g := &f.Groups[p.Group]
-		if !g.Separate || !g.Foot || g.Hand == nil || *g.Hand <= 0 {
-			t.Fatalf("the foot %q is no surface of its own that runs over into its leg", g.Name)
+		if !g.Separate || !g.Foot || g.Hand == nil || *g.Hand != 0 {
+			t.Fatalf("the foot %q is no surface of its own with no fillet to its leg", g.Name)
 		}
 		feet[int(p.Group)]++
+		if _, hi := scenesculpt.PrimBounds(p); p.Op != "subtract" {
+			footHigh = math.Max(footHigh, hi[1])
+		}
+	}
+	// Leg and foot run over a stretch of each other, on which they share their surface.
+	if footHigh-legLow < .015 {
+		t.Errorf("the leg ends at %.3f and the foot at %.3f", legLow, footHigh)
 	}
 	if len(feet) != 2 || horn == 0 {
 		t.Errorf("%d feet and %d solids of horn", len(feet), horn)

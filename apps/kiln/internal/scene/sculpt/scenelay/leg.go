@@ -417,9 +417,9 @@ func (m *legMaker) paw(hind bool, slim float64) {
 		x, r := slim*d.x, slim*d.r
 		at := func(f, y, x, r float64) [5]float64 { return [5]float64{o + f, y, x, r, 0} }
 		tip := [3]float64{.104 - d.back, .0185, 1.13 * x}
-		m.put(LegFoot, .007, side, at(.014-.3*d.back, .088, .50*x, .72*r), at(.043-.7*d.back, .062, .84*x, .94*r), at(.072-d.back, .047, 1.02*x, 1.05*r), at(tip[0]-.014, .0250, 1.11*x, 1.02*r), at(tip[0], tip[1], tip[2], .86*r))
+		m.put(LegFoot, .007, side, at(.014-.3*d.back, .088, .50*x, .72*r), at(.043-.7*d.back, .062, .84*x, .94*r), at(.072-d.back, .044, 1.02*x, 1.05*r), at(tip[0]-.014, .0250, 1.11*x, 1.02*r), at(tip[0], tip[1], tip[2], .86*r))
 		m.put(LegClaw, 0, side, at(tip[0]+.006, .0250, tip[2], .0062), at(tip[0]+.018, .0255, tip[2], .0056), at(tip[0]+.027, .0190, tip[2], .0036), at(tip[0]+.033, .0090, tip[2], .0012))
-		m.put(LegPad, 0, side, at(tip[0]-.017, .0088, tip[2], .0105*slim), at(tip[0]-.004, .0082, tip[2], .0092*slim))
+		m.put(LegPad, 0, side, at(tip[0]-.019, .0066, tip[2], .0108*slim), at(tip[0]-.003, .0062, tip[2], .0096*slim))
 	}
 	for _, x := range []float64{-1, 1} {
 		m.put(LegPad, 0, side, [5]float64{o + .036, .0105, x * .0190 * slim, .0120 * slim, 0}, [5]float64{o + .050, .0100, x * .0120 * slim, .0120 * slim, 0})
@@ -437,15 +437,17 @@ func (m *legMaker) softPaw() {
 	// The back of the paw runs smooth to the knuckles, from under which the toes come.
 	m.put(LegFoot, .022, flat, tubeCurve([5]float64{o + .022, .0235, 0, .0190, .0110}, [5]float64{o + .032, .0315, 0, .0245, .0120}, [5]float64{o + .046, .0305, 0, .0220, .0200}, [5]float64{o + .060, .0250, 0, .0165, .0230})...)
 	for _, d := range [4]struct{ x, back, r float64 }{{-.0345, .021, .0180}, {-.0120, 0, .0192}, {.0120, 0, .0192}, {.0345, .021, .0180}} {
-		at := func(f, y, x, r float64) [5]float64 { return [5]float64{o + f - d.back, y, x * d.x, r * d.r, 0} }
-		m.put(LegFoot, .006, side, tubeCurve(at(.040, .0290, .72, .74), at(.055, .0320, 1, 1.02), at(.071, .0265, 1.03, 1.04), at(.0805, .0220, 1.03, .96))...)
+		at := func(f, y, x, r, tall float64) [5]float64 {
+			return [5]float64{o + f - d.back, y, x * d.x, r * d.r, tall}
+		}
+		m.put(LegFoot, .006, side, tubeCurve(at(.038, .0270, .72, .74, .002), at(.054, .0270, 1, 1.02, .0035), at(.070, .0240, 1.03, 1.04, .0010), at(.0805, .0212, 1.03, .96, 0))...)
 		// The pads are soft cushions under the toes, of which little shows from above.
-		m.put(LegPad, 0, side, at(.061, .0088, 1.03, .54), at(.077, .0088, 1.03, .50))
+		m.put(LegPad, 0, side, at(.054, .0062, 1.03, .56, 0), at(.0785, .0060, 1.03, .52, 0))
 	}
 	for _, x := range []float64{-1, 1} {
-		m.put(LegPad, 0, side, [5]float64{o + .018, .0095, x * .0150, .0105, 0}, [5]float64{o + .030, .0090, x * .0095, .0105, 0})
+		m.put(LegPad, 0, side, [5]float64{o + .018, .0068, x * .0150, .0105, 0}, [5]float64{o + .030, .0066, x * .0095, .0105, 0})
 	}
-	m.put(LegPad, 0, side, [5]float64{o + .026, .0095, 0, .0110, 0}, [5]float64{o + .038, .0090, 0, .0100, 0})
+	m.put(LegPad, 0, side, [5]float64{o + .026, .0068, 0, .0110, 0}, [5]float64{o + .038, .0064, 0, .0100, 0})
 }
 
 // sole adds a foot that stands on all of itself, from back to front, high at the ankle and half as wide as wide, with n toes that end in claws of a length and a radius.
@@ -468,7 +470,7 @@ func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64) {
 		m.put(LegFoot, .007, side, [5]float64{tip - .083, .040, .88 * x, .90 * r, 0}, [5]float64{tip - .040, .0355, 1.02 * x, 1.0 * r, 0}, [5]float64{tip - .012, .0280, 1.07 * x, r, 0}, [5]float64{tip, .0235, 1.07 * x, .88 * r, 0})
 		l := claw * (1 - .12*math.Abs(u))
 		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0320, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0370, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0300, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .009, 1.07 * x, .15 * clawR, 0})
-		m.put(LegPad, 0, side, [5]float64{tip - .018, .0098, 1.07 * x, .0115, 0}, [5]float64{tip - .003, .0092, 1.07 * x, .0104, 0})
+		m.put(LegPad, 0, side, [5]float64{tip - .020, .0074, 1.07 * x, .0118, 0}, [5]float64{tip - .002, .0070, 1.07 * x, .0108, 0})
 	}
 	m.put(LegPad, 0, flat, [5]float64{front - .092, .0105, 0, .0120, .78*wide - .0120}, [5]float64{front - .068, .0100, 0, .0115, .80*wide - .0115})
 	if long > .25 {
