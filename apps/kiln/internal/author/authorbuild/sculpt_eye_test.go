@@ -225,6 +225,24 @@ func TestPlainEyesBlink(t *testing.T) {
 	}
 }
 
+// TestStalkedEyesStayOpen checks that a ball on the end of a stalk, with no face behind it to close into, turns but never closes.
+func TestStalkedEyesStayOpen(t *testing.T) {
+	src := strings.Replace(eyedSculpt, "primitives:", "groups: [{name: face, surface: separate}]\nprimitives:", 1)
+	src = src[:strings.Index(src, "  - {name: eyes")] + `  - {name: stalk, shape: capsule, bone: Head, k: 0, a: [0.06, 0.4, 0.1], b: [0.06, 0.56, 0.1], radius: 0.02}
+  - {name: eye, shape: sphere, color: '#101010', k: 0, pos: [0.06, 0.6, 0.1], radius: 0.036, group: face}
+`
+	var rep SculptReport
+	b, err := BuildSculpt(context.Background(), "stalk.sculpt.yaml", []byte(src), DefaultSculptOptions(), &rep)
+	if err != nil || b == nil || b.Morphs == nil {
+		t.Fatalf("%v %v", err, rep.Diagnostics)
+	}
+	for _, s := range rep.Shapes {
+		if closes := s.Name == "blink"; closes == (s.Vertices > 0) {
+			t.Errorf("%s moves %d vertices", s.Name, s.Vertices)
+		}
+	}
+}
+
 // TestEyeMistakes checks that what an eye cannot be is refused at the key with a way out.
 func TestEyeMistakes(t *testing.T) {
 	for keys, want := range map[string]string{

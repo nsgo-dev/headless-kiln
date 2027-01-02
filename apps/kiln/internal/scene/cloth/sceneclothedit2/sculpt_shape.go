@@ -127,12 +127,17 @@ func (f *SculptField) Eyes() *Eyes {
 		}
 		tags := f.groupTags(cp.Group)
 		if b.Fused = slices.Equal(tags, []int32{0}); !b.Fused {
-			// On a stalk, an eye has no face to close into.
-			at := b.Pos
-			for _, d := range b.Deforms {
-				at = d.Fwd(at)
+			// On a stalk, an eye has no face to close into: none at its middle, or none behind its top.
+			thin := min(b.Radii[0], b.Radii[1], b.Radii[2])
+			near := func(up, back float64) float64 {
+				at := [3]float64{b.Pos[0], b.Pos[1] + up, b.Pos[2] - back}
+				for _, d := range b.Deforms {
+					at = d.Fwd(at)
+				}
+				return f.SDF(at[0], at[1], at[2])
 			}
-			b.Free = f.SDF(at[0], at[1], at[2]) > .3*min(b.Radii[0], b.Radii[1], b.Radii[2])
+			top := .8 * b.High()
+			b.Free = near(0, 0) > .3*thin || min(near(top, 0), near(top, .5*b.High()), near(top, b.High())) > .3*b.High()
 			e.on = append(e.on, b)
 		}
 		for _, tag := range tags {
