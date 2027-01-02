@@ -135,8 +135,8 @@ type taken struct {
 	on *face
 }
 
-// Join finds what holds parts together.
-func Join(parts []Part, opts Options) []Joint {
+// newJoiner is ready to join parts, or nil when they have no extent.
+func newJoiner(parts []Part, opts Options) *joiner {
 	j := &joiner{parts: parts, opts: opts, faces: map[int][]region{}, trees: make([]*cadcore.TriBVH, len(parts)), boxes: make([]cadcore.BBox, len(parts))}
 	all := cadcore.EmptyBBox()
 	for i := range parts {
@@ -148,6 +148,50 @@ func Join(parts []Part, opts Options) []Joint {
 	}
 	j.diag = all.Size().Len()
 	j.eps = bearGap * j.diag
+	return j
+}
+
+// First looks for what holds parts together in some pairs of them only, one for each part before the second of any, and says how many it worked out: tries at most, and none after the one whose joint enough says is the last it needs. It passes over the pairs skip reports.
+func First(parts []Part, opts Options, tries int, skip func(a, b int) bool, enough func(Joint) bool) int {
+	j := newJoiner(parts, opts)
+	if j == nil {
+		return 0
+	}
+	pairs := j.pairs()
+	// turn is how many pairs of the same first part come before each.
+	turn := map[[2]int]int{}
+	for i := 1; i < len(pairs); i++ {
+		if pairs[i][0] == pairs[i-1][0] {
+			turn[pairs[i]] = turn[pairs[i-1]] + 1
+		}
+	}
+	slices.SortStableFunc(pairs, func(x, y [2]int) int { return cmp.Compare(turn[x], turn[y]) })
+	done := 0
+	for _, p := range pairs {
+		if skip(p[0], p[1]) {
+			continue
+		}
+		if done == tries {
+			break
+		}
+		done++
+		g := j.pair(p[0], p[1])
+		if g.h.kind != "" {
+			g.done = g.f.lay(g.h, nil)
+		}
+		if slices.ContainsFunc(g.done, enough) {
+			break
+		}
+	}
+	return done
+}
+
+// Join finds what holds parts together.
+func Join(parts []Part, opts Options) []Joint {
+	j := newJoiner(parts, opts)
+	if j == nil {
+		return nil
+	}
 	// What the file asks for along an edge comes first and the rest keeps clear of it.
 	var jobs []job
 	for i := range parts {

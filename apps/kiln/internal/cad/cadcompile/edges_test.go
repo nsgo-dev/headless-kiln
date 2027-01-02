@@ -299,7 +299,7 @@ func TestJoints(t *testing.T) {
 		return strings.Join(out, ", ")
 	}
 	cases := []struct{ head, fasten, want, bare, warns string }{
-		{"", "", "", "plate on board, rod in board", ""},
+		{"", "", "", "plate on board and rod in board", ""},
 		{"joints: false", "", "", "", ""},
 		{"joints: true", "", "plate_screws iron, rod_collars iron", "", ""},
 		{"", ", fasten: {to: board, with: bolt, count: 2, material: oak}", "plate_bolts oak", "", ""},
@@ -320,6 +320,44 @@ func TestJoints(t *testing.T) {
 		if c.bare == "" && len(bare) > 0 || c.bare != "" && (len(bare) != 1 || !strings.Contains(bare[0].Message, c.bare)) {
 			t.Errorf("%s%s: bare %v, want %q", c.head, c.fasten, bare, c.bare)
 		}
+	}
+}
+
+// TestBareJointsCost checks that the line about bare joints costs a few pairs of parts and not every one of a large file, whether the first have something to say or none has.
+func TestBareJointsCost(t *testing.T) {
+	for _, c := range []struct {
+		thick        float64
+		named, tried int
+	}{{0.015, 3, 3}, {0.15, 0, bareTries}} {
+		var src strings.Builder
+		src.WriteString("version: 1\nmaterials: {iron: {color: '#555555', metallic: 1}}\nparts:\n")
+		// Heads are sized by the whole model, so the blocks stand close together.
+		for i := range 250 {
+			x, z := 0.25*float64(i%16), 0.25*float64(i/16)
+			fmt.Fprintf(&src, "  - {name: block%d, material: iron, primitive: box, size: [0.2, 0.2, 0.2], move: [%g, 0, %g]}\n", i, x, z)
+			fmt.Fprintf(&src, "  - {name: plate%d, material: iron, primitive: box, size: [0.16, %g, 0.16], move: [%g, %g, %g]}\n", i, c.thick, x, 0.1+c.thick/2, z)
+		}
+		asm, ds := compileFinished(t, src.String())
+		if len(asm.Parts) != 500 || len(ds) > 0 {
+			t.Fatalf("%d parts, %v", len(asm.Parts), ds)
+		}
+		if named, tried := asm.bareJoints(); len(named) != c.named || tried != c.tried {
+			t.Errorf("plates %g thick: %d pairs of 250 worked out to name %q, want %d for %d", c.thick, tried, named, c.tried, c.named)
+		}
+	}
+}
+
+// TestBareJointsNamesOnce checks that a pair held in more than one place, as a rod where it goes into a board and where it comes out, is named once.
+func TestBareJointsNamesOnce(t *testing.T) {
+	asm, ds := compileFinished(t, `version: 1
+materials: {iron: {metallic: 1}, oak: {texture: wood}}
+parts:
+  - {name: board, material: oak, primitive: box, size: [0.4, 0.04, 0.4]}
+  - {name: rod, material: iron, primitive: cylinder, radius: 0.015, height: 0.4}
+`)
+	bare := asm.BareJoints()
+	if len(ds) > 0 || len(bare) != 1 || !strings.HasSuffix(bare[0].Message, "such as rod in board") {
+		t.Errorf("%v %v, want the rod in the board once", ds, bare)
 	}
 }
 
