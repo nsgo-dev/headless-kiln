@@ -210,14 +210,14 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 			around = n[1]
 		}
 	}
-	m, _ := p.sweep(tris, around, []float64{0.6, 0.95}, true)
+	m, _ := p.sweep(tris, around, []float64{0.6, 0.95}, nil)
 	return m
 }
 
 const (
 	// skinTriangles and skinAround are how finely Skin lays a tube: as few hundred triangles as a lock ships in are then as close to it as those of a grid, and a few thousand too.
 	skinTriangles, skinAround = 12000, 40
-	// skinDomes is how many rings round off an end there.
+	// skinDomes is how many rings round off an end as thick as the tube's widest place.
 	skinDomes = 8
 	// pointShare is how thin the last end of a tube is at most, as a share of its widest place, for Skin to draw it out to a point as Sweep does. A thicker one ends round, as the field has it.
 	pointShare = 0.15
@@ -231,11 +231,19 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 		widest = max(widest, sts[i].R+sts[i].W)
 	}
 	last := &sts[len(sts)-1]
-	domes := make([]float64, skinDomes)
-	for i := range domes {
-		domes[i] = math.Sin(math.Pi / 2 * float64(i+1) / (skinDomes + 1))
+	// An end is rounded by more rings the thicker it is.
+	domes := func(st *TubeStation) []float64 {
+		out := make([]float64, max(int(skinDomes*(st.R+st.W)/widest), 2))
+		for i := range out {
+			out[i] = math.Sin(math.Pi / 2 * float64(i+1) / float64(len(out)+1))
+		}
+		return out
 	}
-	m, end := p.sweep(skinTriangles, skinAround, domes, last.R+last.W <= pointShare*widest)
+	var tip []float64
+	if last.R+last.W > pointShare*widest {
+		tip = domes(last)
+	}
+	m, end := p.sweep(skinTriangles, skinAround, domes(&sts[0]), tip)
 	at := func(v math3d.Vec3) float64 { return EvalPrim(p, float64(v.X), float64(v.Y), float64(v.Z)) }
 	h := float32(1e-3 * widest)
 	ways := [4]math3d.Vec3{{X: h, Y: -h, Z: -h}, {X: -h, Y: -h, Z: h}, {X: -h, Y: h, Z: -h}, {X: h, Y: h, Z: h}}
@@ -276,8 +284,8 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	return m, off
 }
 
-// sweep is Sweep with rings of around corners and ends rounded by rings beyond them at domes, as shares of the radius, whose last end runs out to a point or is as round as the first, and the number of corners before a point.
-func (p *CompiledPrim) sweep(tris, around int, domes []float64, point bool) (render3d.Mesh, int) {
+// sweep is Sweep with rings of around corners, whose first end is rounded by rings beyond it at root, as shares of the radius, and whose last end is so at tip or, without any, runs out to a point, and the number of corners before the point.
+func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Mesh, int) {
 	t := p.Tube
 	sts := t.Stations(0)
 	at := make([]float64, len(sts))
@@ -314,10 +322,11 @@ func (p *CompiledPrim) sweep(tris, around int, domes []float64, point bool) (ren
 	last := &sts[len(sts)-1]
 	run := ClampF64(tipRun*(last.R+last.W), long/50, long/5)
 	points := []float64{0.75, 0.5, 0.3, 0.14, 0.04}
+	point := len(tip) == 0
 	if !point {
 		run, points = 0, nil
 	}
-	ends := len(domes) + len(points)
+	ends := len(root) + len(points)
 	// Each ring but the last starts two triangles a side, and the closing fans are one each.
 	between := max(tris/(2*around)-ends, 4)
 	var rings []TubeStation
@@ -327,8 +336,8 @@ func (p *CompiledPrim) sweep(tris, around int, domes []float64, point bool) (ren
 		return end
 	}
 	out := Unit3(scenecore3.Sub3(sts[0].Pos, place(long/50).Pos))
-	for i := len(domes) - 1; i >= 0; i-- {
-		rings = append(rings, dome(place(0), out, domes[i]))
+	for i := len(root) - 1; i >= 0; i-- {
+		rings = append(rings, dome(place(0), out, root[i]))
 	}
 	for i := range between {
 		rings = append(rings, eased((long-run)*float64(i)/float64(between-1)))
@@ -339,13 +348,13 @@ func (p *CompiledPrim) sweep(tris, around int, domes []float64, point bool) (ren
 		q.R, q.W = q.R*keep, q.W*keep
 		rings = append(rings, q)
 	}
-	tip := last.Pos
+	close := last.Pos
 	if !point {
 		out := Unit3(scenecore3.Sub3(last.Pos, place(long-long/50).Pos))
-		for _, share := range domes {
+		for _, share := range tip {
 			rings = append(rings, dome(place(long), out, share))
 		}
-		tip = rings[len(rings)-1].Pos
+		over = rings[len(rings)-1].Pos
 	}
 	m := render3d.Mesh{}
 	vertex := func(v [3]float64) uint32 {
@@ -379,7 +388,7 @@ func (p *CompiledPrim) sweep(tris, around int, domes []float64, point bool) (ren
 	}
 	end := uint32(len(m.Positions))
 	if point || !bent {
-		vertex(tip)
+		vertex(over)
 	}
 	n := uint32(around)
 	top := first + uint32(len(rings)-1)*n
