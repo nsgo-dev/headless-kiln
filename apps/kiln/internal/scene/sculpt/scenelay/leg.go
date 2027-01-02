@@ -408,7 +408,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 			cord = append(cord, [5]float64{s.f, s.y, 0, s.half * b, 0})
 		}
 		m.put(LegSkin, .018, side, cord...)
-		m.put(LegSkin, .012, side, [5]float64{h[0] + .024, h[1], 0, m.cord, .014}, [5]float64{h[0] + .050, h[1] + .05, 0, 1.1 * m.cord, .018}, [5]float64{h[0] + .092, h[1] + .095, 0, 1.1 * m.cord, .016})
+		m.put(LegSkin, .012, side, [5]float64{h[0] + .024, h[1], 0, 1.3 * m.cord, .014}, [5]float64{h[0] + .050, h[1] + .05, 0, 1.45 * m.cord, .018}, [5]float64{h[0] + .092, h[1] + .095, 0, 1.45 * m.cord, .016})
 	}
 	m.limb(LegFoot, m.split+dip, 0)
 	switch style {
@@ -530,6 +530,8 @@ func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64, pad
 // cloven adds the two halves of a hoof, each a wedge that is high at the heel and low at the toe, and the two small ones behind.
 func (m *legMaker) cloven() {
 	o, side := m.at, m.p.Aside
+	// Skin fills the cleft down to the horn.
+	m.put(LegFoot, .012, side, [5]float64{o - .004, .078, 0, .0190, 0}, [5]float64{o + .006, .055, 0, .0150, 0})
 	for _, s := range []float64{-1, 1} {
 		m.put(LegFoot, .010, side, [5]float64{o - .030, .090, s * .010, .0230, .010}, [5]float64{o - .019, .066, s * .0150, .0210, .014}, [5]float64{o - .010, .052, s * .0170, .0155, .0150}, [5]float64{o - .006, .040, s * .0175, .0120, .0150})
 		m.oval(LegHoof, side, [5]float64{o - .0075, .0475, s * .0175, .0180, .0200}, [5]float64{o + .006, -.006, s * .0205, .0200, .0270})
