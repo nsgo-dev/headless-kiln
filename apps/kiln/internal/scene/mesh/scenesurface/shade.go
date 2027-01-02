@@ -309,6 +309,37 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 			}
 		}
 	}
+	// Round a corner a bevel is cut into facets too short to be strips, which wear as its straight runs do.
+	beside := map[int32][]int32{}
+	for _, h := range folds {
+		if a, b := face(h.a), face(h.b); math.Abs(h.turn) < sharpest {
+			beside[a], beside[b] = append(beside[a], b), append(beside[b], a)
+		}
+	}
+	var spread []int32
+	reached := map[int32]bool{}
+	for t, w := range worn {
+		if f := face(int32(t)); w > 0 && !reached[f] {
+			reached[f], spread = true, append(spread, f)
+		}
+	}
+	for len(spread) > 0 {
+		f := spread[0]
+		spread = spread[1:]
+		for _, g := range beside[f] {
+			if !reached[g] && bend[g]*thick(int(g)) > 5 {
+				reached[g], spread = true, append(spread, g)
+			}
+		}
+	}
+	for t := range tri {
+		if f := face(int32(t)); worn[t] == 0 && reached[f] && area[t] >= 1e-14 {
+			worn[t] = ease(5, 12, bend[f]*thick(t))
+			for k := range 3 {
+				touched[id[index(t*3+k)]] = true
+			}
+		}
+	}
 	// The small patch where three bevels meet is no strip, but wears with them.
 	for t := range tri {
 		f := face(int32(t))

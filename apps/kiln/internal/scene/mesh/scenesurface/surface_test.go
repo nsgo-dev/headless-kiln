@@ -321,14 +321,15 @@ func TestFinishedTilesStayCalm(t *testing.T) {
 		}
 		// Half the model's length lies on one repeat, so 250 pixels do.
 		img := tl.color.Image.(*image.NRGBA)
-		n := img.Bounds().Dx() / 2
+		const n = 256
+		wide := img.Bounds().Dx() / n
 		var ys []float64
 		mean := 0.0
 		for i := range n * n {
 			y := 0.0
-			for k := range 4 {
-				p := img.Pix[img.PixOffset(2*(i%n)+k%2, 2*(i/n)+k/2):]
-				y += (0.2126*toLinear(float64(p[0])/255) + 0.7152*toLinear(float64(p[1])/255) + 0.0722*toLinear(float64(p[2])/255)) / 4
+			for k := range wide * wide {
+				p := img.Pix[img.PixOffset(wide*(i%n)+k%wide, wide*(i/n)+k/wide):]
+				y += (0.2126*toLinear(float64(p[0])/255) + 0.7152*toLinear(float64(p[1])/255) + 0.0722*toLinear(float64(p[2])/255)) / float64(wide*wide)
 			}
 			ys, mean = append(ys, y), mean+y/float64(n*n)
 		}
