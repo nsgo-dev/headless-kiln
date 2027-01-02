@@ -232,3 +232,58 @@ func TestPlanksFollowPieces(t *testing.T) {
 		t.Errorf("%d parts of %d corners, want the leg, the top and the ends of each of %d", len(b.Drawables[0].Parts), n, len(both.Positions))
 	}
 }
+
+// TestWearOnFlutes checks a fluted post is lighter on its ridges than in its channels, evenly: the light runs along a ridge and stops at no facet beside it.
+func TestWearOnFlutes(t *testing.T) {
+	const flutes, cuts, rows = 32, 4, 4
+	var m render3d.Mesh
+	n := uint32(flutes * cuts)
+	for r := range rows + 1 {
+		for i := range int(n) {
+			// The flutes wind a little, so that the two triangles of a facet lie in two planes.
+			a := 2*math.Pi*float64(i)/float64(n) + 0.03*float64(r)
+			d := 0.1 - 0.003*math.Abs(math.Sin(math.Pi*float64(i)/cuts))
+			m.Positions = append(m.Positions, math3d.Vec3{X: float32(d * math.Sin(a)), Y: 0.08 * float32(r), Z: float32(d * math.Cos(a))})
+		}
+	}
+	for r := range uint32(rows) {
+		for i := range n {
+			a, b := r*n+i, r*n+(i+1)%n
+			m.Indices = append(m.Indices, a, b, b+n, a, b+n, a+n)
+		}
+	}
+	for i := uint32(1); i+1 < n; i++ {
+		top := uint32(rows) * n
+		m.Indices = append(m.Indices, 0, i+1, i, top, top+i, top+i+1)
+	}
+	b := model([]string{"polished_steel"}, m)
+	dress(t, b, Options{Strength: 1})
+	p := b.Drawables[0].Parts[0]
+	if len(p.VertexColors) != len(p.Mesh.Positions) {
+		t.Fatalf("%d colours for %d vertices", len(p.VertexColors), len(p.Mesh.Positions))
+	}
+	at := map[math3d.Vec3]float32{}
+	var ridge, channel []float32
+	for v, q := range p.Mesh.Positions {
+		if q.Y < 0.04 || q.Y > 0.28 {
+			continue
+		}
+		c := p.VertexColors[v].X
+		if w, ok := at[q]; ok && math.Abs(float64(w-c)) > 1e-3 {
+			t.Fatalf("the facets that meet at %v are %.3f and %.3f", q, w, c)
+		}
+		at[q] = c
+		switch r := math.Hypot(float64(q.X), float64(q.Z)); {
+		case r > 0.0999:
+			ridge = append(ridge, c)
+		case r < 0.0971:
+			channel = append(channel, c)
+		}
+	}
+	if len(ridge) == 0 || len(channel) == 0 {
+		t.Fatalf("%d ridge and %d channel vertices", len(ridge), len(channel))
+	}
+	if lo, hi := slices.Min(ridge), slices.Max(channel); lo < hi+0.03 || slices.Max(ridge)-lo > 0.03 {
+		t.Errorf("the ridges are %.3f to %.3f and the channels up to %.3f", lo, slices.Max(ridge), hi)
+	}
+}

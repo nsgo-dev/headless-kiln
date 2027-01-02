@@ -125,6 +125,39 @@ func TestPlate(t *testing.T) {
 	}
 }
 
+// TestSlant flutes a pipe with a slanted top: the flutes end as far from it all round.
+func TestSlant(t *testing.T) {
+	m := pipe(t)
+	top := func(v cadcore.Vec3) float64 { return 1.5 + .6*v.Z/math.Hypot(v.X, v.Z) }
+	for i, v := range m.Verts {
+		if v.Y > 0 {
+			m.Verts[i].Y = top(v)
+		}
+	}
+	out, err := Work(m, Options{Count: 16, Depth: .05, Axis: 1, From: .1, To: .8, Fan: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sound(t, out)
+	deep := map[bool]int{}
+	for _, v := range out.Verts {
+		r := math.Hypot(v.X, v.Z)
+		if r < .93 {
+			continue
+		}
+		share := (v.Y + 1.5) / (top(v) + 1.5)
+		if share > .803 && r < .99 {
+			t.Errorf("a flute is %.4f deep %.3f of the way up", 1-r, share)
+		}
+		if share > .6 && share < .803 && r < .97 {
+			deep[v.Z > 0]++
+		}
+	}
+	if deep[true] == 0 || deep[false] == 0 {
+		t.Errorf("the flutes have no upper end on one side: %v", deep)
+	}
+}
+
 // TestShell runs flutes out over the rim of a disc.
 func TestShell(t *testing.T) {
 	m, err := cadcore.Revolve([]cadcore.Vec2{{X: 0, Y: 0}, {X: .5, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: .1}, {X: .5, Y: .25}, {X: 0, Y: .3}}, 36, 2*math.Pi)

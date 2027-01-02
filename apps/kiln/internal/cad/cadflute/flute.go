@@ -18,7 +18,7 @@ type Options struct {
 	Axis int
 	// Radial lays them out from the axis to the rim of a disc, sunk along the axis, in place of along the axis.
 	Radial bool
-	// From and To are where they start and end, as shares of the way along. At 0 and 1 they stay open, elsewhere they run out.
+	// From and To are where they start and end, as shares of the way along the part where each of them lies, so that they follow a slanted or rounded edge. At 0 and 1 they stay open, elsewhere they run out.
 	From, To float64
 	// Fan is how wide the row is at From as a share of its width at To.
 	Fan float64
@@ -33,6 +33,8 @@ const gap = 20 * math.Pi / 180
 type row struct {
 	Options
 	low, high float64
+	// lows and highs are how far the part goes along at even steps round the axis.
+	lows, highs []float64
 	// out is how far over the flutes' length they run out at their ends.
 	out float64
 	// closed is set when the last flute meets the first.
@@ -75,7 +77,8 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		r.Turn, r.Arc = r.extent(m, 1e-6*wide)
 	}
 	r.closed = r.Arc > 2*math.Pi-1e-6 && r.Fan == 1
-	// A flute runs out over about its own width.
+	r.outline(m)
+	// A flute runs out in a round end, half as long as it is wide.
 	mean := (r.To + r.From) / 2
 	sum := 0.0
 	n := 0
@@ -92,7 +95,7 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		}
 	}
 	width := sum / float64(n) * r.Arc / float64(r.Count)
-	r.out = min(.35, width/((r.To-r.From)*(r.high-r.low)))
+	r.out = min(.35, width/2/((r.To-r.From)*(r.high-r.low)))
 
 	// The rows across come first, so that every edge lies inside the flutes or outside.
 	var ends []float64
@@ -121,7 +124,10 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		levels = append(levels, float64(k)/float64(cuts))
 	}
 	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
-	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
+	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool {
+		t := r.run(p)
+		return (r.From == 0 || t > -1e-7) && (r.To == 1 || t < 1+1e-7)
+	}, ridge)
 	flat := slices.Clone(out.Verts)
 	moved := make([]bool, len(out.Verts))
 	// What is no side of the flutes, such as the end they stop at, keeps its facets.
@@ -228,9 +234,91 @@ func (r *row) along(v cadcore.Vec3) float64 {
 	return h
 }
 
-// share is along as a share of the part's whole length, and run as one of the flutes'.
+// share is along as a share of the part's whole length, and run as one of the length of the flutes beside v.
 func (r *row) share(v cadcore.Vec3) float64 { return (r.along(v) - r.low) / (r.high - r.low) }
-func (r *row) run(v cadcore.Vec3) float64   { return (r.share(v) - r.From) / (r.To - r.From) }
+func (r *row) run(v cadcore.Vec3) float64 {
+	_, x, y := r.parts(v)
+	a := (math.Atan2(y, x)/(2*math.Pi) + .5) * steps
+	k := min(int(a), steps-1)
+	next, t := (k+1)%steps, a-float64(k)
+	low, high := r.lows[k]*(1-t)+r.lows[next]*t, r.highs[k]*(1-t)+r.highs[next]*t
+	// Where the part comes to a point, no flute has room.
+	return ((r.along(v)-low)/max(high-low, 1e-3*(r.high-r.low)) - r.From) / (r.To - r.From)
+}
+
+// steps is how many places round the axis the outline of a part is taken at.
+const steps = 1440
+
+// outline finds how far m goes along at each step round the axis. Between steps without any of m the nearest counts.
+func (r *row) outline(m *cadcore.PolyMesh) {
+	r.lows, r.highs = make([]float64, steps), make([]float64, steps)
+	for k := range steps {
+		r.lows[k], r.highs[k] = math.Inf(1), math.Inf(-1)
+	}
+	note := func(k int, at cadcore.Vec3) {
+		k = ((k % steps) + steps) % steps
+		r.lows[k], r.highs[k] = min(r.lows[k], r.along(at)), max(r.highs[k], r.along(at))
+	}
+	for _, f := range m.Faces {
+		for k, a := range f.Verts {
+			p, q := m.Verts[a], m.Verts[f.Verts[(k+1)%len(f.Verts)]]
+			if r.radius(p) < 1e-9*r.wide {
+				// A place on the axis is at every step.
+				for k := range steps {
+					note(k, p)
+				}
+				continue
+			}
+			if r.radius(q) < 1e-9*r.wide {
+				continue
+			}
+			_, x, y := r.parts(p)
+			_, u, v := r.parts(q)
+			from := (math.Atan2(y, x)/(2*math.Pi) + .5) * steps
+			to := (math.Atan2(v, u)/(2*math.Pi) + .5) * steps
+			to += steps * math.Round((from-to)/steps)
+			if from > to {
+				from, to = to, from
+			}
+			for k := int(math.Ceil(from)); k <= int(math.Floor(to)); k++ {
+				// The edge crosses the half plane of this step where it is as far to one side of it as to the other.
+				sin, cos := math.Sincos((float64(k)/steps - .5) * 2 * math.Pi)
+				if s, t := x*sin-y*cos, u*sin-v*cos; to-from > 1e-6 {
+					note(k, p.Lerp(q, min(max(s/(s-t), 0), 1)))
+				} else {
+					// It lies along the half plane.
+					note(k, p)
+					note(k, q)
+				}
+			}
+		}
+	}
+	var known []int
+	for k := range steps {
+		if r.highs[k] >= r.lows[k] {
+			known = append(known, k)
+		}
+	}
+	if len(known) == 0 {
+		for k := range steps {
+			r.lows[k], r.highs[k] = r.low, r.high
+		}
+		return
+	}
+	for i, k := range known {
+		next := known[(i+1)%len(known)]
+		if i+1 == len(known) {
+			next += steps
+		}
+		for j := k + 1; j < next; j++ {
+			near := k
+			if next-j < j-k {
+				near = next % steps
+			}
+			r.lows[j%steps], r.highs[j%steps] = r.lows[near], r.highs[near]
+		}
+	}
+}
 
 // turn is the angle of v from the middle of the row, within half a turn of near.
 func (r *row) turn(v cadcore.Vec3, near float64) float64 {
@@ -245,7 +333,7 @@ func (r *row) phase(p, beside cadcore.Vec3) float64 {
 		return math.NaN()
 	}
 	a := r.turn(p, r.turn(beside, 0))
-	t := min(max(r.run(p), 0), 1)
+	t := min(max((r.share(p)-r.From)/(r.To-r.From), 0), 1)
 	return float64(r.Count) * (.5 + a/(r.Arc*(r.Fan+(1-r.Fan)*t)))
 }
 
@@ -253,7 +341,7 @@ func (r *row) phase(p, beside cadcore.Vec3) float64 {
 func (r *row) depth(v cadcore.Vec3) float64 {
 	t := r.run(v)
 	x := r.phase(v, v)
-	if t < -1e-9 || t > 1+1e-9 || math.IsNaN(x) {
+	if math.IsNaN(x) {
 		return 0
 	}
 	if !r.closed && (x < 0 || x > float64(r.Count)) {
