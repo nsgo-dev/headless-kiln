@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/beside"
@@ -302,13 +303,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return failed(doc.Diagnostics, nil)
 		}
 		b := in.Sc.Built
-		if len(b.Lights) == 0 && b.Environment.IBLIntensity <= 0 {
-			// Nothing could be seen of a scene that has no light yet.
-			defer scenecore8.ApplyPreviewStudio(b)()
-			doc.StudioLit = true
-		} else {
-			defer scenecore8.PreviewDefaultStudio(b)()
-		}
+		unlight, lit := studioLight(b)
+		defer unlight()
+		doc.StudioLit = lit
 		if in.Clip != nil {
 			t, err := c.PoseTime(in.Clip)
 			if err != nil {
@@ -417,7 +414,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if in.Clip != nil {
 			view = ""
 		}
-		sheet, traced, late, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
+		sheet, traced, late, err := reviewSheet(a, c, b, shown, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
 		if err != nil {
 			return err
 		}
@@ -864,8 +861,16 @@ func reviewTileSize(rows int) int {
 	return side
 }
 
-// reviewSheet draws the sheet: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and below them the moments of clips. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c. The views of a model with an id, its content, come from the cache when they are there.
-func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id string, source *scenemodel.Built, rep *review.Report, labels []string, moments []reviewMoment, autoSize bool) (_ *image.RGBA, traced, late bool, _ error) {
+// studioLight lights b for its pictures when it has no light that shows it, or only that of a model file, until restore. bare says that nothing could be seen of it, as of a scene that has no light yet.
+func studioLight(b *scenemodel.Built) (restore func(), bare bool) {
+	if len(b.Lights) == 0 && b.Environment.IBLIntensity <= 0 {
+		return scenecore8.ApplyPreviewStudio(b), true
+	}
+	return scenecore8.PreviewDefaultStudio(b), false
+}
+
+// reviewSheet draws the sheet of b, the model at shown: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and below them the moments of clips. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c. The views of a model whose content is id are kept. Traced says that the large picture is path-traced, and late that it lacks only shaders.
+func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, shown, id string, source *scenemodel.Built, rep *review.Report, labels []string, moments []reviewMoment, autoSize bool) (_ *image.RGBA, traced, late bool, _ error) {
 	closeRows := max(1, (len(rep.Spots)+reviewCols-1)/reviewCols)
 	rows := 2 + closeRows
 	for _, m := range moments {
@@ -879,100 +884,100 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		opts := c.RenderOptions()
 		opts.W, opts.H = size.X, size.Y
 		opts.Cavity, opts.CavityStrength = true, viewsCavity
-		s, err := renderanime.NewSession(m, opts)
-		if err == nil {
-			c.PinDevice(s.DeviceInfo())
-		}
-		return s, err
+		return renderanime.NewSession(m, opts)
 	}
-	var own, large *renderanime.Session
-	defer func() {
-		for _, s := range []*renderanime.Session{own, large} {
-			if s != nil {
-				s.Close()
-			}
-		}
-	}()
-	// once opens the session of the model at s, of the given size, when the first view needs it.
-	once := func(s **renderanime.Session, size image.Point) func() (*renderanime.Session, error) {
-		return func() (_ *renderanime.Session, err error) {
-			if *s == nil {
-				*s, err = open(b, size)
-			}
-			return *s, err
-		}
+	// Several pictures are drawn at once on copies of the model. One that is posed, and a scene, whose objects may hold what a renderer changes, is loaded again for each.
+	drawn, apart := b, clispatial.IsModelFile(shown) && len(moments) == 0
+	if apart {
+		drawn = drawingCopy(b)
 	}
+	var first *renderanime.Session
 	if c.SessionDevice() == rendercore.DeviceCPU {
 		c.PinDevice(rendercore.CPUDeviceInfo(c.Device, ""))
-	} else if _, err := once(&own, image.Pt(c.Size.W, c.Size.H))(); err != nil {
+	} else {
 		// Only a session knows whether there is a GPU.
-		return nil, false, false, err
+		var err error
+		if first, err = open(drawn, image.Pt(c.Size.W, c.Size.H)); err != nil {
+			return nil, false, false, err
+		}
+		c.PinDevice(first.DeviceInfo())
 	}
 	if autoSize && c.Pinned.Device == rendercore.DeviceCPU && c.Size.W > reviewCPUTile {
 		c.Size = clicore.Size{W: reviewCPUTile, H: reviewCPUTile}
-		if own != nil {
-			own.Close()
-			own = nil
+		if first != nil {
+			first.Close()
+			first = nil
 		}
 	}
+	a.WarnDevice(*c.Pinned)
 	w, h := c.Size.W, c.Size.H
-	sheet := image.NewRGBA(image.Rect(0, 0, reviewCols*w+(reviewCols-1)*reviewGap, rows*h+(rows-1)*reviewGap))
-	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{R: 16, G: 18, B: 24, A: 255}), image.Point{}, draw.Src)
+	size, big := image.Pt(w, h), image.Pt(2*w+reviewGap, 2*h+reviewGap)
 	aspect := float32(w) / float32(h)
-	big := image.Pt(2*w+reviewGap, 2*h+reviewGap)
 	opts := c.RenderOptions()
 	opts.Cavity, opts.CavityStrength = true, viewsCavity
-	near := &reviewView{id: id, size: image.Pt(w, h), session: once(&own, image.Pt(w, h))}
-	far := &reviewView{id: id, size: big, session: once(&large, big)}
-	moving := &reviewView{session: near.session}
-	a.WarnDevice(*c.Pinned)
-	var other *reviewView
+
+	main := newReviewPainter(drawn, id, size, big, open, func(m *reviewMoment) (*animimport.Clip, error) { return m.clip, nil })
+	defer main.close()
+	if first != nil {
+		main.use(first)
+	}
+	another := func() (*reviewPainter, error) {
+		if apart {
+			return newReviewPainter(drawingCopy(b), id, size, big, open, nil), nil
+		}
+		return loadPainter(c, shown, id, size, big, open)
+	}
+	var other *reviewPainter
 	if source != nil {
-		s, err := open(source, image.Pt(w, h))
-		if err != nil {
-			return nil, false, false, err
-		}
-		defer s.Close()
-		other = &reviewView{session: func() (*renderanime.Session, error) { return s, nil }}
+		other = newReviewPainter(source, "", size, big, open, nil)
+		defer other.close()
 	}
-	label := func(at image.Point, text string, scale int) {
-		mediacore.DrawLabel(sheet, at.Add(image.Pt(4, 4)), text, scale, color.RGBA{R: 245, G: 247, B: 250, A: 255}, color.RGBA{R: 16, G: 18, B: 24, A: 220})
-	}
+
+	sheet := image.NewRGBA(image.Rect(0, 0, reviewCols*w+(reviewCols-1)*reviewGap, rows*h+(rows-1)*reviewGap))
+	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{R: 16, G: 18, B: 24, A: 255}), image.Point{}, draw.Src)
 	scale := max(1, min(w, h)/160)
-	show := func(img *image.RGBA, col, row int, text string) {
-		at := image.Pt(col*(w+reviewGap), row*(h+reviewGap))
-		draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(img.Bounds().Size())}, img, img.Bounds().Min, draw.Src)
-		label(at, text, scale)
-	}
-	put := func(v *reviewView, cam *scene3d.Camera, col, row int, text string) error {
-		img, err := v.frame(cam, opts, *c.Pinned)
-		if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
-			return fmt.Errorf("%s: %w", strings.ToLower(text), err)
+	// put draws those of shots that are not kept and lays them all on the sheet.
+	put := func(shots ...*reviewShot) error {
+		var rest []*reviewShot
+		for _, s := range shots {
+			if s.img == nil && s.moment == nil {
+				s.img = main.view(s).kept(s.cam, opts, *c.Pinned)
+			}
+			if s.img == nil {
+				rest = append(rest, s)
+			}
 		}
-		show(img, col, row, text)
+		if err := drawShots(rest, main, another, opts, *c.Pinned); err != nil {
+			return err
+		}
+		for _, s := range shots {
+			at := image.Pt(s.col*(w+reviewGap), s.row*(h+reviewGap))
+			draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(s.img.Bounds().Size())}, s.img, s.img.Bounds().Min, draw.Src)
+			mediacore.DrawLabel(sheet, at.Add(image.Pt(4, 4)), s.text, scale, color.RGBA{R: 245, G: 247, B: 250, A: 255}, color.RGBA{R: 16, G: 18, B: 24, A: 220})
+		}
 		return nil
 	}
+
 	bounds := rep.Bounds
-	cam := scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y))
-	trace := traceBeside(id, b, cam, big, *c.Pinned)
+	large := &reviewShot{cam: scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y)), text: "REVIEW", large: true}
+	trace := traceBeside(id, b, large.cam, big, *c.Pinned)
 	// An error below must not leave the tracer with a model that is changed.
 	defer trace.wait(0)
 	views := []string{"front", "right", "back", "top"}
 	if other != nil {
 		views = []string{"front", "front", "right", "right"}
 	}
+	var small []*reviewShot
 	for i, v := range views {
-		s, m, text := near, b, strings.ToUpper(v)
+		s, m := &reviewShot{col: 2 + i%2, row: i / 2, text: strings.ToUpper(v)}, b
 		if other != nil && i%2 == 1 {
-			s, m, text = other, source, "SOURCE "+text
+			m, s.by, s.text = source, other, "SOURCE "+s.text
 		}
-		cam, err := scenecore8.FittedViewCamera(m, "", bounds, v, aspect)
-		if err != nil {
+		var err error
+		if s.cam, err = scenecore8.FittedViewCamera(m, "", bounds, v, aspect); err != nil {
 			return nil, false, false, err
 		}
-		if err := put(s, cam, 2+i%2, i/2, text); err != nil {
-			return nil, false, false, err
-		}
+		small = append(small, s)
 	}
 	for i, spot := range rep.Spots {
 		text := fmt.Sprintf("CLOSE %c", 'A'+i%reviewCols)
@@ -983,36 +988,42 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		} else if spot.Tile != "" {
 			text = spot.Tile
 		}
-		if err := put(near, spotCamera(spot, aspect), i%reviewCols, 2+i/reviewCols, text); err != nil {
+		small = append(small, &reviewShot{cam: spotCamera(spot, aspect), col: i % reviewCols, row: 2 + i/reviewCols, text: text})
+	}
+	if trace != nil {
+		if err := put(small...); err != nil {
 			return nil, false, false, err
 		}
+		small = nil
+		large.img, late = trace.wait(shaderWait)
+		traced = large.img != nil
 	}
-	img, late := trace.wait(shaderWait)
-	if img != nil {
-		traced = true
-		show(img, 0, 0, "REVIEW")
-	} else if err := put(far, cam, 0, 0, "REVIEW"); err != nil {
+	posed, err := momentShots(main, moments, aspect, 2+closeRows)
+	if err != nil {
 		return nil, false, false, err
 	}
-	for k, i := range inPoseOrder(moments) {
-		m := moments[i]
-		if k == 0 {
-			defer func() {
-				for _, m := range moments {
-					m.clip.Reset()
-				}
-			}()
-		}
+	// The large picture takes longest, so it is not the last to be begun.
+	if err := put(slices.Concat([]*reviewShot{large}, small, posed)...); err != nil {
+		return nil, false, false, err
+	}
+	return sheet, traced, late, nil
+}
+
+// momentShots are the pictures of moments, whose first row is row, seen as the model stands in each, which p poses. It is at rest again afterwards.
+func momentShots(p *reviewPainter, moments []reviewMoment, aspect float32, row int) ([]*reviewShot, error) {
+	defer p.pose(nil)
+	var out []*reviewShot
+	for _, i := range inPoseOrder(moments) {
+		m := &moments[i]
+		p.pose(m.clip)
 		m.clip.Pose(m.at)
 		cam, err := m.camera(aspect)
 		if err != nil {
-			return nil, false, false, err
+			return nil, err
 		}
-		if err := put(moving, cam, m.col, 2+closeRows+m.row, m.label); err != nil {
-			return nil, false, false, err
-		}
+		out = append(out, &reviewShot{cam: cam, col: m.col, row: row + m.row, text: m.label, moment: m})
 	}
-	return sheet, traced, late, nil
+	return out, nil
 }
 
 // spotFOV is the field of view of a close-up in degrees.

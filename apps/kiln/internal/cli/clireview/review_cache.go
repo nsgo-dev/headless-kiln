@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
@@ -269,35 +270,47 @@ func (m *seenModel) report(w io.Writer) {
 	}
 }
 
-// reviewView draws views of one model for the sheet and keeps them by its content, id, unless that is empty.
+// reviewView draws views of one model for the sheet, one at a time, and keeps them by its content, id, unless that is empty.
 type reviewView struct {
 	id   string
 	size image.Point
 	// session opens the session that draws, when a view is not there yet.
 	session func() (*renderanime.Session, error)
+	drawing sync.Mutex
 }
 
-// frame is the view of cam, with the options of a session on device.
-func (v *reviewView) frame(cam *scene3d.Camera, opts rendercore.Options, device rendercore.DeviceInfo) (*image.RGBA, error) {
-	var slot *clicore.BuildCache
-	if v.id != "" {
-		opts.W, opts.H = v.size.X, v.size.Y
-		slot = clicore.OpenContentCache("review view", v.id, fmt.Sprintf("%+v", opts), fmt.Sprintf("%+v", device), fmt.Sprintf("%+v", *cam))
+// slot is where the view of cam is kept, with the options of a session on device.
+func (v *reviewView) slot(cam *scene3d.Camera, opts rendercore.Options, device rendercore.DeviceInfo) *clicore.BuildCache {
+	if v.id == "" {
+		return nil
 	}
-	if raw, ok := slot.Kept(&struct{}{}); ok {
+	opts.W, opts.H = v.size.X, v.size.Y
+	return clicore.OpenContentCache("review view", v.id, fmt.Sprintf("%+v", opts), fmt.Sprintf("%+v", device), fmt.Sprintf("%+v", *cam))
+}
+
+// kept is the view of cam as an earlier review drew it, or nil.
+func (v *reviewView) kept(cam *scene3d.Camera, opts rendercore.Options, device rendercore.DeviceInfo) *image.RGBA {
+	if raw, ok := v.slot(cam, opts, device).Kept(&struct{}{}); ok {
 		if img, err := png.Decode(bytes.NewReader(raw)); err == nil {
 			if img, ok := img.(*image.RGBA); ok {
-				return img, nil
+				return img
 			}
 		}
 	}
+	return nil
+}
+
+// frame draws the view of cam and keeps it.
+func (v *reviewView) frame(cam *scene3d.Camera, opts rendercore.Options, device rendercore.DeviceInfo) (*image.RGBA, error) {
+	v.drawing.Lock()
+	defer v.drawing.Unlock()
 	s, err := v.session()
 	if err != nil {
 		return nil, err
 	}
 	img, _, err := s.Frame(cam)
 	// Only what a PNG gives back as it was is kept.
-	if err == nil && slot != nil && img.Opaque() {
+	if slot := v.slot(cam, opts, device); err == nil && slot != nil && img.Opaque() {
 		var raw bytes.Buffer
 		if png.Encode(&raw, img) == nil {
 			slot.Keep(raw.Bytes(), struct{}{})
