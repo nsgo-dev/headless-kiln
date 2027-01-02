@@ -225,6 +225,7 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			defer c.Tracer.Close()
 			c.PinDevice(info)
+			c.HostClock = a.HostClock()
 			c.DeviceChanged = func(info rendercore.DeviceInfo) {
 				doc.DeviceDoc = clicore.DeviceDocOf(info)
 				doc.DenoiseDevice = c.DenoiseDevice

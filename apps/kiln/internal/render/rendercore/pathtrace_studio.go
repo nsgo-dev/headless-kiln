@@ -15,14 +15,17 @@ import (
 // FinishFunc works on a traced picture while it still holds its surroundings, as a denoiser must.
 type FinishFunc func(*lightbake.CameraImage) (*lightbake.CameraImage, error)
 
-// StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray of its picture there, and is empty when the GPU can draw it. The ray runs the picture's own pipeline, which a driver may take seconds to compile the first time.
-func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio) (string, error) {
+// Caustics is why a picture with caustics is not traced on the GPU.
+var Caustics = lightbake.CameraFallback{Reason: "caustics", Feature: "caustics"}
+
+// StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray of its picture there, and is zero when the GPU can draw it. The ray runs the picture's own pipeline, which a driver may take seconds to compile the first time.
+func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio) (lightbake.CameraFallback, error) {
 	if opts.Caustics != nil {
 		// The photon map would be built twice.
-		return "caustics", nil
+		return Caustics, nil
 	}
 	studio, opts := studioPicture(b, opts, in)
-	opts.Width, opts.Height, opts.Samples = 1, 1, 1
+	opts.Width, opts.Height, opts.Samples, opts.OnHost = 1, 1, 1, nil
 	// The driver compiles the coverage's pipeline beside the picture's.
 	var plan *lightbake.CameraSamplePlan
 	if opts.AdaptiveError > 0 {
@@ -30,13 +33,13 @@ func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts l
 	}
 	bare, bareOpts := behindPicture(studio, opts, plan, nil)
 	if err := t.Prepare(bare, cam, bareOpts); err != nil {
-		return "", err
+		return lightbake.CameraFallback{}, err
 	}
 	img, err := t.Render(studio, cam, opts)
 	if err != nil {
-		return "", err
+		return lightbake.CameraFallback{}, err
 	}
-	return img.FallbackReason, nil
+	return img.Fallback, nil
 }
 
 // Studio is the room a model is path-traced in, and the softboxes that hang in it on their own, or nil Lamps when none do. The model sees and reflects them; the camera does not see them past it.

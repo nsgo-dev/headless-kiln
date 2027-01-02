@@ -258,7 +258,8 @@ func AllDone(names []string, done map[string]bool) bool {
 
 // stepProgress matches the lines commands count their frames or passes and follow an online job with on stderr, and their notes, which say nothing of a fault in the result.
 var stepProgress = regexp.MustCompile(`^kiln \w+: .*\(\d+/\d+\) \d+ ms$|^kiln \w+: sweep \d+ |^kiln \w+: task \S+ \S+ \d+%$` +
-	`|^kiln \w+: .+: (reused the cached result of |(created|submitted|resuming) \S+ (task|job) |(task|job) \S+ \S+$|.+ with \S+ \.\.\.$)|^note: `)
+	`|^kiln \w+: .+: (reused the cached result of |(created|submitted|resuming) \S+ (task|job) |(task|job) \S+ \S+$|.+ with \S+ \.\.\.$)|^note: ` +
+	`|^kiln: (the CPU path-traces this picture in about |path-traced \d+% )`)
 
 // stepWarning matches the warnings in the text a command writes to stdout: a diagnostic, as commands whose findings are their output list them, or a line of its own.
 var stepWarning = regexp.MustCompile(`^(\S.*: )?warning( [a-z][a-z0-9-]*)?: `)
