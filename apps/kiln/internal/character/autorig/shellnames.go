@@ -16,7 +16,7 @@ type PartName struct {
 	Box *[2][3]float64
 }
 
-// PartNames are the names of a model's connected solids as kiln sculpt keeps them in the .glb it writes (asset.extras.kilnParts), each with the solid's bounding box in shares of the model's own, so they still find their solids when the vertices are numbered anew, thinned out, moved or scaled. A model changed otherwise has solids no box fits, and those go without a name.
+// PartNames are the names of a model's connected solids as kiln sculpt and kiln cad keep them in the .glb they write (asset.extras.kilnParts), each with the solid's bounding box in shares of the model's own, so they still find their solids when the vertices are numbered anew, thinned out, moved or scaled. A model changed otherwise has solids no box fits, and those go without a name.
 type PartNames struct {
 	Version int         `json:"version"`
 	Solids  []SolidName `json:"solids"`
@@ -85,6 +85,43 @@ func NameParts(m Mesh, nameOf func(v int) (group, name string)) *PartNames {
 		return nil
 	}
 	return out
+}
+
+// NameNested is NameParts for a mesh whose parts stand in groups within groups, as those of a CAD file do: pathOf gives the names of each vertex's groups, the outermost first, and its part's. It returns nil too for a model that is no figure by its names, which has no use for them.
+func NameNested(m Mesh, pathOf func(v int) []string) *PartNames {
+	n := NameParts(m, func(v int) (group, name string) { return strings.Join(whatFirst(pathOf(v)), partNameSep), "" })
+	if n == nil {
+		return nil
+	}
+	var head, leg bool
+	for _, s := range n.Solids {
+		for _, name := range strings.Split(s.Name, partNameSep) {
+			switch kindOfName(name) {
+			case partHead, partHood:
+				head = true
+			case partLegs, partFoot:
+				leg = true
+			}
+		}
+	}
+	if !head || !leg {
+		return nil
+	}
+	return n
+}
+
+// whatFirst is path with the groups that only say where on the body a part is behind the names that say what it is: leg, cuisse and rim as cuisse, rim and leg.
+func whatFirst(path []string) []string {
+	for i, name := range path {
+		switch kindOfName(name) {
+		case partLegs, partArm, partTorso, partUnknown:
+			continue
+		case partPlate, partBand, partFoot, partHand, partBelt, partPack, partHeld:
+			return slices.Concat(path[i:], path[:i])
+		}
+		break
+	}
+	return path
 }
 
 // topNames are the names in count that count at least least times, most first and at most most of them, but the empty one.

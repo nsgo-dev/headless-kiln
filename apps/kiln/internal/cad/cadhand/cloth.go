@@ -517,8 +517,9 @@ func (s *Sheet) Hem(width float64) *cadcore.PolyMesh {
 	level := flat.normals()
 	out := cadcore.NewPolyMesh()
 	for _, l := range s.loops() {
-		for w, try := width, 0; try < 4; w, try = w/1.5, try+1 {
-			h := s.band(l, level, w)
+		// On the inside of a tight fold what stands out too far crosses itself: one that lies closer is tried before a narrower one.
+		for try := range 12 {
+			h := s.band(l, level, width/math.Pow(1.5, float64(try/3)), math.Pow(.4, float64(try%3)))
 			if h == nil {
 				continue
 			}
@@ -569,8 +570,8 @@ func (s *Sheet) straight(l []int, off float64) []int {
 	return out
 }
 
-// band is the hem along one border. It is turned on the flat cloth, whose normals are level, and laid in folds with it. Each rail round it has points of its own: those too near to a corner for how far in it lies are left out.
-func (s *Sheet) band(l []int, level []cadcore.Vec3, w float64) *cadcore.PolyMesh {
+// band is the hem along one border. It is turned on the flat cloth, whose normals are level, and laid in folds with it. Each rail round it has points of its own: those too near to a corner for how far in it lies are left out. It stands out by close times what looks best.
+func (s *Sheet) band(l []int, level []cadcore.Vec3, w, close float64) *cadcore.PolyMesh {
 	if s.bend == nil {
 		l = s.straight(l, .04*w)
 	}
@@ -615,7 +616,7 @@ func (s *Sheet) band(l []int, level []cadcore.Vec3, w float64) *cadcore.PolyMesh
 		return true
 	}
 	t := s.thick
-	rise := max(.4*t, .07*w, min(s.rise, .15*w))
+	rise := close * max(.4*t, .07*w, min(s.rise, .15*w))
 	h := t/2 + rise
 	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle.
 	ring := [][2]float64{{-rise, .55 * h}, {.5 * w, h}, {w, .35 * t}, {w, -.35 * t}, {.5 * w, -h}, {-rise, -.55 * h}}
