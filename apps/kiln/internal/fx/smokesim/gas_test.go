@@ -2,6 +2,7 @@ package smokesim
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -101,7 +102,7 @@ func TestPoissonSolvesUnevenBoxes(t *testing.T) {
 	}
 }
 
-// TestOpenDomainKeepsItsPace holds a wide fire in an open domain to about the speed its heat can lift gas to over the domain's height. Air drawn in through the sides at the speed of the gas there fed its own draught to several times that, which blew the flames out.
+// TestOpenDomainKeepsItsPace holds a wide fire in an open domain to the speed its heat can lift gas to over the domain's height. Air drawn in through the sides at the speed of the gas there fed its own draught beyond that, which blew the flames out. The speed is the one that one face in 200 passes, since a single gust of the turbulence says nothing about the stream.
 func TestOpenDomainKeepsItsPace(t *testing.T) {
 	o := tinyOptions()
 	o.Res, o.Domain, o.Flow, o.Burn, o.Turbulence = 32, [3]float64{1.2, 1.5, 1.2}, FlowFire, 2, 0.8
@@ -111,15 +112,18 @@ func TestOpenDomainKeepsItsPace(t *testing.T) {
 	for range 48 {
 		s.Frame(1.0/24, 0)
 		for _, f := range s.gas.velocity() {
-			for _, v := range f {
-				top = max(top, math.Abs(float64(v)))
+			speed := make([]float64, len(f))
+			for i, v := range f {
+				speed[i] = math.Abs(float64(v))
 			}
+			slices.Sort(speed)
+			top = max(top, speed[len(speed)-len(speed)/200])
 		}
 	}
 	free := math.Sqrt(2 * buoyancyAccel * o.MaxTemp * o.Domain[1])
 	t.Logf("fastest gas %.1f m/s, freely lifted %.1f m/s", top, free)
-	if top > 1.5*free {
-		t.Errorf("gas reaches %.1f m/s, more than half again the %.1f m/s its heat can lift it to", top, free)
+	if top > free {
+		t.Errorf("gas reaches %.1f m/s, more than the %.1f m/s its heat can lift it to", top, free)
 	}
 }
 
@@ -139,6 +143,23 @@ func TestTurbulentEmitterIsPatchy(t *testing.T) {
 		}
 		if turbulence == 0 && (lo != 1 || hi != 1) || turbulence > 0 && (lo > 0.5 || hi < 0.9) {
 			t.Errorf("turbulence %v: fuel from %.2f to %.2f within the emitter", turbulence, lo, hi)
+		}
+	}
+}
+
+// TestNSGoSolverEmitsEvenSmoke holds that SolverNSGo, whose look games are tuned to, keeps its emitter's smoke at one density however turbulent it is, where SolverSharp's is uneven.
+func TestNSGoSolverEmitsEvenSmoke(t *testing.T) {
+	for _, solver := range []string{SolverNSGo, SolverSharp} {
+		o := tinyOptions()
+		o.Solver, o.Turbulence = solver, 1
+		s := newSim(t, o)
+		s.emit(o.DT)
+		even := true
+		for c, a := range s.cover[0] {
+			even = even && s.D.Density()[c] == float32(a*o.Emitters[0].Density)
+		}
+		if even != (solver == SolverNSGo) {
+			t.Errorf("%s: even density %v", solver, even)
 		}
 	}
 }

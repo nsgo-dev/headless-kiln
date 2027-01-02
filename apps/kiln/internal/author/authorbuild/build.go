@@ -336,7 +336,7 @@ func SynthesizeCADTexture(maxSize int) cadcompile.TextureSynthesizer {
 		if len(spec.Coats) > 0 {
 			return markCoats(ctx, name, base, spec, SynthesizeCADTexture(maxSize))
 		}
-		if spec.Preset == string(scenesurface.Glaze) {
+		if spec.Preset == string(scenesurface.Glaze) || spec.Preset == string(scenesurface.Crystal) {
 			return markGlaze(name, base, spec)
 		}
 		preset, err := sceneproctex.ParseProcTexPreset(spec.Preset)

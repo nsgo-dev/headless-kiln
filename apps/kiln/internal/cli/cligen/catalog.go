@@ -59,6 +59,9 @@ func (g Generator) Named() *cliassemble2.Command {
 	return &c
 }
 
+// texturedKinds are the mesh generators whose models are nothing without their surface, so that they have it unless -textured=false.
+var texturedKinds = []string{"crystal"}
+
 // Catalog holds every generator, sorted by family in the order of Families, then by kind.
 var Catalog = build()
 
@@ -67,7 +70,9 @@ func build() []Generator {
 	add := func(family, kind string, c *cliassemble2.Command) {
 		if family == Mesh {
 			withFinish(c, hd)
-			withFinish(c, textured)
+			maps := textured
+			maps.on = slices.Contains(texturedKinds, kind)
+			withFinish(c, maps)
 		}
 		if family != Tex {
 			withSeparate(c, gripOf(family, kind))

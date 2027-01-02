@@ -14,13 +14,13 @@ type BakeOptions struct {
 	// Frames are the frames output; Warmup frames are simulated before the first and not output.
 	Frames, Warmup, Substeps int
 	FPS                      float64
-	// Loop simulates LoopFrames more frames and crossfades them into the first ones, so the last frame leads into the first.
+	// Loop simulates LoopFrames more frames whose gas gives way to that of the first ones, so the last frame leads into the first.
 	Loop       bool
 	LoopFrames int
-	// Volume, when set, also keeps output frames as 3D grids; a loop crossfades them as it does the images.
+	// Volume, when set, also keeps output frames as 3D grids; a loop blends the grids of its extra frames into the first ones by the same shares of the gas that its images show.
 	Volume *VolumeOptions
 
-	// Inspect, when set, is called with each output frame's index and the simulation after the frame renders, before a loop crossfades it.
+	// Inspect, when set, is called with each output frame's index and the simulation after the frame renders, before a loop joins its extra frame to it.
 	Inspect func(frame int, s *Sim)
 
 	// Hardware, when set, steps the gas on that GPU through NSGo Game's gpufluid.GPUDomain; Bake fails when SmokeGPUGap names a feature it cannot run there. Emission and rendering stay on the CPU.
@@ -111,7 +111,13 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 				return nil, err
 			}
 		}
-		fr, err := s.Render(o.Render)
+		r := o.Render
+		if i := len(res.Frames); i < extra {
+			r.share = float64(i+1) / float64(extra+1)
+		} else if j := i - o.Frames; j >= 0 {
+			r.share = 1 - float64(j+1)/float64(extra+1)
+		}
+		fr, err := s.Render(r)
 		if err != nil {
 			return nil, err
 		}
@@ -142,16 +148,23 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 	for j := range extra {
 		t := float64(j+1) / float64(extra+1)
 		tail, head := res.Frames[o.Frames+j], res.Frames[j]
-		Crossfade(head.Color, tail.Color, head.Color, t)
+		join(head.Color.Pix, tail.Color.Pix, func(int) bool { return true })
 		if head.Normal != nil {
-			Crossfade(head.Normal, tail.Normal, head.Normal, t)
+			crossfadePix(head.Normal.Pix, tail.Normal.Pix, head.Normal.Pix, t)
 		}
 		if head.Motion != nil {
-			Crossfade(head.Motion, tail.Motion, head.Motion, t)
+			crossfadePix(head.Motion.Pix, tail.Motion.Pix, head.Motion.Pix, t)
 		}
 		if head.SixWayPositive != nil {
-			crossfadePix(head.SixWayPositive.Pix, tail.SixWayPositive.Pix, head.SixWayPositive.Pix, t)
-			crossfadePix(head.SixWayNegative.Pix, tail.SixWayNegative.Pix, head.SixWayNegative.Pix, t)
+			for _, m := range [][2][]uint8{{head.SixWayPositive.Pix, tail.SixWayPositive.Pix}, {head.SixWayNegative.Pix, tail.SixWayNegative.Pix}} {
+				cover := make([]uint8, len(m[0]))
+				copy(cover, m[0])
+				join(cover, m[1], func(i int) bool { return i%4 == 3 })
+				crossfadePix(m[0], m[1], m[0], t)
+				for i := 3; i < len(cover); i += 4 {
+					m[0][i] = cover[i]
+				}
+			}
 		}
 	}
 	res.Frames = res.Frames[:o.Frames]

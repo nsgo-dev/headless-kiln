@@ -214,7 +214,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptRepeatAlternate.first":   {Default: "every-1"},
 	"SculptRepeatAlternate.offset":  {Unit: "m"},
 	"SculptRepeatAlternate.rot":     {Unit: "rad"},
-	"SculptDetail":                  {Doc: "Surface offset amplitude·pattern(-1..1)."},
+	"SculptDetail":                  {Doc: "Offset amplitude·pattern(-1..1)."},
 	"SculptDetail.type":             {Enum: SculptDetailTypes, Required: true},
 	"SculptDetail.amplitude":        {Required: true, Doc: "<= scale/2"},
 	"SculptDetail.scale":            {Doc: "wavelength"},

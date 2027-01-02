@@ -116,3 +116,33 @@ func TestGenMeshTextured(t *testing.T) {
 		t.Errorf("-textured on an .obj exits %d, want 2", c)
 	}
 }
+
+// TestGenMeshCrystalHasItsSurface checks that a crystal comes with its maps unless -textured=false.
+func TestGenMeshCrystalHasItsSurface(t *testing.T) {
+	dir := t.TempDir()
+	mapped := func(name string, flags ...string) bool {
+		t.Helper()
+		file := filepath.Join(dir, name)
+		if c, stdout, errOut := clitest3.RunCLIForTest(t, append([]string{"gen", "mesh", "crystal", "-o", file}, flags...)...); c != 0 {
+			t.Fatalf("%v: exit %d: %s%s", flags, c, stdout, errOut)
+		}
+		sc, _, err := climesh.LoadMeshInput(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range sc.Built.Drawables {
+			for i := range d.Parts {
+				if m := &d.Parts[i].Material; m.NormalTexture != nil && m.EmissiveTexture != nil {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if !mapped("crystal.glb") {
+		t.Error("a crystal has no maps of its surface and its light")
+	}
+	if mapped("plain.glb", "-textured=false") {
+		t.Error("-textured=false gives the crystal maps")
+	}
+}

@@ -51,6 +51,8 @@ type Point struct {
 	Side [3]float64
 	// Along is the fraction of the primitive's length P lies at, from its first point, or -1 when it has none.
 	Along float64
+	// Round is set on a body that is round about P's third axis, such as a tube or a ball.
+	Round bool
 	// Shape is the primitive the rows of a surface with Rows lie on.
 	Shape Shape
 	// Low is how deep the point lies in the relief of the sculpt's own detail layers, from 0 on top to 1 at the bottom, or -1 without any.
@@ -138,6 +140,7 @@ var kinds = []Kind{
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
 	{Name: "glaze", Doc: "glossy pottery glaze that ran, thin at the rim, over a bare clay foot", Color: "#2f5d7c", Roughness: 0.14, AODarken: 0.3, size: glazed, draw: drawGlaze},
+	{Name: Crystal, Doc: "grown crystal, milky at the root and clear at the tip, with veils inside and chipped edges", Color: "#7d5fb0", Roughness: 0.12, AODarken: 0.3, Vary: 0.25, Grain: true, size: girth(0.5), draw: drawCrystal},
 	{Name: Plain, Doc: "the material's flat colour, for coats alone", size: blocky, draw: func(*Sample, *Point, [3]float64, *Look) {}},
 }
 

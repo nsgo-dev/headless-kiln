@@ -3,6 +3,7 @@ package sceneclothedit2
 import (
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -93,14 +94,21 @@ func (f *SculptField) rampAt(i int, r *scenesculpt.SculptRamp, p [3]float64) [3]
 	return v
 }
 
-// HasGradients reports whether a painting primitive wears a gradient or a glow, its own or its material's, or an ornament: the sculpts whose baked maps carry their light, and what else of their paints differs, texel by texel.
+// HasGradients reports whether a painting primitive wears a gradient, a glow or a surface that lets its light through unevenly, its own or its material's, or an ornament: the sculpts whose baked maps carry their light, and what else of their paints differs, texel by texel.
 func (f *SculptField) HasGradients() bool {
 	for i := range f.Prims {
-		if cp := &f.Prims[i]; cp.Paints && (cp.Tint != nil || cp.Light != nil || cp.Glow != nil || cp.Inlay() != nil) {
+		if cp := &f.Prims[i]; cp.Paints && (cp.Tint != nil || cp.Light != nil || cp.Glow != nil || cp.Inlay() != nil || f.glowsWithin(i)) {
 			return true
 		}
 	}
 	return false
+}
+
+// glowsWithin reports whether the light primitive i gives off comes from inside its surface and shows through it unevenly.
+func (f *SculptField) glowsWithin(i int) bool {
+	cp := &f.Prims[i]
+	m := &f.Materials[cp.Mat]
+	return m.Look != nil && m.Look.Kind.Glows() && (cp.Light != nil || cp.Glow != nil || m.Mat.Emissive != (math3d.Vec3{}))
 }
 
 // HasPanelShade reports whether a gradient fades across the lobes of what wears it, steeply enough to show the seams of a small map.
@@ -146,6 +154,18 @@ func (f *SculptField) primLightAt(i int, p [3]float64) [3]float64 {
 		g := cp.Glow.At(f.rampPoint(i, cp.Glow.Own, p))
 		for c := range 3 {
 			l[c] += g[c]
+		}
+	}
+	if f.glowsWithin(i) {
+		q := f.rampPoint(i, true, p)
+		g := cp.Grain(q[0], q[1], q[2])
+		in := scenelook.Point{P: [3]float64{g.Q[0], g.Q[1], g.Long}, Along: g.Along, Base: f.primColorAt(i, p[0], p[1], p[2])}
+		if cp.Tube != nil && cp.Tube.Colors != nil {
+			in.Along = -1
+		}
+		k := f.Materials[cp.Mat].Look.Glow(&in, l)
+		for c := range 3 {
+			l[c] *= k
 		}
 	}
 	return l

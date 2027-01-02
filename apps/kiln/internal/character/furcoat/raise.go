@@ -119,13 +119,24 @@ func (s *source) points(m *render3d.Mesh) {
 		}
 		mesh := scenecore8.NewSurfaceBVH(flat)
 		far, to := make([]float64, len(m.Positions)), make([][3]float64, len(m.Positions))
+		nears := make([][3]int32, len(s.tris))
+		scenesculpt.ParallelChunks(len(s.tris), func(lo, hi int) {
+			for ti := lo; ti < hi; ti++ {
+				if s.edge(s.tris[ti]) {
+					continue
+				}
+				for k := range 3 {
+					nears[ti][k], _ = mesh.Closest(s.world[ti][k], nil)
+				}
+			}
+		})
 		for ti, t := range s.tris {
 			if s.edge(t) {
 				continue
 			}
 			for k, v := range t.v {
 				q, n := s.world[ti][k], s.normals[t.part][v]
-				near, _ := mesh.Closest(q, nil)
+				near := nears[ti][k]
 				f := &flat[near]
 				on, _, _ := scenecore4.ClosestPointOnTri(q, f[0], f[1], f[2])
 				way := sub(q, on)

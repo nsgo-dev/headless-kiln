@@ -7439,6 +7439,7 @@ kiln smokesim [flags]
 | `-cell-size pixels` | `128` | frame size in pixels along its longer side (8-1024); the other follows the domain's aspect |
 | `-cols int` | `8` | sheet columns; frames fill rows from the top left |
 | `-density float` | `1` | smoke density the emitter sets (>= 0) |
+| `-detail float` | `1` | strength of the eddies finer than the grid that -solver sharp gives the picture (>= 0): they ride on the gas and tear its smoke into wisps and its flames into licks at twice the resolution; 0 leaves the picture at the grid's own, at which -volume always writes |
 | `-device device` |  | device the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (-solver nsgo in NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and -solver nsgo needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU |
 | `-dissipation float` |  | rate per second at which smoke fades (>= 0) |
 | `-domain x,y,z` | `1,2,1` | domain size x,y,z in metres; y is up and the emitter sits on its floor |
@@ -7458,7 +7459,7 @@ kiln smokesim [flags]
 | `-frames int` | `32` | frames to bake (1-1024) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light x,y,z` | `-1,1.5,1` | direction x,y,z toward the directional light |
-| `-loop` |  | simulate -loop-frames more frames and crossfade them into the first, so the sheet loops |
+| `-loop` |  | simulate -loop-frames more frames and crossfade their gas into the first, so the sheet loops |
 | `-loop-frames int` |  | frames crossfaded by -loop (default a quarter of -frames) |
 | `-motion-range float` | `0.1` | per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0) |
 | `-motion-vectors` |  | also write a \_motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 \* -motion-range) |
@@ -7473,7 +7474,7 @@ kiln smokesim [flags]
 | `-solver solver` |  | gas solver: sharp, kiln's own, which keeps the small eddies that make smoke billow and flames lick, or nsgo, the smoother one NSGo Game runs live, which alone runs on a GPU (default sharp, nsgo with -device gpu) |
 | `-substeps int` |  | simulation steps per frame; 0 takes as many as the speed of the gas needs, or one with -solver nsgo |
 | `-temperature float` | `1` | heat the emitter sets (Blender's Temperature Difference) |
-| `-turbulence float` | `0.3` | seeded noise added to the emitter's velocity in m/s (>= 0); above 0 its fuel is patchy too |
+| `-turbulence float` | `0.3` | speed in m/s of the seeded eddies, of several sizes, that stir the gas (>= 0); above 0 what the emitter gives off is uneven too, thinning towards its rim; with -solver nsgo it is noise added to the emitter's velocity, and only a fire's fuel is patchy |
 | `-type type` | `smoke` | flow type: smoke, fire, or both (Blender's Fire + Smoke) |
 | `-view view` | `front` | orthographic view: front (along -z), side (along -x) or top (down -y) |
 | `-volume directory` |  | also write every frame's density, temperature and, for fire, flame as 3D grids into directory, with a volume.json of their bounds, ranges and engine axes |

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -242,9 +243,7 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 			return nil, err
 		}
 		l.Positions, l.Indices, l.Tri, l.Bary = m.Positions, m.Indices, make([]int32, len(m.Positions)), make([][3]float64, len(m.Positions))
-		for i, p := range m.Positions {
-			l.Tri[i], l.Bary[i], _ = s.nearest(array(p))
-		}
+		scenesculpt.Parallel(len(m.Positions), func(i int) { l.Tri[i], l.Bary[i], _ = s.nearest(array(m.Positions[i])) })
 	}
 	n := len(m.Positions)
 	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), laid: make([]bool, n), lift: make([]float64, n), idx: m.Indices, place: make([]uint32, n)}
