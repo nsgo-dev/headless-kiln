@@ -1,8 +1,11 @@
 package sceneclothedit2
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"math"
 	"math/bits"
 	"slices"
@@ -560,8 +563,63 @@ type sculptGPUBlockKeeps struct {
 	bricks []uint32
 }
 
-// run bakes texels, calling put with each one's index and numbers, from several goroutines at a time.
+// run bakes texels, calling put with each one's index and numbers, from several goroutines at a time. Where the bricks about them all take more room than one buffer has it bakes them in parts, one after another.
 func (b *sculptGPUBake) run(ctx context.Context, texels []SculptGPUTexel, put func(n int, v []float32)) error {
+	err := b.runWhole(ctx, texels, put)
+	var over *sculptGPUBakeOver
+	if !errors.As(err, &over) {
+		return err
+	}
+	for _, at := range sliceTexels(texels, over.parts) {
+		part := make([]SculptGPUTexel, len(at))
+		for n, k := range at {
+			part[n] = texels[k]
+		}
+		own := &sculptGPUBake{f: b.f, search: b.search, head: b.head}
+		if err := own.run(ctx, part, func(n int, v []float32) { put(at[n], v) }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sculptGPUBakeOver is the error of a bake whose bricks do not fit in a buffer: into how many parts to cut its texels.
+type sculptGPUBakeOver struct{ parts int }
+
+func (e *sculptGPUBakeOver) Error() string {
+	return fmt.Sprintf("sculpt GPU: the bricks of a bake need about %d buffers", e.parts)
+}
+
+// sliceTexels cuts texels into slabs of as many each across the longest side of their box, so that each has fewer bricks about it, and returns their indices.
+func sliceTexels(texels []SculptGPUTexel, parts int) [][]int {
+	lo, hi := texels[0].P, texels[0].P
+	for n := range texels {
+		for c, v := range texels[n].P {
+			lo[c], hi[c] = min(lo[c], v), max(hi[c], v)
+		}
+	}
+	axis := 0
+	for c := range 3 {
+		if hi[c]-lo[c] > hi[axis]-lo[axis] {
+			axis = c
+		}
+	}
+	at := make([]int, len(texels))
+	for n := range at {
+		at[n] = n
+	}
+	slices.SortFunc(at, func(a, b int) int {
+		return cmp.Or(cmp.Compare(texels[a].P[axis], texels[b].P[axis]), cmp.Compare(a, b))
+	})
+	var out [][]int
+	for k := range parts {
+		out = append(out, at[k*len(at)/parts:(k+1)*len(at)/parts])
+	}
+	return out
+}
+
+// runWhole is run for texels whose bricks fit in one buffer, and fails with a sculptGPUBakeOver for others before it puts any.
+func (b *sculptGPUBake) runWhole(ctx context.Context, texels []SculptGPUTexel, put func(n int, v []float32)) error {
 	s := b.f.sampler
 	if s == nil || len(texels) < sculptGPUMinJobs {
 		return nil
@@ -752,6 +810,10 @@ const (
 	sculptGPUBakeBlocks = 1 << 18
 	// sculptGPUBakeRound is the largest part of a gradient's step that float32 may round its samples by.
 	sculptGPUBakeRound = 1e-3
+	// sculptGPUBakeRoom is the most bytes of bricks in one buffer where the device takes more: what a shader can address in 32 bits. A body with a few hundred locks of hair has more.
+	sculptGPUBakeRoom = math.MaxUint32
+	// sculptGPUBakeParts is the most parts to cut the texels of a bake into at once.
+	sculptGPUBakeParts = 16
 )
 
 // header is the bake's record and its surfaces', which start every dispatch's jobs.
@@ -774,7 +836,7 @@ func (b *sculptGPUBake) header() []uint32 {
 	return head
 }
 
-// bricks finds what every surface's bricks keep and lays it out for the shader: the keeps' entries followed by the bricks' spans, and the keeps' sub-segments followed by the tables and the blocks.
+// bricks finds what every surface's bricks keep and lays it out for the shader: the keeps' entries followed by the bricks' spans, and the keeps' sub-segments followed by the tables and the blocks. It fails with a sculptGPUBakeOver, without finding them all, when either takes more bytes than the sampler's bakeRoom.
 func (b *sculptGPUBake) bricks(ctx context.Context, texels []SculptGPUTexel) (entries, ksegs []uint32, err error) {
 	if b.search == nil {
 		if err := b.markUsed(ctx, texels); err != nil {
@@ -793,7 +855,13 @@ func (b *sculptGPUBake) bricks(ctx context.Context, texels []SculptGPUTexel) (en
 		}
 	}
 	blocks := make([]*sculptGPUBlockKeeps, len(tasks))
+	room := b.f.sampler.bakeRoom / 4
+	var done, inEntries, inSegs atomic.Uint64
+	inSegs.Store(uint64(len(tasks)))
 	if err := scenesculpt.ParallelCtx(ctx, len(tasks), func(n int) {
+		if max(inEntries.Load(), inSegs.Load()) > room {
+			return
+		}
 		sf := b.surf[tasks[n].surface]
 		k := tasks[n].block
 		at := [3]int{k % sf.n[0], k / sf.n[0] % sf.n[1], k / (sf.n[0] * sf.n[1])}
@@ -802,8 +870,16 @@ func (b *sculptGPUBake) bricks(ctx context.Context, texels []SculptGPUTexel) (en
 		} else {
 			blocks[n] = b.searchBlock(sf, at)
 		}
+		bl := blocks[n]
+		inEntries.Add(uint64(len(bl.kp.entries) + len(bl.spans)))
+		inSegs.Add(uint64(len(bl.kp.ksegs) + len(bl.bricks)))
+		done.Add(1)
 	}); err != nil {
 		return nil, nil, err
+	}
+	if need := max(inEntries.Load(), inSegs.Load()); need > room {
+		share := float64(need) / float64(room) * float64(len(tasks)) / float64(done.Load())
+		return nil, nil, &sculptGPUBakeOver{parts: min(int(1.3*share)+1, sculptGPUBakeParts)}
 	}
 	ne, ns, nb := 0, 0, len(tasks)
 	for _, bl := range blocks {
