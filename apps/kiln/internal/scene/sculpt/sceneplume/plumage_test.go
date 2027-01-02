@@ -198,6 +198,12 @@ func TestScales(t *testing.T) {
 			t.Fatalf("plate %d is %.3f m long and %.3f m wide", i, f.length, f.half[0]+f.half[1])
 		}
 		for _, side := range []float64{-1, 1} {
+			// Its edges lie on the body from its root on, and no gap opens under or beside them.
+			for _, s := range []float64{.02, .25, .5} {
+				if d := body(f.at(s, side*f.edge(s, side), 0)); d > .004 || f.edge(s, side) < .99*f.half[0] {
+					t.Errorf("the edge of plate %d is %.4f m off the body and %.3f of %.3f m out at %g of its length", i, d, f.edge(s, side), f.half[0], s)
+				}
+			}
 			q := f.at(.5, side*f.edge(.5, side), 0)
 			if a := math.Atan2(math.Abs(q[0]), -q[1]); math.Abs(a-.94) > .12 {
 				t.Errorf("plate %d reaches %.2f rad round, want .94", i, a)

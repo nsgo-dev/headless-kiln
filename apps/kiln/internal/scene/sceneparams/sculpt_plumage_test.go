@@ -92,18 +92,27 @@ primitives:
 `)
 	wing := primNamed(t, f, "wing").Lay.(*sceneplume.Plumage)
 	coat := primNamed(t, f, "coat").Lay.(*sceneplume.Plumage)
-	over, under := 0, 0
+	over, under, poked, bare := 0, 0, 0, 0
 	for z := -.12; z < .15; z += .004 {
 		for a := .2; a < 2.6; a += .04 {
 			r := math.Sqrt(1 - z*z/(.17*.17))
 			q := [3]float64{.07 * r * math.Sin(a), .3 + .08*r*math.Cos(a), z}
 			n := scenesculpt.Unit3([3]float64{q[0] / (.07 * .07), (q[1] - .3) / (.08 * .08), q[2] / (.17 * .17)})
 			high, share := wing.Tucked(q, n)
-			if high < .001 || share < .95 {
+			if high < .001 {
 				continue
 			}
 			for c := range q {
 				q[c] += n[c] * high
+			}
+			if share == 0 {
+				bare++
+				if coat.Covers(q, n, .03) {
+					poked++
+				}
+			}
+			if share < .95 {
+				continue
 			}
 			if coat.Covers(q, n, .03) {
 				over++
@@ -114,5 +123,8 @@ primitives:
 	}
 	if n := over + under; n < 40 || float64(over) < .85*float64(n) {
 		t.Errorf("the plumage of the body lies over %d of %d places along the edges of the folded wing", over, n)
+	}
+	if bare < 40 || float64(poked) > .1*float64(bare) {
+		t.Errorf("the plumage of the body pokes through the folded wing at %d of %d places away from its edges", poked, bare)
 	}
 }
