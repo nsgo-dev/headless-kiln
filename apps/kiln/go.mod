@@ -7,16 +7,8 @@ require (
 	github.com/hpinc/go3mf v0.24.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mrjoshuak/go-openexr v1.4.38
-<<<<<<< HEAD
-	github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102060643-106f45a1e19d
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20270102111003-b45bd2e36821
-||||||| 5934a3d3fc
-	github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102060643-106f45a1e19d
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20270102104600-82a47345095f
-=======
 	github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102121046-be6fc22e79cf
 	github.com/nsgo-dev/nsgo-game v0.7.1-0.20270102122246-ce0bdb9307ec
->>>>>>> fix/rig-plate-bones
 	github.com/zalando/go-keyring v0.2.9
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0

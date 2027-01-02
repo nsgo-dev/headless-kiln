@@ -555,7 +555,6 @@ func TestRigCADPlatesBuckle(t *testing.T) {
 	}
 }
 
-<<<<<<< HEAD
 // TestRigCADPlatesLap gives the guard thin arms, a couter bulkier than the plates it laps, and a tasset that hangs by a strap from the fauld. Each plate round the arm turns with the bone it lies along, not with the couter it touches, the plates of the hand with the hand, and the strap stays on the fauld when the thigh swings the tasset.
 func TestRigCADPlatesLap(t *testing.T) {
 	dir := t.TempDir()
@@ -564,7 +563,7 @@ func TestRigCADPlatesLap(t *testing.T) {
 		{"radius: .047, from: [.14, 1.19, 0]", "radius: .035, from: [.14, 1.19, 0]"},
 		{"outerRadius: .062, innerRadius: .054, height: .14, move: [0, -.13, 0]}", "outerRadius: .0605, innerRadius: .054, height: .16, move: [0, -.14, 0]}\n  - {name: couter, primitive: pipe, outerRadius: .068, innerRadius: .061, height: .18, move: [0, -.29, 0]}"},
 		{"  - {name: gauntlet, primitive: box, size: [.05, .1, .09], move: [0, -.55, 0]}", "  - name: gauntlet\n    parts: [{name: palm, primitive: box, size: [.05, .1, .09], move: [0, -.55, 0]}, {name: thumb, primitive: box, size: [.02, .06, .02], move: [0, -.53, .06]}]"},
-		{"  - {name: greave,", "  - name: tasset\n    parts: [{name: lame, primitive: box, size: [.1, .16, .01], move: [-.03, .76, .15]}, {name: strap, primitive: box, size: [.02, .12, .006], move: [-.03, .83, .135]}]\n  - {name: greave,"},
+		{"  - {name: greave,", "  - name: tasset\n    parts: [{name: lame, primitive: box, size: [.1, .16, .06], move: [-.03, .74, .115]}, {name: strap, primitive: box, size: [.02, .12, .006], move: [-.03, .83, .13]}]\n  - {name: greave,"},
 	} {
 		if !strings.Contains(lapped, c[0]) {
 			t.Fatalf("the guard has no %q", c[0])
@@ -594,7 +593,7 @@ func TestRigCADPlatesLap(t *testing.T) {
 		at         [3]float64
 	}{
 		{"rerebrace", "LeftUpperArm", [3]float64{0.231, 1.084, 0}}, {"vambrace", "LeftLowerArm", [3]float64{0.388, 0.902, 0}}, {"thumb", "LeftHand", [3]float64{0.486, 0.789, 0.06}},
-		{"lame of the tasset", "LeftUpperLeg", [3]float64{0.07, 0.76, 0.15}}, {"fauld", "Chest", [3]float64{0, 0.9, 0}}, {"strap", "Chest", [3]float64{0.07, 0.83, 0.135}},
+		{"lame of the tasset", "LeftUpperLeg", [3]float64{0.07, 0.74, 0.115}}, {"fauld", "Chest", [3]float64{0, 0.9, 0}}, {"strap", "Chest", [3]float64{0.07, 0.83, 0.13}},
 	} {
 		found := false
 		for _, p := range rep.Pieces {
@@ -618,68 +617,6 @@ func TestRigCADPlatesLap(t *testing.T) {
 	}
 }
 
-||||||| 5934a3d3fc
-=======
-// TestRigCADPlatesLap gives the guard thin arms, a couter bulkier than the plates it laps, and a tasset that hangs by a strap from the fauld. Each plate round the arm turns with the bone it lies along, not with the couter it touches, the plates of the hand with the hand, and the strap stays on the fauld when the thigh swings the tasset.
-func TestRigCADPlatesLap(t *testing.T) {
-	dir := t.TempDir()
-	lapped := guardCAD
-	for _, c := range [][2]string{
-		{"radius: .047, from: [.14, 1.19, 0]", "radius: .035, from: [.14, 1.19, 0]"},
-		{"outerRadius: .062, innerRadius: .054, height: .14, move: [0, -.13, 0]}", "outerRadius: .0605, innerRadius: .054, height: .16, move: [0, -.14, 0]}\n  - {name: couter, primitive: pipe, outerRadius: .068, innerRadius: .061, height: .18, move: [0, -.29, 0]}"},
-		{"  - {name: gauntlet, primitive: box, size: [.05, .1, .09], move: [0, -.55, 0]}", "  - name: gauntlet\n    parts: [{name: palm, primitive: box, size: [.05, .1, .09], move: [0, -.55, 0]}, {name: thumb, primitive: box, size: [.02, .06, .02], move: [0, -.53, .06]}]"},
-		{"  - {name: greave,", "  - name: tasset\n    parts: [{name: lame, primitive: box, size: [.1, .16, .01], move: [-.03, .76, .15]}, {name: strap, primitive: box, size: [.02, .12, .006], move: [-.03, .83, .13]}]\n  - {name: greave,"},
-	} {
-		if !strings.Contains(lapped, c[0]) {
-			t.Fatalf("the guard has no %q", c[0])
-		}
-		lapped = strings.Replace(lapped, c[0], c[1], 1)
-	}
-	lapped += "- {name: fauld, material: steel, primitive: pipe, outerRadius: .165, innerRadius: .155, height: .14, scale: [1, 1, .8], move: [0, .9, 0]}\n"
-	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
-	if err := os.WriteFile(src, []byte(lapped), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var out string
-	for _, args := range [][]string{{"cad", src, "-o", model}, {"rig", model, "-o", rigged, "-json"}} {
-		code, stdout, stderr := clitest1.RunCapture(t, args...)
-		if code != clicore.ExitOK {
-			t.Fatalf("kiln %s: exit %d\n%s%s", args[0], code, stdout, stderr)
-		}
-		out = stdout
-	}
-	var rep sceneautorig.AutoRigReport
-	if err := json.Unmarshal([]byte(out), &rep); err != nil {
-		t.Fatal(err)
-	}
-	// The left side's pieces by a place only they hold.
-	for _, c := range []struct {
-		what, bone string
-		at         [3]float64
-	}{
-		{"rerebrace", "LeftUpperArm", [3]float64{0.231, 1.084, 0}}, {"vambrace", "LeftLowerArm", [3]float64{0.388, 0.902, 0}}, {"thumb", "LeftHand", [3]float64{0.486, 0.789, 0.06}},
-		{"lame of the tasset", "LeftUpperLeg", [3]float64{0.07, 0.76, 0.15}}, {"fauld", "Chest", [3]float64{0, 0.9, 0}}, {"strap", "Chest", [3]float64{0.07, 0.83, 0.13}},
-	} {
-		found := false
-		for _, p := range rep.Pieces {
-			off := 0.0
-			for a := range 3 {
-				off = max(off, math.Abs((p.Min[a]+p.Max[a])/2-c.at[a]))
-			}
-			if off < 0.004 {
-				found = true
-				if !slices.Equal(p.Bones, []string{c.bone}) {
-					t.Errorf("the %s follows %v, want %s", c.what, p.Bones, c.bone)
-				}
-			}
-		}
-		if !found {
-			t.Errorf("no piece where the %s is: %+v", c.what, rep.Pieces)
-		}
-	}
-}
-
->>>>>>> fix/rig-plate-bones
 // pageSculpt is a body in a coat to the knee with a cord round its hem.
 const pageSculpt = `version: 1
 name: page
