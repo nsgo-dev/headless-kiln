@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"sync"
 	"sync/atomic"
 
@@ -127,6 +128,14 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	var curvBuf []float32
 	if opts.BakeORM {
 		curvBuf = make([]float32, size*size)
+	}
+
+	var spots []colorSpot
+	if opts.ModulateBaseColor && opts.ColorSize > size {
+		spots = make([]colorSpot, size*size)
+		for i := range spots {
+			spots[i].mesh = -1
+		}
 	}
 
 	// A surface is laid by the weights of the primitives, which the GPU does not give.
@@ -277,6 +286,9 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			}
 			if gs == nil && !same && (shader != nil || opts.BakeORM) && s.Own() == nil {
 				curv = evalSculptCurvature(s, hit, finest)
+			}
+			if spots != nil {
+				spots[o] = colorSpot{p: single(t.Point), n: single(scenepagoda.BakeUnit(t.Normal)), tag: t.Tag, mesh: int32(t.Tri.Mesh), open: float32(ao), curv: float32(curv)}
 			}
 			if fresh != nil {
 				now.Put(x, place, &sculptkeep.Texel{Hit: hit, Normal: normal, Open: ao, Curve: curv, Found: t.Found, GPU: gs != nil || same && before.GPU})
@@ -496,6 +508,29 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	}
 
 	if opts.ModulateBaseColor {
+		size, owner := size, owner
+		if spots != nil {
+			if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
+				for o := y * size; o < (y+1)*size; o++ {
+					for a := range 3 {
+						spots[o].shown[a] = scenesculpt.LinearToSRGBByte(float64(baseBuf[3*o+a]))
+					}
+				}
+			}); err != nil {
+				return res, err
+			}
+			b := colorBake{at: at, f: f, inv: inv, aoRadius: aoRadius, finest: finest, wet: wet, needAO: needAO, keepAt: func(sf *sceneclothedit2.SculptField, tag int32, p [3]float64) *scenesculpt.SculptKeep {
+				side := scenesculpt.SculptBrick * sf.InternalVoxel
+				return colorKeepAt([4]int64{int64(math.Floor((p[0] - sf.MinB[0]) / side)), int64(math.Floor((p[1] - sf.MinB[1]) / side)), int64(math.Floor((p[2] - sf.MinB[2]) / side)), int64(tag)})
+			}}
+			size = opts.ColorSize
+			if baseBuf, owner, err = b.fineColors(ctx, size, baseBuf, spots); err != nil {
+				return res, err
+			}
+			if os.Getenv("KILN_DM") != "" {
+				fmt.Fprintln(os.Stderr, "laid", b.laid, "of", size*size)
+			}
+		}
 		baseImg, baseCov := scenesculpt.FinishAtlas(size, baseBuf, owner)
 		baseTex := &scenemodel.Texture{
 			Name:    d.Object + "_baseColor",

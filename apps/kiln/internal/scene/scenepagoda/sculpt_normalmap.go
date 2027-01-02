@@ -380,6 +380,16 @@ func NewAtlasBake(ctx context.Context, f *sceneclothedit2.SculptField, meshes []
 	return at, err
 }
 
+// Resized is a bake of the same meshes onto an atlas of another size that finds the surface as at does.
+func (at *AtlasBake) Resized(size int) *AtlasBake {
+	to := &AtlasBake{normalBaker: at.normalBaker, Size: size, Meshes: at.Meshes, Cage: at.Cage, tags: at.tags}
+	to.Owner, to.tris = scenesculpt.RasterizeAtlas(size, at.Meshes)
+	if at.f.HasGradients() {
+		scenesculpt.CoverTouched(size, at.Meshes, to.Owner, to.tris)
+	}
+	return to
+}
+
 // BakeTexel is one covered texel of an AtlasBake: its triangle and the barycentric coordinates there, the surface it lies on (0 for the main solid, else a shell's tag), its point on the low mesh in sculpt space, the mesh normal interpolated there, and Hit, the detailed surface's point Search finds for it, with Found false when it found no sign change.
 type BakeTexel struct {
 	Tri           scenesculpt.AtlasTri

@@ -43,6 +43,8 @@ type SculptORMMap struct {
 type SculptPBRBakeOptions struct {
 	// Size is the atlas width and height in texels (must be positive).
 	Size int
+	// ColorSize, when larger than Size, is the width and height of the base colour map, whose edges need more texels than what the other maps show.
+	ColorSize int
 	// BakeAO bakes deterministic SDF ambient occlusion into OcclusionTexture (or into ORM's R channel when BakeORM is also true).
 	BakeAO bool
 	// BakeORM bakes per-texel MetallicRoughnessTexture (G=roughness, B=metallic, R=AO if BakeAO else 1) with optional curvature roughness modulation.

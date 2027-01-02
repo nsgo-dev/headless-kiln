@@ -538,12 +538,17 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	var nm scenesculpt.SculptNormalMap
 	if bakeAO || bakeORM || bakeNormals || modulateBase {
+		mapSize := rep.UVAtlasSize
+		if o.Draft && modulateBase && !field.OnGPU() && mapSize > draftAtlas {
+			mapSize /= 2
+		}
 		var keptTexels, keptLooks scenesculpt.SculptKept
 		if surf.name != "" {
-			keptTexels, keptLooks = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize)), o.Kept(fmt.Sprintf("looks %d", rep.UVAtlasSize))
+			keptTexels, keptLooks = o.Kept(fmt.Sprintf("texels %d", mapSize)), o.Kept(fmt.Sprintf("looks %d", mapSize))
 		}
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
-			Size:              rep.UVAtlasSize,
+			Size:              mapSize,
+			ColorSize:         rep.UVAtlasSize,
 			BakeAO:            bakeAO,
 			BakeORM:           bakeORM,
 			ModulateBaseColor: modulateBase,
