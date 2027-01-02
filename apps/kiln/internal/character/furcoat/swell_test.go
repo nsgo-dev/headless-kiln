@@ -88,3 +88,16 @@ func TestFollowsARidge(t *testing.T) {
 		t.Errorf("the edges are %v", idx)
 	}
 }
+
+// TestCovers tells skin under an eye from skin beside the opening an eye lies in, whose wall faces away from it as the eye's outside does.
+func TestCovers(t *testing.T) {
+	up := [3]float64{0, 0, 1}
+	over := [3][3]float64{{-1, -1, 0.1}, {1, -1, 0.1}, {0, 1, 0.1}}
+	wall := [3][3]float64{{0.1, 1, 0}, {0.1, -1, 0}, {0.1, 0, -1}}
+	if !covers(over, [3]float64{}, up) {
+		t.Error("skin inside an eye is not covered")
+	}
+	if covers(wall, [3]float64{}, up) {
+		t.Error("the wall of an opening covers the skin beside it")
+	}
+}

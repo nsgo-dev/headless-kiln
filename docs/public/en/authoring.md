@@ -2839,6 +2839,27 @@ The fingers differ in length, stand a little apart and curl as a hand at rest do
 - On an animal the hand stays bare, whatever its material is called, since fur would close the gaps between the fingers; a `fur` key on its material grows it there too.
 - An open hand rigs with fingers (`kiln rig -fingers`), which `kiln grip` and the clips close; one modelled as a fist stays one.
 
+### Whole animals
+
+`animal` lays out a whole animal in one line: its trunk, neck, tail and legs in the proportions of its kind, standing on the ground at the origin and looking along +z, in a coat of fur:
+
+<!-- kiln: housecat.sculpt.yaml -->
+```yaml
+version: 1
+name: housecat
+animal: {kind: cat, height: 0.25}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `kind` | The animal: `cat`. |
+| `height` | The height at the withers in metres, that of the kind when absent. |
+| `without` | Parts to leave out, as in `[tail]`. |
+
+- Its parts are primitives of their own: `trunk`, `neck`, `tail`, `haunch`, `breast`, `seat`, `fore` and `hind`. A primitive of the file with the name of a part takes its place, and everything else the file writes is laid on the body, whose parts other keys can name, as in `on: neck`.
+- `color`, `fur`, `resolution`, `triangles` and the other keys of the document win over the kind's, and `fur: false` leaves the coat out.
+- `kiln rig -template quadruped` bends it at the joints it was laid out with.
+
 ### Animal legs
 
 `shape: leg` is an animal's whole leg in one line, from the shoulder or the hip at `a`, inside the body, to the ground under the middle of the foot at `b`:
