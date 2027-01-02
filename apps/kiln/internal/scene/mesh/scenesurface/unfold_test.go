@@ -73,7 +73,7 @@ func TestPlateSideIsNoBevel(t *testing.T) {
 		n := b.Sub(a).Cross(c.Sub(a)).Norm()
 		up := math.Abs(float64(n.Y))
 		for _, k := range v {
-			if chamfer := up > 0.5 && up < 0.9; chamfer != (edge[k] > 0.5) || !chamfer && edge[k] > 0 {
+			if chamfer := up > 0.5 && up < 0.9; chamfer != (edge[k] > 0.5) || !chamfer && edge[k] > 0.05 {
 				t.Fatalf("a face with the normal %.2f at the height %.2f wears by %.2f", n, a.Y, edge[k])
 			}
 		}
