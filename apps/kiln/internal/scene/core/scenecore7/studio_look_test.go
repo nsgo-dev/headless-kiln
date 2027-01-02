@@ -1,6 +1,8 @@
 package scenecore7
 
 import (
+	"image"
+	"image/color"
 	"math"
 	"testing"
 
@@ -164,5 +166,44 @@ func TestDrawnRoom(t *testing.T) {
 		if dark < 0.3*all || light < 0.15*all || all-dark-light > 0.2*all {
 			t.Errorf("%s: %.2f of the room above the horizon is dark and %.2f light", preset, dark/all, light/all)
 		}
+	}
+}
+
+// TestSurfacesReadTheirMaps checks that a model is measured with the colours it is drawn in where a map is read through a transform or at the second UV set.
+func TestSurfacesReadTheirMaps(t *testing.T) {
+	m := image.NewNRGBA(image.Rect(0, 0, 8, 8))
+	for i := range 64 {
+		c := color.NRGBA{A: 255}
+		if i%8 >= 4 {
+			c = color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+		}
+		m.SetNRGBA(i%8, i/8, c)
+	}
+	white := func(second bool, at render3d.UVTransform) float64 {
+		b := balls(t, scenecore3.StudioPreset3Point, matte(1))
+		p := &b.Drawables[0].Parts[0]
+		p.Material.BaseColorTexture, p.Material.UVTransform = &scenemodel.Texture{Image: m}, at
+		if second {
+			p.Mesh.UV2s = make([]math3d.Vec2, len(p.Mesh.Positions))
+			for i := range p.Mesh.UV2s {
+				p.Mesh.UV2s[i] = math3d.Vec2{X: 0.75, Y: 0.5}
+			}
+			p.Material.SlotUVs.BaseColor.UVSet = 1
+		}
+		var all, white float64
+		eachSurface(b, func(s surface) {
+			all += s.area
+			white += s.area * float64(s.albedo)
+		})
+		return white / all
+	}
+	if got := white(false, render3d.UVTransform{}); math.Abs(got-0.5) > 0.05 {
+		t.Errorf("%.2f of a ball with a black and a white half is white", got)
+	}
+	if got := white(false, render3d.UVTransform{Scale: [2]float32{0.25, 1}, Offset: [2]float32{0.625, 0}}); got < 0.99 {
+		t.Errorf("%.2f of a ball is white whose map shows its white half alone", got)
+	}
+	if got := white(true, render3d.UVTransform{}); got < 0.99 {
+		t.Errorf("%.2f of a ball is white whose second UV set lies in the white half", got)
 	}
 }
