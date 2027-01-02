@@ -245,7 +245,8 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 		h := float64(k) / float64(shells)
 		reach := (float64(k) - 0.5) / float64(shells)
 		for i := range n {
-			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
+			at := min(h+tryJitter*(unitFloat(mix(uint64(i)*7919+uint64(k)))-0.5)/float64(shells), 1)
+			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], at)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})
 			m.UV2s = append(m.UV2s, math3d.Vec2{X: float32(luminance(c.tip[i])), Y: float32(reach)})
@@ -270,6 +271,7 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 		for _, i := range c.idx {
 			m.Indices = append(m.Indices, uint32((k-1)*n)+i)
 		}
+		m.Indices = append(m.Indices, c.fins(k, shells)...)
 	}
 	var targets []scenemodel.MorphTarget
 	for t, name := range s.morphs {
