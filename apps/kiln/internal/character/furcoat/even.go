@@ -44,14 +44,11 @@ func edgeTris(idx []uint32) (map[[2]uint32][]int, [][2]uint32) {
 	return at, order
 }
 
-// flipSlivers turns every edge whose two triangles are rounder with it turned, and reports whether any was.
-func flipSlivers(pos [][3]float64, idx []uint32) bool {
+// flipEdges turns every edge that better says is better turned, and reports whether any was. The two triangles at an edge are a-b-c and b-a-d; turned they are c-d-b and d-c-a.
+func flipEdges(idx []uint32, better func(a, b, c, d uint32) bool) bool {
 	at, order := edgeTris(idx)
 	touched := make([]bool, len(idx)/3)
 	turned := false
-	normal := func(a, b, c uint32) [3]float64 {
-		return cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]))
-	}
 	// across is the corner of triangle t opposite the edge a-b, and whether t runs along it from a to b.
 	across := func(t int, a, b uint32) (uint32, bool) {
 		for k := range 3 {
@@ -75,14 +72,7 @@ func flipSlivers(pos [][3]float64, idx []uint32) bool {
 		if !along {
 			c, d = d, c
 		}
-		// The two are a-b-c and b-a-d; turned they are c-d-b and d-c-a.
-		n1, n2 := normal(a, b, c), normal(b, a, d)
-		m1, m2 := normal(c, d, b), normal(d, c, a)
-		whole := unit(add(n1, n2))
-		if dot(unit(m1), whole) < 0.85 || dot(unit(m2), whole) < 0.85 {
-			continue
-		}
-		if min(roundness(pos[c], pos[d], pos[b]), roundness(pos[d], pos[c], pos[a])) <= 1.05*min(roundness(pos[a], pos[b], pos[c]), roundness(pos[b], pos[a], pos[d])) {
+		if !better(a, b, c, d) {
 			continue
 		}
 		copy(idx[3*ts[0]:], []uint32{c, d, b})
@@ -91,6 +81,48 @@ func flipSlivers(pos [][3]float64, idx []uint32) bool {
 		touched[ts[0]], touched[ts[1]], turned = true, true, true
 	}
 	return turned
+}
+
+// flipSlivers turns every edge whose two triangles are rounder with it turned, and reports whether any was.
+func flipSlivers(pos [][3]float64, idx []uint32) bool {
+	normal := func(a, b, c uint32) [3]float64 {
+		return cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]))
+	}
+	return flipEdges(idx, func(a, b, c, d uint32) bool {
+		whole := unit(add(normal(a, b, c), normal(b, a, d)))
+		if dot(unit(normal(c, d, b)), whole) < 0.85 || dot(unit(normal(d, c, a)), whole) < 0.85 {
+			return false
+		}
+		return min(roundness(pos[c], pos[d], pos[b]), roundness(pos[d], pos[c], pos[a])) > 1.05*min(roundness(pos[a], pos[b], pos[c]), roundness(pos[b], pos[a], pos[d]))
+	})
+}
+
+// follow turns the edges of m, a simplified copy of the furry surface, that cut across a bend of it, as round the rim of an ear: a step stays there that the shells show as a dark slit.
+func (s *source) follow(m *render3d.Mesh) {
+	pos, out := make([][3]float64, len(m.Positions)), make([][3]float64, len(m.Positions))
+	for i, p := range m.Positions {
+		pos[i] = array(p)
+		ti, bc, _ := s.nearest(pos[i])
+		for k, v := range s.tris[ti].v {
+			out[i] = add(out[i], scale(s.normals[s.tris[ti].part][v], bc[k]))
+		}
+	}
+	flipBends(pos, out, m.Indices)
+}
+
+// flipBends turns the edges whose two triangles face more as the surface does, whose normals at their corners are in out, with them turned.
+func flipBends(pos, out [][3]float64, idx []uint32) {
+	faces := func(a, b, c uint32) float64 {
+		return dot(unit(cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]))), unit(add(add(out[a], out[b]), out[c])))
+	}
+	for range 5 {
+		if !flipEdges(idx, func(a, b, c, d uint32) bool {
+			was := min(faces(a, b, c), faces(b, a, d))
+			return was < 0.9 && min(faces(c, d, b), faces(d, c, a)) > was+0.05
+		}) {
+			return
+		}
+	}
 }
 
 // roundness is 1 for a triangle of equal sides and 0 for a line.

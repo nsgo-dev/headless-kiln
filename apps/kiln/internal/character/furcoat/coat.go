@@ -228,7 +228,7 @@ func split(asked, budget, source int) (shells, each int) {
 	return shells, min(max(budget/shells, minSkin), source)
 }
 
-// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
+// part stacks the shells over c. Shell k of n stands about k/n of the fur's length above the skin (see height). Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
 func (c *coarse) part(s *source, shells int, o Options, stride float64, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
 	n := len(c.pos)
 	m := render3d.Mesh{}
@@ -242,9 +242,9 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 		lie[i] = c.lie(i, o)
 	}
 	for k := 1; k <= shells; k++ {
-		h := float64(k) / float64(shells)
-		reach := (float64(k) - 0.5) / float64(shells)
 		for i := range n {
+			h := height(c.pos[i], k, shells)
+			reach := h - 0.5/float64(shells)
 			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})
