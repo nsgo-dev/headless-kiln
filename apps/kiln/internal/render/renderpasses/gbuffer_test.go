@@ -75,8 +75,8 @@ func TestGBufferIsDrawnInOrder(t *testing.T) {
 				continue
 			}
 			for k := range tri {
-				if tri[k].Norm = face.Norm(); m.Normals[m.Indices[ti+k]] != (math3d.Vec3{}) {
-					tri[k].Norm = renderlookdev.MulNormMat(nMat, m.Normals[m.Indices[ti+k]]).Norm()
+				if tri[k].Norm = unit(face); m.Normals[m.Indices[ti+k]] != (math3d.Vec3{}) {
+					tri[k].Norm = unit(renderlookdev.MulNormMat(nMat, m.Normals[m.Indices[ti+k]]))
 				}
 			}
 			poly := renderlookdev.ClipNearPlaneVerts(tri, 1e-4)
