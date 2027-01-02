@@ -12,8 +12,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
@@ -902,9 +902,9 @@ primitives:
 		}
 		// cut is how deep a notch m has in the two lines along the tube that are its outline, short of its ends.
 		var rim []math3d.Vec3
-		first := len(pieces[1].Mesh.Positions) % 40
-		if first == 2 {
-			// The middles of both ends.
+		first := 0
+		if len(pieces[1].Mesh.Positions)%40 == 2 {
+			// The middles of both ends are corners too, the first of them before the rings.
 			first = 1
 		}
 		rings := len(pieces[1].Mesh.Positions) / 40
