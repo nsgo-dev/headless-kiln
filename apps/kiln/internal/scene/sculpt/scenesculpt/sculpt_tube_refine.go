@@ -1,7 +1,10 @@
 package scenesculpt
 
 import (
+	"cmp"
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -433,67 +436,82 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 	return m, before
 }
 
-// RightNormals turns the normal of every corner of m, a smooth closed surface, that a triangle there faces away from until it does for none, as far as one can: decimating a thin end leaves it a corner of one side with that side's normal, and the other side would be lit from behind.
-func RightNormals(m render3d.Mesh) {
+// SplitNormals is m, a closed surface, with a corner whose normal is nearly flat to a triangle there, or faces away from it, in two or more, one for each side of what it is the end of: decimated, the thin end of a lock is down to a corner or two that the sides share, and with one normal for both they would be lit from behind.
+func SplitNormals(m render3d.Mesh) render3d.Mesh {
 	if len(m.Normals) != len(m.Positions) {
-		return
+		return m
 	}
-	faces := make([]math3d.Vec3, len(m.Indices)/3)
-	wrong := map[uint32][]math3d.Vec3{}
+	type side struct {
+		at   int
+		face math3d.Vec3
+		area float32
+	}
+	split := map[uint32][]side{}
+	faces := make([]side, len(m.Indices)/3)
 	for t := range faces {
 		v := m.Indices[3*t : 3*t+3]
 		a := m.Positions[v[0]]
-		faces[t] = m.Positions[v[1]].Sub(a).Cross(m.Positions[v[2]].Sub(a)).Norm()
+		n := m.Positions[v[1]].Sub(a).Cross(m.Positions[v[2]].Sub(a))
+		if faces[t] = (side{3 * t, n.Norm(), n.Len()}); faces[t].area == 0 {
+			continue
+		}
 		for _, i := range v {
-			if faces[t].Dot(m.Normals[i]) < leastFacing && faces[t].Len() > 0 {
-				wrong[i] = nil
+			if faces[t].face.Dot(m.Normals[i]) < flatTo {
+				split[i] = nil
 			}
 		}
 	}
-	if len(wrong) == 0 {
-		return
+	if len(split) == 0 {
+		return m
 	}
-	for t, face := range faces {
-		for _, i := range m.Indices[3*t : 3*t+3] {
-			if round, ok := wrong[i]; ok && face.Len() > 0 {
-				wrong[i] = append(round, face)
-			}
+	for c, i := range m.Indices {
+		if at, ok := split[i]; ok && faces[c/3].area > 0 {
+			s := faces[c/3]
+			s.at = c
+			split[i] = append(at, s)
 		}
 	}
-	for i, round := range wrong {
-		m.Normals[i] = facing(round)
+	for _, i := range slices.Sorted(maps.Keys(split)) {
+		left, own := split[i], m.Normals[i]
+		slices.SortStableFunc(left, func(a, b side) int { return cmp.Compare(b.area, a.area) })
+		for first := true; len(left) > 0; first = false {
+			// The largest triangle left is seen the most, and those that face about as it does are on its side.
+			lead := left[0].face
+			var sum math3d.Vec3
+			var rest []side
+			v := i
+			if !first {
+				v = uint32(len(m.Positions))
+			}
+			for _, s := range left {
+				if s.face.Dot(lead) < oneSide {
+					rest = append(rest, s)
+					continue
+				}
+				sum = sum.Add(s.face.Scale(s.area))
+				m.Indices[s.at] = v
+			}
+			n := sum.Norm()
+			if !slices.ContainsFunc(left, func(s side) bool { return s.face.Dot(lead) >= oneSide && s.face.Dot(own) < flatTo }) {
+				n = own
+			}
+			if first {
+				m.Normals[v] = n
+			} else {
+				m.Positions, m.Normals = append(m.Positions, m.Positions[i]), append(m.Normals, n)
+			}
+			left = rest
+		}
 	}
+	return m
 }
 
-// leastFacing is the cosine between a corner's normal and that of a triangle there from which the light falls on the triangle's own side of it.
-const leastFacing = 0.05
-
-// facing is a way that all of faces, which are unit long, face, or as nearly as one was found.
-func facing(faces []math3d.Vec3) math3d.Vec3 {
-	var n, best math3d.Vec3
-	for _, f := range faces {
-		n = n.Add(f)
-	}
-	n = n.Norm()
-	most := float32(-2)
-	for range 64 {
-		least, worst := float32(2), n
-		for _, f := range faces {
-			if d := f.Dot(n); d < least {
-				least, worst = d, f
-			}
-		}
-		if least > most {
-			most, best = least, n
-		}
-		if most >= leastFacing {
-			break
-		}
-		// It turns towards the triangle that faces away the most, a little past what would do.
-		n = n.Add(worst.Scale(2*leastFacing - least)).Norm()
-	}
-	return best
-}
+const (
+	// flatTo is the cosine between a triangle and the normal of its corner from which the light falls so flat on it there that it shows as a dark patch.
+	flatTo = 0.25
+	// oneSide is the least cosine between two triangles of one side of an end.
+	oneSide = 0.5
+)
 
 // cornerNormals are the normals of a smooth closed surface at its corners.
 func cornerNormals(at []math3d.Vec3, tris []uint32) []math3d.Vec3 {
