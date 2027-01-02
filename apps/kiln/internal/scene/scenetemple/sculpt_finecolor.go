@@ -26,8 +26,8 @@ type colorSpot struct {
 	faded bool
 }
 
-// fineColors is the base colour map of a bake at a larger size than its other maps, in linear light, with the triangle each of its texels belongs to. Where the colours of the smaller maps (base, at the texels spots) change little it lies between them; where they change, at the edge of a stripe or a patch, or where the smaller maps are too coarse for the weave of a cloth, it finds the surface and lays the colour itself.
-func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, spots []colorSpot) ([]float32, []int32, error) {
+// fineColors is the base colour map of a bake at a larger size than its other maps, in linear light, with the triangle each of its texels belongs to. Where the colours of the smaller maps (base, at the texels spots) change little it lies between them; where they change, at the edge of a stripe or a patch, or where the smaller maps are too coarse for the weave of a cloth, it finds the surface and lays the colour itself. With from, the smaller normal map, it makes that larger in the same way, for the relief of the weave.
+func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, spots []colorSpot, from *scenepagoda.NormalTexels) ([]float32, *scenepagoda.NormalTexels, []int32, error) {
 	at, f := b.at.Resized(size), b.f
 	shader := f.NewSurfaceShader(at.Meshes, b.inv, size)
 	edges, _ := f.EdgeBands(at.Meshes, b.inv, size)
@@ -35,15 +35,19 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 	if shader != nil {
 		var err error
 		if around, err = newHollows(ctx, f, at, nil, nil, shader, b.aoRadius); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if shader.Grooved() {
 			if seams, err = newGrooves(ctx, f, at, nil, nil, shader); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 		}
 	}
 	out := make([]float32, size*size*3)
+	var normals *scenepagoda.NormalTexels
+	if from != nil {
+		normals = from.Finer(at)
+	}
 	samplers := scenepagoda.Samplers()
 	scale, side := float64(b.at.Size)/float64(size), b.at.Size
 	far := 3 * b.at.TexelSize()
@@ -69,7 +73,7 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 			cx := int(math.Floor(u))
 			fx := u - float64(cx)
 			facing := single(scenepagoda.BakeUnit(t.Normal))
-			var c [3]float64
+			var c, slope [3]float64
 			var open, curv, sum float64
 			lo, hi := [3]uint8{255, 255, 255}, [3]uint8{}
 			faded := false
@@ -97,10 +101,17 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 					c[a] += p * float64(base[3*(qy*side+qx)+a])
 					lo[a], hi[a] = min(lo[a], q.shown[a]), max(hi[a], q.shown[a])
 				}
+				if from != nil {
+					g := from.At(qx, qy)
+					slope = [3]float64{slope[0] + p*g[0], slope[1] + p*g[1], slope[2] + p*g[2]}
+				}
 			}
 			if sum > 0 && !faded && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
 				for a := range 3 {
 					out[3*o+a] = float32(c[a] / sum)
+				}
+				if normals != nil {
+					normals.Set(x, y, slope)
 				}
 				continue
 			}
@@ -134,12 +145,16 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 			wets = b.wet.at(wets, t.Point, n)
 			if st, ok := shader.Shade(w, ground, t.Hit, n, open, curv, wets, seen...); ok {
 				b.put(out[3*o:3*o+3], st.Color, ground, open*st.Open)
+				n = st.Normal
 			} else {
 				b.put(out[3*o:3*o+3], f.BlendColorAt(w, t.Point[0], t.Point[1], t.Point[2]), w, open)
 			}
+			if normals != nil {
+				normals.Put(x, y, &t, n)
+			}
 		}
 	})
-	return out, at.Owner, err
+	return out, normals, at.Owner, err
 }
 
 // colorBake is what the larger colour map shares with the bake of the smaller ones.

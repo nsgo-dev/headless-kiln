@@ -534,8 +534,17 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				return colorKeepAt([4]int64{int64(math.Floor((p[0] - sf.MinB[0]) / side)), int64(math.Floor((p[1] - sf.MinB[1]) / side)), int64(math.Floor((p[2] - sf.MinB[2]) / side)), int64(tag)})
 			}}
 			size = opts.ColorSize
-			if baseBuf, owner, err = b.fineColors(ctx, size, baseBuf, spots); err != nil {
+			// Maps that hold every pattern hold its relief as well.
+			from := normals
+			if faded == nil {
+				from = nil
+			}
+			var fine *scenepagoda.NormalTexels
+			if baseBuf, fine, owner, err = b.fineColors(ctx, size, baseBuf, spots, from); err != nil {
 				return res, err
+			}
+			if fine != nil {
+				normals = fine
 			}
 		}
 		baseImg, baseCov := scenesculpt.FinishAtlas(size, baseBuf, owner)
