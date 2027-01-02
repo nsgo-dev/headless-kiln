@@ -270,6 +270,9 @@ type SculptPrimitive struct {
 	Eye   *scenelay.EyeSpec `yaml:"eye"`
 	// Cut is what a garment changes of its Style (scenelay.CutSpec); On then lists the parts it is worn on.
 	Cut *scenelay.CutSpec `yaml:"cut"`
+	// Folds lays a garment in folds from where it is held, and Hem turns its edges over (sculpt_trim.go).
+	Folds *SculptFolds `yaml:"folds"`
+	Hem   *SculptHem   `yaml:"hem"`
 	// Feathers says what the feathers of a wing, a fan, a plume or a plumage are like (sceneplume).
 	Feathers *sceneplume.Spec `yaml:"feathers"`
 	// Hand is what a hand, which runs from its wrist A to its fingertips B, changes of its Style (scenelay.HandSpec).

@@ -272,7 +272,7 @@ type Body struct {
 }
 
 // Fit cuts the garment p to the body b, and lists the primitives whose bones it follows.
-func Fit(b *Body, p *scenesculpt.SculptPrimitive, thickness, roll float64) (*scenelay.Garment, []int32, []scenesculpt.SculptNote, error) {
+func Fit(b *Body, p *scenesculpt.SculptPrimitive) (*scenelay.Garment, []int32, []scenesculpt.SculptNote, error) {
 	var parts [Head + 1][]int32
 	lo, hi := math.Inf(1), math.Inf(-1)
 	for i := range b.Prims {
@@ -342,7 +342,7 @@ func Fit(b *Body, p *scenesculpt.SculptPrimitive, thickness, roll float64) (*sce
 	for _, l := range f.Legs {
 		f.Floor = min(f.Floor, l.Lo[1])
 	}
-	g, err := scenelay.NewGarment(f, p.Style, p.Cut, thickness, roll)
+	g, err := scenelay.NewGarment(f, p.Style, p.Cut, p.Cloth())
 	if err != nil {
 		return nil, nil, nil, err
 	}

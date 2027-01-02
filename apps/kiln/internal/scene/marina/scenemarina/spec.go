@@ -108,6 +108,15 @@ var (
 		formspec.Key("size", formspec.Num()).Note("0.2; ribs 0.45"),
 		formspec.Key("width", formspec.Num()).In("m"),
 	}}
+	SculptFoldsObj = &formspec.Object{Name: "Folds", Doc: "From belt, cuffs, bends.", Fields: []formspec.Field{
+		formspec.Key("count", formspec.Int()).Def("18"),
+		formspec.Key("depth", formspec.Num()).In("m"),
+		formspec.Key("seed", formspec.Int()),
+	}}
+	SculptHemObj = &formspec.Object{Name: "Hem", Doc: "A strip over every edge.", Fields: []formspec.Field{
+		formspec.Key("width", formspec.Num()).In("m"),
+		formspec.Key("material", formspec.Str()),
+	}}
 	SculptOrnamentObj = &formspec.Object{Name: "Ornament", Doc: "Default gold.", Fields: []formspec.Field{
 		formspec.Key("motif", formspec.Enum(scenesculpt.SculptMotifs...)),
 		formspec.Key("count", formspec.Int()),
@@ -346,7 +355,8 @@ var SculptNotes = map[string]formspec.Note{
 	"HandSpec.spread":                 {Default: "1"},
 	"HandSpec.broad":                  {Default: "1"},
 	"HandSpec.side":                   {Enum: scenelay.HandSides},
-	"CutSpec":                         {Doc: "hem, top, waist: heights."},
+	"CutSpec":                         {Doc: "hem, top, waist (the belt): heights."},
+	"CutSpec.folds":                   {Old: true},
 	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},
 	"CutSpec.collar":                  {Enum: scenelay.CutWords["collar"]},
 	"CutSpec.front":                   {Enum: scenelay.CutWords["front"]},

@@ -122,6 +122,9 @@ type plan struct {
 	hemStart         float64
 	cuffs            []cuff
 	frontAt, strapAt float64
+	// pleats are the folds the cloth is laid in, nil for the few it hangs in by itself (folds), and hemWide how wide its hem is, 0 without one.
+	pleats  *Folds
+	hemWide float64
 }
 
 // hole is where an arm comes out of the trunk: a place on its centre line, the direction it takes and its radius there.

@@ -24,7 +24,7 @@ var shapeKeys = map[string]string{
 	"beard":     "on, line, tips, thickness, tufts and fullness",
 	"layer":     "pos, radii, rot, thickness, ragged and on",
 	"eye":       "pos, radius, style, color and eye",
-	"garment":   "style, on, cut, thickness and trim",
+	"garment":   "style, on, cut, folds, hem, thickness and trim",
 	"wing":      "pos (the shoulder), length, on, dir, rot, points and feathers",
 	"fan":       "pos, length, on, dir, rot and feathers",
 	"plume":     "points, on, up and feathers",

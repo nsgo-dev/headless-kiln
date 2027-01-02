@@ -257,6 +257,8 @@ func refuse(p *scenesculpt.SculptPrimitive, field func(parts ...any) string) err
 		{"cover", "drop cover", p.Cover != nil},
 		{"eye", "drop eye", p.Eye != nil},
 		{"cut", "drop cut", p.Cut != nil},
+		{"folds", "drop folds", p.Folds != nil},
+		{"hem", "drop hem", p.Hem != nil},
 	} {
 		if p.Sets(k.key, k.set) {
 			return scenesculpt.SculptFieldErrFix(field(k.key), k.fix, "a hand takes no %s", k.key)

@@ -427,6 +427,10 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			expanded = slices.Replace(expanded, i, i+1, ribs...)
 		}
 		if w := expanded[i].Worn; w != nil {
+			if w.Op != "paint" && w.Group >= 0 {
+				// A garment's hem is a part of its own beside it.
+				groups[w.Group].Members = append(groups[w.Group].Members, int32(i))
+			}
 			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
 			continue
 		}
@@ -857,6 +861,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err := refuseLayKeys(&p, e.Sub, eye || garment || layer || plumed); err != nil {
 				return nil, err
 			}
+		}
+		if key := map[bool]string{true: "folds", false: "hem"}[p.Folds != nil]; !garment && (p.Folds != nil || p.Hem != nil) {
+			return nil, scenesculpt.SculptFieldErrFix(field(key), "write shape: garment, or drop "+key, "only a garment has %s, not a %s", key, p.Shape)
 		}
 		if !garment && p.Cut != nil {
 			return nil, scenesculpt.SculptFieldErrFix(field("cut"), "write shape: garment, or drop cut", "only a garment has cut, not a %s", p.Shape)

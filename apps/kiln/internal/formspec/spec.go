@@ -62,7 +62,7 @@ func ObjectText(o *Object) string {
 	}
 	var names, suffixes []string
 	for _, fd := range o.Fields {
-		if inVariant[fd.Name] {
+		if inVariant[fd.Name] || fd.Old {
 			continue
 		}
 		name, suffix := fieldText(o, fd)

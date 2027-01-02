@@ -10,24 +10,39 @@ type Garment struct {
 	h, e, fill, hem []float32
 	lap, over       []float32
 	neck, rim       []float32
-	plan            plan
-	roll            float64
-	lo, hi          Vec
-	bounds          *pyramid
-	studs           []stud
-	loops           []loop
-	buckets         map[[3]int32][]int32
-	body            skin
-	cuff            []Limb
+	// strip is how far in from the nearest edge with a hem a place lies, nil without one (Strip).
+	strip   []float32
+	plan    plan
+	roll    float64
+	lo, hi  Vec
+	bounds  *pyramid
+	studs   []stud
+	loops   []loop
+	buckets map[[3]int32][]int32
+	body    skin
+	cuff    []Limb
 }
 
 // garmentNodes is the most nodes a garment's lattice takes.
 const garmentNodes = 2_400_000
 
-// NewGarment cuts the garment called name, changed by c, to the body f, thickness thick (0 for one that suits the body) and with a bead of radius roll along its edges.
-func NewGarment(f *Figure, name string, c *CutSpec, thickness, roll float64) (*Garment, error) {
+// NewGarment cuts the garment called name, changed by c, to the body f out of cloth.
+func NewGarment(f *Figure, name string, c *CutSpec, cloth Cloth) (*Garment, error) {
+	thickness, roll := cloth.Thickness, cloth.Roll
 	p, err := measure(f, name, c, thickness)
 	if err != nil {
+		return nil, err
+	}
+	if cloth.Folds != nil {
+		if c != nil && c.Folds != nil {
+			return nil, &Error{Key: "folds", Index: -1, Msg: "cut.folds and folds both say how the cloth gathers", Fix: "drop cut.folds: folds lays them where a belt, a cuff or a bent arm holds the cloth"}
+		}
+		p.folds = 0
+		if err := p.suit(cloth.Folds); err != nil {
+			return nil, err
+		}
+	}
+	if err := p.hemmed(cloth.Hem); err != nil {
 		return nil, err
 	}
 	if !(roll >= 0) || roll > p.half/2 {
@@ -86,6 +101,13 @@ func NewGarment(f *Figure, name string, c *CutSpec, thickness, roll float64) (*G
 		}
 		g.plan.thick = max(p.thick, min(2.4*long/float64(f.Resolution), .12*p.half))
 		p = &g.plan
+	}
+	if p.pleats != nil {
+		out := 2 * p.pleats.Depth
+		for k := range 3 {
+			lo[k] -= out
+			hi[k] += out
+		}
 	}
 	cell := min((f.Hi[2]-f.Lo[2])/2, p.half) / 20
 	g.lattice = newLattice(lo, hi, cell, garmentNodes)
@@ -170,6 +192,9 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 		}
 	})
 	lift = g.lattice.blur(lift, 3)
+	// How much of the cloth at a node is a sleeve's, and which arm's.
+	var on []float32
+	var arm []int8
 	h := make([]float32, len(body))
 	g.lattice.each(func(i, _, _, _ int) { h[i] = body[i] - lift[i] })
 	if p.sleeves > 0 {
@@ -180,6 +205,7 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 		}
 		under := h
 		h = make([]float32, len(under))
+		on, arm = make([]float32, len(h)), make([]int8, len(h))
 		g.lattice.each(func(i, x, y, z int) {
 			q := g.node(x, y, z)
 			d, up := float64(under[i]), float64(lift[i])
@@ -197,16 +223,23 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 				w := clamp01(.5 + .5*(d-v)/k)
 				d = smin(d, v, k)
 				up += (more - up) * w
+				if w > float64(on[i]) {
+					on[i], arm[i] = float32(w), int8(min(j, 127))
+				}
 			}
 			h[i], lift[i] = float32(d), float32(up)
 		})
 	}
-	if p.folds > 0 {
+	if p.folds > 0 || p.pleats != nil {
+		at := func(i int, q Vec) float64 { return g.gather(q, float64(lift[i])) }
+		if p.pleats != nil {
+			at = g.pleated(f, lift, on, arm)
+		}
 		folds := g.lattice.fill(func(i int, q Vec) float64 {
-			if d := float64(h[i]); math.Abs(d-p.ease) > 6*g.cell+p.thick {
+			if d := float64(h[i]); math.Abs(d-p.ease) > 6*g.cell+p.thick+2*p.pleatDepth() {
 				return 0
 			}
-			return g.gather(q, float64(lift[i]))
+			return at(i, q)
 		})
 		folds = g.lattice.blur(folds, 1)
 		g.lattice.each(func(i, _, _, _ int) {
@@ -265,11 +298,6 @@ func (g *Garment) gather(q Vec, up float64) float64 {
 	s := p.half
 	r := sub(q, p.c)
 	a := math.Atan2(r[0], r[2])
-	wave := func(seed int, v float64) float64 {
-		i := math.Floor(v)
-		n := int(i)
-		return hash(n, seed) + (hash(n+1, seed)-hash(n, seed))*smooth(v-i)
-	}
 	lift := 0.0
 	// Flutes: about one for every .55 of the half breadth round the hem.
 	if free := smooth((up - .04*s) / (.5 * s)); free > 0 {
@@ -280,7 +308,26 @@ func (g *Garment) gather(q Vec, up float64) float64 {
 		v := .5 + .5*math.Cos(n*a+phase)
 		lift += .2 * s * free * v * v * (1 + .3*math.Sin(5*a+.7))
 	}
-	// Creases from each armpit, spreading over the chest and the back.
+	lift = g.armpits(q, r, lift)
+	// Creases round the waist, broken up along it.
+	w := 1 - math.Abs(r[1]+p.c[1]-p.waist)/(.16*p.tall)
+	if w > 0 && !p.style.low {
+		y := (r[1] + p.c[1] - p.waist) / (.16 * s)
+		v := .5 + .5*math.Sin(2*math.Pi*y+2.6*math.Sin(3*a+.4)+1.7*math.Sin(5*a+1.9))
+		lift += .045 * s * v * v * smooth(w) * smooth(.5+.9*math.Sin(4*a+2.6))
+	}
+	return p.folds * lift * 1.4
+}
+
+// armpits is lift with the creases that run out from each armpit over the chest and the back, r from the middle of the trunk.
+func (g *Garment) armpits(q, r Vec, lift float64) float64 {
+	p := &g.plan
+	s := p.half
+	wave := func(seed int, v float64) float64 {
+		i := math.Floor(v)
+		n := int(i)
+		return hash(n, seed) + (hash(n+1, seed)-hash(n, seed))*smooth(v-i)
+	}
 	for _, h := range p.arms {
 		o := add(h.at, Vec{0, -1.1 * h.r, 0})
 		d := sub(q, o)
@@ -292,14 +339,7 @@ func (g *Garment) gather(q Vec, up float64) float64 {
 		v := .5 + .5*math.Cos(11*t+5*wave(7, l/(.35*s)+9)+2*wave(11, r[2]/(.5*s)+30))
 		lift += .05 * s * v * v * v * smooth(l/(.3*s)) * smooth(1.3-l/s)
 	}
-	// Creases round the waist, broken up along it.
-	w := 1 - math.Abs(r[1]+p.c[1]-p.waist)/(.16*p.tall)
-	if w > 0 && !p.style.low {
-		y := (r[1] + p.c[1] - p.waist) / (.16 * s)
-		v := .5 + .5*math.Sin(2*math.Pi*y+2.6*math.Sin(3*a+.4)+1.7*math.Sin(5*a+1.9))
-		lift += .045 * s * v * v * smooth(w) * smooth(.5+.9*math.Sin(4*a+2.6))
-	}
-	return p.folds * lift * 1.4
+	return lift
 }
 
 // smin is the smaller of a and b, the hollow between them filled over k.
@@ -475,40 +515,45 @@ func above32(v float64) float32 {
 }
 
 func (g *Garment) Interval(p Vec, r float64) (lo, hi float64) {
-	box := boxDist(p, g.lo, g.hi)
-	var a, b [3]int
-	outside, inside := false, true
-	for k := range 3 {
-		u, v := (p[k]-r-g.org[k])/g.cell, (p[k]+r-g.org[k])/g.cell
-		if !(u >= 1) || v >= float64(g.n[k]-2) {
-			outside = true
-		}
-		if v < 1 || u >= float64(g.n[k]-2) {
-			inside = false
-		}
-		a[k] = min(max(int(math.Floor(min(max(u, 0), float64(g.n[k])))), 1), g.n[k]-3)
-		b[k] = min(max(int(math.Floor(min(max(v, 0), float64(g.n[k])))), a[k]), g.n[k]-3)
-	}
-	lo, hi = math.Inf(1), math.Inf(-1)
-	if inside {
-		var steep float64
-		lo, hi, steep = g.bounds.over(a, b)
-		if pl, ok := g.find(p); ok {
-			d := g.sheets(g.fields(&pl))
-			lo, hi = max(lo, d-steep*r), min(hi, d+steep*r)
-		}
-		hi = most(hi, p, g.lo, g.hi, r)
-	}
-	if outside {
-		// Off the lattice the distance is that to the garment's box.
-		lo, hi = min(lo, 0), max(hi, box+r)
-	}
-	lo = least(lo, box, r)
+	lo, hi = g.within(g.bounds, p, r, g.lo, g.hi, func(pl *place) float64 { return g.sheets(g.fields(pl)) })
 	for k := range g.studs {
 		s := g.studs[k].dist(p)
 		lo, hi = min(lo, s-r), min(hi, s+r)
 	}
 	return lo, hi
+}
+
+// within bounds what at gives within r of p by its bounds over the cells, for a part in the box from from to to.
+func (l *lattice) within(bounds *pyramid, p Vec, r float64, from, to Vec, at func(*place) float64) (lo, hi float64) {
+	box := boxDist(p, from, to)
+	var a, b [3]int
+	outside, inside := false, true
+	for k := range 3 {
+		u, v := (p[k]-r-l.org[k])/l.cell, (p[k]+r-l.org[k])/l.cell
+		if !(u >= 1) || v >= float64(l.n[k]-2) {
+			outside = true
+		}
+		if v < 1 || u >= float64(l.n[k]-2) {
+			inside = false
+		}
+		a[k] = min(max(int(math.Floor(min(max(u, 0), float64(l.n[k])))), 1), l.n[k]-3)
+		b[k] = min(max(int(math.Floor(min(max(v, 0), float64(l.n[k])))), a[k]), l.n[k]-3)
+	}
+	lo, hi = math.Inf(1), math.Inf(-1)
+	if inside {
+		var steep float64
+		lo, hi, steep = bounds.over(a, b)
+		if pl, ok := l.find(p); ok {
+			d := at(&pl)
+			lo, hi = max(lo, d-steep*r), min(hi, d+steep*r)
+		}
+		hi = most(hi, p, from, to, r)
+	}
+	if outside {
+		// Off the lattice the distance is that to its box.
+		lo, hi = min(lo, 0), max(hi, box+r)
+	}
+	return least(lo, box, r), hi
 }
 
 func (g *Garment) Bounds() (lo, hi Vec) {

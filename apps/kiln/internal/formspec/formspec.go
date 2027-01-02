@@ -90,6 +90,8 @@ type Field struct {
 	// Unit is the unit of a number, such as m, rad or deg.
 	Unit string
 	Doc  string
+	// Old is whether the key is still read but no longer described.
+	Old bool
 }
 
 // Key is a field named name of type t.

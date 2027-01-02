@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"go.yaml.in/yaml/v3"
 )
 
 // SculptTrim colours a band along an edge of cloth or leather: on a tube's ribbon, the band Width wide starting Inset in from the edge its side vector points to (a gather's free edge, a hem); on a panel, the band starting Inset inside its outline, as the stripes along a sailor collar's edge; on a band, along both its edges; on a garment, along all of them. Stitch sews a dashed line of thread there, with or without the colour.
@@ -28,6 +29,70 @@ type SculptStitch struct {
 	Inset  *float64 `yaml:"inset"`
 	Relief *float64 `yaml:"relief"`
 	Color  string   `yaml:"color"`
+}
+
+// SculptFolds lays cloth in folds, as those of a part do in a *.cad.yaml: Count side by side round the body, each standing Depth metres out to both sides, 0 for what suits the cloth, and another way for every Seed. It is written as true, as the count or as the mapping; None is false.
+type SculptFolds struct {
+	Count int     `yaml:"count"`
+	Depth float64 `yaml:"depth"`
+	Seed  int64   `yaml:"seed"`
+	None  bool    `yaml:"-"`
+}
+
+// SculptHem turns the edges of cloth over, Width metres wide, 0 for what suits it, in Material, or the cloth's own. It is written as true, as the width or as the mapping; None is false.
+type SculptHem struct {
+	Width    float64 `yaml:"width"`
+	Material string  `yaml:"material"`
+	None     bool    `yaml:"-"`
+}
+
+// The keys of the mappings above.
+var (
+	SculptFoldsKeys = []string{"count", "depth", "seed"}
+	SculptHemKeys   = []string{"width", "material"}
+)
+
+func (*SculptFolds) yamlKeys() []string { return SculptFoldsKeys }
+func (*SculptHem) yamlKeys() []string   { return SculptHemKeys }
+
+// UnmarshalYAML reads true, false, the count or the mapping.
+func (f *SculptFolds) UnmarshalYAML(n *yaml.Node) error {
+	type plain SculptFolds
+	*f = SculptFolds{}
+	if on, ok := yamlSwitch(n); ok {
+		f.None = !on
+		return nil
+	}
+	return shortForm(n, (*plain)(f), &f.Count, "folds is true, how many folds, such as 18, or a mapping of count, depth and seed")
+}
+
+// UnmarshalYAML reads true, false, the width or the mapping.
+func (h *SculptHem) UnmarshalYAML(n *yaml.Node) error {
+	type plain SculptHem
+	*h = SculptHem{}
+	if on, ok := yamlSwitch(n); ok {
+		h.None = !on
+		return nil
+	}
+	return shortForm(n, (*plain)(h), &h.Width, "hem is true, its width in metres, such as 0.02, or a mapping of width and material")
+}
+
+// yamlSwitch is the value of n when it is true or false.
+func yamlSwitch(n *yaml.Node) (on, ok bool) {
+	n = yamlDeref(n)
+	return on, n.Kind == yaml.ScalarNode && n.ShortTag() == "!!bool" && n.Decode(&on) == nil
+}
+
+// Cloth is what the garment p is made of, its folds called after it.
+func (p *SculptPrimitive) Cloth() scenelay.Cloth {
+	c := scenelay.Cloth{Thickness: p.Thickness, Roll: p.Roll}
+	if f := p.Folds; f != nil && !f.None {
+		c.Folds = &scenelay.Folds{Count: f.Count, Depth: f.Depth, Seed: f.Seed, Name: p.Name}
+	}
+	if h := p.Hem; h != nil && !h.None {
+		c.Hem = &scenelay.Hem{Width: h.Width}
+	}
+	return c
 }
 
 // compiledTrim is a trim's band, from in to out metres from the edge, and its linear colour; out is in when it only stitches. Stitch is its seam, nil for none, in linear colour Thread.

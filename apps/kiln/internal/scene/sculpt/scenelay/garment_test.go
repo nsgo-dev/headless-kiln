@@ -53,7 +53,7 @@ var figures = map[string]func() *Figure{
 func TestGarmentCoversTheBody(t *testing.T) {
 	for name, figure := range figures {
 		for _, style := range GarmentStyles {
-			g, err := NewGarment(figure(), style, nil, 0, 0)
+			g, err := NewGarment(figure(), style, nil, Cloth{})
 			if err != nil {
 				t.Fatalf("%s %s: %v", name, style, err)
 			}
@@ -109,7 +109,7 @@ func TestGarmentCoversTheBody(t *testing.T) {
 func TestGarmentFrontIsEven(t *testing.T) {
 	for name, figure := range figures {
 		open := .1
-		g, err := NewGarment(figure(), "waistcoat", &CutSpec{Open: &open}, 0, 0)
+		g, err := NewGarment(figure(), "waistcoat", &CutSpec{Open: &open}, Cloth{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -141,7 +141,7 @@ func TestGarmentFrontIsEven(t *testing.T) {
 func TestGarmentIsTheSameEveryTime(t *testing.T) {
 	knots := 4
 	sewn := func() *Garment {
-		g, err := NewGarment(figures["stout"](), "robe", &CutSpec{Buttons: &knots, ButtonStyle: "knot", Collar: "stand", Pockets: "patch"}, 0, .003)
+		g, err := NewGarment(figures["stout"](), "robe", &CutSpec{Buttons: &knots, ButtonStyle: "knot", Collar: "stand", Pockets: "patch"}, Cloth{Roll: .003})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +173,7 @@ func TestGarmentRefusesWhatItCannotCut(t *testing.T) {
 		{"skirt", "sleeves", CutSpec{Sleeves: &half}},
 		{"shirt", "hem", CutSpec{Hem: &high}},
 	} {
-		_, err := NewGarment(figures["slender"](), c.style, &c.cut, 0, 0)
+		_, err := NewGarment(figures["slender"](), c.style, &c.cut, Cloth{})
 		var e *Error
 		if !errors.As(err, &e) || e.Key != c.key || e.Fix == "" {
 			t.Errorf("%s with a wrong %s: %v", c.style, c.key, err)
@@ -185,7 +185,7 @@ func TestGarmentRefusesWhatItCannotCut(t *testing.T) {
 func TestNearStud(t *testing.T) {
 	knots, rng := 4, rand.New(rand.NewPCG(1, 2))
 	for _, style := range []string{"round", "knot"} {
-		g, err := NewGarment(figures["stout"](), "robe", &CutSpec{Buttons: &knots, ButtonStyle: style}, 0, .003)
+		g, err := NewGarment(figures["stout"](), "robe", &CutSpec{Buttons: &knots, ButtonStyle: style}, Cloth{Roll: .003})
 		if err != nil {
 			t.Fatal(err)
 		}

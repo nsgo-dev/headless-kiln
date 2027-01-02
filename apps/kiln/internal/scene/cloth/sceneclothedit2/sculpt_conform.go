@@ -483,11 +483,11 @@ func garmentPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *sc
 		}
 		return on, err
 	}
-	g, under, notes, err := scenetailor.Fit(body, p, p.Thickness, p.Roll)
+	g, under, notes, err := scenetailor.Fit(body, p)
 	if err != nil {
 		if le, ok := errors.AsType[*scenelay.Error](err); ok {
 			key := field("cut", le.Key)
-			if slices.Contains([]string{"style", "on", "thickness", "roll"}, le.Key) {
+			if slices.Contains([]string{"style", "on", "thickness", "roll"}, le.Key) || le.Key == "folds" && p.Folds != nil || le.Key == "hem" && p.Hem != nil && (p.Cut == nil || p.Cut.Hem == nil) {
 				key = field(le.Key)
 			}
 			return nil, scenesculpt.SculptFieldErrFix(key, le.Fix, "%s", le.Msg)
@@ -507,6 +507,19 @@ func garmentCarries(e *scenesculpt.ExpandedPrim, doc *scenesculpt.SculptDoc, p *
 		cut = &scenelay.CutSpec{}
 	}
 	var out []scenesculpt.ExpandedPrim
+	if s := g.Strip(); s != nil {
+		hem := *cp
+		hem.Lay, hem.Trim = s, nil
+		hem.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer { return s.On(prims[at].Lay.(*scenelay.Garment)) }
+		if name := strings.TrimSpace(p.Hem.Material); name != "" {
+			m, ok := matByName[name]
+			if !ok {
+				return nil, scenesculpt.SculptFieldErrFix(e.Sub("hem", "material"), "write the name of one of the sculpt's materials", "unknown material %q", name)
+			}
+			hem.Mat, hem.Color, hem.Tint = m, surfaces[m].Mat.BaseColor, surfaces[m].Tint
+		}
+		out = append(out, e.WornBy(&hem)...)
+	}
 	relay := func(c *scenelay.Patch) func([]scenesculpt.CompiledPrim) scenelay.Layer {
 		return func(prims []scenesculpt.CompiledPrim) scenelay.Layer { return c.On(prims[at].Lay.(*scenelay.Garment)) }
 	}

@@ -17,6 +17,8 @@ type Note struct {
 	Enum []string
 	// Type replaces the reflected type.
 	Type *Type
+	// Old is whether the key is still read but no longer described, another having taken its place.
+	Old bool
 }
 
 // StructOptions configures FromStruct.
@@ -103,7 +105,7 @@ func (r *reflector) fields(o *Object, t reflect.Type) {
 		if len(n.Enum) > 0 {
 			fd.Type = Enum(n.Enum...)
 		}
-		fd.Default, fd.Unit, fd.Doc, fd.Required = n.Default, n.Unit, n.Doc, n.Required
+		fd.Default, fd.Unit, fd.Doc, fd.Required, fd.Old = n.Default, n.Unit, n.Doc, n.Required, n.Old
 		o.Fields = append(o.Fields, fd)
 	}
 }

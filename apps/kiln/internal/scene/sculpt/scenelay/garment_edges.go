@@ -158,6 +158,9 @@ func (g *Garment) trimTo(f *Figure, _ bool) {
 	edges := p.edges(f)
 	far := .8 * p.half
 	g.e, g.hem = make([]float32, g.size()), make([]float32, g.size())
+	if p.hemWide > 0 {
+		g.strip = make([]float32, g.size())
+	}
 	st := p.style
 	lean := p.lean()
 	var lapEdge, pocketX, pocketY *edge
@@ -262,6 +265,17 @@ func (g *Garment) trimTo(f *Figure, _ bool) {
 		}
 		e := min(cut, top, arm)
 		g.e[i], g.hem[i] = float32(e), float32(hem)
+		if g.strip != nil {
+			// A collar covers the edge it is sewn to.
+			s := min(corner(hem, rest, small), arm)
+			if !turned {
+				s = min(s, cut)
+				if !stands {
+					s = min(s, top)
+				}
+			}
+			g.strip[i] = float32(s)
+		}
 		if g.lap != nil {
 			g.lap[i] = float32(in(lapEdge))
 		}
