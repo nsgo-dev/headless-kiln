@@ -327,6 +327,9 @@ func edgeChains(edges []EdgeKey) [][]EdgeKey {
 
 // at returns the outward or inward unit normal of s at p, whichever lies nearer to like, or like itself where s has none.
 func (s *Surface) normalAt(p, like Vec3) Vec3 {
+	if s.Kind == SurfaceWorked {
+		return s.known(p)
+	}
 	d := p.Sub(s.Origin)
 	along := d.Dot(s.Axis)
 	radial := d.Sub(s.Axis.Scale(along))

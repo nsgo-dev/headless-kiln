@@ -122,6 +122,7 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	}
 	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
 	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
+	flat := slices.Clone(out.Verts)
 	moved := make([]bool, len(out.Verts))
 	// What is no side of the flutes, such as the end they stop at, keeps its facets.
 	for i, f := range out.Faces {
@@ -137,10 +138,11 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	}
 	round := bulges(out, corners)
 	tree := cadcore.BuildMeshBVH(m)
+	skin := make([]float64, len(out.Verts))
 	for i, v := range out.Verts {
-		skin := r.skin(tree, v)
-		out.Verts[i] = v.Add(round[i].Scale(skin))
-		if d := r.depth(v) * skin; math.Abs(d) > 1e-12*wide {
+		skin[i] = r.skin(tree, v)
+		out.Verts[i] = v.Add(round[i].Scale(skin[i]))
+		if d := r.depth(v) * skin[i]; math.Abs(d) > 1e-12*wide {
 			out.Verts[i] = out.Verts[i].Sub(r.way(v).Scale(d))
 			moved[i] = true
 		}
@@ -152,6 +154,19 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		f := &out.Faces[i]
 		if slices.ContainsFunc(f.Verts, func(v int) bool { return moved[v] }) {
 			f.Surface, f.Tag, f.Smooth = nil, cadcore.FluteTag, true
+		}
+		if f.Surface == nil && slices.ContainsFunc(f.Verts, func(v int) bool { return moved[v] || v >= len(m.Verts) }) {
+			// The cells are too slender to tell how the surface runs.
+			mid := cadcore.Vec3{}
+			for _, v := range f.Verts {
+				mid = mid.Add(flat[v].Scale(1 / float64(len(f.Verts))))
+			}
+			s := &cadcore.Surface{Kind: cadcore.SurfaceWorked}
+			for k, v := range f.Verts {
+				s.Points = append(s.Points, out.Verts[v])
+				s.Normals = append(s.Normals, r.normal(flat[v], mid, corners[i][k].n, skin[v]))
+			}
+			f.Surface = s
 		}
 	}
 	return out, nil
@@ -252,6 +267,24 @@ func (r *row) depth(v cadcore.Vec3) float64 {
 		d *= ease((1 - t) / r.out)
 	}
 	return d
+}
+
+// normal is the way out of the fluted surface at v, seen from inside a face round mid, where the part's own is n.
+func (r *row) normal(v, mid, n cadcore.Vec3, skin float64) cadcore.Vec3 {
+	// Beside a ridge only the near side of it counts.
+	step := 1e-5 * r.wide
+	at := v.Add(mid.Sub(v).Scale(1e-3))
+	slope := func(d cadcore.Vec3) float64 {
+		return skin * (r.depth(at.Add(d.Scale(step))) - r.depth(at.Sub(d.Scale(step)))) / (2 * step)
+	}
+	g := cadcore.Vec3{X: slope(cadcore.Vec3{X: 1}), Y: slope(cadcore.Vec3{Y: 1}), Z: slope(cadcore.Vec3{Z: 1})}
+	g = g.Sub(n.Scale(g.Dot(n)))
+	way := r.way(v)
+	out := n.Add(g.Scale(n.Dot(way) / max(1-g.Dot(way), .1))).Norm()
+	if out.LenSq() == 0 {
+		return n
+	}
+	return out
 }
 
 // skin is how far v follows the outside of the part over it: all the way under a wall three flutes' depth thick, and not at all from twice that on.

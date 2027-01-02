@@ -763,6 +763,9 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 			}
 			for _, gf := range group {
 				cornerNormal[gf][vi] = avg
+				if s := m.Faces[gf].Surface; s != nil && s.Kind == SurfaceWorked {
+					cornerNormal[gf][vi] = s.known(m.Verts[vi])
+				}
 			}
 		}
 	}
@@ -802,8 +805,12 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 			b.polygon = b.polygon || len(tris) > 1
 		}
 		for _, t := range tris {
-			b.surfaces = append(b.surfaces, f.Surface)
-			b.curved = b.curved || f.Surface != nil
+			surface := f.Surface
+			if surface != nil && surface.Kind == SurfaceWorked {
+				surface = nil
+			}
+			b.surfaces = append(b.surfaces, surface)
+			b.curved = b.curved || surface != nil
 			for k := range 3 {
 				vi := t[k]
 				n := cornerNormal[fi][vi]
