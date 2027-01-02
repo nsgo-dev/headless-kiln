@@ -57,7 +57,7 @@ func mapDifference(a, b []byte, most int) (over float64, worst int) {
 	return float64(n) / float64(len(a)/4), worst
 }
 
-// TestBakeSculptPBRGPU holds the maps a hardware GPU bakes to the CPU's, for plain and detailed materials, a bent tube, whose normals come from finer pieces, a separate shell and a named surface.
+// TestBakeSculptPBRGPU holds the maps a hardware GPU bakes to the CPU's, for plain and detailed materials, a bent tube, whose normals come from finer pieces, a separate shell, a named surface and bands over solids, one of them painted.
 func TestBakeSculptPBRGPU(t *testing.T) {
 	g := openBakeGPU(t)
 	const body = `version: 1
@@ -73,8 +73,18 @@ primitives:
   - {shape: tube, points: [{pos: [-0.2, 0.2, 0], radius: 0.05}, {pos: [-0.4, 0.4, 0.1], radius: 0.05}, {pos: [-0.3, 0.6, 0.2], radius: 0.05}], material: skin, k: 0.04}
   - {shape: torus, radius: 0.32, tubeRadius: 0.03, group: belt, color: "#222222"}
 `
-	for name, surface := range map[string]string{"plain": "", "surface": ", surface: scaly-hide"} {
-		f := compilePBRSculpt(t, fmt.Sprintf(body, surface))
+	const bands = `version: 1
+resolution: 48
+mirror: x
+primitives:
+  - {name: trunk, shape: ellipsoid, radii: [0.3, 0.35, 0.25], color: "#8a5a3a", lobes: 12}
+  - {name: arm, shape: capsule, a: [0.25, 0.15, 0], b: [0.55, -0.1, 0.1], radius: 0.07, color: "#3355aa", k: 0.03}
+  - {shape: band, on: trunk, pos: [0, -0.05, 0], width: 0.06, thickness: 0.02, roll: 0.006, color: "#222222"}
+  - {shape: band, on: arm, pos: [0.45, -0.01, 0.07], rot: [0, 0, 0.9], width: 0.06, thickness: 0.012, color: "#ccaa33"}
+  - {shape: band, op: paint, on: trunk, pos: [0, 0.15, 0], width: 0.05, thickness: 0.01, color: "#dddddd", colorBlend: 0.01}
+`
+	for name, src := range map[string]string{"plain": fmt.Sprintf(body, ""), "surface": fmt.Sprintf(body, ", surface: scaly-hide"), "bands": bands} {
+		f := compilePBRSculpt(t, src)
 		cpu, res := bakeMaps(t, f, nil, 512)
 		if res.Texels != nil {
 			t.Errorf("%s: a bake without a GPU counts %+v", name, *res.Texels)

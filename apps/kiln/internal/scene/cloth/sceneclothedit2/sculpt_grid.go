@@ -132,6 +132,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 	if keep.Whole {
 		list = nil
 	}
+	keep.Ball = [4]float64{x, y, z, r}
 	ox, oy, oz, or := x, y, z, r
 	if f.deform != nil {
 		qx, qy, qz, qr, ok := f.deform.InvBound(x, y, z, r)
@@ -680,6 +681,7 @@ func (g *SculptGrid) sampledTrianglesCtx(ctx context.Context) (int, error) {
 // boundIn is bound over the ball of radius r about (x, y, z), folding only what parent keeps: the primitives of parent, and of each kept tube only its kept sub-segments. parent must be what bound or boundIn kept for a region holding every point the caller samples with keep; there the field parent folds equals the sculpt's, so the bound and keep this returns are exact for those points, as bound's are for its whole ball, while costing only the primitives and sub-segments parent kept. Paint primitives are never kept.
 func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64, keep *scenesculpt.SculptKeep) (lo, hi float64) {
 	keep.Reset()
+	keep.Ball = [4]float64{x, y, z, r}
 	ox, oy, oz, or := x, y, z, r
 	if f.deform != nil {
 		qx, qy, qz, qr, ok := f.deform.InvBound(x, y, z, r)

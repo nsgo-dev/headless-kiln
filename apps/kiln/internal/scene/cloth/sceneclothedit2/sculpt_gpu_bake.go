@@ -569,13 +569,12 @@ func (b *sculptGPUBake) run(ctx context.Context, texels []SculptGPUTexel, put fu
 	if !b.pack(texels) {
 		return nil
 	}
-	name, floats, src := "surface", 9, &s.surface
+	e := &s.entries(b.pf).surface
 	if b.search == nil {
-		name, floats, src = "blend", 8, &s.blend
+		e = &s.entries(b.pf).blend
 	}
-	e, err := s.lazy(src, name, floats)
-	if err != nil {
-		return err
+	if !s.ready(e) {
+		return nil
 	}
 	entries, ksegs, err := b.bricks(ctx, texels)
 	if err != nil {
@@ -821,12 +820,15 @@ func (b *sculptGPUBake) bricks(ctx context.Context, texels []SculptGPUTexel) (en
 	segAt := uint32(0)
 	for _, bl := range blocks {
 		copy(ksegs[segAt:], bl.kp.ksegs)
+		at := uint32(len(entries) / 4)
 		for e := 0; e < len(bl.kp.entries); e += 4 {
-			if bl.kp.entries[e+3]&sculptKeepAllSegs == 0 {
+			switch flags := bl.kp.entries[e+3]; {
+			case flags&sculptKeepLaid != 0:
+				bl.kp.entries[e+1] += at
+			case flags&sculptKeepAllSegs == 0:
 				bl.kp.entries[e+1] += segAt
 			}
 		}
-		at := uint32(len(entries) / 4)
 		for e := 0; e < len(bl.spans); e += 4 {
 			bl.spans[e] += at
 		}
@@ -1005,26 +1007,11 @@ func (b *sculptGPUBake) blendBlock(sf *sculptGPUBakeSurface, k int, at [3]int) *
 func (p *sculptGPUField) gpuBlend(f *SculptField, keep *scenesculpt.SculptKeep) bool {
 	for _, i := range keep.Prims {
 		cp := &f.Prims[i]
-		if !p.shape[i] || (cp.Paints && (cp.Trim != nil || cp.Tint != nil || len(cp.Coats) > 0 || (cp.Tube != nil && cp.Tube.Colors != nil))) {
+		if !p.shape[i] || (cp.Paints && (cp.Trim != nil || cp.Tint != nil || cp.Inlay() != nil || len(cp.Coats) > 0 || (cp.Tube != nil && cp.Tube.Colors != nil))) {
 			return false
 		}
 	}
 	return true
-}
-
-// lazy is the entry point e of the bake's shader, compiled on its first use.
-func (s *SculptGPU) lazy(e *sculptGPUEntry, name string, floats int) (*sculptGPUEntry, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if e.pipe != nil {
-		return e, nil
-	}
-	pipe, err := s.compile(sculptGPUWGSL+sculptBakeWGSL, name)
-	if err != nil {
-		return nil, err
-	}
-	*e = sculptGPUEntry{pipe: pipe, floats: floats, perGroup: 64}
-	return e, nil
 }
 
 // bake is dispatch, one at a time, with how long it took.

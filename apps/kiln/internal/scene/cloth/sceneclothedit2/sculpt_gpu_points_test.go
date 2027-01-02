@@ -17,7 +17,7 @@ const sculptGPUPointsPerKeep = 64
 
 // sculptGPUPointError evaluates f on the GPU and the CPU around keeps places in its grid, half of them brought to the surface, at random points within two voxels of each, some of them moved onto a plane of a detail layer's lattice or onto the mirror plane. It returns the largest difference in voxels and how many points near the surface it compared.
 //
-// Where the CPU's field jumps or rises steeply, such as where two sub-segments of a tube are equally near its detail's flow, rounding decides which side a point falls on, so the difference counts from the range of the CPU's values within a thousandth of a voxel of the point, or a fiftieth where a tube has lobes: they jump where its nearest sub-segment changes, and by the turn between two of them float32 misplaces that by as much.
+// Where the CPU's field jumps or rises steeply, such as where two sub-segments of a tube are equally near its detail's flow, rounding decides which side a point falls on, so the difference counts from the range of the CPU's values within a thousandth of a voxel of the point, or a fiftieth where a tube has lobes or a band lies on a solid: lobes jump where the nearest sub-segment changes, and by the turn between two of them float32 misplaces that by as much, and a band takes the slope of its solid over a wider step.
 func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, seed uint64, keeps int) (worst float64, near int) {
 	t.Helper()
 	pf, ok := packGPUField(f)
@@ -28,7 +28,7 @@ func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, seed uint64
 	dims := [3]int{f.Nx, f.Ny, f.Nz}
 	vx := f.InternalVoxel
 	jump := 1e-3
-	if slices.ContainsFunc(f.Prims, func(cp scenesculpt.CompiledPrim) bool { return cp.Tube != nil && cp.Panels() != nil }) {
+	if slices.ContainsFunc(f.Prims, func(cp scenesculpt.CompiledPrim) bool { return cp.Tube != nil && cp.Panels() != nil || cp.Lay != nil }) {
 		jump = 2e-2
 	}
 	var details []*scenesculpt.CompiledDetail
@@ -226,6 +226,23 @@ primitives:
   - {shape: tube, closed: true, lobes: {count: 5, depth: -0.01}, points: [{pos: [-0.3, -0.3, 0], radius: 0.06}, {pos: [0, -0.25, 0.25], radius: 0.05, width: 0.03}, {pos: [0.3, -0.3, -0.1], radius: 0.04}]}
   - {shape: tube, section: ellipse, lobes: 6, points: [{pos: [-0.3, 0.4, 0], radius: 0.05, width: 0.04}, {pos: [0.3, 0.45, 0.1], radius: 0.04, width: 0.06}]}
 `
+	docs["bands"] = `mirror: x
+groups:
+  - {name: arm}
+primitives:
+  - {name: trunk, shape: ellipsoid, pos: [0, 0, 0], radii: [0.25, 0.35, 0.2]}
+  - {shape: box, pos: [0, 0.1, 0.2], op: subtract, size: [0.1, 0.06, 0.1], round: 0.02, k: 0.02}
+  - {name: upper, group: arm, shape: capsule, a: [0.3, 0.2, 0], b: [0.5, 0, 0.1], radius: 0.07, radiusB: 0.05, k: 0.03}
+  - {name: sleeve, group: arm, shape: tube, points: [{pos: [0.45, 0.05, 0.05], radius: 0.06}, {pos: [0.55, -0.1, 0.1], radius: 0.05, width: 0.02}, {pos: [0.55, -0.3, 0.15], radius: 0.06}], k: 0.03}
+  - {shape: band, on: trunk, pos: [0, -0.05, 0], width: 0.06, thickness: 0.02, roll: 0.008, k: 0.005}
+  - {shape: band, on: trunk, pos: [0, 0.12, 0], rot: [0.3, 0, 0.1], width: 0.04, thickness: 0.015, around: [-1.2, 2], detail: [{type: fbm, amplitude: 0.003, scale: 0.04}]}
+  - {shape: band, on: arm, pos: [0.54, -0.15, 0.11], rot: [0.2, 0, 0.3], width: 0.05, thickness: 0.016, roll: 0.006}
+  - {shape: band, on: sleeve, pos: [0.55, -0.25, 0.14], width: 0.03, thickness: 0.02, around: [0.5, 1.5]}
+`
+	docs["bands on lobes"] = `primitives:
+  - {name: pumpkin, shape: ellipsoid, pos: [0, 0, 0], radii: [0.35, 0.28, 0.35], lobes: 10}
+  - {shape: band, on: pumpkin, pos: [0, 0.05, 0], width: 0.08, thickness: 0.02, roll: 0.006}
+`
 	docs["sections"] = `primitives:
   - {shape: tube, section: lens, edge: 0.15, points: [{pos: [-0.4, 0, 0], radius: 0.03, width: 0.02}, {pos: [-0.1, 0.1, 0.05], radius: 0.04, width: 0.1, twist: 0.5}, {pos: [0.2, 0, 0], radius: 0.02, width: 0.05}, {pos: [0.4, 0.15, 0.1], radius: 0.01, width: 0}], detail: [{type: fbm, amplitude: 0.004, scale: 0.05}]}
   - {shape: tube, section: ellipse, edge: 0.3, points: [{pos: [-0.4, 0.3, 0], radius: 0.03, width: 0.05}, {pos: [0, 0.35, 0.1], radius: 0.05, width: 0.12}, {pos: [0.35, 0.3, -0.1], radius: 0.03, width: 0.02}]}
@@ -273,8 +290,14 @@ func TestSculptGPUPoints(t *testing.T) {
 
 // TestSculptWGSLTranslates lowers each of the shader's entry points to the languages of the backends the build links, which needs no GPU.
 func TestSculptWGSLTranslates(t *testing.T) {
+	for _, lays := range []bool{false, true} {
+		testWGSLTranslates(t, sculptGPUWGSL(lays))
+	}
+}
+
+func testWGSLTranslates(t *testing.T, rest string) {
 	// TranslateShaderModule translates a module's default entry point, so each goes alone.
-	common, rest := "", sculptGPUWGSL
+	common := ""
 	var entries []string
 	for {
 		i := strings.Index(rest, "@compute")
