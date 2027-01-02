@@ -110,7 +110,7 @@ func TestPatternsKeepTheirMean(t *testing.T) {
 			a, b := means(texel)
 			out += fmt.Sprintf("  %.2f: %+.3f %+.3f", texel, a/light-1, b-shade)
 		}
-		t.Logf("PATTERN %-14s %.3f %.3f %s", name, light, shade, out)
+		t.Errorf("PATTERN %-14s %.3f %.3f %s", name, light, shade, out)
 	}
 }
 
