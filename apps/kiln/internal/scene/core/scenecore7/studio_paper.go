@@ -20,7 +20,7 @@ var (
 
 const (
 	// meltReach is how near in OKLab a surface is to oat when it can hardly be told from it, and meltShare the share of a model that must be as near for it to stand on mist: more than the face and hands of a figure, and less than the pot of a plant. From paleShare on the model is pale on the whole and stands on slate.
-	meltReach, meltShare, paleShare = 0.1, 0.2, 0.5
+	meltReach, meltShare, paleShare = 0.1, 0.2, 0.35
 	// warmChroma is the chroma in OKLab from which a colour between red and yellow counts as warm, and warmShare the share of a model that must be warm for it to stand on slate.
 	warmChroma, warmShare = 0.08, 0.55
 	// glassShare is the share of a model that must be glass for it to stand on mist.
