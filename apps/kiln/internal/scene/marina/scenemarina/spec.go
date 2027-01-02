@@ -59,10 +59,10 @@ var SculptFurObj = &formspec.Object{Name: "Fur", Fields: []formspec.Field{
 	formspec.Key("length", formspec.Num()).In("m").Def("3% of model"),
 	formspec.Key("density", formspec.Num()).In("/cm²"),
 	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0 plush..1 shaggy"),
-	formspec.Key("ticked", formspec.Num()).Note("0..1 dark hairs, agouti"),
-	formspec.Key("flat", formspec.Num()).Note("0..1 sleek"),
+	formspec.Key("ticked", formspec.Num()).Note("agouti"),
+	formspec.Key("flat", formspec.Num()),
 	formspec.Key("colors", formspec.List(formspec.Str())).Note("[root,tip]"),
-	formspec.Key("comb", formspec.AnyOf(formspec.Vec(formspec.Num(), 3), formspec.List(formspec.List(formspec.Vec(formspec.Num(), 3)))).Labeled("v3|[[v3]]")).Def("[0,-0.4,-0.7]").Note("or strokes"),
+	formspec.Key("comb", formspec.AnyOf(formspec.Vec(formspec.Num(), 3), formspec.List(formspec.List(formspec.Vec(formspec.Num(), 3)))).Labeled("v3|[[v3]]")).Def("[0,-0.4,-0.7]"),
 	formspec.Key("triangles", formspec.Int()).Def("60000"),
 }}
 

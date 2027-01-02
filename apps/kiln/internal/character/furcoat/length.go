@@ -19,6 +19,8 @@ const (
 	clearGap = 0.1
 	// growSlope is how fast its length may change along the surface.
 	growSlope = 0.5
+	// flatGrow is how many times as gently it grows against the way flat fur lies.
+	flatGrow = 2.5
 	// lineGap is how far from a painted line the fur starts to grow, and lineSlope how fast it grows from there, so that no hair leans over the line.
 	lineGap   = 0.08
 	lineSlope = 0.45
@@ -28,7 +30,8 @@ const (
 )
 
 // lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place. near is c.neighbours().
-func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
+func (s *source) lengths(c *coarse, near [][]uint32, o Options) {
+	full := o.Length
 	thick := make([]float64, len(c.pos))
 	scenesculpt.Parallel(len(c.pos), func(i int) {
 		if c.len[i] > 0 {
@@ -53,15 +56,10 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if l > 0 {
 			l = min(l, thick[i]*(thinShare+(thickShare-thinShare)*min(thick[i]/(thinPart*full), 1)))
 			gap := clearGap * full
-			// Bare skin straight behind the fur, such as the hollow of an ear seen from its back, is out of its way; at its own edge, as round that hollow, the fur ends.
+			// Bare skin behind the fur, such as the hollow of an ear seen from its back, is out of its way.
 			ahead := func(t int32) bool {
 				b := &s.bare.Tris[t]
-				if c.bare[i] > edgeBare || dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 {
-					return true
-				}
-				q, _, _ := scenecore4.ClosestPointOnTri(p, b[0], b[1], b[2])
-				way := sub(q, p)
-				return dot(way, n) >= -0.3*norm(way)
+				return dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 || dot(sub(b[0], p), n) > 0
 			}
 			if ti, d := s.bare.ClosestWithin(p, ahead, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
 				l = clearSlope * max(d-gap, 0)
@@ -96,11 +94,12 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		}
 		c.len = next
 	}
+	slope := c.slopes(near, o)
 	for changed := true; changed; {
 		changed = false
 		for i := range c.len {
-			for _, j := range near[i] {
-				if most := c.len[j] + growSlope*norm(sub(c.pos[i], c.pos[j])); c.len[i] > most+1e-9 {
+			for k, j := range near[i] {
+				if most := c.len[j] + slope(i, k)*norm(sub(c.pos[i], c.pos[j])); c.len[i] > most+1e-9 {
 					c.len[i], changed = most, true
 				}
 			}
@@ -117,6 +116,21 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 	for i := range c.lift {
 		c.lift[i] += 0.01 * full
 	}
+}
+
+// slopes is how fast the fur may grow from the neighbour k of vertex i to i. Flat fur reaches so far over what it leans to that it would end in a cuff there, as above a paw, if that were much shorter.
+func (c *coarse) slopes(near [][]uint32, o Options) func(i, k int) float64 {
+	if o.Flat == 0 {
+		return func(int, int) float64 { return growSlope }
+	}
+	out := make([][]float64, len(near))
+	for i := range near {
+		lie := unit(c.lie(i, o))
+		for _, j := range near[i] {
+			out[i] = append(out[i], growSlope/(1+flatGrow*o.Flat*max(dot(unit(sub(c.pos[j], c.pos[i])), lie), 0)))
+		}
+	}
+	return func(i, k int) float64 { return out[i][k] }
 }
 
 // covers reports whether p, where the surface faces along n, lies under the triangle t of bare skin, as inside an eye. The wall of an opening beside p faces away from it too, and covers nothing.
@@ -204,7 +218,7 @@ func (c *coarse) dropBare(cut bool) {
 		if cut {
 			furry = min(c.bare[i], c.bare[j], c.bare[k]) < bareFade
 		}
-		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest && !c.crumpled(i, j, k) {
+		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest {
 			idx = append(idx, c.idx[t:t+3]...)
 		}
 	}
@@ -220,11 +234,6 @@ func (c *coarse) dropBare(cut bool) {
 	}
 	c.idx = idx
 	c.pick(from)
-}
-
-// crumpled reports whether the triangle of i, j and k faces away from the skin it lies on, as where the edge of the fur runs round the end of a narrow hollow: it would stand up there as a flap.
-func (c *coarse) crumpled(i, j, k uint32) bool {
-	return dot(unit(cross(sub(c.pos[j], c.pos[i]), sub(c.pos[k], c.pos[i]))), unit(add(add(c.nrm[i], c.nrm[j]), c.nrm[k]))) < 0.5
 }
 
 // pick makes the vertices from, in order, the vertices of c.

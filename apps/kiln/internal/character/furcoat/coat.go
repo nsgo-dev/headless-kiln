@@ -148,7 +148,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	shells, each := split(o.Shells, budget, len(s.tris))
 	l, name := &laid{}, ""
 	if o.Kept != nil {
-		name = s.name(each, o.Length)
+		name = s.name(each, o)
 		if was := o.kept(name, len(s.tris)); was != nil {
 			l = was
 		}
@@ -166,7 +166,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if known {
 		c.len, c.lift = l.Len, l.Lift
 	} else {
-		s.lengths(c, near, o.Length)
+		s.lengths(c, near, o)
 		if l.Len, l.Lift = c.len, c.lift; o.Kept != nil {
 			o.keep(name, l)
 		}
