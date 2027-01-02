@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // rigCheckIssues runs kiln rigcheck on path and returns its report and the codes of its errors.
@@ -500,6 +501,58 @@ func TestRigCADPlates(t *testing.T) {
 				t.Errorf("rigcheck: errors %v", codes)
 			}
 		})
+	}
+}
+
+// TestRigCADPlatesThinHose draws the mail of the guard's legs thin and beside the middle of the plates: the plates hold the bones, and the mail still bends at the knee with them.
+func TestRigCADPlatesThinHose(t *testing.T) {
+	dir := t.TempDir()
+	thin := strings.Replace(guardCAD, "radiusBottom: .05, radiusTop: .08, from: [.131, .05, 0], to: [.095, .86, 0]", "radiusBottom: .022, radiusTop: .05, from: [.115, .05, -.02], to: [.095, .86, -.01]", 1)
+	if thin == guardCAD {
+		t.Fatal("the guard has no hose to make thin")
+	}
+	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
+	if err := os.WriteFile(src, []byte(thin), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"cad", src, "-o", model}, {"rig", model, "-o", rigged}} {
+		if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", args[0], code, stdout, stderr)
+		}
+	}
+	doc, err := gltf.LoadFS(os.DirFS(dir), "rigged.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		bone     string
+		from, to float32
+	}{{"LeftLowerLeg", 0.12, 0.36}, {"LeftUpperLeg", 0.54, 0.74}} {
+		n, sum := 0, float32(0)
+		for _, m := range doc.Meshes {
+			for _, p := range m.Primitives {
+				if doc.Materials[p.Material].Name != "mail" {
+					continue
+				}
+				for v, at := range p.Positions {
+					if at.X < 0.04 || at.X > 0.2 || at.Y < c.from || at.Y > c.to {
+						continue
+					}
+					n++
+					for k, j := range p.Joints0[v] {
+						if doc.Nodes[doc.Skins[0].Joints[j]].Name == c.bone {
+							sum += p.Weights0[v][k]
+						}
+					}
+				}
+			}
+		}
+		if n == 0 || sum < 0.8*float32(n) {
+			t.Errorf("the mail from %.2f to %.2f follows %s by %.2f at %d vertices", c.from, c.to, c.bone, sum/float32(max(n, 1)), n)
+		}
+	}
+	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+		t.Errorf("rigcheck: errors %v", codes)
 	}
 }
 
