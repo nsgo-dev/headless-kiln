@@ -11,15 +11,23 @@ import (
 type mark struct {
 	v int
 	f float64
+	corner
 }
 
-// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle or both ends in takes, and the faces whose middle it does. value gets a point and one beside it on the same face, and gives no number for one that lies on all the lines. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp.
-func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, levels []float64, in func(cadcore.Vec3) bool, sharp func(level float64) bool) *cadcore.PolyMesh {
+// nick is a vertex put on an edge, t of the way from its lower end.
+type nick struct {
+	v int
+	t float64
+}
+
+// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle or both ends in takes, and the faces whose middle it does. value gets a point and one beside it on the same face, and gives no number for one that lies on all the lines. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp. corners are those of m's faces, and come back for the faces of what is returned.
+func slice(m *cadcore.PolyMesh, corners [][]corner, value func(p, beside cadcore.Vec3) float64, levels []float64, in func(cadcore.Vec3) bool, sharp func(level float64) bool) (*cadcore.PolyMesh, [][]corner) {
 	if len(levels) == 0 {
-		return m.Clone()
+		return m.Clone(), corners
 	}
 	out := m.Clone()
 	out.Faces = nil
+	var outCorners [][]corner
 	const near = 1e-6
 	snap := func(f float64) float64 {
 		if math.IsNaN(f) {
@@ -34,13 +42,13 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		return f
 	}
 	// cuts are the places an edge is cut at, from its lower vertex on.
-	cuts := map[cadcore.EdgeKey][]int{}
-	cut := func(e cadcore.EdgeKey) []int {
+	cuts := map[cadcore.EdgeKey][]nick{}
+	cut := func(e cadcore.EdgeKey) []nick {
 		if at, ok := cuts[e]; ok {
 			return at
 		}
 		p, q := m.Verts[e.A], m.Verts[e.B]
-		var at []int
+		var at []nick
 		// The middle of a chord lies nearer to the axis than its ends, so it may be just out where they are in.
 		if mid := p.Lerp(q, .5); in(mid) || in(p) && in(q) {
 			fp, fq := snap(value(p, mid)), snap(value(q, mid))
@@ -66,23 +74,24 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 						t = u
 					}
 				}
-				at = append(at, out.AddVert(p.Lerp(q, (s+t)/2)))
+				at = append(at, nick{out.AddVert(p.Lerp(q, (s+t)/2)), (s + t) / 2})
 			}
 			if fp > fq {
 				slices.Reverse(at)
 			}
 			if w := m.EdgeCrease(e.A, e.B); w > 0 && len(at) > 0 {
 				out.SetEdgeSharp(e.A, e.B, 0)
-				chain := append(append([]int{e.A}, at...), e.B)
-				for i := range len(chain) - 1 {
-					out.SetEdgeSharp(chain[i], chain[i+1], w)
+				last := e.A
+				for _, c := range append(slices.Clone(at), nick{v: e.B}) {
+					out.SetEdgeSharp(last, c.v, w)
+					last = c.v
 				}
 			}
 		}
 		cuts[e] = at
 		return at
 	}
-	split := func(f cadcore.Face, vs []int) bool {
+	split := func(f cadcore.Face, vs []int, cs []corner) bool {
 		var mid cadcore.Vec3
 		for _, v := range vs {
 			mid = mid.Add(m.Verts[v])
@@ -90,28 +99,34 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		mid = mid.Scale(1 / float64(len(vs)))
 		var ring []mark
 		for k, v := range vs {
-			ring = append(ring, mark{v, snap(value(m.Verts[v], mid))})
-			w := vs[(k+1)%len(vs)]
+			ring = append(ring, mark{v, snap(value(m.Verts[v], mid)), cs[k]})
+			next := (k + 1) % len(vs)
+			w := vs[next]
 			at := cut(cadcore.MakeEdgeKey(v, w))
 			if v > w {
 				at = slices.Clone(at)
 				slices.Reverse(at)
 			}
 			for _, c := range at {
-				ring = append(ring, mark{c, snap(value(out.Verts[c], mid))})
+				t := c.t
+				if v > w {
+					t = 1 - t
+				}
+				ring = append(ring, mark{c.v, snap(value(out.Verts[c.v], mid)), between(cs[k], cs[next], m.Verts[w].Sub(m.Verts[v]), t)})
 			}
 		}
-		add := func(vs []int) {
+		add := func(ring []mark) {
 			face := f
-			face.Verts = vs
+			face.Verts = make([]int, len(ring))
+			cs := make([]corner, len(ring))
+			for i, c := range ring {
+				face.Verts[i], cs[i] = c.v, c.corner
+			}
 			out.Faces = append(out.Faces, face)
-		}
-		whole := make([]int, len(ring))
-		for i, c := range ring {
-			whole[i] = c.v
+			outCorners = append(outCorners, cs)
 		}
 		if !in(mid) {
-			add(whole)
+			add(ring)
 			return true
 		}
 		// Each level has to cross the ring where it comes up and where it goes down again, and nowhere else.
@@ -140,10 +155,10 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		}
 		bounds = append(bounds, math.Inf(1))
 		for i := range len(bounds) - 1 {
-			var slab []int
+			var slab []mark
 			for _, c := range ring {
 				if math.IsNaN(c.f) || c.f >= bounds[i] && c.f <= bounds[i+1] {
-					slab = append(slab, c.v)
+					slab = append(slab, c)
 				}
 			}
 			if len(slab) >= 3 {
@@ -165,13 +180,17 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		}
 		return true
 	}
-	for _, f := range m.Faces {
-		if split(f, f.Verts) {
+	for i, f := range m.Faces {
+		if split(f, f.Verts, corners[i]) {
 			continue
 		}
 		for _, t := range m.TriangulateFace(f.Verts) {
-			split(f, t[:])
+			cs := make([]corner, 3)
+			for k, v := range t {
+				cs[k] = corners[i][slices.Index(f.Verts, v)]
+			}
+			split(f, t[:], cs)
 		}
 	}
-	return out
+	return out, outCorners
 }

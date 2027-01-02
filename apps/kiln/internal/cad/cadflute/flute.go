@@ -77,21 +77,21 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	r.closed = r.Arc > 2*math.Pi-1e-6 && r.Fan == 1
 	// A flute runs out over about its own width.
 	mean := (r.To + r.From) / 2
-	round := 0.0
+	sum := 0.0
 	n := 0
 	for _, v := range m.Verts {
 		if t := r.share(v); t >= r.From && t <= r.To {
-			round += r.radius(v)
+			sum += r.radius(v)
 			n++
 		}
 	}
 	if n == 0 {
-		round, n = wide, 1
+		sum, n = wide, 1
 		if r.Radial {
-			round *= mean
+			sum *= mean
 		}
 	}
-	width := round / float64(n) * r.Arc / float64(r.Count)
+	width := sum / float64(n) * r.Arc / float64(r.Count)
 	r.out = min(.35, width/((r.To-r.From)*(r.high-r.low)))
 
 	// The rows across come first, so that every edge lies inside the flutes or outside.
@@ -105,7 +105,7 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		}
 	}
 	slices.Sort(ends)
-	out := slice(m, func(p, _ cadcore.Vec3) float64 { return r.run(p) }, slices.Compact(ends), func(cadcore.Vec3) bool { return true }, nil)
+	out, corners := slice(m, corners(m), func(p, _ cadcore.Vec3) float64 { return r.run(p) }, slices.Compact(ends), func(cadcore.Vec3) bool { return true }, nil)
 	// A channel is round enough in four facets, and a broad one in six.
 	cuts := 4
 	if r.Arc/float64(r.Count) > .35 {
@@ -121,11 +121,13 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		levels = append(levels, float64(k)/float64(cuts))
 	}
 	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
-	out = slice(out, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
+	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
 	moved := make([]bool, len(out.Verts))
+	round := bulges(out, corners)
 	for i, v := range out.Verts {
+		out.Verts[i] = v.Add(round[i])
 		if d := r.depth(v); math.Abs(d) > 1e-12*wide {
-			out.Verts[i] = v.Sub(r.way(v).Scale(d))
+			out.Verts[i] = out.Verts[i].Sub(r.way(v).Scale(d))
 			moved[i] = true
 		}
 	}
