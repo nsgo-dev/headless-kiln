@@ -328,8 +328,11 @@ func drawVelvet(s *Sample, in *Point, q [3]float64, l *Look) {
 func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 	big := l.fbm(in, q, 0.06, 3, 111)
 	see := l.see(in, 0.5)
-	weave, slub := 0.0, 0.0
+	// Texels too coarse for the weave show its mean, or the cloth would be lighter or darker in a map of another size.
+	const mean = math.Pi / 4 * 0.85
+	weave, slub := mean, 0.0
 	if see > 0 {
+		weave = 0
 		// The weave is laid from the three sides and mixed by how squarely each faces the surface.
 		p := l.bend(q, 0.35, 0.22, 112)
 		var sum float64
@@ -352,16 +355,15 @@ func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 			slub += w * (2*unit01(thread) - 1)
 			sum += w
 		}
-		weave, slub = weave/sum*see, slub/sum*see
+		weave, slub = lerp(mean, weave/sum, see), slub/sum*see
 	}
 	s.Height += (0.42*weave + 0.25*big) * l.Scale
-	s.Shade = 0.45 * see * (1 - weave)
+	s.Shade = 0.45 * (1 - weave)
 	if s.heightOnly {
 		return
 	}
 	lint := l.fbm(in, q, 0.5, 3, 115)
-	base := lerp(1, 0.45+0.72*weave, see)
-	col := s.Color.times(max(0.2, base*(1+0.16*slub+0.16*lint+0.18*big)))
+	col := s.Color.times(max(0.2, (0.45+0.72*weave)*(1+0.16*slub+0.16*lint+0.18*big)))
 	col = col.toward(col.times(1.5), 0.5*clamp01(1.3*in.Curv))
 	s.Color = col.toward(col.dark(0.45), 0.35*clamp01(1.5*(1-in.Open)))
 	s.Rough += 0.04 * lint

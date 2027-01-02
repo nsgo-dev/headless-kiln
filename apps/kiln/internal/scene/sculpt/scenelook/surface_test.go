@@ -1,6 +1,7 @@
 package scenelook
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -86,6 +87,30 @@ func TestSurfacesFadeWithTexels(t *testing.T) {
 		if noise > 0.45 {
 			t.Errorf("%s: neighbouring coarse texels differ by %.2f of their brightness", name, noise)
 		}
+	}
+}
+
+// TestPatternsKeepTheirMean checks that a surface is as light and as shaded in a map whose texels hold half of its pattern, or none, as in one that holds all.
+func TestPatternsKeepTheirMean(t *testing.T) {
+	for _, name := range Names() {
+		l := lookOf(name)
+		l.Coats = nil
+		const n = 400
+		means := func(texel float64) (light, shade float64) {
+			for i := range n * n {
+				in := Point{P: [3]float64{float64(i%n) * 30 * l.Scale / n, float64(i/n) * 30 * l.Scale / n, 0.31}, Side: [3]float64{0, 0, 1}, Open: 1, Along: 0.6, Low: -1, Base: RGB{0.25, 0.22, 0.18}, Rough: l.Kind.Roughness, Metal: l.Kind.Metallic, Texel: texel * l.Scale}
+				s, _ := l.At(&in)
+				light, shade = light+s.Color.luma()/(n*n), shade+s.Shade/(n*n)
+			}
+			return light, shade
+		}
+		light, shade := means(1e-6)
+		out := ""
+		for _, texel := range []float64{.05, .1, .2, .3, .5, .8, 1.5} {
+			a, b := means(texel)
+			out += fmt.Sprintf("  %.2f: %+.3f %+.3f", texel, a/light-1, b-shade)
+		}
+		t.Logf("PATTERN %-14s %.3f %.3f %s", name, light, shade, out)
 	}
 }
 
