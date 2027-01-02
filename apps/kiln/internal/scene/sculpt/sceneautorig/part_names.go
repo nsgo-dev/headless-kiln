@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
-// PartNamesKey is the key of a .glb's asset.extras under which kiln sculpt keeps the names of the model's connected solids, for kiln rig to tell a belt from a bag by.
+// PartNamesKey is the key of a .glb's asset.extras under which kiln sculpt and kiln cad keep the names of the model's connected solids, for kiln rig to tell a belt from a bag by.
 const PartNamesKey = "kilnParts"
 
 // SetPartNames records names in the asset.extras of glb, keeping any other extras; nil names leave glb as it is.

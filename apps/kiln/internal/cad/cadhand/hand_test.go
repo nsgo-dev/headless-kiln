@@ -1,6 +1,7 @@
 package cadhand
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -183,6 +184,40 @@ func TestFoldAndHem(t *testing.T) {
 		}
 		if d > 1e-9 {
 			t.Errorf("the pieces part by %g at %v", d, p)
+		}
+	}
+}
+
+// TestHemInTightFolds hems narrow cloths whose folds are tighter than the hem stands out, at places and widths where it crossed itself and was left out.
+func TestHemInTightFolds(t *testing.T) {
+	tabard := []cadcore.Vec2{{X: -.075}, {X: .075}, {X: .08, Y: -.33}, {Y: -.4}, {X: -.08, Y: -.33}}
+	shield := []cadcore.Vec2{{X: -.2, Y: -.3}, {Y: -.45}, {X: .2, Y: -.3}, {X: .2}, {X: -.2}}
+	for _, c := range []struct {
+		name    string
+		outline []cadcore.Vec2
+		place   int
+		width   float64
+	}{
+		{"tabard", tabard, 1, .008}, {"tabard", tabard, 1, .012}, {"tabard", tabard, 4, .008},
+		{"shield", shield, 36, .02}, {"shield", shield, 43, .008}, {"shield", shield, 51, .008},
+	} {
+		m, err := cadcore.Extrude2D(c.outline, nil, .005)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, p := range m.Verts {
+			m.Verts[i] = cadcore.Vec3{X: p.X, Y: .37*float64(c.place)/7 - p.Z, Z: .01*float64(c.place%5) + p.Y}
+		}
+		s := NewSheet(m)
+		if s == nil {
+			t.Fatalf("the %s is no sheet", c.name)
+		}
+		Fold([]*Sheet{s}, Folds{Count: float64(3 + c.place%3), Name: fmt.Sprint("f", c.place/3)})
+		name := fmt.Sprintf("the hem, %g wide, of %s %d", c.width, c.name, c.place)
+		h := s.Hem(c.width)
+		sound(t, name, h)
+		if a, b := h.Bounds().Size(), s.Body().Bounds().Size(); a.X < .98*b.X || a.Y < .98*b.Y {
+			t.Errorf("%s goes round %v of %v", name, a, b)
 		}
 	}
 }
