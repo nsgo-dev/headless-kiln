@@ -457,6 +457,10 @@ func (p *Plumage) relief(f *feather, s, y, t float64, top bool, texel float64, c
 		// Barbs of fewer texels would be bars, and a smooth feather with a clear shaft is better than a ribbed one.
 		show = smooth(3.5, 5.5, pitch/texel)
 	}
+	if f.strip > 0 {
+		// On a strip the barbs would be notches along its edge.
+		deep *= .2
+	}
 	if show > 0 {
 		h = deep * pitch * show * math.Sin(2*math.Pi*f.leaves(s, y)*f.length/pitch)
 		if cast {

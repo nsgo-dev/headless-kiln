@@ -100,8 +100,8 @@ func Fan(s *Spec, at FanPlace, seed int64) (*Plumage, error) {
 	row(n, spread, l, wide, 1, 0, 0, false)
 	if n > 2 {
 		c := max(n*2/3, 3)
-		row(c, spread*.9, .42*l, max(.075*l, .3*spread*l/float64(c)), .35, 3.2*clear, 100, false)
-		row(c-1, spread*.8, .24*l, max(.06*l, .2*spread*l/float64(c)), 0, 6.4*clear, 200, false)
+		row(c, spread*.9, .32*l, max(.075*l, .3*spread*l/float64(c)), .35, 3.2*clear, 100, false)
+		row(c-1, spread*.8, .19*l, max(.06*l, .2*spread*l/float64(c)), 0, 6.4*clear, 200, false)
 		row(c-1, spread*.85, .36*l, max(.07*l, .28*spread*l/float64(c)), .2, (2+.6*float64(n)/2)*clear, 300, true)
 	}
 	p.palette = palette{step: true, over: 1}
