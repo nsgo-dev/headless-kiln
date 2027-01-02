@@ -1132,6 +1132,12 @@ func SculptThinDiagnosticsCtx(ctx context.Context, file string, data []byte, f *
 			// A paint adds no geometry, so the grid has nothing of it to keep.
 			continue
 		}
+		if f.primShell != nil {
+			if _, gridded := f.sweptShell(f.primShell[i]); gridded > 0 {
+				// It takes no grid.
+				continue
+			}
+		}
 		t := scenesculpt.PrimThickness(cp)
 		field := f.Paths[i]
 		line, col := scenesculpt.SculptFindField(data, field)
