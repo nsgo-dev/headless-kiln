@@ -107,20 +107,23 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	}
 	slices.Sort(ends)
 	out, corners := slice(m, corners(m), func(p, _ cadcore.Vec3) float64 { return r.run(p) }, slices.Compact(ends), func(cadcore.Vec3) bool { return true }, nil)
-	// A channel is round enough in four facets, and a broad one in six.
-	cuts := 4
+	// A channel is round enough in four facets, and a broad one in six. The outer ones are narrow, which rounds its ends.
+	lines := []float64{0, .17, .5, .83}
 	if r.Arc/float64(r.Count) > .35 {
-		cuts = 6
+		lines = []float64{0, .12, .28, .5, .72, .88}
 	}
-	first, last := 0, r.Count*cuts
+	first, last := 0, r.Count
 	if r.closed {
 		// A face across the seam counts on past the last flute, or back before the first.
 		first, last = -last, 2*last
 	}
-	levels := make([]float64, 0, last-first+1)
-	for k := first; k <= last; k++ {
-		levels = append(levels, float64(k)/float64(cuts))
+	var levels []float64
+	for k := first; k < last; k++ {
+		for _, l := range lines {
+			levels = append(levels, float64(k)+l)
+		}
 	}
+	levels = append(levels, float64(last))
 	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
 	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool {
 		t := r.run(p)
