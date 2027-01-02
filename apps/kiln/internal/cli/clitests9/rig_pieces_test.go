@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 // rigCheckIssues runs kiln rigcheck on path and returns its report and the codes of its errors.
@@ -444,10 +445,10 @@ parts:
   - {name: sabaton, primitive: box, size: [.1, .07, .24], move: [.03, .035, .04]}
 `
 
-// TestRigCADPlates rigs a figure of a CAD file whose plates are parts of a group a limb: the .glb keeps the parts' own names, so each plate turns with its one bone while the mail bends.
+// TestRigCADPlates rigs a figure of a CAD file whose plates are parts of a group a limb: the .glb keeps the parts' own names, so each plate turns with its one bone while the mail bends, also after kiln texture gave the model its surfaces.
 func TestRigCADPlates(t *testing.T) {
 	dir := t.TempDir()
-	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
+	src, model, textured := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "textured.glb")
 	if err := os.WriteFile(src, []byte(guardCAD), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -460,37 +461,94 @@ func TestRigCADPlates(t *testing.T) {
 		return stdout
 	}
 	run("cad", src, "-o", model)
-	var rep sceneautorig.AutoRigReport
-	if err := json.Unmarshal([]byte(run("rig", model, "-o", rigged, "-json")), &rep); err != nil {
+	run("texture", "-auto", model, "-size", "128", "-o", textured)
+	for _, in := range []string{model, textured} {
+		t.Run(filepath.Base(in), func(t *testing.T) {
+			rigged := filepath.Join(dir, "rigged-"+filepath.Base(in))
+			var rep sceneautorig.AutoRigReport
+			if err := json.Unmarshal([]byte(run("rig", in, "-o", rigged, "-json")), &rep); err != nil {
+				t.Fatal(err)
+			}
+			if rep.Jointed {
+				t.Error("taken for a jointed figure")
+			}
+			bones := map[string]string{"head": "Head", "cuirass": "Chest", "rerebrace": "UpperArm", "vambrace": "LowerArm", "gauntlet": "Hand", "cuisse": "UpperLeg", "greave": "LowerLeg", "sabaton": "Foot"}
+			found := 0
+			for _, p := range rep.Pieces {
+				name, _, two := strings.Cut(p.Name, "_")
+				want := bones[name]
+				if two {
+					side := "Left"
+					if p.Min[0]+p.Max[0] < 0 {
+						side = "Right"
+					}
+					want = side + want
+				}
+				switch {
+				case name == "body" && len(p.Bones) == 1:
+					t.Errorf("the mail is stiff on %v", p.Bones)
+				case bones[name] != "":
+					found++
+					if !slices.Equal(p.Bones, []string{want}) {
+						t.Errorf("%s follows %v, want %s", p.Name, p.Bones, want)
+					}
+				}
+			}
+			if found != 14 {
+				t.Errorf("%d plates are known by name: %+v", found, rep.Pieces)
+			}
+			if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+				t.Errorf("rigcheck: errors %v", codes)
+			}
+		})
+	}
+}
+
+// TestRigCADPlatesBuckle puts a buckle before the top of each thigh and so many studs on the arms that the .glb keeps no name for the smallest solids: the buckle, known by its group alone, is not taken for the leg, and the mail still bends at the hip and the knee.
+func TestRigCADPlatesBuckle(t *testing.T) {
+	dir := t.TempDir()
+	buckled := strings.Replace(guardCAD, "  - {name: greave,", "  - {name: buckle, primitive: box, size: [.012, .012, .012], move: [.02, .86, .13]}\n  - {name: greave,", 1)
+	buckled = strings.Replace(buckled, "  parts:\n  - {name: rerebrace,", "  parts:\n  - {name: stud, primitive: box, size: [.014, .014, .014], move: [0, -.08, .062], pattern: [{kind: linear, count: 7, step: [0, -.018, 0]}, {kind: radial, count: 30}]}\n  - {name: rerebrace,", 1)
+	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
+	if err := os.WriteFile(src, []byte(buckled), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if rep.Jointed {
-		t.Error("taken for a jointed figure")
-	}
-	bones := map[string]string{"head": "Head", "cuirass": "Chest", "rerebrace": "UpperArm", "vambrace": "LowerArm", "gauntlet": "Hand", "cuisse": "UpperLeg", "greave": "LowerLeg", "sabaton": "Foot"}
-	found := 0
-	for _, p := range rep.Pieces {
-		name, _, two := strings.Cut(p.Name, "_")
-		want := bones[name]
-		if two {
-			side := "Left"
-			if p.Min[0]+p.Max[0] < 0 {
-				side = "Right"
-			}
-			want = side + want
-		}
-		switch {
-		case name == "body" && len(p.Bones) == 1:
-			t.Errorf("the mail is stiff on %v", p.Bones)
-		case bones[name] != "":
-			found++
-			if !slices.Equal(p.Bones, []string{want}) {
-				t.Errorf("%s follows %v, want %s", p.Name, p.Bones, want)
-			}
+	for _, args := range [][]string{{"cad", src, "-o", model}, {"rig", model, "-o", rigged}} {
+		if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", args[0], code, stdout, stderr)
 		}
 	}
-	if found != 14 {
-		t.Errorf("%d plates are known by name: %+v", found, rep.Pieces)
+	doc, err := gltf.LoadFS(os.DirFS(dir), "rigged.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		bone     string
+		from, to float32
+	}{{"LeftLowerLeg", 0.12, 0.36}, {"LeftUpperLeg", 0.54, 0.74}} {
+		n, sum := 0, float32(0)
+		for _, m := range doc.Meshes {
+			for _, p := range m.Primitives {
+				if doc.Materials[p.Material].Name != "mail" {
+					continue
+				}
+				for v, at := range p.Positions {
+					if at.X < 0.04 || at.X > 0.2 || at.Y < c.from || at.Y > c.to {
+						continue
+					}
+					n++
+					w := p.Weights0[v]
+					for k, j := range p.Joints0[v] {
+						if doc.Nodes[doc.Skins[0].Joints[j]].Name == c.bone {
+							sum += [4]float32{w.X, w.Y, w.Z, w.W}[k]
+						}
+					}
+				}
+			}
+		}
+		if n == 0 || sum < 0.8*float32(n) {
+			t.Errorf("the mail from %.2f to %.2f follows %s by %.2f at %d vertices", c.from, c.to, c.bone, sum/float32(max(n, 1)), n)
+		}
 	}
 	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
 		t.Errorf("rigcheck: errors %v", codes)
