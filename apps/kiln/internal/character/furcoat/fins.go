@@ -13,34 +13,33 @@ func tryNum(name string, d float64) float64 {
 }
 
 var (
-	tryJitter = tryNum("KT_JITTER", 0)
-	tryFins   = tryNum("KT_FINS", 0)
-	trySpan   = tryNum("KT_SPAN", 1)
-	tryShells = tryNum("KT_SHELLS", 0)
+	tryFins = tryNum("KT_FINS", 1)
+	tryLow  = tryNum("KT_LOW", 0.6)
+	tryTop  = tryNum("KT_TOP", 1)
 )
 
-func (c *coarse) fins(k, shells int) []uint32 {
-	if tryFins == 0 {
-		return nil
-	}
-	n, span := uint32(len(c.pos)), int(trySpan)
+// finTris is how many triangles of fins stand for each triangle of the skin: two each way on every edge, which two triangles share.
+const finTris = 6
+
+// fins are upright sheets of fur along the edges of c, which the shells seen edge on leave gaps between. They stand on two more layers of corners: first, at the skin, and the one after it, at the tips.
+func (c *coarse) fins(first uint32) []uint32 {
+	n := uint32(len(c.pos))
+	type edge [2][3]float64
+	seen := map[edge]bool{}
 	var out []uint32
 	for t := 0; t < len(c.idx); t += 3 {
 		for e := range 3 {
 			i, j := c.idx[t+e], c.idx[t+(e+1)%3]
-			if i > j {
+			// The corners of a seam lie in the same place twice.
+			if seen[edge{c.pos[i], c.pos[j]}] || seen[edge{c.pos[j], c.pos[i]}] {
 				continue
 			}
-			r := mix(uint64(i)*1000003 ^ uint64(j))
-			if unitFloat(r) >= tryFins || (int(r%uint64(span))+k)%span != 0 {
+			seen[edge{c.pos[i], c.pos[j]}] = true
+			if unitFloat(mix(uint64(i)*1000003^uint64(j))) >= tryFins {
 				continue
 			}
-			from := k - span
-			if from < 1 {
-				continue
-			}
-			a, b := uint32(k-1)*n, uint32(from-1)*n
-			out = append(out, a+i, a+j, b+i, a+j, b+j, b+i, a+j, a+i, b+i, a+j, b+i, b+j)
+			i, j = first+i, first+j
+			out = append(out, i, j, i+n, j, j+n, i+n, j, i, i+n, j, i+n, j+n)
 		}
 	}
 	return out
