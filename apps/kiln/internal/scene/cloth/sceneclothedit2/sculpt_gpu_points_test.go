@@ -199,6 +199,12 @@ primitives:
   - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.05, 0.2, 0.05]}
   - {shape: panel, pos: [0, 0.05, 0], rot: [0.1, 0.4, 0], thickness: 0.02, aspect: 0.8, roll: 0.01, k: 0.01, wrap: [[0.07, 0.1], [0.1, 0], [0.18, -0.15]], outline: [[-0.2, 0.01], [0.2, 0.01], [0.3, 0.25, 0.04], [-0.3, 0.25]], detail: [{type: fbm, amplitude: 0.004, scale: 0.05}]}
 `
+	docs["plates closed underneath"] = `primitives:
+  - {name: dome, shape: ellipsoid, pos: [0, 0, 0], radii: [0.3, 0.25, 0.35]}
+  - {shape: panel, thickness: 0.03, k: 0.003, detail: [{type: ridged, amplitude: 0.002, scale: 0.06}], cover: {on: dome, size: 0.15, jitter: 0.2}}
+  - {name: bar, shape: tube, points: [{pos: [-0.3, 0.5, 0], radius: 0.06}, {pos: [0.3, 0.5, 0], radius: 0.04}]}
+  - {shape: panel, thickness: 0.006, k: 0, cover: {on: bar, form: scale, size: 0.04}}
+`
 	docs["tube flow"] = `primitives:
   - {shape: tube, points: [{pos: [-0.4, 0, 0], radius: 0.06}, {pos: [-0.1, 0.1, 0.05], radius: 0.08, width: 0.04}, {pos: [0.2, 0, 0], radius: 0.05}, {pos: [0.4, 0.15, 0.1], radius: 0.03}], detail: [{type: fbm, amplitude: 0.006, scale: 0.03, flow: {tube: true}, stretch: 5}, {type: stripes, amplitude: 0.004, scale: 0.05, flow: {tube: true}}]}
 `
