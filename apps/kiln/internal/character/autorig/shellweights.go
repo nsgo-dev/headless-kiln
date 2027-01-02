@@ -12,8 +12,6 @@ const (
 	touchReach = 0.012
 	// farShare is the share of a piece that must hang clear of the body for it to be a garment, which hangs from the trunk as a whole, not something that lies on a surface and follows it.
 	farShare = 0.35
-	// alongReach is how far off a limb's bone, as a share of the height, the body in one solid runs along it at most: hose drawn thin inside the plates of a leg lies beside the joints the plates show.
-	alongReach = 0.035
 )
 
 // assign gives every solid the bones it may follow. A solid the bones run through follows those that do: a boot the foot, and the shin when it goes far enough up it, a hand the hand alone, a tunic the trunk and the arms in its sleeves but never the legs under its hem. A garment that only hangs round the body follows the trunk. What lies on another solid gets no bones here and takes the weights of the surface under it (see ride).
@@ -32,14 +30,6 @@ func (d *dressed) assign(held []int) {
 		for b, o := range d.own {
 			if o == i {
 				set[b], any = true, true
-			}
-		}
-		if i == d.body {
-			// Plates over its limbs hold their bones and hide how thin it is there, but it bends with them all.
-			for b := range d.bones {
-				if d.runsAlong(i, b) {
-					set[b], any = true, true
-				}
 			}
 		}
 		if !any || d.kind[i] == partUnknown && d.onlyNeck(set) && d.head >= 0 && d.head != i {
@@ -152,25 +142,6 @@ func (d *dressed) assign(held []int) {
 		}
 		d.allow[i], d.garment[i] = set, true
 	}
-}
-
-// runsAlong reports whether piece i, the body in one solid, goes along most of bone b, one of the trunk or of an arm or a leg down to the wrist or the ankle: the bone lies in it or close beside it.
-func (d *dressed) runsAlong(i, b int) bool {
-	bone := d.bones[b]
-	switch strings.TrimPrefix(strings.TrimPrefix(bone.Name, "Left"), "Right") {
-	case "Hips", "Spine", "Chest", "UpperArm", "LowerArm", "UpperLeg", "LowerLeg":
-	default:
-		return false
-	}
-	const steps = 9
-	n := 0
-	for k := range steps {
-		q := lerp(bone.Head, bone.Tail, (float64(k)+0.5)/steps)
-		if d.surf.touches(q, alongReach*d.height, i) || d.surf.inside(i, q) {
-			n++
-		}
-	}
-	return 3*n >= 2*steps
 }
 
 // roundTrunk reports whether piece i goes most of the way round the trunk, as a robe, a poncho or a cape does.
