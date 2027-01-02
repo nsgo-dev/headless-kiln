@@ -264,7 +264,7 @@ func TestTilesDraw(t *testing.T) {
 	red := &math3d.Vec4{X: 0.25, Y: 0.07, Z: 0.04, W: 1}
 	for _, f := range files {
 		s := Surface(strings.TrimSuffix(f.Name(), ".texture.yaml"))
-		d, err := draw(t.Context(), keyOf(s, red), Options{Size: 64, Strength: 1})
+		d, err := drawTile(t.Context(), keyOf(s, red), Options{Size: 64, Strength: 1})
 		if err != nil {
 			t.Errorf("%s: %v", s, err)
 			continue
