@@ -245,7 +245,7 @@ func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts 
 		mesh render3d.Mesh
 		ext  scenesculpt.SculptExtraction
 		err  error
-		// own makes the mesh of a surface that needs no grid, nil for any other, and gridded is what a grid would take for a tube that is swept.
+		// own makes the mesh of a surface that needs no grid, nil for any other, and gridded is what a grid would take for a tube laid without one.
 		own     func() render3d.Mesh
 		gridded int
 	}
@@ -507,10 +507,7 @@ func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int
 	return nil, ext, err
 }
 
-// sweptLook is how many triangles the sweep of a tube takes to be measured by.
-const sweptLook = 2000
-
-// sweptShell is the surface of the shell tag names and how many triangles its grid would take, when it is a tube that thins out to an end, such as a lock of hair, whose sweep is as close to it as a cell of the grid: a shell of a few hundred triangles then costs no grid of a hundred thousand, its end is whole however thin it is, and it looks the same whatever its neighbours are. The count is 0 for any other surface.
+// sweptShell is the surface of the shell tag names and how many triangles its grid would take, when it is a tube that thins out to an end, such as a lock of hair, whose skin is as close to it as a cell of the grid: a shell of a few hundred triangles then costs no grid of a hundred thousand, its end is whole however thin it is, and it looks the same whatever its neighbours are. The count is 0 for any other surface.
 func (f *SculptField) sweptShell(tag int32) (render3d.Mesh, int) {
 	if tag == 0 || !f.sweepable(tag) {
 		return render3d.Mesh{}, 0
@@ -520,7 +517,7 @@ func (f *SculptField) sweptShell(tag int32) (render3d.Mesh, int) {
 	if p.Detail != nil && p.Detail.Amp > 0 {
 		return render3d.Mesh{}, 0
 	}
-	m, off := p.SweepOff(sweptLook)
+	m, off := p.Skin()
 	if off > sh.Field.InternalVoxel {
 		return render3d.Mesh{}, 0
 	}
@@ -587,7 +584,7 @@ func (f *SculptField) BrokenTubesCtx(ctx context.Context, pieces []scenesculpt.S
 	return broken, nil
 }
 
-// SweepTube is the surface of the tube of pc, a piece that is swept or that BrokenTubesCtx told of, and of its mirror image, in about tris triangles.
+// SweepTube is the surface of the tube of pc, a piece BrokenTubesCtx told of, and of its mirror image, in about tris triangles.
 func (f *SculptField) SweepTube(pc *scenesculpt.SculptPiece, tris int) render3d.Mesh {
 	sh := &f.Shells[pc.Tag-1]
 	across := sh.across()
