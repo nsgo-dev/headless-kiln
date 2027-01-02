@@ -117,9 +117,8 @@ func flipBends(pos, out [][3]float64, idx []uint32) {
 	}
 	for range 5 {
 		if !flipEdges(idx, func(a, b, c, d uint32) bool {
-			was, now := min(faces(a, b, c), faces(b, a, d)), min(faces(c, d, b), faces(d, c, a))
-			// Where neither way follows the surface, as at the point of a hollow, a turned edge would bridge it.
-			return was < 0.9 && now > 0.6 && now > was+0.05
+			was := min(faces(a, b, c), faces(b, a, d))
+			return was < 0.9 && min(faces(c, d, b), faces(d, c, a)) > was+0.05
 		}) {
 			return
 		}
