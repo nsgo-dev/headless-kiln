@@ -10,9 +10,10 @@ type arc struct{ from, to float64 }
 
 // crease lays a fold of cloth over the solid s: a low ridge from one angle to the other round the line at, which gives the middle of the section at each length, its ends sunk into the cloth. Each of its places is rise further along the line than the last.
 func (b *body) crease(name string, s solid, at func(t float64) (p, front, side vec), over arc, size float64, far float64, bone string, single bool) {
-	nodes := make([]node, 0, 6)
-	for i := range 6 {
-		t := float64(i) / 5
+	const count = 10
+	nodes := make([]node, 0, count)
+	for i := range count {
+		t := float64(i) / (count - 1)
 		a := (over.from + (over.to-over.from)*t) * math.Pi / 180
 		middle, front, side := at(t)
 		c, d := math.Cos(a), math.Sin(a)
@@ -225,17 +226,20 @@ func (b *body) shirt(material string, cuff float64) {
 	}
 	// A stout trunk is narrowest high up, but its cloth gathers where a slim one's does.
 	mid := min(waist, b.hip[1]+.47*(by-b.hip[1]))
+	// Farther out than any part of the trunk but the arms.
+	reach, _, _ := b.trunkRow(mid)
+	far := max(.32*u, 1.25*reach)
 	// The waist gathers otherwise on each side: where each fold starts and ends, its run round the trunk and its size.
 	for i, q := range []struct{ side, from, to, a, b, size float64 }{
 		{1, .060, .018, 62, 150, .0085}, {1, .012, -.022, 38, 128, .0100}, {1, -.060, -.036, 58, 112, .0075},
 		{-1, .074, .040, 84, 160, .0075}, {-1, .026, .006, 48, 138, .0095}, {-1, -.030, -.060, 62, 142, .0085},
 	} {
 		name := "waist" + []string{"Left", "Right"}[i/3] + []string{"A", "B", "C"}[i%3]
-		b.crease(name, trunk, across(mid+q.from*u, mid+q.to*u, q.side), arc{q.a, q.b}, q.size*u, .32*u, spine, true)
+		b.crease(name, trunk, across(mid+q.from*u, mid+q.to*u, q.side), arc{q.a, q.b}, q.size*u, far, spine, true)
 	}
 	// Across the small of the back, each from its own side past the middle.
-	b.crease("backA", trunk, across(mid+.036*u, mid+.010*u, 1), arc{122, 190}, .0066*u, .32*u, spine, true)
-	b.crease("backB", trunk, across(mid-.012*u, mid+.006*u, -1), arc{126, 200}, .0070*u, .32*u, spine, true)
+	b.crease("backA", trunk, across(mid+.036*u, mid+.010*u, 1), arc{122, 190}, .0066*u, far, spine, true)
+	b.crease("backB", trunk, across(mid-.012*u, mid+.006*u, -1), arc{126, 200}, .0070*u, far, spine, true)
 
 	// The neck is cut by a round hole square to a plane that falls to the front, and edged.
 	r := b.scoop[0] * u
