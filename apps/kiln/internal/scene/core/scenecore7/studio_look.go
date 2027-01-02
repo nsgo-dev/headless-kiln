@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -227,6 +228,8 @@ func eachSurface(b *scenemodel.Built, f func(surface)) {
 			}
 			at := scenecore6.PartWorldPositions(d, pi, &jm)
 			base, rough, mixed := sampler(m.BaseColorTexture), sampler(m.RoughnessTexture), sampler(m.MetallicRoughnessTexture)
+			// The coordinates each map is read at, which may be a second set or a transformed one.
+			baseUV, mixedUV := sceneuvsets.Of(&p.Mesh, m, sceneuvsets.BaseColor), sceneuvsets.Of(&p.Mesh, m, sceneuvsets.MetallicRoughness)
 			step := max(1, corners/3/partSamples)
 			for t := 0; t+2 < corners; t += 3 * step {
 				var v [3]int
@@ -254,19 +257,25 @@ func eachSurface(b *scenemodel.Built, f func(surface)) {
 					alpha *= c.W / 3
 				}
 				s.metal, s.roughness, s.glass = m.Metallic, m.Roughness, m.Transmission
+				middle := func(uvs []math3d.Vec2) (float64, float64) {
+					uv := uvs[v[0]].Add(uvs[v[1]]).Add(uvs[v[2]]).Scale(1. / 3)
+					return float64(uv.X), float64(uv.Y)
+				}
 				if len(p.Mesh.UVs) == len(at) {
-					uv := p.Mesh.UVs[v[0]].Add(p.Mesh.UVs[v[1]]).Add(p.Mesh.UVs[v[2]]).Scale(1. / 3)
 					if base != nil {
-						c := base.Sample(float64(uv.X), float64(uv.Y), true)
+						x, y := middle(baseUV)
+						c := base.Sample(x, y, true)
 						color = color.Mul(math3d.Vec3{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2])})
 						alpha *= float32(c[3])
 					}
 					if mixed != nil {
-						c := mixed.Sample(float64(uv.X), float64(uv.Y), false)
+						x, y := middle(mixedUV)
+						c := mixed.Sample(x, y, false)
 						s.roughness, s.metal = s.roughness*float32(c[1]), s.metal*float32(c[2])
 					}
 					if rough != nil {
-						s.roughness *= float32(rough.Sample(float64(uv.X), float64(uv.Y), false)[1])
+						x, y := middle(mixedUV)
+						s.roughness *= float32(rough.Sample(x, y, false)[1])
 					}
 				}
 				switch {
