@@ -312,7 +312,7 @@ func (b *body) shoes(material, sole string) {
 	b.put("topShoe", part{nodes: []node{{p: at(0, top-.018*k, .012*k), r: .027 * k * math.Pow(w, .7), wide: .004}, {p: at(0, .062*k, .045*k), r: .022 * k * math.Pow(w, .7), wide: .008 * k}, {p: at(0, .042*k, .085*k), r: .016 * k, wide: .018 * w * k}}, up: up, k: .018, bone: footBone})
 	b.put("openingShoe", part{pos: at(0, top+.012*k, -.006*k), radii: vec{1.17 * r, .034 * k, 1.45 * r}, rot: vec{.16, toe, 0}, cut: true, k: .004})
 	b.on.material = sole
-	for i, q := range [][3]float64{{.034, .082, .017}, {.050, .0725, .019}, {.066, .063, .021}} {
+	for i, q := range [][3]float64{{.034, .087, .017}, {.050, .0775, .019}, {.066, .068, .021}} {
 		t, y, d := q[0]*k, q[1]*k, q[2]*k
 		b.put([]string{"laceA", "laceB", "laceC"}[i], part{nodes: []node{{p: at(-d, y-.010*k, t), r: .0026 * k, wide: .0010 * k}, {p: at(0, y, t+.002*k), r: .0028 * k, wide: .0010 * k}, {p: at(d, y-.010*k, t), r: .0026 * k, wide: .0010 * k}}, up: up, k: .001, bone: footBone})
 	}
