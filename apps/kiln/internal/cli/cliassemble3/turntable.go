@@ -390,7 +390,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		var sess *renderanime.Session
 		if pathtrace {
-			m.Renderer, m.SPP, m.Bounces, m.Seed = climesh.RendererPathtrace, o.Spp, o.Bounces, o.Seed
+			m.Renderer, m.SPP, m.Bounces, m.Seed = climesh.RendererPathtrace, o.Spp, o.TracedBounces(sc.Built), o.Seed
 			hw, info, err := rendercore.OpenPathTracer(c.SessionDevice())
 			if err != nil {
 				return err

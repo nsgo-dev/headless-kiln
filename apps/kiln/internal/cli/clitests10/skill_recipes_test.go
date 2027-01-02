@@ -491,6 +491,19 @@ func TestSkillExamplesBuild(t *testing.T) {
 		runSkill(t, "clip", "idle,sway", "octopus.glb", "-o", "octopus.glb")
 	}
 
+	// The fire and the pour, on coarse grids and for a few frames.
+	runSkill(t, "gen", "mesh", "campfire", "-radius", "0.4", "-o", "logs.glb")
+	runSkill(t, "gen", "mesh", "grid", "-width", "12", "-depth", "12", "-o", "ground.glb")
+	runSkill(t, "smokesim", "-type", "fire", "-loop", "-frames", "48", "-resolution", "16", "-cell-size", "16", "-o", "fire.png")
+	if stdout, _ := runSkill(t, "check", writeSkillFile(t, "recipes/simulate/fire.scene.yaml"), "-shadow-res", "2048"); !strings.HasPrefix(stdout, "ok; checked: ") || strings.Count(stdout, "\n") != 1 {
+		t.Errorf("check of the fire says more than that it is ok:\n%s", stdout)
+	}
+	built["recipes/simulate/fire.scene.yaml"] = true
+	if stdout, _ := runSkill(t, "liquidsim", writeSkillFile(t, "recipes/simulate/pour.scene.yaml"), "-resolution", "32", "-frames", "12", "-velocity", "0,-0.7,0", "-scene", "-sheet", "none", "-o", "pour.glb"); !strings.Contains(stdout, "baked 12 frames") {
+		t.Errorf("the pour says:\n%s", stdout)
+	}
+	built["recipes/simulate/pour.scene.yaml"] = true
+
 	for _, p := range files {
 		if !built[p] {
 			t.Errorf("no test builds the skill's example file %s", filepath.ToSlash(p))

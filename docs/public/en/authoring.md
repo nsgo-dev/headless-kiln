@@ -4804,10 +4804,10 @@ ior: 1.5
 
 - Spray, foam and bubbles come by themselves where the liquid traps air and where its waves break, and none do in still, slow or thick liquid. `-foam 2` makes twice as many and `-foam 0` none. In the `.glb` they are meshes of the material `liquid_foam` beside the water's `liquid_water`, so recolour either for milk, blood or lava.
 - `-resolution` is what adds detail, up to 256 cells along the longest side: 64, the default, shows the splash, 128 its sheets and crowns. Twice the cells take about seven times as long, five times the memory and three times the file: 48 frames of the dam break weigh 27 MB at 64. Fewer `-frames` and less `-foam` make it smaller.
-- For a still or a film, path trace it: `kiln frames out/dam.glb -clip liquidsim -fps 24 -renderer pathtrace -bounces 8` bends light through the water as water does.
+- For a still or a film, path trace it: `kiln frames out/dam.glb -clip liquidsim -fps 24 -renderer pathtrace` bends light through the water as water does.
 - `-volume out/dam-vdb` also writes the surface of each frame as an OpenVDB level set, `surface`, in metres and Z up, closed at the walls of the domain, for programs that mesh or render the liquid themselves: in Blender, a Volume to Mesh modifier on the imported sequence at a threshold of 0 gives the surface before smoothing.
 - Build things at their real size: water in a 16 cm glass moves and foams as it does in one, and a wall thinner than a cell lets it through.
-- Many real-time renderers, though not kiln's, leave water out behind glass that transmits light, so `-scene` and the picture write such obstacles as blended glass.
+- `-scene` keeps the obstacles' own materials. Many real-time renderers, though not kiln's, leave water out behind glass that transmits light: for those give the glass `opacity: 0.2` instead of `transmission`.
 
 Obstacles push the liquid as they move. `kiln liquidsim tank.scene.yaml -anim stir.cutscene.yaml -o out/tank.glb` drives a paddle through a tank:
 

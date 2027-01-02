@@ -148,7 +148,7 @@ func Build(o Options) (*sceneformat.SceneDoc, *Report, error) {
 				domain.Cooling = f32(1 / life)
 			}
 		}
-		domain.Fire = &sceneformat.SmokeFireDoc{Ignition: f32(max(s.IgnitionTemp, 0) * ts), Intensity: f32p(o.Look.FlameIntensity), EmissionRamp: emissionRamp()}
+		domain.Fire = &sceneformat.SmokeFireDoc{Ignition: f32(max(s.IgnitionTemp, 0) * ts), Intensity: f32p(o.Look.FlameIntensity * smokesim.PlainFlame), EmissionRamp: emissionRamp()}
 	}
 	for i, e := range s.Emitters {
 		temp := e.Temperature

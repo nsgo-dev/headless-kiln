@@ -65,7 +65,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&fps, "fps", 24, "frame rate, fps*substeps at most 240")
 	fs.IntVar(&substeps, "substeps", 0, "simulation steps per frame; 0 takes as many as the speed of the gas needs, or one with -solver nsgo")
 	fs.StringVar(&solver, "solver", "", "gas `solver`: sharp, kiln's own, which keeps the small eddies that make smoke billow and flames lick, or nsgo, the smoother one NSGo Game runs live, which alone runs on a GPU (default sharp, nsgo with -device gpu)")
-	fs.IntVar(&warmup, "warmup", 0, "frames simulated before the first baked one")
+	fs.IntVar(&warmup, "warmup", 0, "frames simulated before the first baked one (default 2 seconds with -loop and no -burst, so that the loop holds the steady gas and not its start, else 0)")
 	fs.IntVar(&cols, "cols", 8, "sheet columns; frames fill rows from the top left")
 	fs.IntVar(&cellSize, "cell-size", 128, "frame size in `pixels` along its longer side (8-1024); the other follows the domain's aspect")
 	fs.StringVar(&view, "view", smokesim.ViewFront, "orthographic `view`: front (along -z), side (along -x) or top (down -y)")
@@ -88,13 +88,13 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&maxTemp, "flame-max-temp", 3, "heat at a flame's core (Blender's Flame Maximum)")
 	fs.StringVar(&boundary, "boundary", smokesim.BoundaryOpen, "domain `walls`: open (gas leaves through every side) or closed")
 	fs.IntVar(&pressureIters, "pressure-iters", 64, "red-black Gauss-Seidel pressure iterations per step of -solver nsgo (1-128); sharp solves the pressure exactly")
-	fs.Float64Var(&turbulence, "turbulence", 0.3, "seeded noise added to the emitter's velocity in m/s (>= 0)")
+	fs.Float64Var(&turbulence, "turbulence", 0.3, "seeded noise added to the emitter's velocity in m/s (>= 0); above 0 its fuel is patchy too")
 	fs.Int64Var(&seed, "seed", 0, "turbulence noise `seed`")
 	fs.Float64Var(&absorption, "absorption", 12, "extinction per metre of one unit of density (> 0)")
 	fs.StringVar(&lightStr, "light", "-1,1.5,1", "direction `x,y,z` toward the directional light")
 	fs.BoolVar(&selfShadow, "self-shadow", true, "shadow the smoke by its own density")
 	fs.StringVar(&smokeColor, "smoke-color", "#b3b3b3", "smoke albedo `#rrggbb`")
-	fs.Float64Var(&flameIntensity, "flame-intensity", 5, "flame glow per metre (>= 0)")
+	fs.Float64Var(&flameIntensity, "flame-intensity", 25, "flame glow per metre (>= 0); about 7 is a dim fire, 60 a glaring one")
 	fs.BoolVar(&normals, "normals", false, "also write a _normal.png sheet of view-space normals from the density gradient")
 	fs.BoolVar(&motion, "motion-vectors", false, "also write a _motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 * -motion-range)")
 	fs.BoolVar(&sixWay, "sixway", false, "also write six-way lightmaps for Unity VFX Graph's Six-way Smoke Lit and Unreal: _sixway_positive.png (light from the right, top and back, opacity in A) and _sixway_negative.png (left, bottom and front, flame emission in A), self-shadowed from each side, with a _sixway.json of the channels and engine setup")
@@ -206,6 +206,9 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 			if loopFrames < 1 || loopFrames > frames {
 				return clicore.Usagef("-loop-frames must be between 1 and -frames (%d), got %d", frames, loopFrames)
+			}
+			if burst == 0 && !clicore.FlagSet(fs, "warmup") {
+				warmup = 2 * fps
 			}
 		} else if loopN != 0 {
 			return clicore.Usagef("-loop-frames needs -loop")

@@ -1,0 +1,11 @@
+version: 1
+name: tumbler
+units: cm
+materials:
+  glass: {color: '#eaf6f2'}
+parts:
+  - name: tumbler
+    material: glass
+    primitive: revolve
+    segments: 96
+    profile: [[0, 0], [5.6, 0], {fillet: 0.5}, [6.6, 15], {fillet: 0.15}, [6.1, 15], {fillet: 0.15}, [5.15, 1.6], {fillet: 0.8}, [0, 1.6]]

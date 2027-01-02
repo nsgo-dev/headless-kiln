@@ -187,6 +187,9 @@ type OutputFlags struct {
 	Fast                 bool `json:"-" yaml:"-" xml:"-"`
 	LookdevBalls         bool
 	LightGroups          bool `json:"-" yaml:"-" xml:"-"`
+
+	// BouncesGiven is set when -bounces or a batch job chose Bounces.
+	BouncesGiven bool `json:"-" yaml:"-" xml:"-"`
 }
 
 func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
@@ -232,7 +235,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.StringVar(&o.Renderer, "renderer", RendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer, on a GPU with ray queries unless -device is cpu or the scene needs something the GPU path tracer lacks, which deviceFallback then names)")
 	fs.Float64Var(&o.Adaptive, "adaptive", 0, AdaptiveHelp)
 	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
-	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
+	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace); %d unless given where something transmits light, which takes a bounce at each face of glass", lightbake.MaxCameraBounces, glassBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
 	fs.BoolVar(&o.denoise, "denoise", false, "remove the noise of a path-traced picture (needs -renderer pathtrace; on by default for a model file under kiln's studio lights): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
 	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise-filter regression or atrous)")
@@ -319,8 +322,30 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	return o
 }
 
+// glassBounces is how many bounces a path has in a picture with something that transmits light when -bounces is not given: light through a full glass crosses eight faces and more, and where its path ends before that the glass is black.
+const glassBounces = 16
+
+// TracedBounces is how many bounces the path tracer gives a picture of b.
+func (o *OutputFlags) TracedBounces(b *scenemodel.Built) int {
+	if o.BouncesGiven || o.Bounces >= glassBounces || b == nil {
+		return o.Bounces
+	}
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for i := range d.Parts {
+			if d.Parts[i].Material.Transmission > 0 {
+				return glassBounces
+			}
+		}
+	}
+	return o.Bounces
+}
+
 // validateRenderer checks -renderer and the path tracer's flags; set names the flags that were given.
 func (o *OutputFlags) validateRenderer(set map[string]bool, c *clicore.Common) error {
+	o.BouncesGiven = set["bounces"]
 	switch o.Renderer {
 	case RendererRaster:
 		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "denoise-filter", "clamp-radiance", "caustics", "transmissive-shadows", "subsurface-walk", "subsurface-anisotropy"} {
@@ -2553,6 +2578,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				}
 				ptCam = &rcam
 			}
+			bounces := o.TracedBounces(sc.Built)
 			ptOpts := lightbake.CameraRenderOptions{
 				Hardware:            c.PathDevice,
 				HardwareRayQuery:    c.PathDevice != nil,
@@ -2561,8 +2587,8 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				Height:              ptH,
 				Samples:             o.Spp,
 				AdaptiveError:       o.Adaptive,
-				Bounces:             o.Bounces,
-				DirectOnly:          o.Bounces == 0,
+				Bounces:             bounces,
+				DirectOnly:          bounces == 0,
 				Seed:                o.Seed,
 				TransmissiveShadows: o.TransmissiveShadows,
 				Sampler:             lightbake.CameraSamplerSobol,

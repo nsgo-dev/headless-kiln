@@ -61,7 +61,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-bloom intensity` |  | fog-glow bloom intensity on bright highlights (non-negative; 0 disables) |
 | `-bloom-radius radius` |  | Gaussian blur radius in pixels for -bloom (positive, default 12; needs -bloom) |
 | `-bloom-threshold threshold` |  | linear luminance threshold for -bloom (non-negative, default 0.8; needs -bloom) |
-| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace); 16 unless given where something transmits light, which takes a bounce at each face of glass |
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
@@ -200,7 +200,7 @@ kiln frames [flags] <scene.yaml|model>
 | `-bloom intensity` |  | fog-glow bloom intensity on bright highlights (non-negative; 0 disables) |
 | `-bloom-radius radius` |  | Gaussian blur radius in pixels for -bloom (positive, default 12; needs -bloom) |
 | `-bloom-threshold threshold` |  | linear luminance threshold for -bloom (non-negative, default 0.8; needs -bloom) |
-| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace); 16 unless given where something transmits light, which takes a bounce at each face of glass |
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
@@ -448,7 +448,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace); 16 unless given where something transmits light, which takes a bounce at each face of glass |
 | `-denoise` |  | denoise the path-traced frames (needs -renderer pathtrace; on by default for a model file under kiln's studio lights) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
@@ -7446,7 +7446,7 @@ kiln smokesim [flags]
 | `-emitter-vel x,y,z` | `0,0,0` | emitter initial velocity x,y,z in m/s |
 | `-engine engine` |  | also write the gas for an engine beside -o: nsgo (\<stem>.scene.yaml, an NSGo Game scene whose smokeDomain object runs the simulation live, its source rate calibrated by running it, with a report of the settings it carries approximately or not at all) |
 | `-flame-ignition float` | `1.5` | heat at a flame's edge (Blender's Flame Ignition) |
-| `-flame-intensity float` | `5` | flame glow per metre (>= 0) |
+| `-flame-intensity float` | `25` | flame glow per metre (>= 0); about 7 is a dim fire, 60 a glaring one |
 | `-flame-max-temp float` | `3` | heat at a flame's core (Blender's Flame Maximum) |
 | `-flame-rate float` | `1` | fuel a fire emitter sets (Blender's Flame Rate, >= 0) |
 | `-flame-smoke float` | `1` | smoke given off by burning fuel (Blender's Flame Smoke, >= 0) |
@@ -7471,7 +7471,7 @@ kiln smokesim [flags]
 | `-solver solver` |  | gas solver: sharp, kiln's own, which keeps the small eddies that make smoke billow and flames lick, or nsgo, the smoother one NSGo Game runs live, which alone runs on a GPU (default sharp, nsgo with -device gpu) |
 | `-substeps int` |  | simulation steps per frame; 0 takes as many as the speed of the gas needs, or one with -solver nsgo |
 | `-temperature float` | `1` | heat the emitter sets (Blender's Temperature Difference) |
-| `-turbulence float` | `0.3` | seeded noise added to the emitter's velocity in m/s (>= 0) |
+| `-turbulence float` | `0.3` | seeded noise added to the emitter's velocity in m/s (>= 0); above 0 its fuel is patchy too |
 | `-type type` | `smoke` | flow type: smoke, fire, or both (Blender's Fire + Smoke) |
 | `-view view` | `front` | orthographic view: front (along -z), side (along -x) or top (down -y) |
 | `-volume directory` |  | also write every frame's density, temperature and, for fire, flame as 3D grids into directory, with a volume.json of their bounds, ranges and engine axes |
@@ -7480,7 +7480,7 @@ kiln smokesim [flags]
 | `-volume-res N` |  | box-filter the volumes down to N cells along the domain's longest side (default the simulation's) |
 | `-volume-velocity` |  | also write the velocity at cell centres in m/s, which kiln vectorfield -from-smokesim reads |
 | `-vorticity float` | `0.2` | vorticity confinement strength (>= 0) |
-| `-warmup int` |  | frames simulated before the first baked one |
+| `-warmup int` |  | frames simulated before the first baked one (default 2 seconds with -loop and no -burst, so that the loop holds the steady gas and not its start, else 0) |
 
 ## kiln beautify
 

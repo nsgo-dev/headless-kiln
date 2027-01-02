@@ -18,6 +18,10 @@ const (
 const (
 	sunLight     = 1.0
 	ambientLight = 0.3
+	// sootBurns is how fast smoke gives way to the flame in it: soot that burns glows and neither shows the light that falls on it nor hides the flame behind, as it is all glowing where the flame is a quarter of its full heat.
+	sootBurns = 4
+	// PlainFlame is the share of FlameIntensity that looks about as bright in a renderer without Render's curve (shoulder).
+	PlainFlame = 0.2
 )
 
 // RenderOptions configures Render.
@@ -32,7 +36,7 @@ type RenderOptions struct {
 	SelfShadow bool
 	// SmokeColor is the smoke's linear albedo.
 	SmokeColor [3]float64
-	// FlameIntensity is the radiance per metre of a full flame.
+	// FlameIntensity is the radiance per metre of a full flame, before the curve that keeps its colour where it is bright (shoulder).
 	FlameIntensity float64
 	// Normals and Motion add the frame's normal and motion vector images. MotionRange is the per-frame offset, as a fraction of the frame, that the motion encoding's full range spans, at FPS frames a second.
 	Normals, Motion bool
@@ -92,7 +96,7 @@ func (s *Sim) shadowMap(o RenderOptions) []float32 {
 	return s.D.ComputeLightTransmittance(nil, [3]float32{float32(l[0]), float32(l[1]), float32(l[2])}, float32(o.Absorption))
 }
 
-// Render raymarches the domain from o.View: front to back through cell centres, absorbing and scattering a directional light (shadowed by the density when o.SelfShadow) and adding the flame's blackbody glow.
+// Render raymarches the domain from o.View: front to back through cell centres, absorbing and scattering a directional light (shadowed by the density when o.SelfShadow) and adding the flame's glow, which takes the place of the smoke it burns in.
 func (s *Sim) Render(o RenderOptions) (Frame, error) {
 	v, err := s.view(o.View)
 	if err != nil {
@@ -127,7 +131,7 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 		for px := range o.Width {
 			u, vv := (float64(px)+0.5)/float64(o.Width), (float64(py)+0.5)/float64(o.Height)
 			T := 1.0
-			var col, grad, vel [3]float64
+			var col, glow, grad, vel [3]float64
 			var lit [6]float64
 			wsum, emission := 0.0, 0.0
 			for d := range v.depth {
@@ -139,6 +143,9 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 				}
 				if d <= 1e-6 && flame <= 1e-6 {
 					continue
+				}
+				if flame > 0 {
+					d *= 1 - min(sootBurns*flame, 1)
 				}
 				a := 1 - math.Exp(-o.Absorption*d*ds)
 				light := ambientLight + sunLight
@@ -156,7 +163,7 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 				if flame > 0 {
 					bb := blackbody(flame)
 					for c := range 3 {
-						col[c] += T * bb[c] * flame * o.FlameIntensity * ds
+						glow[c] += T * bb[c] * flame * o.FlameIntensity * ds
 					}
 					emission += T * flame * o.FlameIntensity * ds
 				}
@@ -180,9 +187,26 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 			alpha := 1 - T
 			alpha = min(max(alpha, col[0], col[1], col[2]), 1)
 			off := fr.Color.PixOffset(px, py)
+			var seen [3]float64
 			if alpha > 0 {
 				for c := range 3 {
-					fr.Color.Pix[off+c] = toByte(linearToSRGB(min(col[c]/alpha, 1)) * alpha)
+					seen[c] = linearToSRGB(min(col[c]/alpha, 1)) * alpha
+				}
+			}
+			if glow != [3]float64{} {
+				emission = shoulder(emission)
+				// The glow covers as much as it shows in sRGB, in which a sheet is laid over its background: by its linear radiance a faint flame would come out dark and brown.
+				top := 0.0
+				for c := range 3 {
+					g := linearToSRGB(shoulder(glow[c]))
+					seen[c] += (1 - seen[c]) * g
+					top = max(top, g)
+				}
+				alpha += (1 - alpha) * top
+			}
+			if alpha > 0 {
+				for c := range 3 {
+					fr.Color.Pix[off+c] = toByte(seen[c])
 				}
 				fr.Color.Pix[off+3] = toByte(alpha)
 			}
@@ -214,6 +238,9 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 	return fr, nil
 }
 
+// shoulder is how bright a glow of radiance v comes out, as on film: about v where it is faint, and never quite 1, so that a bright flame turns from orange to yellow rather than to a flat patch.
+func shoulder(v float64) float64 { return 1 - math.Exp(-v) }
+
 func dot3(a, b [3]float64) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
 
 func toByte(v float64) uint8 { return uint8(math.Round(min(max(v, 0), 1) * 255)) }
@@ -234,11 +261,11 @@ func blackbody(t float64) [3]float64 {
 		t   float64
 		rgb [3]float64
 	}{
-		{0, [3]float64{0.02, 0, 0}},
-		{0.15, [3]float64{0.35, 0.02, 0}},
-		{0.4, [3]float64{1, 0.12, 0.005}},
-		{0.7, [3]float64{1, 0.38, 0.05}},
-		{1, [3]float64{1, 0.7, 0.25}},
+		{0, [3]float64{0.07, 0.004, 0}},
+		{0.15, [3]float64{0.6, 0.05, 0.001}},
+		{0.4, [3]float64{1, 0.14, 0.006}},
+		{0.7, [3]float64{1, 0.26, 0.02}},
+		{1, [3]float64{1, 0.41, 0.066}},
 	}
 	t = min(max(t, 0), 1)
 	for i := 1; i < len(stops); i++ {

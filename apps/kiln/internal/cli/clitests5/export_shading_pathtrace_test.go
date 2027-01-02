@@ -235,3 +235,30 @@ func TestExportGLBCLI(t *testing.T) {
 		t.Errorf("parsed GLB animations = %d, want 1", len(doc.Animations))
 	}
 }
+
+// TestPathtraceGlassBounces holds that a path-traced picture of glass has the bounces to see through it and out again, unless -bounces says how many, and one without glass the usual few.
+func TestPathtraceGlassBounces(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for name, colour := range map[string]string{"glass": "glass: {color: '#eef8f6'}", "clay": "clay: {color: '#aa7755'}"} {
+		spec := "version: 1\nname: block\nmaterials:\n  " + colour + "\nparts:\n  - {name: block, material: " + name + ", primitive: box, size: [1, 1, 1]}\n"
+		if err := os.WriteFile(name+".cad.yaml", []byte(spec), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		model string
+		extra []string
+		want  int
+	}{{"glass", nil, 16}, {"glass", []string{"-bounces", "2"}, 2}, {"clay", nil, 3}} {
+		args := append([]string{"render", tc.model + ".cad.yaml", "-renderer", "pathtrace", "-spp", "1", "-denoise=false", "-size", "16x16", "-o", tc.model + ".png", "-json"}, tc.extra...)
+		code, stdout, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", args, code, stderr)
+		}
+		var doc climesh.RenderResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		if doc.Bounces != tc.want {
+			t.Errorf("%v: %d bounces, want %d", args, doc.Bounces, tc.want)
+		}
+	}
+}
