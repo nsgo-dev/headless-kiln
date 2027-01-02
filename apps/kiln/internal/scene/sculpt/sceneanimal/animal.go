@@ -20,7 +20,7 @@ const (
 	// least and most bound an animal's height at the withers, in metres.
 	least, most = .01, 20
 	// bends are the points kiln puts along each stretch between two sections of a table, so that the thickness runs as smoothly as the centre line.
-	trunkBends, limbBends, muscleBends = 8, 6, 3
+	trunkBends, limbBends, muscleBends = 8, 6, 8
 )
 
 func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
