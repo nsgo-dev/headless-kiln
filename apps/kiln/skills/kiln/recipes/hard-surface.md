@@ -2,26 +2,26 @@
 
 One `*.cad.yaml` holds the whole object. `kiln review -glb` builds it in a second, gives every material its grain, metal or paint, and draws the picture that tells you what to change. 3 to 6 calls.
 
-**Stock object, no exact demands** (barrel, chest, desk, rifle, door)? Take a generator, stop after its picture: `kiln gen -search "wooden chest"`, then `kiln gen mesh chest -hd -textured -o x.glb`. A wrong `-style` lists the right ones. Model it yourself when sizes, layout or design are given.
+**Stock object, no exact demands** (barrel, chest, desk, rifle, door)? Take a generator, stop after its picture: `kiln gen -search "wooden chest"`, then `kiln gen mesh chest -hd -textured -o x.glb`. Model it yourself when sizes, layout or design are given.
 
 ## Files
 
-- `hard-surface/radio.cad.yaml`: handheld radio. Gadgets, boxes, electronics: shell seam, recesses, grille, knobs, keys, screws, text, clip.
-- `hard-surface/blaster.cad.yaml`: pistol drawn from the side, glass cell with a coil, louvres with a glow behind, fins, gauge, hose. Weapons, tools and anything meant to impress.
+- `hard-surface/radio.cad.yaml`: handheld radio. Gadgets, electronics: shell seam, recesses, grille, knobs, keys, screws, text, clip.
+- `hard-surface/blaster.cad.yaml`: pistol drawn from the side, glass cell with a coil, glowing louvres, fins, gauge, hose. Weapons, tools, showpieces.
 - `hard-surface/nightstand.cad.yaml`: two drawers, four legs. Furniture.
-- `hard-surface/lamp.cad.yaml`: jointed desk lamp. Round and hollow parts, arms at angles, cables and springs.
+- `hard-surface/lamp.cad.yaml`: jointed desk lamp. Round and hollow parts, jointed arms, cables, springs.
 - `hard-surface/bracket.cad.yaml`: machined motor bracket. Parts to a drawing with exact holes.
-- `hard-surface/bakehouse.cad.yaml`: domed brick oven with embers under a shingled roof. One line for each kind of brick, stone, shingle, coal or post.
+- `hard-surface/bakehouse.cad.yaml`: domed brick oven with embers under a shingled roof.
 - `hard-surface/jar.sculpt.yaml`: blue and white porcelain jar. Vases, urns, teapots, anything round with ornament: one `band` line with the key `ornament` (fret, wave, scroll, cloud, beads, petals, leaves, zigzag) each, painted or gilt. `kiln sculpt jar.sculpt.yaml -o jar.glb -color-texture 2048 -normal-map 2048 -device auto`, without `texture -auto`.
 
-Take the closest, change it, then build and look, with an `-at` for each part that matters:
+Change the closest, then build and look, with an `-at` for each part that matters:
 
 ```sh
 kiln skill -start hard-surface/radio
 kiln review radio.cad.yaml -ground -glb radio.glb -o look.png -at grille -at volume
 ```
 
-`-at 'orbit=180,10 on=clip zoom=2'` looks from a side of your choice. For one large picture on paper under softboxes: `kiln render radio.glb -orbit 30,18 -size 800x700 -o a.png`. Within a budget: `kiln check -budget desktop radio.glb`.
+`-at 'orbit=180,10 on=clip zoom=2'` looks from another side. One large picture under softboxes: `kiln render radio.glb -orbit 30,18 -size 800x700 -o a.png`. Within a budget: `kiln check -budget desktop radio.glb`.
 
 ## Another object
 
@@ -37,16 +37,17 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - **Weapon or tool**: each plate is an `extrude2d` of its outline, barrels are `revolve` with `rotDeg: [0, 0, -90]`. The outer group with `rotDeg: [0, -90, 0]` turns the muzzle from +X to the front. A grip or handle is never a slab: arcs for the fingers in its outline and a bevel of a quarter of its thickness, as in the blaster.
 - **Hose, handle, spring**: a `sweep` whose `path` is `{smooth: [[x, y, z], ...]}` bends without corners; `{helix: 5, turns: 7, height: 44, plane: xz}` is a coil standing up.
 - **Furniture**: one box per board so the grain follows each, a tiny bevel on all. One leg in its final place as a template, then `mirror: x`, `mirror: z`, `mirror: [x, z]`. A wood piece broader than 0.42 m is planks.
-- **Part to a drawing**: every given size in `params`, one part, holes last in one `subtract` with `frame: world`, else the tools turn with the part's `rotDeg`. Read sizes back: `kiln draw part.cad.yaml -json -o part.svg` prints `dimensions`: the overall sizes, each bore as `4X Ø3.4 THRU` and its position.
+- **Part to a drawing**: every given size in `params`, one part, holes last in one `subtract` with `frame: world`, else the tools turn with the part's `rotDeg`. Read sizes back: `kiln draw part.cad.yaml -json -o part.svg` prints them, each bore as `4X Ø3.4 THRU` and place.
 - **Machined faces, a painted casting with bare metal**: a `material` on the tool of a `subtract` colours every face it cuts: `{material: bare_steel, primitive: cylinder, axis: z, radius: bore / 2, height: 60}`. Textured metal looks worn; for a clean face, as the last step: `kiln matswap x_t.glb -slot bare_steel -library brushed-steel -o x_t.glb`.
-- **CAD file and drawing**: `kiln cad part.cad.yaml -o part.step` keeps holes and round bosses exact; `kiln draw part.cad.yaml -iso -o part.svg` dimensions sizes, bores, hole places and pitches, steps and radii; look at it with `-o part.png`. Wall and rib thickness are left out: say so.
+- **CAD file and drawing**: `kiln cad part.cad.yaml -o part.step` keeps holes and round bosses exact; `kiln draw part.cad.yaml -iso -o part.svg` dimensions sizes, bores, hole places and pitches, steps and radii; look at it with `-o part.png`. It leaves out wall and rib thickness: say so.
+- **Lettering on a sign, lantern, banner or menu board**: `{name: words, material: ink, primitive: text, font: brush, text: "Tea\nCake", onto: board}` paints it by brush, as large as fits, bent round a lantern. `vertical: true` writes Japanese downwards, `depth: .01` raises it.
 - **A label, screen or printed picture**: `kiln decal x_t.glb -texture label.png -pos 0,.15,.3 -dir 0,0,-1 -size .2,.1 -o x_t.glb` lays it once on the face that `-dir` meets.
 - **Edit a cage of quads** (`.obj`, `.fbx`, `.blend`, `.ply`, or a `.glb` of kiln's): chain `kiln inset`, `meshextrude`, `boolean`, `bevel` and `subdiv -scheme catmull`; quads and n-gons survive every step. `kiln render c.glb -wireframe -wireframe-quads` shows them; hand on an `.fbx` or `.obj`.
-- **Crooked house, leaning tower**: `ops: [{op: bend, axis: y, dir: x, angleDeg: 10}]` on the group bends the whole, its foot fixed.
+- **Crooked house or tower**: `ops: [{op: bend, axis: y, dir: x, angleDeg: 10}]` on the group bends it, its foot fixed.
 - **On a face**: `on: {target: body, face: left}` sets only the axis of that face; `move` gives the other two.
-- **Used, not new**: only if the task says so, `-wear 0.4` on the `review` line chips paint and dirties joints; 0.2 is handled, 0.7 old. Cases, instruments and furniture stay clean. `coats: [rust]` streaks down from bolts and seams.
+- **Used, not new**: only if the task says so, `-wear 0.4` on the `review` line chips paint and dirties joints; 0.2 is handled, 0.7 old. Cases and furniture stay clean. `coats: [rust]` streaks down from bolts and seams.
 
-**Materials**: the texturing reads the last known word of the name: wood (`walnut_wood`, `oak`; `roughness` up to 0.6 is sanded, above it sawn), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `marble`, `plaster`, `denim`, `velvet`, `leather`, `bread`, `plastic`. `brick` or `masonry` lies level on a wall, `roof_tiles`, `slate_roof` or `thatch` down a slope, `bark` up a trunk; close to the camera lay bricks with `cover`. To turn one: `-grain door=up` (`level`, `along`, `across`). An emissive `dusk_sky` is drawn as a sky, its `emissive` below and `color` above; `ember` as burning coal; other glow and glass stay plain. Brushed brass or steel, finer than the polished default: `-as brass=brushed`. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose shape.
+**Materials**: the texturing reads the last known word of the name: wood (`walnut_wood`, `oak`; `roughness` up to 0.6 is sanded, above it sawn), metal (`steel`, `brass`, `iron`; needs `metallic: 1`), `stone`, `marble`, `plaster`, `denim`, `velvet`, `leather`, `bread`, `plastic`. `brick` or `masonry` lies level on a wall, `roof_tiles`, `slate_roof` or `thatch` down a slope, `bark` up a trunk; close to the camera lay bricks with `cover`. To turn one: `-grain door=up` (`level`, `along`, `across`). An emissive `dusk_sky` is drawn as a sky, its `emissive` below and `color` above; `ember` as burning coal; other glow and glass stay plain. Brushed brass or steel: `-as brass=brushed`. Use four to six with a light, a dark and an accent colour; blacks below `#23262a` and metals below `#565b61` lose shape.
 
 ## Good numbers
 
@@ -60,6 +61,6 @@ Boxes and cylinders are centred on their `move`; `extrude2d` draws in the plane 
 - `cad-bevel-clamped`: the outline has a `fillet` smaller than the bevel, or an edge shorter than twice its width. Make the fillet larger or leave it out, since `{op: bevel, width: 3, segments: 4}` rounds a sharp corner too. Never `clamp: false`; it folds the faces.
 - `cad-non-manifold` on a bevel after booleans: use `segments: 1` there, or bevel first and cut after.
 - Flicker where faces meet: overlap parts by 0.5 to 2 mm instead of making them flush.
-- A `revolve` whose profile starts and ends off the axis closes onto itself, hollow like a lampshade or a tube; for a solid one begin and end at radius 0.
+- A `revolve` whose profile starts and ends off the axis closes onto itself, hollow like a lampshade; for a solid one begin and end at radius 0.
 
 Stop when both pictures pass the list above. A final picture with soft shadows: `kiln skill present`.

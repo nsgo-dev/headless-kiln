@@ -417,7 +417,7 @@ func (c *compiler) evalVec3Slice(es []cadcore.Vec3Expr, vars map[string]float64,
 	return out, okAll
 }
 
-// buildPartList builds decls, which see one another by name in scope. A cover waits for the parts it names, wherever they stand among decls; the model keeps the order of the file.
+// buildPartList builds decls, which see one another by name in scope. A cover, and what lies on a part, waits for the parts it names, wherever they stand among decls; the model keeps the order of the file.
 func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float64, scope map[string]placed, namePrefix, inheritedMat string, depth int) []CompiledPart {
 	built := make([][]CompiledPart, len(decls))
 	build := func(i int) {
@@ -452,13 +452,17 @@ func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float
 	return slices.Concat(built...)
 }
 
-// coverWaits reports whether decls[i] is a cover that names another of decls which is not built yet.
+// coverWaits reports whether decls[i] is a cover, or lies on a part, and names another of decls which is not built yet.
 func coverWaits(decls []cadcore.PartDecl, i int, scope map[string]placed, namePrefix string) bool {
 	cv := &decls[i].Cover
-	if !cv.Set {
-		return false
+	var names []string
+	if cv.Set {
+		names = append([]string{cv.On}, cv.Except...)
 	}
-	return slices.ContainsFunc(append([]string{cv.On}, cv.Except...), func(name string) bool {
+	if decls[i].Onto.Set {
+		names = append(names, decls[i].Onto.Target)
+	}
+	return slices.ContainsFunc(names, func(name string) bool {
 		if _, ok := scope[name]; ok {
 			return false
 		}
@@ -513,6 +517,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	if !c.stand(&pd, vars, fullName) {
 		return nil
 	}
+	if pd.Onto.Set && !c.fitOnto(&pd, vars, scope, fullName) {
+		return nil
+	}
 	var items []CompiledPart
 	switch {
 	case pd.Primitive != "":
@@ -525,7 +532,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 			Material: matName,
 			Mesh:     mesh,
 			Span:     pd.Span,
-			asIs:     kindOf(pd) == "mesh" || kindOf(pd) == "thread",
+			asIs:     kindOf(pd) == "mesh" || kindOf(pd) == "thread" || pd.Onto.Set || pd.Font == cadcore.BrushFont,
 			strip:    kindOf(pd) == "loft" || kindOf(pd) == "sweep",
 		}}
 
@@ -613,7 +620,10 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		return nil
 	}
 
-	// 2. Apply relational placement: `on` and `align`.
+	// 2. Apply relational placement: `onto`, `on` and `align`.
+	if pd.Onto.Set && !c.applyOnto(items, pd, vars, scope, fullName) {
+		return nil
+	}
 	if pd.On.Set {
 		if !c.applyOn(items, pd.On, vars, scope, fullName) {
 			return nil
@@ -1013,12 +1023,16 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			}
 			size = v
 		}
-		depth, okD := c.evalOpt(pd.Depth, size/5, vars, "depth", obj)
+		thick := size / 5
+		if pd.Onto.Set {
+			thick = paintDepth * size
+		}
+		depth, okD := c.evalOpt(pd.Depth, thick, vars, "depth", obj)
 		segs, okS := c.evalIntOpt(pd.Segments, 4, vars, "segments", obj)
 		if !okD || !okS {
 			return nil, false
 		}
-		mesh, err = cadcore.Text(cadcore.TextOptions{Text: pd.Text, Font: pd.Font, Size: size, Depth: depth, Align: pd.TextAlign, Segs: segs})
+		mesh, err = cadcore.Text(cadcore.TextOptions{Text: pd.Text, Font: pd.Font, Size: size, Depth: depth, Align: pd.TextAlign, Segs: segs, Vertical: pd.Vertical})
 
 	default:
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj,

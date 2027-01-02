@@ -203,6 +203,94 @@ parts:
 	}
 }
 
+// signs is a board, a lantern, a hanging cloth and a banner in folds that spread downwards, with lettering on each.
+const signs = `version: 1
+parts:
+  - {name: board, primitive: box, size: [1.2, 0.4, 0.04], move: [0, 1.2, 0]}
+  - {name: words, primitive: text, font: brush, text: "Tea house", onto: board}
+  - {name: lantern, primitive: revolve, segments: 48, profile: [[0, 0], [0.1, 0], {smooth: [[0.2, 0.15], [0.2, 0.35], [0.1, 0.5]]}, [0, 0.5]], move: [-1, 0.5, 0]}
+  - {name: lantern_ink, primitive: text, font: brush, text: おちゃ, vertical: true, onto: lantern}
+  - {name: cloth, primitive: extrude2d, height: 0.8, profile: [{smooth: [[1, 0], [1.25, 0.06], [1.5, 0], [1.75, 0.06]]}, {smooth: [[1.75, 0.07], [1.5, 0.01], [1.25, 0.07], [1, 0.01]]}]}
+  - {name: cloth_ink, primitive: text, font: brush, text: 山, depth: 0.01, onto: cloth}
+  - name: banner
+    primitive: loft
+    sections:
+      - [[-0.6, 3, 0], [-0.3, 3, 0.05], [0, 3, 0], [0.3, 3, 0.05], [0.6, 3, 0], [0.6, 3, -0.01], [0.3, 3, 0.04], [0, 3, -0.01], [-0.3, 3, 0.04], [-0.6, 3, -0.01]]
+      - [[-0.6, 2.4, 0.05], [-0.3, 2.4, 0.15], [0, 2.4, 0.05], [0.3, 2.4, 0.15], [0.6, 2.4, 0.05], [0.6, 2.4, 0.04], [0.3, 2.4, 0.14], [0, 2.4, 0.04], [-0.3, 2.4, 0.14], [-0.6, 2.4, 0.04]]
+  - {name: banner_ink, primitive: text, font: brush, text: コーヒー, onto: banner}
+`
+
+func TestTextOntoSurfaces(t *testing.T) {
+	asm := mustCompile(t, signs)
+	part := func(name string) *cadcore.PolyMesh {
+		for _, p := range asm.Parts {
+			if p.Name == name {
+				return p.Mesh
+			}
+		}
+		t.Fatalf("no part %s", name)
+		return nil
+	}
+	for _, c := range []struct {
+		under, ink string
+		thick      float64
+	}{{"board", "words", .002}, {"lantern", "lantern_ink", .002}, {"cloth", "cloth_ink", .012}, {"banner", "banner_ink", .006}} {
+		ink := part(c.ink)
+		assertOpWatertight(t, c.ink, ink)
+		if n, at := ink.SelfIntersections(); n != 0 {
+			t.Errorf("%s passes through itself %d times, near %+v", c.ink, n, at)
+		}
+		on := cadcore.NewSpatialMesh(part(c.under))
+		far := 0.0
+		for _, v := range ink.Verts {
+			far = max(far, on.ClosestPoint(v).Sub(v).Len())
+		}
+		// What faces the viewer has to stand in front of the surface, or the surface shows through the ink.
+		seen, sunk := 0, 0
+		for _, f := range ink.Faces {
+			a, b, d := ink.Verts[f.Verts[0]], ink.Verts[f.Verts[1]], ink.Verts[f.Verts[2]]
+			if b.Sub(a).Cross(d.Sub(a)).Norm().Z < .5 {
+				continue
+			}
+			mid := a.Add(b).Add(d).Scale(1. / 3)
+			seen++
+			if front, _, ok := on.Hit(cadcore.Vec3{X: mid.X, Y: mid.Y, Z: 5}, cadcore.Vec3{Z: -1}, math.Inf(1)); ok && mid.Z < front.Z {
+				sunk++
+			}
+		}
+		if seen == 0 || sunk > seen/100 {
+			t.Errorf("%d of the %d front faces of %s lie behind the front of %s", sunk, seen, c.ink, c.under)
+		}
+		if far > c.thick || far == 0 {
+			t.Errorf("%s stands %.4f off %s, want at most %.4f", c.ink, far, c.under, c.thick)
+		}
+	}
+	b, w := part("board").Bounds(), part("words").Bounds()
+	if room := (w.Max.X - w.Min.X) / (b.Max.X - b.Min.X); room < .5 || room > .9 {
+		t.Errorf("words without a size fill %.2f of the board", room)
+	}
+	if mid := (w.Min.X + w.Max.X) / 2; math.Abs(mid) > .02 {
+		t.Errorf("words lie %.3f off the middle", mid)
+	}
+	if b := part("lantern_ink").Bounds(); b.Max.Y-b.Min.Y < 2*(b.Max.X-b.Min.X) {
+		t.Errorf("the lantern's column is %+v", b)
+	}
+}
+
+func TestTextOntoErrors(t *testing.T) {
+	for _, c := range []struct{ part, want string }{
+		{"{primitive: text, font: brush, text: Tea, size: 1, onto: board}", "write size: "},
+		{"{primitive: text, font: brush, text: Tea, move: [0, 1, 0], onto: board}", "leave out move"},
+		{"{primitive: text, font: brush, text: Tea, onto: bord}", "bord"},
+		{"{primitive: text, font: brush, text: 鬱, onto: board}", "no strokes for 鬱"},
+	} {
+		_, ds := compileSrc(t, "version: 1\nparts:\n  - {name: board, primitive: box, size: [1.2, 0.4, 0.04]}\n  - "+c.part+"\n")
+		if !diag.HasErrors(ds) || !strings.Contains(diagText(ds), c.want) {
+			t.Errorf("%s: got %v, want an error containing %q", c.part, ds, c.want)
+		}
+	}
+}
+
 func TestRemeshMakesAnEvenWatertightSurface(t *testing.T) {
 	asm := mustCompile(t, `version: 1
 materials: {steel: {color: '#888888'}}

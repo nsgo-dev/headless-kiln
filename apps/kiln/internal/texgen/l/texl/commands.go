@@ -10,6 +10,7 @@ var Generators = []*clikit.Command{
 	TexleafCommand,
 	TexleatherCommand,
 	TexlensflareCommand,
+	TexletteringCommand,
 	TexlightningCommand,
 	TexlimestoneCommand,
 	TexlinenCommand,

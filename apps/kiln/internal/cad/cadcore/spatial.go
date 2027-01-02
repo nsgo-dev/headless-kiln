@@ -39,6 +39,15 @@ func (s *SpatialMesh) ClosestPoint(p Vec3) Vec3 {
 	return q
 }
 
+// Hit returns where the ray from origin along dir first meets the mesh, within reach, and the normal there on the side the ray comes from.
+func (s *SpatialMesh) Hit(origin, dir Vec3, reach float64) (p, n Vec3, ok bool) {
+	h := s.bvh.Raycast(origin, dir, 0, reach)
+	if h.Normal.Dot(dir) > 0 {
+		h.Normal = h.Normal.Scale(-1)
+	}
+	return h.Point, h.Normal, h.Hit
+}
+
 // Closed reports whether every edge of the mesh joins exactly two faces.
 func (s *SpatialMesh) Closed() bool { return s.bvh.closed }
 

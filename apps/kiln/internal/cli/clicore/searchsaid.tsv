@@ -1462,6 +1462,7 @@ gen tex lava	molten rock, the floor is lava, hell ground, glowing cracks, volcan
 gen tex leaf	tree leaves, bush surface, hedge wall, autumn leaves, clover, jungle leaves	树叶, 叶子, 绿篱, 秋叶, 灌木叶
 gen tex leather	couch leather, biker jacket, crocodile bag, cowhide, saddle, book cover	皮革, 真皮, 牛皮, 鳄鱼皮, 皮夹克
 gen tex lensflare	sun glare, camera light streaks, jj abrams flare, blurry light circles, bright light glint	镜头光晕, 眩光, 镜头眩光, 散景光斑, 星芒
+gen tex lettering	hand painted sign, shop sign words, write a word on it, menu board, lantern characters, calligraphy, brush writing, japanese kana, banner text	毛笔字, 招牌文字, 手写招牌, 灯笼上的字, 菜单板, 书法, 假名, 横幅文字
 gen tex lightning	electricity, thunder strike, electric shock, tesla coil, zap effect, thunderbolt	闪电, 电弧, 雷电, 电击特效, 特斯拉线圈
 gen tex limestone	pale building stone, cathedral stone, seashell fossils in stone, cream stone blocks, karst	石灰岩, 石灰石, 喀斯特岩壁, 贝壳化石石材
 gen tex linen	summer shirt cloth, natural fiber cloth, bed sheets, curtain cloth, sofa cloth, tablecloth, napkin, peasant tunic cloth, medieval clothing cloth, mummy wrap	亚麻布, 亚麻, 棉麻布, 麻料, 床单布, 亚麻桌布, 平纹亚麻, 土布, 粗纺亚麻, 餐巾布
