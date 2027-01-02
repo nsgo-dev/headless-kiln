@@ -215,6 +215,8 @@ func tubeCurve(points ...[5]float64) [][5]float64 {
 			for j := range q {
 				q[j] = b[j] + t/2*(c[j]-a[j]+t*(2*a[j]-5*b[j]+4*c[j]-d[j]+t*(3*(b[j]-c[j])+d[j]-a[j])))
 			}
+			// The curve swings past a width of none.
+			q[4] = max(q[4], 0)
 			out = append(out, q)
 		}
 	}
@@ -440,7 +442,7 @@ func (m *legMaker) paw(hind bool, slim float64) {
 func (m *legMaker) softPaw() {
 	o, side, flat := m.at-.038, m.p.Aside, [3]float64{0, 1, 0}
 	// The back of the paw runs smooth to the knuckles, from under which the toes come.
-	m.put(LegFoot, .022, flat, tubeCurve([5]float64{o + .022, .0235, 0, .0190, .0110}, [5]float64{o + .032, .0315, 0, .0245, .0120}, [5]float64{o + .046, .0305, 0, .0220, .0200}, [5]float64{o + .060, .0250, 0, .0165, .0230})...)
+	m.put(LegFoot, .022, flat, tubeCurve([5]float64{o + .020, .0215, 0, .0180, .0120}, [5]float64{o + .032, .0300, 0, .0255, .0120}, [5]float64{o + .046, .0305, 0, .0220, .0200}, [5]float64{o + .060, .0250, 0, .0165, .0230})...)
 	for _, d := range [4]struct{ x, back, r float64 }{{-.0345, .021, .0180}, {-.0120, 0, .0192}, {.0120, 0, .0192}, {.0345, .021, .0180}} {
 		at := func(f, y, x, r, tall float64) [5]float64 {
 			return [5]float64{o + f - d.back, y, x * d.x, r * d.r, tall}
