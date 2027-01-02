@@ -1,0 +1,22 @@
+name: Crystal tests (throwaway)
+on:
+  push:
+    branches: [wip/crystal-foot-tests-ae77]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with: {go-version-file: apps/kiln/go.mod, cache: false}
+      - run: |
+          cd apps/kiln
+          go vet ./internal/scene/sculpt/sceneplume ./internal/scene/mesh/scenesurface ./internal/author/authormeshdam ./internal/meshgen/c/meshcr
+          go test ./internal/scene/sculpt/sceneplume ./internal/scene/mesh/scenesurface ./internal/scene/sceneparams ./internal/author/authormeshdam ./internal/meshgen/c/meshcr ./internal/cli/clitests14 || touch /tmp/bad
+          go test ./internal/cli/clitests8 -run TestReference -update || true
+          git add -A ../../docs; echo "REFDIFF:$(git diff --cached -- ../../docs | gzip | base64 -w0)"
+          test ! -e /tmp/bad
