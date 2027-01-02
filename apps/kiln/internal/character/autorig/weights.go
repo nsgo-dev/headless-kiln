@@ -32,34 +32,34 @@ func regionCost(own, at int8) float64 {
 func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height, armpit float64, pinned []int) (out []Influence, fallback int) {
 	nb := len(bones)
 	dist := make([][]float64, nb)
+	solid := g.ways(g.solid)
 	costs := map[int8][]float64{}
 	for _, own := range owners {
 		if costs[own] != nil {
 			continue
 		}
-		c := make([]float64, len(region))
-		for v, at := range region {
-			c[v] = regionCost(own, at)
-			if own == regionShoulder && g.center(v)[1] < armpit {
-				c[v] = 4
+		c := make([]float64, len(solid.at))
+		for i, v := range solid.at {
+			c[i] = regionCost(own, region[v])
+			if own == regionShoulder && g.center(int(v))[1] < armpit {
+				c[i] = 4
 			}
 		}
 		costs[own] = c
 	}
-	links := g.links(g.solid)
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
 	for b := range bones {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			d := g.search(g.solid, boneSeeds(g, bones[b]), costs[owners[b]], links, -1)
+			d := solid.search(boneSeeds(g, bones[b]), costs[owners[b]], -1)
 			dv := make([]float64, len(m.Positions))
 			for v, p := range m.Positions {
 				if pinned != nil && pinned[v] >= 0 {
 					continue
 				}
-				dv[v] = vertexDist(g, d, p)
+				dv[v] = vertexDist(solid, d, p)
 			}
 			dist[b] = dv
 		})
@@ -258,8 +258,9 @@ func boneSeeds(g *grid, b Bone) []seed {
 	return []seed{{best, segmentDist(g.center(best), b.Head, b.Tail)}}
 }
 
-// vertexDist extends the voxel distances d to the point p: the least, over the centres of the eight voxels around p that d reached, of the centre's distance plus its straight-line distance to p. Taking the least keeps a vertex beside a narrow gap from taking the distance of the voxels across it.
-func vertexDist(g *grid, d []float64, p [3]float64) float64 {
+// vertexDist extends d, the distances of w's voxels, to the point p: the least, over the centres of the eight voxels around p that d reached, of the centre's distance plus its straight-line distance to p. Taking the least keeps a vertex beside a narrow gap from taking the distance of the voxels across it.
+func vertexDist(w *ways, d []float64, p [3]float64) float64 {
+	g := w.g
 	fi := (p[0]-g.org[0])/g.h - 0.5
 	fj := (p[1]-g.org[1])/g.h - 0.5
 	fk := (p[2]-g.org[2])/g.h - 0.5
@@ -273,18 +274,20 @@ func vertexDist(g *grid, d []float64, p [3]float64) float64 {
 					continue
 				}
 				v := g.idx(i, j, k)
-				if math.IsInf(d[v], 1) {
+				n := w.num[v]
+				if n == 0 || math.IsInf(d[n-1], 1) {
 					continue
 				}
-				best = math.Min(best, d[v]+length(sub(g.center(v), p)))
+				best = math.Min(best, d[n-1]+length(sub(g.center(v), p)))
 			}
 		}
 	}
 	if math.IsInf(best, 1) {
 		// p lies off the solid by more than a voxel only through rounding at a cell edge: the voxel holding it decides.
 		i, j, k := g.cell(p)
-		if v := g.idx(i, j, k); !math.IsInf(d[v], 1) {
-			best = d[v] + length(sub(g.center(v), p))
+		v := g.idx(i, j, k)
+		if n := w.num[v]; n > 0 && !math.IsInf(d[n-1], 1) {
+			best = d[n-1] + length(sub(g.center(v), p))
 		}
 	}
 	return best
