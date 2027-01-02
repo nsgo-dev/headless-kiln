@@ -867,6 +867,7 @@ primitives:
 		{"crescent", "section: crescent, edge: .4, points: [{pos: [.3,1.68,-.54], radius: .03, width: .06}, {pos: [.418,1.489,-.56], radius: .028, width: .055}, {pos: [.477,1.262,-.646], radius: .018, width: .035}, {pos: [.482,1,-.638], radius: .003, width: .003}]"},
 		{"round", "points: [{pos: [.3,.6,0], radius: .03}, {pos: [.36,.4,.05], radius: .024}, {pos: [.3,.2,.1], radius: .014}, {pos: [.4,0,.1], radius: .002}]"},
 		{"lens", "section: lens, edge: .3, points: [{pos: [.3,.6,0], radius: .012, width: .05}, {pos: [.4,.3,.1], radius: .01, width: .04}, {pos: [.3,0,.2], radius: .002, width: .004}]"},
+		{"thin", "points: [{pos: [.3,1,0], radius: .012, width: .02}, {pos: [.34,.6,.05], radius: .008, width: .014}, {pos: [.3,.3,.1], radius: .003, width: .004}, {pos: [.4,0,.1], radius: .0008}]"},
 		{"curl", "points: [{pos: [.3,.6,0], radius: .025}, {pos: [.3,.4,0], radius: .024}, {pos: [.38,.3,0], radius: .02}, {pos: [.46,.38,0], radius: .014}, {pos: [.4,.46,0], radius: .004}]"},
 	} {
 		f := compileSculptYAML(t, head+"  - {name: lock, shape: tube, group: hair, "+c.tube+"}\n")

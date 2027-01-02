@@ -215,8 +215,8 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 }
 
 const (
-	// skinTriangles and skinAround are how finely Skin lays a tube: a thousandth of its length from ring to ring would be no closer to it than this once it is decimated.
-	skinTriangles, skinAround = 6000, 24
+	// skinTriangles and skinAround are how finely Skin lays a tube: as few hundred triangles as a lock ships in are then as close to it as those of a grid, and a few thousand too.
+	skinTriangles, skinAround = 12000, 40
 	// pointShare is how thin the last end of a tube is at most, as a share of its widest place, for Skin to draw it out to a point as Sweep does. A thicker one ends round, as the field has it.
 	pointShare = 0.15
 )
