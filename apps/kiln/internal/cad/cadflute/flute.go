@@ -18,7 +18,7 @@ type Options struct {
 	Axis int
 	// Radial lays them out from the axis to the rim of a disc, sunk along the axis, in place of along the axis.
 	Radial bool
-	// From and To are where they start and end, as shares of the way along the part where each of them lies, so that they follow a slanted or rounded edge. At 0 and 1 they stay open, elsewhere they run out.
+	// From and To are where they start and end, as shares of the way along the part where each of them lies, so that they follow a slanted or rounded edge. At 0 and 1 they stay open, elsewhere they end in a round.
 	From, To float64
 	// Fan is how wide the row is at From as a share of its width at To.
 	Fan float64
@@ -35,7 +35,7 @@ type row struct {
 	low, high float64
 	// lows and highs are how far the part goes along at even steps round the axis.
 	lows, highs []float64
-	// out is how far over the flutes' length they run out at their ends.
+	// out is how much of the flutes' length the round at an end takes.
 	out float64
 	// closed is set when the last flute meets the first.
 	closed bool
@@ -78,7 +78,7 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	}
 	r.closed = r.Arc > 2*math.Pi-1e-6 && r.Fan == 1
 	r.outline(m)
-	// A flute runs out in a round end, half as long as it is wide.
+	// A flute ends in half a round, half as long as it is wide.
 	mean := (r.To + r.From) / 2
 	sum := 0.0
 	n := 0
@@ -99,13 +99,11 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 
 	// The rows across come first, so that every edge lies inside the flutes or outside.
 	var ends []float64
-	for _, t := range [4]float64{0, .25, .6, 1} {
-		if r.From > 0 {
-			ends = append(ends, t*r.out)
-		}
-		if r.To < 1 {
-			ends = append(ends, 1-t*r.out)
-		}
+	if r.From > 0 {
+		ends = append(ends, 0, r.out)
+	}
+	if r.To < 1 {
+		ends = append(ends, 1-r.out, 1)
 	}
 	slices.Sort(ends)
 	out, corners := slice(m, corners(m), func(p, _ cadcore.Vec3) float64 { return r.run(p) }, slices.Compact(ends), func(cadcore.Vec3) bool { return true }, nil)
@@ -128,6 +126,16 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		t := r.run(p)
 		return (r.From == 0 || t > -1e-7) && (r.To == 1 || t < 1+1e-7)
 	}, ridge)
+	// Curves from ridge to ridge lie round each end, the outermost where the flute begins.
+	for _, far := range [2]bool{false, true} {
+		if far && r.To == 1 || !far && r.From == 0 {
+			continue
+		}
+		out, corners = slice(out, corners, func(p, beside cadcore.Vec3) float64 { return r.nose(p, beside, far) }, []float64{.35, .7, 1}, func(p cadcore.Vec3) bool {
+			x, e := r.phase(p, p), r.end(p, far)
+			return e > 0 && e < 1 && (r.closed || x > 0 && x < float64(r.Count))
+		}, func(level float64) bool { return level == 1 })
+	}
 	flat := slices.Clone(out.Verts)
 	moved := make([]bool, len(out.Verts))
 	// What is no side of the flutes, such as the end they stop at, keeps its facets.
@@ -347,14 +355,42 @@ func (r *row) depth(v cadcore.Vec3) float64 {
 	if !r.closed && (x < 0 || x > float64(r.Count)) {
 		return 0
 	}
-	d := r.Depth * math.Abs(math.Sin(math.Pi*x))
-	if r.From > 0 {
-		d *= ease(t / r.out)
+	// A flute is as deep as it is far from its sides, and round its end from the middle the end goes round.
+	_, x = math.Modf(x)
+	from := math.Abs(2*math.Abs(x) - 1)
+	if e := r.end(v, false); r.From > 0 && e < 1 {
+		from = math.Hypot(from, 1-e)
 	}
-	if r.To < 1 {
-		d *= ease((1 - t) / r.out)
+	if e := r.end(v, true); r.To < 1 && e < 1 {
+		from = math.Hypot(from, 1-e)
 	}
-	return d
+	return r.Depth * math.Cos(math.Pi/2*min(from, 1))
+}
+
+// end is how far v lies from the flutes' end, the far one or the near one, as a share of half a flute's width.
+func (r *row) end(v cadcore.Vec3, far bool) float64 {
+	if t := r.run(v); far {
+		return (1 - t) / r.out
+	} else {
+		return t / r.out
+	}
+}
+
+// nose is which of the curves round a flute's end goes through p: 0 straight across where the end begins and 1 where the flute does. All of them meet on the ridges, where it gives no number.
+func (r *row) nose(p, beside cadcore.Vec3, far bool) float64 {
+	x, e := r.phase(p, beside), 1-r.end(p, far)
+	_, x = math.Modf(math.Abs(x))
+	half := math.Sqrt(max(4*x*(1-x), 0))
+	if x < 1e-6 || x > 1-1e-6 {
+		half = 0
+	}
+	if math.Abs(e) < 1e-6 {
+		e = 0
+		if half == 0 {
+			return math.NaN()
+		}
+	}
+	return e / half
 }
 
 // normal is the way out of the fluted surface at v, seen from inside a face round mid, where the part's own is n.
@@ -383,12 +419,6 @@ func (r *row) skin(tree *cadcore.TriBVH, v cadcore.Vec3) float64 {
 		return 1
 	}
 	return min(max(2-(far-hit.Dist)/(3*math.Abs(r.Depth)), 0), 1)
-}
-
-// ease goes from 0 at 0 to 1 at 1 and is level at both, so that no edge shows where a flute runs out.
-func ease(t float64) float64 {
-	t = min(max(t, 0), 1)
-	return t * t * (3 - 2*t)
 }
 
 // way is out of the part at v.
