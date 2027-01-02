@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
@@ -29,7 +30,7 @@ const (
 // refine splits the triangles of m, a simplified copy of the furry surface, where the skin stands out of them, and lays the new vertices on the skin. It adds at most room triangles and returns how many.
 func (s *source) refine(m *render3d.Mesh, length float64, room int) int {
 	was := len(m.Indices) / 3
-	stands := make([]stand, len(s.tris))
+	stands, lined := make([]stand, len(s.tris)), make([]int32, len(s.tris))
 	for range refineRounds {
 		tris := len(m.Indices) / 3
 		flat, outs := make([][3][3]float64, tris), make([][3]float64, tris)
@@ -55,18 +56,26 @@ func (s *source) refine(m *render3d.Mesh, length float64, room int) int {
 				}
 			}
 		}
-		for ti, t := range s.tris {
-			cv := s.covers[t.part]
-			if s.edge(t) || max(cv[t.v[0]].Line, cv[t.v[1]].Line, cv[t.v[2]].Line) < lineNear {
+		scenesculpt.ParallelChunks(len(s.tris), func(lo, hi int) {
+			for ti := lo; ti < hi; ti++ {
+				t := s.tris[ti]
+				cv := s.covers[t.part]
+				lined[ti] = -1
+				if s.edge(t) || max(cv[t.v[0]].Line, cv[t.v[1]].Line, cv[t.v[2]].Line) < lineNear {
+					continue
+				}
+				w := &s.world[ti]
+				n := unit(cross(sub(w[1], w[0]), sub(w[2], w[0])))
+				lined[ti], _ = mesh.ClosestWithin(scale(add(add(w[0], w[1]), w[2]), 1.0/3), func(f int32) bool { return dot(n, outs[f]) > 0 }, length)
+			}
+		})
+		// The fur can only leave a painted line clear where the mesh has corners near it.
+		for _, f := range lined {
+			if f < 0 {
 				continue
 			}
-			w := &s.world[ti]
-			n := unit(cross(sub(w[1], w[0]), sub(w[2], w[0])))
-			// The fur can only leave a painted line clear where the mesh has corners near it.
-			if f, _ := mesh.ClosestWithin(scale(add(add(w[0], w[1]), w[2]), 1.0/3), func(f int32) bool { return dot(n, outs[f]) > 0 }, length); f >= 0 {
-				for k := range 3 {
-					out[f] = max(out[f], norm(sub(flat[f][(k+1)%3], flat[f][k]))/(lineEdge*length))
-				}
+			for k := range 3 {
+				out[f] = max(out[f], norm(sub(flat[f][(k+1)%3], flat[f][k]))/(lineEdge*length))
 			}
 		}
 		s.thinOut(m, flat, thin, length, out)
@@ -144,20 +153,21 @@ func (s *source) thinness(m *render3d.Mesh, flat [][3][3]float64, outs [][3]floa
 	for i := range thin {
 		thin[i] = math.Inf(1)
 	}
-	for t := range flat {
+	thick := make([]float64, len(flat))
+	scenesculpt.Parallel(len(flat), func(t int) {
+		thick[t] = math.Inf(1)
 		mid := scale(add(add(flat[t][0], flat[t][1]), flat[t][2]), 1.0/3)
 		ti, _ := s.furry.ClosestWithin(mid, func(f int32) bool {
 			w := &s.world[f]
 			return dot(cross(sub(w[1], w[0]), sub(w[2], w[0])), outs[t]) > 0
 		}, length)
-		if ti < 0 {
-			continue
+		if ti >= 0 {
+			thick[t] = s.thickness(s.onto(ti, mid), outs[t], thinPart*length)
 		}
-		// Seen along its normal the rim of an ear is as thick as the ear is wide, so a corner is as thin as the thinnest triangle at it.
-		thick := s.thickness(s.onto(ti, mid), outs[t], thinPart*length)
-		for _, i := range m.Indices[3*t : 3*t+3] {
-			thin[i] = min(thin[i], thick)
-		}
+	})
+	// Seen along its normal the rim of an ear is as thick as the ear is wide, so a corner is as thin as the thinnest triangle at it.
+	for c, i := range m.Indices {
+		thin[i] = min(thin[i], thick[c/3])
 	}
 	return thin
 }
@@ -165,16 +175,16 @@ func (s *source) thinness(m *render3d.Mesh, flat [][3][3]float64, outs [][3]floa
 // thinOut raises out, as refine keeps it, for the triangles of m, whose corners are in flat, that are too long for the thin part they are on or go round its rim; thin is what thinness says of the corners.
 func (s *source) thinOut(m *render3d.Mesh, flat [][3][3]float64, thin []float64, length float64, out []float64) {
 	faces := make([][3]float64, len(m.Positions))
-	for i, p := range m.Positions {
+	scenesculpt.Parallel(len(m.Positions), func(i int) {
 		if thin[i] >= thinPart*length {
-			continue
+			return
 		}
-		ti, bc, _ := s.nearest(array(p))
+		ti, bc, _ := s.nearest(array(m.Positions[i]))
 		for k, v := range s.tris[ti].v {
 			faces[i] = add(faces[i], scale(s.normals[s.tris[ti].part][v], bc[k]))
 		}
 		faces[i] = unit(faces[i])
-	}
+	})
 	for t := range flat {
 		a, b, c := m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
 		long := max(norm(sub(flat[t][1], flat[t][0])), norm(sub(flat[t][2], flat[t][1])), norm(sub(flat[t][0], flat[t][2])))
