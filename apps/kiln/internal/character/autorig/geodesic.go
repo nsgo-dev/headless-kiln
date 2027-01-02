@@ -13,26 +13,66 @@ type seed struct {
 
 // geodesic runs a shortest-path search over the voxels of mask from seeds, each 26-neighbour step costing its length in metres times the mean of its two voxels' cost (1 where cost is nil). It returns every voxel's distance, +Inf where the search did not reach.
 func (g *grid) geodesic(mask []bool, seeds []seed, cost []float64) []float64 {
-	return g.search(mask, seeds, cost, g.links(mask), -1)
+	w := g.ways(mask)
+	near := w.search(seeds, w.pick(cost), -1)
+	dist := make([]float64, len(mask))
+	for v, n := range w.num {
+		dist[v] = math.Inf(1)
+		if n > 0 {
+			dist[v] = near[n-1]
+		}
+	}
+	return dist
 }
 
-// links marks the 26 neighbours of each voxel of mask that are in it too, a bit each in the order of steps26, for searches through the same mask to share.
-func (g *grid) links(mask []bool) []uint32 {
-	out := make([]uint32, len(mask))
-	off := g.offsets26()
-	for v, on := range mask {
-		if !on {
-			continue
+// ways are the voxels of a mask, numbered in the order of their indices, and the steps between them, for searches through the same mask to share. A figure fills a small share of its grid, so what a search knows of each is kept by number: on a wide figure a value for every voxel of the grid takes hundreds of megabytes, and bindWeights holds some for each bone at work.
+type ways struct {
+	g *grid
+	// at is the voxel of each number, num one more than the number of each voxel, 0 outside the mask.
+	at, num []int32
+	// links marks the 26 neighbours of each voxel that are in the mask too, a bit each in the order of steps26.
+	links []uint32
+}
+
+// ways numbers the voxels of mask and finds their links.
+func (g *grid) ways(mask []bool) *ways {
+	w := &ways{g: g, num: make([]int32, len(mask))}
+	n := 0
+	for _, on := range mask {
+		if on {
+			n++
 		}
-		i, j, k := g.coords(v)
-		inner := g.inner(i, j, k)
+	}
+	w.at, w.links = make([]int32, 0, n), make([]uint32, n)
+	for v, on := range mask {
+		if on {
+			w.at = append(w.at, int32(v))
+			w.num[v] = int32(len(w.at))
+		}
+	}
+	off := g.offsets26()
+	for i, v := range w.at {
+		x, y, z := g.coords(int(v))
+		inner := g.inner(x, y, z)
 		var near uint32
 		for n, o := range off {
-			if (inner || g.holds(i, j, k, steps26[n].d)) && mask[v+o] {
+			if (inner || g.holds(x, y, z, steps26[n].d)) && mask[int(v)+o] {
 				near |= 1 << n
 			}
 		}
-		out[v] = near
+		w.links[i] = near
+	}
+	return w
+}
+
+// pick is what all, which has a value for every voxel of the grid, says of w's voxels, by number; nil stays nil.
+func (w *ways) pick(all []float64) []float64 {
+	if all == nil {
+		return nil
+	}
+	out := make([]float64, len(w.at))
+	for i, v := range w.at {
+		out[i] = all[v]
 	}
 	return out
 }
@@ -40,26 +80,25 @@ func (g *grid) links(mask []bool) []uint32 {
 // wheelMost is the most buckets a step of the search spans.
 const wheelMost = 1024
 
-// search is geodesic with the links of mask. With until at 0 or above it may stop once that voxel's distance is known, and the distances beyond it are then only upper bounds.
+// search is geodesic through w, with cost and the distances it returns by the number of a voxel. With until, a number, at 0 or above it may stop once that voxel's distance is known, and the distances beyond it are then only upper bounds.
 //
 // The voxels wait in buckets of distance and not in a heap: a distance is the least over the ways to a voxel whatever order they are tried in, so within a bucket any order gives the same ones, to the last bit. A voxel whose distance falls again is queued again.
-func (g *grid) search(mask []bool, seeds []seed, cost []float64, links []uint32, until int) []float64 {
-	dist := make([]float64, len(mask))
+func (w *ways) search(seeds []seed, cost []float64, until int) []float64 {
+	g := w.g
+	dist := make([]float64, len(w.at))
 	for v := range dist {
 		dist[v] = math.Inf(1)
 	}
 	least, most := 1.0, 1.0
 	if cost != nil {
 		least, most = math.Inf(1), 0
-		for v, on := range mask {
-			if on {
-				least, most = min(least, cost[v]), max(most, cost[v])
-			}
+		for _, c := range cost {
+			least, most = min(least, c), max(most, c)
 		}
 	}
 	from, to := math.Inf(1), math.Inf(-1)
 	for _, s := range seeds {
-		if mask[s.v] {
+		if w.num[s.v] > 0 {
 			from, to = min(from, s.d), max(to, s.d)
 		}
 	}
@@ -77,9 +116,9 @@ func (g *grid) search(mask []bool, seeds []seed, cost []float64, links []uint32,
 		waiting++
 	}
 	for _, s := range seeds {
-		if mask[s.v] && s.d < dist[s.v] {
-			dist[s.v] = s.d
-			push(s.d, s.v)
+		if v := int(w.num[s.v]) - 1; v >= 0 && s.d < dist[v] {
+			dist[v] = s.d
+			push(s.d, v)
 		}
 	}
 	off := g.offsets26()
@@ -99,9 +138,10 @@ func (g *grid) search(mask []bool, seeds []seed, cost []float64, links []uint32,
 			if cost != nil {
 				cv = cost[v]
 			}
-			for left := links[v]; left != 0; left &= left - 1 {
+			here := int(w.at[v])
+			for left := w.links[v]; left != 0; left &= left - 1 {
 				n := bits.TrailingZeros32(left)
-				u := v + off[n]
+				u := int(w.num[here+off[n]]) - 1
 				step := steps[n]
 				if cost != nil {
 					step = float64(step * float64((cv+cost[u])*0.5))
@@ -126,18 +166,20 @@ func (g *grid) cheapest(mask []bool, from, to int, cost []float64) []int {
 	if !mask[from] || !mask[to] {
 		return nil
 	}
-	links := g.links(mask)
-	dist := g.search(mask, []seed{{to, 0}}, cost, links, from)
-	if math.IsInf(dist[from], 1) {
+	w := g.ways(mask)
+	cost = w.pick(cost)
+	start, end := int(w.num[from])-1, int(w.num[to])-1
+	dist := w.search([]seed{{to, 0}}, cost, start)
+	if math.IsInf(dist[start], 1) {
 		return nil
 	}
 	off := g.offsets26()
 	out := []int{from}
-	for v := from; v != to; {
+	for v := start; v != end; {
 		next := -1
-		for left := links[v]; left != 0; left &= left - 1 {
+		for left := w.links[v]; left != 0; left &= left - 1 {
 			n := bits.TrailingZeros32(left)
-			u := v + off[n]
+			u := int(w.num[int(w.at[v])+off[n]]) - 1
 			step := float64(steps26[n].len * g.h)
 			if cost != nil {
 				step = float64(step * float64((cost[u]+cost[v])*0.5))
@@ -149,7 +191,7 @@ func (g *grid) cheapest(mask []bool, from, to int, cost []float64) []int {
 		if next < 0 {
 			return nil
 		}
-		out = append(out, next)
+		out = append(out, int(w.at[next]))
 		v = next
 	}
 	return out
