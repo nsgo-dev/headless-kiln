@@ -417,6 +417,10 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 	}
 	m.Normals = cornerNormals(m.Positions, m.Indices)
 	before := len(m.Positions)
+	if bent {
+		// The faces that close a bent section span its hollow, where the field has no surface.
+		before = int(end)
+	}
 	if point {
 		before = int(first) + around*(len(rings)-len(points))
 	}
