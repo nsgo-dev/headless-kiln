@@ -252,7 +252,7 @@ func Fold(ss []*Sheet, o Folds) {
 			s.front.Verts[k] = lay(p, level[k])
 		}
 		split(s.front)
-		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, .16*depth
+		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, .13*depth
 		s.bend = func(q, u cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
 			const near = 1e-3
 			a := side.Sub(u.Scale(side.Dot(u))).Norm().Scale(near * pitch)
@@ -518,8 +518,8 @@ func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 	t := s.thick
 	h := t/2 + close*max(.25*t, .06*w, min(s.rise, .2*w))
 	out := h - t/2
-	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle.
-	ring := [][2]float64{{-out, .6 * h}, {.12 * w, h}, {.92 * w, h}, {w, .3 * t}, {w, -.3 * t}, {.92 * w, -h}, {.12 * w, -h}, {-out, -.6 * h}}
+	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle. A rail halfway lets it bend with a fold that runs along it.
+	ring := [][2]float64{{-out, .6 * h}, {.12 * w, h}, {.52 * w, h}, {.92 * w, h}, {w, .3 * t}, {w, -.3 * t}, {.92 * w, -h}, {.52 * w, -h}, {.12 * w, -h}, {-out, -.6 * h}}
 	m := cadcore.NewPolyMesh()
 	var rows [][]int
 	// put lays the ring where at takes each of its points on the flat cloth.
