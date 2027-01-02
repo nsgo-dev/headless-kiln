@@ -15,7 +15,7 @@ const foldedLength = .64
 
 func (c *closed) edges(u float64) (top, bottom float64) {
 	// The lower edge, that of the outermost primary, runs nearly straight from the breast to the tip, and the upper one falls towards it behind the tertials.
-	top = curve(u, vec2{0, .055}, vec2{.03, .022}, vec2{.08, -.003}, vec2{.16, -.02}, vec2{.3, -.025}, vec2{.5, -.008}, vec2{.7, .03}, vec2{.86, .075}, vec2{1, .124})
+	top = curve(u, vec2{0, .055}, vec2{.03, .022}, vec2{.08, -.003}, vec2{.16, -.02}, vec2{.3, -.034}, vec2{.5, -.026}, vec2{.7, .008}, vec2{.86, .058}, vec2{1, .124})
 	bottom = curve(u, vec2{0, .075}, vec2{.03, .112}, vec2{.08, .14}, vec2{.16, .163}, vec2{.3, .175}, vec2{.5, .172}, vec2{.75, .16}, vec2{1, .14})
 	return top * c.l, bottom * c.l
 }
