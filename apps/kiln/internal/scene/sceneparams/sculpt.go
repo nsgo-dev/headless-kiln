@@ -17,7 +17,7 @@ func ParseSculpt(file string, data []byte) (*scenesculpt.SculptDoc, []diag.Diagn
 // ParseSculptVars is ParseSculpt with v replacing the file's params and seed.
 func ParseSculptVars(file string, data []byte, v scenecore3.Vars) (*scenesculpt.SculptDoc, []diag.Diagnostic) {
 	var doc scenesculpt.SculptDoc
-	if ds := DecodeStrict(file, "sculpt", data, &doc, &v); ds != nil {
+	if ds := decodeStrict(file, "sculpt", data, &doc, &v, ownMirrors); ds != nil {
 		return nil, ds
 	}
 	if v.Seed != nil {

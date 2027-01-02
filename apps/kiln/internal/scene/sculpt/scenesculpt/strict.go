@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -61,6 +62,27 @@ func (w *StrictWalker) Walk(n *yaml.Node, t reflect.Type, field string) {
 			w.schemaErr(n, field, fmt.Sprintf("%s must be text, not %s", name, what), formspec.TextFix(name, n))
 			_ = n.Encode("")
 		}
+	case reflect.Bool, reflect.Int, reflect.Int64, reflect.Float64:
+		if n.Decode(reflect.New(t).Interface()) == nil {
+			return
+		}
+		name := field[strings.LastIndexAny(field, ".]")+1:]
+		want, fix := "a number", ""
+		switch t.Kind() {
+		case reflect.Bool:
+			want, fix = "true or false", fmt.Sprintf("write %s: true or %[1]s: false", name)
+			if name == "mirror" {
+				fix = "write mirror: true here, and the plane once at the top of the file, as in mirror: x"
+			}
+		case reflect.Int, reflect.Int64:
+			want = "a whole number"
+		}
+		got := map[yaml.Kind]string{yaml.SequenceNode: "a list", yaml.MappingNode: "a mapping"}[n.Kind]
+		if got == "" {
+			got = strconv.Quote(n.Value)
+		}
+		w.schemaErr(n, field, fmt.Sprintf("%s must be %s, not %s", name, want, got), fix)
+		_ = n.Encode(reflect.Zero(t).Interface())
 	case reflect.Struct:
 		if n.Kind != yaml.MappingNode {
 			return

@@ -467,8 +467,15 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				}
 			}
 			p.K, p.Sharp, p.SharpWith, p.Detail = nil, false, nil, nil
+			bare := strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.Fade == nil) && p.Gradient == nil && p.Glow == nil
+			if o := p.Ornament; bare && o != nil && o.Named() {
+				// The band is cut to the motif, so what the motif is drawn in is the band's.
+				cut := *o
+				p.Color, p.Material, cut.Color, cut.Material = o.Color, o.Material, "", ""
+				p.Ornament, bare = &cut, false
+			}
 			switch {
-			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.Fade == nil) && p.Gradient == nil && p.Glow == nil:
+			case bare:
 				return nil, scenesculpt.SculptFieldErrFix(field("op"), "set color or material on it", "a paint primitive only colours the surface, so it needs a color or a material to paint with")
 			}
 		}
