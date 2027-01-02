@@ -131,24 +131,8 @@ func lerp(t float64, ts, vs []float64) float64 {
 	return vs[len(vs)-1]
 }
 
-// closer is the rows of a trunk with eight more between each pair, on the curve through them, so that its sides bend without facets: the surface of a wide tube follows its nearest section, and steps from one to the next where they lie far apart.
+// closer is the rows of a trunk with two more between each pair, on the curve through them, so that its sides bend without facets.
 func closer(rows [][4]float64) [][4]float64 {
-	out := thirds(rows)
-	// The middle of a wide section turns on a gentle line alone, or its sides would ripple.
-	for range 5 {
-		prev := out[0]
-		for i := 1; i < len(out)-1; i++ {
-			r, next := out[i], out[i+1]
-			move := (prev[2] + prev[3] + next[2] + next[3] - 2*(r[2]+r[3])) / 8
-			out[i][2], out[i][3] = r[2]+move, r[3]+move
-			prev = r
-		}
-	}
-	return thirds(out)
-}
-
-// thirds is rows with two more between each pair, on the curve through them.
-func thirds(rows [][4]float64) [][4]float64 {
 	out := make([][4]float64, 0, 3*len(rows))
 	for i, c := range rows[1:] {
 		b := rows[i]
@@ -161,7 +145,18 @@ func thirds(rows [][4]float64) [][4]float64 {
 			out = append(out, r)
 		}
 	}
-	return append(out, rows[len(rows)-1])
+	out = append(out, rows[len(rows)-1])
+	// The middle of a wide section turns on a gentle line alone, or its sides would ripple.
+	for range 5 {
+		prev := out[0]
+		for i := 1; i < len(out)-1; i++ {
+			r, next := out[i], out[i+1]
+			move := (prev[2] + prev[3] + next[2] + next[3] - 2*(r[2]+r[3])) / 8
+			out[i][2], out[i][3] = r[2]+move, r[3]+move
+			prev = r
+		}
+	}
+	return out
 }
 
 // waist is the height of the narrowest part of f's trunk.
