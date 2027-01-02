@@ -96,6 +96,15 @@ type SculptField struct {
 	hasORMSettings bool
 	// draft enables fast draft extraction and painting (no sharp QEF, no Newton projection, brick-pruned single-pass painting).
 	Draft bool `json:"-" yaml:"-" xml:"-"`
+	// edges and groupEdges are how thin the wall gets that each cut, by primitive and by group, leaves of the solid (measureWalls), +Inf for none and nil when no cut leaves one.
+	edges, groupEdges []float64
+	// runs and groupRuns number the runs of cuts those walls are held by, all of one run cutting the same solid one after another, 0 for none, and cutK is the widest blend of a cut.
+	runs, groupRuns []int32
+	cutK            float64
+	// slots and groupSlots mark the cuts whose own walls are not held, as they are too narrow for the grid themselves.
+	slots, groupSlots []bool
+	// held is set when the grid is too coarse for one of those walls.
+	held bool
 	// sampler samples the grid's corners on a hardware GPU (SetGPU), nil on the CPU.
 	sampler *SculptGPU
 }
@@ -377,6 +386,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	var snaps []scenesculpt.SculptSnapUse
 	coverPlans := map[int][]scenesculpt.CoverPlan{}
 	joints := map[string][3]float64{}
+	var covers []laidCover
+	var planted planter
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -400,7 +411,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err != nil {
 				return nil, err
 			}
-			bodies, err := coverBodies(prims, groups, bones, on, g, expanded[i].Sub("cover", "on"))
+			fuse := &coverFuse{plans: doc.CoverPlans[src]}
+			bodies, err := fusedBodies(prims, groups, bones, on, g, expanded[i].Sub("cover", "on"), fuse)
 			if err != nil {
 				return nil, err
 			}
@@ -408,6 +420,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err != nil {
 				return nil, err
 			}
+			covers = append(covers, fuse.laid(src, expanded[i].P.Cover.On, prims, groups, on, int32(g), plans))
 			coverPlans[src] = plans
 			expanded = slices.Replace(expanded, i, i+1, plates...)
 		}
@@ -419,11 +432,19 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			expanded = slices.Replace(expanded, i, i+1, ribs...)
 		}
 		if w := expanded[i].Worn; w != nil {
+			if w.Group >= 0 {
+				groups[w.Group].Members = append(groups[w.Group].Members, int32(i))
+			}
 			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
 			continue
 		}
 		e := &expanded[i]
 		p := e.P
+		if e.On != "" {
+			if err := planted.stand(doc, e, prims, groups, srcs, groupByName); err != nil {
+				return nil, err
+			}
+		}
 		xf := e.Xf
 		field := func(key string) string { return e.Sub(key) }
 		for _, fv := range []struct {
@@ -512,6 +533,18 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if eye && mAxis != "" && onPlane(&p, xf, scenesculpt.AxisIdx(mAxis)) {
 			// An eye in the middle of the face is the only one.
 			mAxis = ""
+		}
+		layer := sh == "layer"
+		if layer {
+			if p.K == nil {
+				kVal = 0
+			}
+			if mAxis != "" && p.Mirror == nil {
+				if ax := scenesculpt.AxisIdx(mAxis); math.Abs(p.Pos[ax]) < .1*p.Radii[ax] {
+					// One across the mirror plane is whole, and frays differently on its two sides.
+					mAxis = ""
+				}
+			}
 		}
 		garment := sh == scenetailor.Shape
 		if plumed && op != "union" {
@@ -790,8 +823,15 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if cp.Panel, err = scenesculpt.CompilePanel(e.Sub, &p); err != nil {
 				return nil, err
 			}
+			if e.Plate && len(p.Wrap) > 0 {
+				cp.Panel.Narrow()
+			}
 		case "band", "beard":
 			if err := layPrim(&cp, doc, &p, xf, lay, e.Sub, op); err != nil {
+				return nil, err
+			}
+		case "layer":
+			if err := layCoat(&cp, doc, &p, xf, prims, groups, srcs, e.Src, groupByName, e.Sub, op); err != nil {
 				return nil, err
 			}
 		case "garment":
@@ -821,7 +861,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
 		}
 		if lay == nil {
-			if err := refuseLayKeys(&p, e.Sub, eye || garment || plumed); err != nil {
+			if err := refuseLayKeys(&p, e.Sub, eye || garment || layer || plumed); err != nil {
 				return nil, err
 			}
 		}
@@ -840,7 +880,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				key string
 				set bool
 			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}, {"conform", p.Conform != nil}, {"roll", p.Roll != 0}} {
-				if p.Sets(fv.key, fv.set) && !((lay != nil || garment) && (fv.key == "thickness" || fv.key == "roll" && (sh == "band" || garment))) {
+				if p.Sets(fv.key, fv.set) && !((lay != nil || garment || layer) && (fv.key == "thickness" || fv.key == "roll" && (sh == "band" || garment))) {
 					return nil, scenesculpt.SculptFieldErr(field(fv.key), "only a panel has %s, not a %s", fv.key, p.Shape)
 				}
 			}
@@ -860,7 +900,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if !plumed && p.Feathers != nil {
 			return nil, scenesculpt.SculptFieldErrFix(field("feathers"), "write shape: wing, fan, plume or plumage, or drop feathers", "a %s has no feathers", p.Shape)
 		}
-		if xf != nil && sh != "tube" && lay == nil && !eye && !garment && !plumed {
+		if xf != nil && sh != "tube" && lay == nil && !eye && !garment && !layer && !plumed {
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}
@@ -926,6 +966,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		}
+		for _, paint := range coatFringe(&cp, prims, groups) {
+			carried = append(carried, e.WornBy(paint)...)
+		}
 		lo, hi := scenesculpt.PrimBounds(&cp)
 		if cp.Group >= 0 {
 			if gdet := groups[cp.Group].Detail; gdet != nil {
@@ -981,11 +1024,21 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 	}
 	notes = append(notes, materialEdgeNotes(surfaces, prims, srcs)...)
+	notes = append(notes, coverNotes(covers, prims, groups, srcs, names)...)
+	notes = append(notes, footNotes(doc, prims, groups, srcs, paths, names)...)
+	mirAx := -1
+	if docMirror != "" {
+		mirAx = scenesculpt.AxisIdx(docMirror)
+	}
 	for gi := range groups {
 		if len(doc.Groups[gi].Deform) == 0 || groupMin[gi][0] > groupMax[gi][0] {
 			continue
 		}
-		groups[gi].Deform = scenesculpt.CompileSculptDeforms(doc.Groups[gi].Deform, groupMin[gi], groupMax[gi])
+		gx, err := frames.Xform(loaderr.Path("groups", gi, "frame"), doc.Groups[gi].Frame)
+		if err != nil {
+			return nil, err
+		}
+		groups[gi].Deform = scenesculpt.CompileSculptDeforms(doc.Groups[gi].Deform, groupMin[gi], groupMax[gi], gx, mirAx)
 		if !groups[gi].Separate && groups[gi].Op == "union" && groups[gi].Deform != nil {
 			dlo, dhi := groups[gi].Deform.Bounds(groupMin[gi], groupMax[gi])
 			expandBounds(dlo, dhi)
@@ -1009,10 +1062,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if err != nil {
 		return nil, err
 	}
-	mirAx := -1
-	if docMirror != "" {
-		mirAx = scenesculpt.AxisIdx(docMirror)
-	}
 	docDetail, err := scenesculpt.CompileDetail("", doc.Detail, scenesculpt.DetailFrame{S: 1, Fold: mirAx}, 0, nil)
 	if err != nil {
 		return nil, err
@@ -1029,7 +1078,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			maxB[c] += docDetail.Amp
 		}
 	}
-	docDeform := scenesculpt.CompileSculptDeforms(doc.Deform, minB, maxB)
+	docDeform := scenesculpt.CompileSculptDeforms(doc.Deform, minB, maxB, nil, mirAx)
 	if docDeform != nil {
 		minB, maxB = docDeform.Bounds(minB, maxB)
 	}
@@ -1057,12 +1106,16 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if draft {
 		f.prepareDraft(docMirror, minB, maxB, maxK)
 	}
+	if err := f.holdWalls(ctx); err != nil {
+		return nil, err
+	}
 	return f, nil
 }
 
 // setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel: a shell's grid has its own.
 func (f *SculptField) setGrid(d scenesculpt.SculptGridDims) {
 	f.MinB, f.InternalVoxel, f.Nx, f.Ny, f.Nz, f.Half, f.span, f.inflation = d.MinB, d.Voxel, d.Nx, d.Ny, d.Nz, d.Half, d.Span, d.Inflation
+	f.held = f.thinWall()
 	if f.Draft {
 		f.Sharp = nil
 		return
@@ -1478,7 +1531,31 @@ func (f *SculptField) ShapeBlend(x, y, z float64, w []float64) {
 
 // blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
 func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, mode scenesculpt.BlendMode) {
+	f.blendFacing(keep, x, y, z, minK, w, mirrored, mode, nil)
+}
+
+// BlendLook is BlendOf with the colour weights of a texel that is drawn, on a triangle of the mesh that faces n: as scenesculpt.BlendLook, and a cut colours only triangles that face into it, since the mesh runs across the edge of a thin wall in triangles that lie on neither side.
+func (f *SculptField) BlendLook(keep *scenesculpt.SculptKeep, p, n [3]float64, minK float64, w []float64) {
+	f.blendFacing(keep, p[0], p[1], p[2], minK, w, nil, scenesculpt.BlendLook, &n)
+}
+
+// facesCut reports whether a surface at (x, y, z) that faces n bounds the cut i, whose distance there is d: whether a step along n leads into it.
+func (f *SculptField) facesCut(i int, segs []int32, d, x, y, z float64, n *[3]float64) bool {
+	e := 0.05 * f.InternalVoxel
+	x, y, z = x+e*n[0], y+e*n[1], z+e*n[2]
+	if f.deform != nil {
+		x, y, z = f.deform.Inv(x, y, z)
+	}
+	if g := f.Prims[i].Group; g >= 0 && f.Groups[g].Deform != nil {
+		x, y, z = f.Groups[g].Deform.Inv(x, y, z)
+	}
+	to, _ := f.primDistanceSegs(i, segs, math.Inf(1), x, y, z, true)
+	return d-to > 0.3*e
+}
+
+func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, mode scenesculpt.BlendMode, facing *[3]float64) {
 	clear(w)
+	sx, sy, sz := x, y, z
 	if f.deform != nil {
 		x, y, z = f.deform.Inv(x, y, z)
 	}
@@ -1488,8 +1565,20 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 	top := -1
 	contributes := mode.Contributes
 	paintK := minK
-	if mode == scenesculpt.BlendTexel || mode == scenesculpt.BlendLight {
+	if mode == scenesculpt.BlendTexel || mode == scenesculpt.BlendLook || mode == scenesculpt.BlendLight {
 		minK = 0
+	}
+	// lip is how far a cut's colour keeps behind its edge.
+	lip := 0.0
+	if mode == scenesculpt.BlendLook {
+		lip = scenesculpt.CutLip * f.InternalVoxel
+	}
+	// The round rim of a held wall keeps the colour of what was cut, so the two meet on the smooth inside of it.
+	behind := func(hold float64) float64 {
+		if !mode.Colour() || mode == scenesculpt.BlendColour {
+			return lip
+		}
+		return max(lip, rimLip*hold)
 	}
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
@@ -1502,7 +1591,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		}
 		// A primitive that loses by more than the widest band its weight or its distance blends over takes no share and leaves the solid as it is, however far it is; mirrored alone asks for the exact distances.
 		lose := math.Inf(1)
-		if band := max(cp.K, cp.Cb, paintK); mirrored != nil {
+		if band := max(cp.K, cp.Cb, paintK, f.holdPrim(i)); mirrored != nil {
 		} else if cp.Op == "paint" {
 			lose = band + scenesculpt.SculptMargin(band)
 		} else if cp.Group < 0 && i > 0 {
@@ -1535,16 +1624,18 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 			} else {
 				a, b := gd, dp
 				if cp.Op == "subtract" {
-					b = -dp
+					b = -dp - behind(f.holdPrim(i))
 				}
 				k := f.joinK(cp, gd, px, py, pz)
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
 				if cp.Op == "union" || contributes(cp) {
-					band := cp.Cb
+					band, hold := cp.Cb, 0.0
 					if !mode.Colour() {
 						band = k
+					} else if mode == scenesculpt.BlendColour && cp.Op == "subtract" {
+						hold = f.holdPrim(i)
 					}
-					if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), cp.Op != "union"); own != 0 {
+					if own := rimShare(a, b, math.Max(band, minK), cp.Op != "union", hold); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
 						for _, m := range g.Members {
 							if int(m) == i {
 								break
@@ -1582,15 +1673,17 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		a, b := d, dp
 		isMax := cp.Op != "union"
 		if cp.Op == "subtract" {
-			b = -dp
+			b = -dp - behind(f.holdPrim(i))
 		}
 		k := f.joinK(cp, d, x, y, z)
 		if contributes(cp) {
-			band := cp.Cb
+			band, hold := cp.Cb, 0.0
 			if !mode.Colour() {
 				band = k
+			} else if mode == scenesculpt.BlendColour && isMax {
+				hold = f.holdPrim(i)
 			}
-			if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), isMax); own != 0 {
+			if own := rimShare(a, b, math.Max(band, minK), isMax, hold); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
 				// Without groups top is i-1; a group's later members can lie beyond i.
 				for j := 0; j <= top; j++ {
 					w[j] *= 1 - own
@@ -1601,6 +1694,14 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		top = max(top, i)
 		d = scenesculpt.SculptCombine(a, dp, cp.Op, k)
 	}
+}
+
+// rimShare is the share scenesculpt.BlendShare gives a cut, or, for the colours of a mesh's vertices on a wall that is held hold thick, one that grows evenly from the outer side of the wall to the inner one: only what is even between two vertices shows none of them, where a border narrower than the rim comes out toothed.
+func rimShare(a, b, band float64, isMax bool, hold float64) float64 {
+	if hold <= band {
+		return scenesculpt.BlendShare(a, b, band, isMax)
+	}
+	return scenesculpt.ClampF64(.5+.5*(b-a)/hold, 0, 1)
 }
 
 // joinGroup turns the weights the group's members hold within the group into their shares of the sculpt as the group's field gd joins the solid d: own, the share gd wins over the group's band, is split among the members that paint (or weigh) by their shares, and the weights of the primitives the sculpt's fold already holds, up to index top, keep the rest.
@@ -1619,15 +1720,21 @@ func (f *SculptField) joinGroup(g *scenesculpt.CompiledGroup, d, gd float64, top
 	own := 0.0
 	// A group holds no paint, so in the shape fold it always takes its share.
 	if (mode == scenesculpt.BlendBones && g.Weighs) || (mode.Colour() && g.Paints) || mode == scenesculpt.BlendShape {
-		band := g.Cb
+		band, hold := g.Cb, 0.0
 		if !mode.Colour() {
 			band = g.K
 		}
 		b := gd
 		if g.Op == "subtract" {
 			b = -gd
+			if mode.Colour() {
+				hold = f.holdGroup(int(f.Prims[g.Members[0]].Group))
+			}
+			if mode != scenesculpt.BlendColour {
+				b, hold = b-rimLip*hold, 0
+			}
 		}
-		own = scenesculpt.BlendShare(d, b, math.Max(band, minK), g.Op != "union")
+		own = rimShare(d, b, math.Max(band, minK), g.Op != "union", hold)
 	}
 	if own == 0 || held == 0 {
 		for _, m := range g.Members {

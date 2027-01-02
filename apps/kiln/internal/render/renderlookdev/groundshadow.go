@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
@@ -108,9 +109,14 @@ func (g *groundGrid) trace(bvh *scBVH, lamp, room *[groundTile * groundTile][gro
 
 // blocked is the share of the light along rays that does not reach p.
 func (b *scBVH) blocked(p math3d.Vec3, rays *[groundTile * groundTile]math3d.Vec3) float32 {
-	var open float32
+	fan := rayFan{from: p}
 	for i := range rays {
-		open += b.through(p, rays[i])
+		fan.add(rays[i], math.MaxFloat32)
+	}
+	b.through(&fan)
+	var open float32
+	for _, l := range fan.light {
+		open += l
 	}
 	return 1 - open/float32(len(rays))
 }
@@ -204,37 +210,6 @@ func groundRays(keyDir math3d.Vec3) (lamp, room *[groundTile * groundTile][groun
 	return lamp, room
 }
 
-// through is the share of light along dir that reaches orig past everything the ray crosses.
-func (b *scBVH) through(orig, dir math3d.Vec3) float32 {
-	inv := safeInvDir(dir)
-	light := float32(1)
-	var stack [64]int32
-	sp := 1
-	for sp > 0 {
-		sp--
-		n := &b.nodes[stack[sp]]
-		if !rayHitsAABB(orig, inv, n.min, n.max, math.MaxFloat32) {
-			continue
-		}
-		if n.count > 0 {
-			for i := n.start; i < n.start+n.count; i++ {
-				t := &b.tris[i]
-				if rayTriDistance(orig, dir, t) > 0 {
-					if light *= t.pass; light < 0.01 {
-						return 0
-					}
-				}
-			}
-			continue
-		}
-		if sp+2 <= len(stack) {
-			stack[sp], stack[sp+1] = n.left, n.right
-			sp += 2
-		}
-	}
-	return light
-}
-
 // triPass returns the share of light that triangle a, b, c of p lets through, by vertex index: glass most of it, and cutouts and blended surfaces what their alpha leaves open on average. It is nil for an opaque part.
 func triPass(p *scenemodel.Part, m *render3d.Mesh, textures map[*scenemodel.Texture]*texsample.Sampler) func(a, b, c int) float32 {
 	mat := &p.Material
@@ -305,10 +280,11 @@ func spreadRows(n int, row func(int)) {
 		return
 	}
 	var wg sync.WaitGroup
-	for w := range workers {
+	// Each worker takes the next row when it is done with one, because the rows through the model cost the most.
+	var next atomic.Int64
+	for range workers {
 		wg.Go(func() {
-			// Interleaved, because the rows through the model cost the most.
-			for i := w; i < n; i += workers {
+			for i := int(next.Add(1)) - 1; i < n; i = int(next.Add(1)) - 1 {
 				row(i)
 			}
 		})

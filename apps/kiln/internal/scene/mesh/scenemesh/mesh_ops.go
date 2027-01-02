@@ -81,6 +81,8 @@ type MeshProcessOptions struct {
 	UnwrapAtlasMax  int
 	// UnwrapAtlasSpill, when above UnwrapAtlasMax, is the largest size a part whose charts do not fit UnwrapAtlasMax doubles it to instead of failing; unlike UnwrapAtlasMax it never grows a texture for the sake of its density.
 	UnwrapAtlasSpill int
+	// UnwrapAtlasGap, when > 0, is the number of empty texels between charts instead of atlasPadding: for a part of thousands of small charts, such as a coat of feathers, whose gaps would take most of the texture.
+	UnwrapAtlasGap int
 	// UnwrapMinTexelsPerUnit, with UnwrapAtlasSize, keeps doubling the texture up to UnwrapAtlasMax while the charts fit but cover each unit of the mesh's surface, in the units of the mesh before NormalizeSize scales it, with fewer texels than this along a side; 0 keeps the smallest size that fits.
 	UnwrapMinTexelsPerUnit float64
 	// UnwrapFine, with UnwrapAtlasSize, marks the triangles of an unwrapped part that get more texels than the others (UnwrapForAtlasFine), given the transform the modifiers moved the mesh by, and UnwrapFineTexelsPerUnit is what UnwrapMinTexelsPerUnit is for them.
@@ -526,23 +528,32 @@ func turnUnwrapV(res *lightbake.UnwrapResult) {
 	}
 }
 
-// AtlasTooSmallError reports that a part's UV charts, each at least two texels wide with atlasPadding texels between them, do not fit a texture of Size texels per side.
+// AtlasTooSmallError reports that a part's UV charts, each at least two texels wide with Gap texels between them, do not fit a texture of Size texels per side.
 type AtlasTooSmallError struct {
 	Object string
 	Part   int
 	Size   int
 	Charts int
+	Gap    int
 }
 
 func (e *AtlasTooSmallError) Error() string {
-	return fmt.Sprintf("%s part %d: -unwrap-uv: its %d UV charts do not fit a %d-texel texture with %d texels between them", e.Object, e.Part, e.Charts, e.Size, atlasPadding)
+	return fmt.Sprintf("%s part %d: -unwrap-uv: its %d UV charts do not fit a %d-texel texture with %d texels between them", e.Object, e.Part, e.Charts, e.Size, e.Gap)
 }
 
 // atlasPadding is the number of empty texels unwrapForAtlas keeps between charts and around the texture's border: twice colorTextureDilation, so two neighbouring charts grown by the bake never reach each other.
 const atlasPadding = 2 * scenesculpt.ColorTextureDilation
 
-// unwrapForAtlas unwraps m, positioned by world (by unfolding it with unfold), so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, or while they cover a unit of world length with fewer than minDensity texels (0 for no minimum), and returns the result and the size it stops at. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
-func UnwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDensity float64, unfold bool) (lightbake.UnwrapResult, int, error) {
+// atlasGap is the padding asked for, atlasPadding when it is 0.
+func atlasGap(gap int) int {
+	if gap > 0 {
+		return gap
+	}
+	return atlasPadding
+}
+
+// unwrapForAtlas unwraps m, positioned by world (by unfolding it with unfold), so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, or while they cover a unit of world length with fewer than minDensity texels (0 for no minimum), and returns the result and the size it stops at. gap is the number of empty texels between charts, 0 for atlasPadding. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
+func UnwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize, gap int, minDensity float64, unfold bool) (lightbake.UnwrapResult, int, error) {
 	area := meshSurfaceArea(m, world)
 	charts := 0
 	var u *unfoldUnwrapper
@@ -554,12 +565,12 @@ func UnwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDe
 		if area > 0 {
 			tpu = float32(2 * float64(size) / math.Sqrt(area))
 		}
-		res, err := UnwrapMesh(m, world, tpu, atlasPadding, size)
+		res, err := UnwrapMesh(m, world, tpu, atlasGap(gap), size)
 		if err != nil {
 			return lightbake.UnwrapResult{}, 0, err
 		}
 		if u != nil {
-			ures, err := u.Unwrap(tpu, atlasPadding, size)
+			ures, err := u.Unwrap(tpu, atlasGap(gap), size)
 			if err != nil {
 				return lightbake.UnwrapResult{}, 0, err
 			}
@@ -573,7 +584,7 @@ func UnwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDe
 		}
 		charts = len(res.Charts)
 	}
-	return lightbake.UnwrapResult{}, 0, &AtlasTooSmallError{Size: maxSize, Charts: charts}
+	return lightbake.UnwrapResult{}, 0, &AtlasTooSmallError{Size: maxSize, Charts: charts, Gap: atlasGap(gap)}
 }
 
 // betterUnwrap returns whichever of the planar unwrap planar and the unfolded unwrap unfolded of m, positioned by world, gives the worst-resolved part of the surface the more texels: the larger 5th-percentile texel density over m's triangles, the planar one on a tie. One that does not fit size texels loses to one that does. Unfolding keeps every chart at one density, but its charts can pack worse than planar ones, so neither wins everywhere.

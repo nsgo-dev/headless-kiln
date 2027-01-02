@@ -258,6 +258,9 @@ func (d *dressed) core() []bool {
 	return out
 }
 
+// leastBody is the share of the figure's height that what fitWithout leaves of it stands at least: under that it is a hat or a pair of shoes, and as many voxels along its height as along a body's would fill memory to find no skeleton in it.
+const leastBody = 0.25
+
 // fitWithout fits the body without the pieces out marks, its pairs of solids parted across the middle, such as two boots that all but touch; nil where that changes nothing or leaves no body.
 func (d *dressed) fitWithout(m Mesh, res int, over map[string][3]float64, out []bool) *bareFit {
 	kept := Mesh{Positions: m.Positions}
@@ -275,6 +278,15 @@ func (d *dressed) fitWithout(m Mesh, res int, over map[string][3]float64, out []
 		}
 	}
 	if len(kept.Triangles) == 0 || len(twins) == 0 && !slices.Contains(out, true) {
+		return nil
+	}
+	low, high := math.Inf(1), math.Inf(-1)
+	for i := range d.pieces {
+		if !out[i] {
+			low, high = min(low, d.pieces[i].Min[1]), max(high, d.pieces[i].Max[1])
+		}
+	}
+	if high-low < leastBody*d.height {
 		return nil
 	}
 	// The grid is laid by where the vertices are, so those left out go where one that stays is.

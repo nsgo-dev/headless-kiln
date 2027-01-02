@@ -81,7 +81,7 @@ func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *Stu
 	}
 	f := &StudioFloor{Occlude: !scenecore5.AllToonShaded(b), bare: rendercore.BareShading(shading)}
 	var ok bool
-	if f.Y, ok = f.lowest(b); !ok {
+	if f.Y, ok = f.lowest(b, nil); !ok {
 		return nil
 	}
 	sheet := scenecore7.StudioPaper(b)
@@ -93,12 +93,13 @@ func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *Stu
 	return f
 }
 
-// lowest is the height of the lowest point the frames show of b as posed now, false when there is none.
-func (f *StudioFloor) lowest(b *scenemodel.Built) (float32, bool) {
+// lowest is the height of the lowest point the frames show of b as posed now, false when there is none. posed is that pose where it has been measured, or nil.
+func (f *StudioFloor) lowest(b *scenemodel.Built, posed scenecore6.PosedParts) (float32, bool) {
 	if f.bare {
 		defer furcoat.Undress(b)()
+		posed = nil // It has the coats among its parts.
 	}
-	bounds, ok, err := scenecore8.TargetBounds(b, "")
+	bounds, ok, err := scenecore8.TargetPosedBounds(b, "", posed)
 	return bounds.Min.Y, ok && err == nil
 }
 
@@ -157,14 +158,15 @@ func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip,
 	var widest float32
 	for _, t := range times {
 		clip.Pose(t)
+		posed := scenecore6.PoseParts(b)
 		if f := o.stage.floor; f != nil {
-			if y, ok := f.lowest(b); ok {
+			if y, ok := f.lowest(b, posed); ok {
 				f.Y = min(f.Y, y)
 			}
 		}
-		if bounds, ok, err := scenecore8.TargetBounds(b, o.FrameObject); err == nil && ok {
+		if bounds, ok, err := scenecore8.TargetPosedBounds(b, o.FrameObject, posed); err == nil && ok {
 			widest = max(widest, bounds.Size().Len())
-			l.add(b, o.FrameObject, bounds)
+			l.add(b, o.FrameObject, bounds, posed)
 		}
 	}
 	clip.Pose(times[0])
@@ -186,16 +188,20 @@ type outline struct {
 	points []math3d.Vec3
 	bounds math3d.AABB
 	have   bool
-	ends   map[[2]int][2]math3d.Vec3
+	// ends are the lowest and the highest point of each column of a pose, and used whether it has any.
+	ends [outlineCells][outlineCells][2]math3d.Vec3
+	used [outlineCells][outlineCells]bool
 }
 
-func (l *outline) add(b *scenemodel.Built, objectID string, bounds math3d.AABB) {
+// add looks at the pose b is in now, which posed was measured in.
+func (l *outline) add(b *scenemodel.Built, objectID string, bounds math3d.AABB, posed scenecore6.PosedParts) {
 	if l.have {
 		l.bounds = l.bounds.Union(bounds)
 	} else {
-		l.bounds, l.have, l.ends = bounds, true, map[[2]int][2]math3d.Vec3{}
+		l.bounds, l.have = bounds, true
 	}
-	clear(l.ends)
+	l.used = [outlineCells][outlineCells]bool{}
+	any := false
 	size := bounds.Size()
 	cell := func(v, lo, side float32) int {
 		if !(side > 0) {
@@ -203,11 +209,16 @@ func (l *outline) add(b *scenemodel.Built, objectID string, bounds math3d.AABB) 
 		}
 		return min(int((v-lo)/side*outlineCells), outlineCells-1)
 	}
-	_ = scenecore7.VisitPositions(b, objectID, func(p math3d.Vec3) {
-		k := [2]int{cell(p.X, bounds.Min.X, size.X), cell(p.Z, bounds.Min.Z, size.Z)}
-		e, ok := l.ends[k]
-		if !ok {
-			e = [2]math3d.Vec3{p, p}
+	_ = scenecore7.VisitPosed(b, objectID, posed, func(p math3d.Vec3) {
+		any = true
+		i, j := cell(p.X, bounds.Min.X, size.X), cell(p.Z, bounds.Min.Z, size.Z)
+		if i < 0 || j < 0 {
+			return // It is not a number.
+		}
+		e := &l.ends[i][j]
+		if !l.used[i][j] {
+			l.used[i][j] = true
+			*e = [2]math3d.Vec3{p, p}
 		}
 		if p.Y < e[0].Y {
 			e[0] = p
@@ -215,9 +226,8 @@ func (l *outline) add(b *scenemodel.Built, objectID string, bounds math3d.AABB) 
 		if p.Y > e[1].Y {
 			e[1] = p
 		}
-		l.ends[k] = e
 	})
-	if len(l.ends) == 0 {
+	if !any {
 		// Points and lines have no vertices to visit.
 		corners := scenecore4.BoxCorners(bounds)
 		l.points = append(l.points, corners[:]...)
@@ -225,8 +235,8 @@ func (l *outline) add(b *scenemodel.Built, objectID string, bounds math3d.AABB) 
 	}
 	for i := range outlineCells {
 		for j := range outlineCells {
-			if e, ok := l.ends[[2]int{i, j}]; ok {
-				l.points = append(l.points, e[0], e[1])
+			if l.used[i][j] {
+				l.points = append(l.points, l.ends[i][j][0], l.ends[i][j][1])
 			}
 		}
 	}

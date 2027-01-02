@@ -86,8 +86,8 @@ func furWearers(field *sceneclothedit2.SculptField) (wearers []furWearer, at fun
 	return wearers, func(m, g int) int { return index[m*wide+slot[g+1]] }
 }
 
-// growSculptFur grows the fur the materials of field ask for on sc, its finished, painted and skinned mesh, whose vertices transform moved out of sculpt space. A format without glTF's alpha masks and vertex alphas draws shells as solid skins, so only a .glb has them.
-func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptField, transform math3d.Mat4, format, inPath, name string) ([]SculptFurInfo, []diag.Diagnostic, error) {
+// growSculptFur grows the fur the materials of field ask for on sc, its finished, painted and skinned mesh, whose vertices transform moved out of sculpt space. Where each coat lies is taken from kept, when that is not nil, if an earlier build laid the same one. A format without glTF's alpha masks and vertex alphas draws shells as solid skins, so only a .glb has them.
+func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptField, transform math3d.Mat4, format, inPath, name string, kept func(kind string) scenesculpt.SculptKept) ([]SculptFurInfo, []diag.Diagnostic, error) {
 	wearers, wearer := furWearers(field)
 	if len(wearers) == 0 {
 		return nil, nil, nil
@@ -126,6 +126,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	// The fur a material's name grows is bare where paint is, such as a painted eye, and kin grow it on the pieces the named ones are part of.
 	look := newFurLook(field)
 	features := make([][][3]float32, len(d.Parts))
+	// Hair leaves the thin lines of a face clear, whatever they are painted in. Fur with colours of its own has no picture to draw them in, so they are bare skin there.
+	lines := newFaceLines(sc, field, look, inv, scale)
+	coloured := slices.ContainsFunc(wearers, func(w furWearer) bool { return w.fur.Root != nil || w.fur.Tip != nil })
 	keeps := field.NewKeeps(scenesculpt.BlendColour, 0)
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
@@ -158,11 +161,15 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				for _, i := range keep.Prims {
 					cp := &sf.Prims[i]
 					for f, is := range look.feature[cp.Mat] {
-						if is {
+						if is && !lines.is[i] {
 							features[pi][v][f] += float32(w[i])
 						}
 					}
-					over := named && cp.Op == "paint" && w[i] > 0 && look.marks[cp.Mat]
+					line := lines.is[i] && w[i] > 0
+					if line && coloured {
+						continue
+					}
+					over := line || named && cp.Op == "paint" && w[i] > 0 && look.marks[cp.Mat]
 					if !over && (!grouped || cp.Op != "paint" || w[i] == 0 || field.Materials[cp.Mat].Fur != nil && cp.Mat > 0) {
 						wear(cp.Mat, int(cp.Group), w[i])
 						continue
@@ -241,6 +248,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			}
 			c.Bare = float64(min(max(1-sum, 0), 1))
 			c.Face = k.named && features[pi][v][0] > 0.5
+			if !coloured {
+				c.Line = lines.near(pi, v, longest[at])
+			}
 			// What a wide blend of materials leaves of the fur is bare skin.
 			if c.Share < 0.05 {
 				c.Share = 0
@@ -250,11 +260,14 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			}
 			return c
 		}
-		o := furcoat.Options{Length: longest[at], Density: k.density, Clump: k.clump, Variation: furcoat.DefaultVariation, Comb: k.comb, Strokes: strokesIn(k.strokes, field.MirAx, transform), Triangles: k.triangles, Seed: int64(at + 1)}
+		o := furcoat.Options{Length: longest[at], Density: k.density, Clump: k.clump, Variation: furcoat.DefaultVariation, Mottle: furcoat.TuftMottle * k.clump, Comb: k.comb, Strokes: strokesIn(k.strokes, field.MirAx, transform), Triangles: k.triangles, Seed: int64(at + 1)}
 		if k.named {
 			seed := o.Seed
 			o = short
 			o.Seed = seed
+		}
+		if kept != nil {
+			o.Kept = kept(fmt.Sprintf("fur %d", at))
 		}
 		st, err := furcoat.Grow(sc.Built, d, cover, o)
 		if errors.Is(err, furcoat.ErrBare) {

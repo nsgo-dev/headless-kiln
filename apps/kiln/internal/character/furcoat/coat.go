@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -23,6 +24,8 @@ const (
 	DefaultClump     = 0.5
 	DefaultVariation = 0.25
 	MaxComb          = 2
+	// TuftMottle is the Mottle of shaggy fur, whose tufts would melt into felt from across a room; an even plush needs none.
+	TuftMottle = 0.15
 	// minSkin is the fewest triangles a shell is simplified to.
 	minSkin = 200
 )
@@ -51,6 +54,8 @@ type Options struct {
 	Mottle float64
 	// Seed seeds the strands.
 	Seed int64
+	// Kept, when not nil, holds where earlier coats lay, which one that differs in colours only takes up. The coat is the same either way.
+	Kept scenesculpt.SculptKept
 }
 
 // Validate reports the first option out of range.
@@ -112,6 +117,8 @@ type Cover struct {
 	Root, Tip *[3]float64
 	// Face marks an eye, a nose, a claw or the like, round which the fur of an animal is short.
 	Face bool
+	// Line is how near a thin line painted on a face is, such as a mouth or a brow, which the fur leaves clear: 1 at its edge and more inside, falling to 0 one Options.Length away.
+	Line float64
 }
 
 // Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.
@@ -131,24 +138,51 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 		budget = DefaultTriangles
 	}
 	shells, each := split(o.Shells, budget, len(s.tris))
-	c, err := s.skin(each, o.Length)
+	l, name := &laid{}, ""
+	if o.Kept != nil {
+		name = s.name(each, o.Length)
+		if was := o.kept(name, len(s.tris)); was != nil {
+			l = was
+		}
+	}
+	known := len(l.Positions) > 0
+	if !known {
+		s.plant()
+	}
+	c, err := s.skin(each, o.Length, l)
 	if err != nil {
 		return Stats{}, err
 	}
-	s.lengths(c, o.Length)
+	near := c.neighbours()
+	c.keepColours(near)
+	if known {
+		c.len, c.lift = l.Len, l.Lift
+	} else {
+		s.lengths(c, near, o.Length)
+		if l.Len, l.Lift = c.len, c.lift; o.Kept != nil {
+			o.keep(name, l)
+		}
+	}
 	if o.From != nil {
 		c.way = c.flow(*o.From)
 	}
 	c.untangle(o)
-	c.dropBare()
+	c.dropBare(true)
+	marked := len(c.idx) > 0 && s.blurs(c, o)
+	if !marked {
+		c.dropBare(false)
+	}
 	if len(c.idx) == 0 {
 		return Stats{}, ErrBare
 	}
-	marked := s.blurs(c, o)
 	c.unfold(marked)
+	stride := c.comb(o, shells)
 	var colours image.Image
 	if marked {
-		colours = s.colourMap(c, o)
+		s.plant()
+		if colours = s.colourMap(c, o); colours == nil {
+			c.dropBare(false)
+		}
 	}
 	if colours == nil {
 		tile := patternCells * o.cell()
@@ -167,7 +201,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if colours != nil {
 		st.MapWidth, st.MapHeight = colours.Bounds().Dx(), colours.Bounds().Dy()
 	}
-	part, targets := c.part(s, shells, o, colours)
+	part, targets := c.part(s, shells, o, stride, colours)
 	st.Vertices, st.Triangles = len(part.Mesh.Positions), len(part.Mesh.Indices)/3
 	weights := d.MorphWeights()
 	d.Parts = append(d.Parts, part)
@@ -194,8 +228,8 @@ func split(asked, budget, source int) (shells, each int) {
 	return shells, min(max(budget/shells, minSkin), source)
 }
 
-// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern under the colours of the corners.
-func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
+// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
+func (c *coarse) part(s *source, shells int, o Options, stride float64, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
 	n := len(c.pos)
 	m := render3d.Mesh{}
 	var colors []math3d.Vec4
@@ -214,6 +248,7 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})
+			m.UV2s = append(m.UV2s, math3d.Vec2{X: float32(luminance(c.tip[i])), Y: float32(reach)})
 			col := shade(c.root[i], c.tip[i], reach)
 			if colours != nil {
 				// The map has the colour itself, so the corner keeps what the height does to it.
@@ -252,7 +287,7 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 		mean = add(mean, scale(c.tip[i], 1/float64(n)))
 	}
 	if colours == nil {
-		colours = pattern(o)
+		colours = newPattern(o, stride).tile(mean)
 	}
 	mat := scenemodel.Material{
 		Name:        PartName,
@@ -262,7 +297,9 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 		AlphaCutoff: patternCutoff,
 		// The pattern's alpha is a height, so its mips average to shorter, denser fur instead of thinning it to nothing as a mask's would.
 		BaseColorTexture: &scenemodel.Texture{Name: PartName, Image: colours, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true},
-		Sheen:            render3d.SheenFeature{Color: [3]float32{float32(0.25 * mean[0]), float32(0.25 * mean[1]), float32(0.25 * mean[2])}, Roughness: 0.6},
+		OcclusionTexture: depthMap(), OcclusionStrength: 1,
+		SlotUVs: render3d.MaterialSlotUVs{Occlusion: render3d.TextureUV{UVSet: 1}},
+		Sheen:   render3d.SheenFeature{Color: [3]float32{float32(0.25 * mean[0]), float32(0.25 * mean[1]), float32(0.25 * mean[2])}, Roughness: 0.6},
 	}
 	id := uint32(0)
 	for _, d := range s.b.Drawables {
@@ -273,18 +310,25 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 	return scenemodel.Part{Mesh: m, MeshID: id, VertexColors: colors, Material: mat, MaterialID: id, Skin: skin}, targets
 }
 
-// shade is the colour at height h of fur that runs from root to tip, linear colours: deeper at the roots, where coloured fur also grows more saturated while white fur stays white.
+// shade is the colour at height h of fur that runs from root to tip, linear colours: deeper at the roots, where coloured fur also grows more saturated while white fur stays white (see lit): what lights a root comes off the tips round it.
 func shade(root, tip [3]float64, h float64) [3]float64 {
 	t := h * h * (3 - 2*h)
-	pale := min(root[0], root[1], root[2], 1)
-	floor := 0.6 + 0.2*max(pale, 0)
-	dark := floor + (1-floor)*math.Pow(h, 0.9)
+	open := 0.6 + 0.4*math.Pow(h, 0.9)
 	var out [3]float64
 	for k := range 3 {
 		v := root[k] + (tip[k]-root[k])*t
-		out[k] = math.Pow(max(v, 0), 1+0.12*(1-h)) * dark
+		out[k] = math.Pow(max(v, 0), 1+0.12*(1-h)) * lit(open, tip[k])
 	}
 	return out
+}
+
+// palest is the most a hair throws back, without which white strands would not stand apart where nothing else shades them.
+const palest = 0.95
+
+// lit is how bright a hair looks among others that leave open to the light a share of it, when each throws back albedo of what falls on it: the light the others keep off comes back from them, so dark fur has depth and white fur next to none. Shade baked any deeper would count twice in a renderer that traces light, which shades the shells by themselves and loses some at every bounce.
+func lit(open, albedo float64) float64 {
+	albedo = min(max(albedo, 0), palest)
+	return open / (1 - albedo*(1-open))
 }
 
 // lie is how the tip of the fur at vertex i moves along the surface, as a share of its length: along the comb, and a little to a side that changes over about three lengths, so the coat is not laid by a machine.

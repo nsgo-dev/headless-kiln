@@ -16,8 +16,8 @@ type GPUTexels struct {
 	coarse []bool
 }
 
-// BakeGPU bakes the atlas's texels on the field's GPU: the detailed surface each one finds and what how measures there and, with blend set, the materials and colours of blend, the sculpt's own field, at its point on the mesh. It returns nil for a field without a GPU.
-func (at *AtlasBake) BakeGPU(ctx context.Context, how sceneclothedit2.SculptGPUSearch, blend *sceneclothedit2.SculptField) (*GPUTexels, error) {
+// BakeGPU bakes the atlas's texels on the field's GPU: the detailed surface each one finds and what how measures there and, with blend set, the materials and colours of blend, the sculpt's own field, at its point on the mesh. The texels that known marks need no surface. It returns nil for a field without a GPU.
+func (at *AtlasBake) BakeGPU(ctx context.Context, how sceneclothedit2.SculptGPUSearch, blend *sceneclothedit2.SculptField, known []bool) (*GPUTexels, error) {
 	if !at.Field().OnGPU() {
 		return nil, nil
 	}
@@ -39,10 +39,7 @@ func (at *AtlasBake) BakeGPU(ctx context.Context, how sceneclothedit2.SculptGPUS
 		return nil, err
 	}
 	how.Cage = at.Cage
-	if err := at.Field().SurfaceTexelsGPU(ctx, how, texels, g.surface); err != nil {
-		return nil, err
-	}
-	if err := at.shadeGPU(ctx, g, texels); err != nil {
+	if err := at.searchGPU(ctx, g, how, texels, order, known); err != nil {
 		return nil, err
 	}
 	if blend == nil {
@@ -50,6 +47,43 @@ func (at *AtlasBake) BakeGPU(ctx context.Context, how sceneclothedit2.SculptGPUS
 	}
 	g.blend = make([]sceneclothedit2.SculptGPUBlend, len(order))
 	return g, blend.BlendTexelsGPU(ctx, texels, g.blend)
+}
+
+// searchGPU finds the surface of the texels of g, which lie at order on the atlas, but for those that known marks.
+func (at *AtlasBake) searchGPU(ctx context.Context, g *GPUTexels, how sceneclothedit2.SculptGPUSearch, texels []sceneclothedit2.SculptGPUTexel, order []int32, known []bool) error {
+	if known == nil {
+		if err := at.Field().SurfaceTexelsGPU(ctx, how, texels, g.surface); err != nil {
+			return err
+		}
+		return at.shadeGPU(ctx, g, texels)
+	}
+	var place []int32
+	var on []sceneclothedit2.SculptGPUTexel
+	for n, o := range order {
+		if !known[o] {
+			place, on = append(place, int32(n)), append(on, texels[n])
+		}
+	}
+	if len(on) == 0 {
+		return nil
+	}
+	some := &GPUTexels{surface: make([]sceneclothedit2.SculptGPUSurface, len(on))}
+	if err := at.Field().SurfaceTexelsGPU(ctx, how, on, some.surface); err != nil {
+		return err
+	}
+	if err := at.shadeGPU(ctx, some, on); err != nil {
+		return err
+	}
+	if some.coarse != nil {
+		g.coarse = make([]bool, len(texels))
+	}
+	for k, n := range place {
+		g.surface[n] = some.surface[k]
+		if g.coarse != nil {
+			g.coarse[n] = some.coarse[k]
+		}
+	}
+	return nil
 }
 
 // shadeGPU is Sampler.Shading on the GPU: it replaces the normals of g at texels by those of the surface with its tubes divided finer.

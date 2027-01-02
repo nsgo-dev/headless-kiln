@@ -276,3 +276,79 @@ func TestEdgesCancelled(t *testing.T) {
 		}
 	}
 }
+
+const jointsModel = `
+materials:
+  oak: {texture: wood}
+  iron: {metallic: 1}
+parts:
+  - {name: board, primitive: box, material: oak, size: [1, 0.05, 0.3]}
+  - {name: plate, primitive: box, material: iron, size: [0.3, 0.01, 0.1], pos: [0, 0.03, 0]%s}
+  - {name: rod, primitive: cylinder, material: iron, radius: 0.02, height: 0.6, pos: [0.35, 0.3, 0]}
+  - {name: weight, primitive: box, material: iron, size: [0.1, 0.02, 0.1], pos: [-0.35, 0.035, 0], fasten: false}
+`
+
+// TestJoints checks what joints and fasten lay, that a file without them keeps its parts and names the bare ones, and that a fasten entry that holds nothing says so.
+func TestJoints(t *testing.T) {
+	laid := func(asm *CompiledAssembly) string {
+		var out []string
+		for _, p := range asm.Parts[4:] {
+			out = append(out, p.Name+" "+p.Material)
+		}
+		return strings.Join(out, ", ")
+	}
+	cases := []struct{ head, fasten, want, bare, warns string }{
+		{"", "", "", "plate on board, rod in board", ""},
+		{"joints: false", "", "", "", ""},
+		{"joints: true", "", "plate_screws iron, rod_collars iron", "", ""},
+		{"", ", fasten: {to: board, with: bolt, count: 2, material: oak}", "plate_bolts oak", "", ""},
+		{"", ", fasten: {to: shelf}", "", "", "no part is called shelf"},
+		{"", ", fasten: weld", "", "", "it is no rod"},
+		{"edges: true", ", fasten: {along: top, size: 0.008, gap: 0.03}", "plate_rivets iron", "", ""},
+		{"", ", fasten: {along: top, size: 0.2}", "", "", "no row along the edge of its face top"},
+	}
+	for _, c := range cases {
+		asm, ds := compileFinished(t, "version: 1\n"+c.head+fmt.Sprintf(jointsModel, c.fasten))
+		if got := laid(asm); got != c.want || !asm.Watertight {
+			t.Errorf("%s%s lays %q, want %q", c.head, c.fasten, got, c.want)
+		}
+		if c.warns == "" && len(ds) > 0 || c.warns != "" && (len(ds) != 1 || ds[0].Code != diag.CodeCADNoEffect || !strings.Contains(ds[0].Message, c.warns)) {
+			t.Errorf("%s%s: %v", c.head, c.fasten, ds)
+		}
+		bare := asm.BareJoints()
+		if c.bare == "" && len(bare) > 0 || c.bare != "" && (len(bare) != 1 || !strings.Contains(bare[0].Message, c.bare)) {
+			t.Errorf("%s%s: bare %v, want %q", c.head, c.fasten, bare, c.bare)
+		}
+	}
+}
+
+// TestJointsGear checks that joints: true leaves a gear free to turn and that fasten still holds it.
+func TestJointsGear(t *testing.T) {
+	const model = `version: 1
+materials: {iron: {color: "#555555", metallic: 1}}
+parts:
+  - {name: hub, material: iron, primitive: cylinder, radius: 0.03, height: 0.02}
+  - {name: wheel, material: iron, primitive: gear, teeth: 16, module: 0.004, thickness: 0.006, boreRadius: 0.01, on: hub%s}
+`
+	for _, c := range []struct {
+		head, fasten string
+		parts        int
+	}{{"", "", 2}, {"joints: true\n", "", 2}, {"", ", fasten: {to: hub, with: screw}", 3}} {
+		asm, ds := compileFinished(t, c.head+fmt.Sprintf(model, c.fasten))
+		if len(asm.Parts) != c.parts || len(ds) > 0 || len(asm.BareJoints()) > 0 {
+			t.Errorf("%q%q: %d parts, want %d; %v %v", c.head, c.fasten, len(asm.Parts), c.parts, ds, asm.BareJoints())
+		}
+	}
+}
+
+func TestFastenErrors(t *testing.T) {
+	for _, v := range []string{"glue", "{with: glue}", "{size: 0}", "{count: 0}", "{count: 300}", "{material: tin}", "{on: board}", "{along: edge}", "{gap: 3}", "{along: top, count: 3}", "{along: top, gap: 0}", "{along: top, with: weld}", "[1]"} {
+		doc, ds := cadcore.Parse("t.cad.yaml", []byte("version: 1\nparts:\n  - {primitive: box}\n  - {primitive: box, pos: [0, 1, 0], fasten: "+v+"}\n"))
+		if len(ds) == 0 {
+			_, ds = Compile(doc)
+		}
+		if !diag.HasErrors(ds) || ds[0].Line != 4 {
+			t.Errorf("fasten: %s gives %v", v, ds)
+		}
+	}
+}

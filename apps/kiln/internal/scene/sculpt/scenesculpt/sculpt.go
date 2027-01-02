@@ -249,13 +249,15 @@ type SculptPrimitive struct {
 	Roll    float64  `yaml:"roll"`
 	// Trim colours a band along the edge of a tube's ribbon, a panel or a band, and stitches it (sculpt_trim.go).
 	Trim *SculptTrim `yaml:"trim"`
-	// On names the primitive or group before it that a band goes round or a beard grows on (scenelay), Around the angles an open band runs between, and Line, Tips, Tufts and Fullness shape a beard.
+	// On names the primitive or group before it that a band goes round or a beard grows on (scenelay), or the ones a layer covers, Around the angles an open band runs between, and Line, Tips, Tufts and Fullness shape a beard.
 	On       string       `yaml:"on"`
 	Around   *[2]float64  `yaml:"around"`
 	Line     [][3]float64 `yaml:"line"`
 	Tips     [][3]float64 `yaml:"tips"`
 	Tufts    *int         `yaml:"tufts"`
 	Fullness *float64     `yaml:"fullness"`
+	// Ragged is how frayed a layer's edge is and how tufted its top, 0 to 1 (scenelay.Coat).
+	Ragged *float64 `yaml:"ragged"`
 	// Lobes divides an ellipsoid, a sphere or a tube into panels that meet in grooves, Ribs makes a tube the ribs along them, and Joints swells a tube at evenly spaced knots (sculpt_lobes.go).
 	Lobes  *SculptLobes  `yaml:"lobes"`
 	Ribs   *SculptRibs   `yaml:"ribs"`
@@ -768,7 +770,7 @@ func PrimThickness(cp *CompiledPrim) float64 {
 		return 2 * cp.Tube.Rmax
 	case "panel":
 		return 2 * cp.Panel.half * cp.Panel.Scale
-	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return cp.Lay.Thickness()
 	}
 	return math.Inf(1)
@@ -849,15 +851,20 @@ const (
 	BlendGround
 	// BlendTexel is BlendColour with minK widening the paints' edges alone, for a texel as wide as minK: a wide band between two primitives would let the arm under a thin sleeve show through it.
 	BlendTexel
+	// BlendLook is BlendTexel for a surface that is drawn: a cut with a colour of its own takes the surface only from CutLip voxels behind its edge, so its colour stays inside the hollow where the mesh cuts the corner.
+	BlendLook
 	// BlendLight is BlendTexel without the paints light shines through (CompiledPrim.Sheer): what gives the light under them.
 	BlendLight
 	// BlendUnpainted is BlendColour without any paint: the solids under them.
 	BlendUnpainted
 )
 
+// CutLip is how many voxels of what it cuts a cut leaves in its own colour round its edge, as BlendLook draws it: as far as a mesh of those voxels lies inside a sharp corner.
+const CutLip = 0.7
+
 // Colour is whether the fold of mode blends over the colour bands, as BlendColour does.
 func (mode BlendMode) Colour() bool {
-	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLight || mode == BlendUnpainted
+	return mode == BlendColour || mode == BlendGround || mode == BlendTexel || mode == BlendLook || mode == BlendLight || mode == BlendUnpainted
 }
 
 // contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.
@@ -1036,7 +1043,7 @@ func primShapeBounds(cp *CompiledPrim) (lo, hi [3]float64) {
 		return tubeBounds(cp.Tube)
 	case "panel":
 		return panelBounds(cp)
-	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return cp.Lay.Bounds()
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
@@ -1140,7 +1147,7 @@ func evalPlain(p *CompiledPrim, x, y, z float64) float64 {
 	case "panel":
 		lx, ly, lz := p.Local(x, y, z)
 		return p.Panel.Dist([3]float64{lx, ly, lz})
-	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return p.Lay.Dist([3]float64{x, y, z})
 	default:
 		return 1e9

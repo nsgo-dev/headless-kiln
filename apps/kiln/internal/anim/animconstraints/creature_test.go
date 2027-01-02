@@ -441,7 +441,7 @@ func TestCreatureBird(t *testing.T) {
 
 // TestCreatureDeterministicAndErrors generates every body's gaits twice to the same clip, and rejects a gait the body has not, a bone map of another profile and a rig that is none of the bodies.
 func TestCreatureDeterministicAndErrors(t *testing.T) {
-	docs := map[string]*gltf.Document{animclipedit.CreatureSerpent: serpentRig(t), animclipedit.CreatureHexapod: leggedRig(t, 6), animclipedit.CreatureSpider: leggedRig(t, 8), animclipedit.CreatureBird: birdRig(t)}
+	docs := map[string]*gltf.Document{animclipedit.CreatureSerpent: serpentRig(t), animclipedit.CreatureHexapod: leggedRig(t, 6), animclipedit.CreatureSpider: leggedRig(t, 8), animclipedit.CreatureBird: featheredBirdRig(t)}
 	for body, doc := range docs {
 		for _, g := range animclipedit.CreatureBodyGaits[body] {
 			o := animclipedit.CreatureOptions{Gait: g, FPS: 24}
@@ -588,4 +588,216 @@ func steepRig(t *testing.T, legs int) *gltf.Document {
 		t.Fatal(err)
 	}
 	return b.doc
+}
+
+const birdQuills, birdCoverts = 12, 6
+
+// featheredBirdRig is birdRig with a skinned body and a joint for each of twelve flight feathers and six patches of coverts a wing, as kiln rig -template bird names them: four primaries fanned out from the hand, eight secondaries straight back from the arm, and the coverts over the roots of those.
+func featheredBirdRig(t *testing.T) *gltf.Document {
+	t.Helper()
+	b := &boneDoc{doc: birdRig(t)}
+	bone := map[string]int{}
+	for i := range b.doc.Nodes {
+		bone[b.doc.Nodes[i].Name] = i
+	}
+	var at []math3d.Vec3
+	var on []int
+	for i := range 13 {
+		for k := range 24 {
+			s, c := math.Sincos(math.Pi * float64(i) / 12)
+			y, x := math.Sincos(2 * math.Pi * float64(k) / 24)
+			p := math3d.Vec3{X: float32(0.045 * s * x), Y: float32(0.3 + 0.05*s*y), Z: float32(0.03 + 0.11*c)}
+			j := bone["Hips"]
+			if p.Z > 0.06 {
+				j = bone["Chest"]
+			}
+			at, on = append(at, p), append(on, j)
+		}
+	}
+	for _, sd := range []struct {
+		n string
+		s float64
+	}{{"Left", 1}, {"Right", -1}} {
+		for k := range birdQuills {
+			x, arm := 0.27-0.02*float64(k), "WingUpper"
+			if x >= 0.12 {
+				arm = "WingLower"
+			}
+			if x >= 0.2 {
+				arm = "WingHand"
+			}
+			sin, cos := math.Sincos(math.Pi / 180 * max(0, 66-12*float64(k)))
+			if k > 3 {
+				sin, cos = 0, 1
+			}
+			parent := b.doc.Nodes[bone[sd.n+arm]].WorldMatrix.TransformPoint(math3d.Vec3{})
+			root := math3d.Vec3{X: float32(sd.s * x), Y: 0.34, Z: 0.095}
+			d := root.Sub(parent)
+			j := b.Add(fmt.Sprintf("%sQuill%02d", sd.n, k+1), bone[sd.n+arm], d.X, d.Y, d.Z, 0)
+			at, on = append(at, root, root.Add(math3d.Vec3{X: float32(sd.s * 0.13 * sin), Z: float32(-0.13 * cos)})), append(on, j, j)
+		}
+		for k := range birdCoverts {
+			x, arm := 0.19-0.025*float64(k), "WingUpper"
+			if x >= 0.12 {
+				arm = "WingLower"
+			}
+			parent := b.doc.Nodes[bone[sd.n+arm]].WorldMatrix.TransformPoint(math3d.Vec3{})
+			root := math3d.Vec3{X: float32(sd.s * x), Y: 0.344, Z: 0.105}
+			d := root.Sub(parent)
+			j := b.Add(fmt.Sprintf("%sCovert%02d", sd.n, k+1), bone[sd.n+arm], d.X, d.Y, d.Z, 0)
+			at, on = append(at, root, root.Add(math3d.Vec3{Z: -0.05})), append(on, j, j)
+		}
+	}
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	skin := gltf.Skin{Skeleton: -1}
+	for i := range b.doc.Nodes {
+		skin.Joints = append(skin.Joints, i)
+		inverse, ok := b.doc.Nodes[i].WorldMatrix.Inverse()
+		if !ok {
+			t.Fatalf("joint %d has no inverse", i)
+		}
+		skin.InverseBindMatrices = append(skin.InverseBindMatrices, inverse)
+	}
+	prim := gltf.Primitive{Positions: at}
+	for _, j := range on {
+		prim.Joints0 = append(prim.Joints0, [4]uint16{uint16(j)})
+		prim.Weights0 = append(prim.Weights0, math3d.Vec4{X: 1})
+	}
+	b.doc.Skins = []gltf.Skin{skin}
+	b.doc.Meshes = []gltf.Mesh{{Name: "bird", Primitives: []gltf.Primitive{prim}}}
+	n := b.Add("bird", -1, 0, 0, 0, 0)
+	b.doc.Nodes[n].Mesh, b.doc.Nodes[n].Skin = 0, 0
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return b.doc
+}
+
+// samePose holds two poses of a bird to one another, wherever it is. The last node is its mesh's.
+func samePose(t *testing.T, what string, hips int, a, b []math3d.Transform) {
+	t.Helper()
+	for j := range a[:len(a)-1] {
+		if d := a[j].Pos.Sub(a[hips].Pos).Sub(b[j].Pos.Sub(b[hips].Pos)).Len(); d > 1e-4 {
+			t.Errorf("%s: joint %d is %.3g m off", what, j, d)
+		}
+		if math.Abs(float64(a[j].Rot.Dot(b[j].Rot))) < 1-1e-5 {
+			t.Errorf("%s: joint %d is turned", what, j)
+		}
+	}
+}
+
+// TestCreatureFeatheredBird folds the wings of a bird whose flight feathers have joints along its body when it stands.
+func TestCreatureFeatheredBird(t *testing.T) {
+	doc := featheredBirdRig(t)
+	_, rp, idle, _ := creatureFrames(t, doc, animclipedit.CreatureOptions{Gait: animclipedit.CreatureIdle})
+	checkLoop(t, "idle", idle)
+	prim := doc.Meshes[0].Primitives[0]
+	tail := rp.RestG[jointOf(t, rp, "Tail")].Pos
+	for side, s := range map[string]float32{"Left": 1, "Right": -1} {
+		shoulder := rp.RestG[jointOf(t, rp, side+"WingUpper")].Pos
+		for k := range birdCoverts {
+			j := jointOf(t, rp, fmt.Sprintf("%sCovert%02d", side, k+1))
+			inv := rp.RestG[j].Inverse()
+			at := rp.RestG[j].Pos
+			for _, f := range idle {
+				front, tip := f[j].TransformPoint(inv.TransformPoint(at)), f[j].TransformPoint(inv.TransformPoint(at.Add(math3d.Vec3{Z: -0.05})))
+				x, y, z := float64(front.X)/0.045, float64(front.Y-0.3)/0.05, float64(front.Z-0.03)/0.11
+				if off := x*x + y*y + z*z; off > 1.35 || tip.Z > front.Z-0.04 || tip.X*s > 0.07 {
+					t.Fatalf("%s coverts %d lie from %.3g to %.3g, want their front down on the breast", side, k+1, front, tip)
+				}
+			}
+		}
+		for k := range birdQuills {
+			j := jointOf(t, rp, fmt.Sprintf("%sQuill%02d", side, k+1))
+			var rest []math3d.Vec3
+			for v, p := range prim.Positions {
+				if int(prim.Joints0[v][0]) == j {
+					rest = append(rest, rp.RestG[j].Inverse().TransformPoint(p))
+				}
+			}
+			for _, f := range idle {
+				root, tip := f[j].TransformPoint(rest[0]), f[j].TransformPoint(rest[1])
+				if tip.Z > root.Z-0.11 || root.Z > shoulder.Z+0.05 || tip.Z < tail.Z-0.12 {
+					t.Fatalf("%s feather %d lies from %.3g to %.3g, want along the body", side, k+1, root, tip)
+				}
+				if root.X*s > 0.075 || tip.X*s > 0.075 {
+					t.Fatalf("%s feather %d stands off the body, from %.3g to %.3g", side, k+1, root, tip)
+				}
+				for _, u := range []float32{0.3, 0.5, 0.7, 0.9} {
+					p := root.Lerp(tip, u)
+					x, y, z := float64(p.X)/0.045, float64(p.Y-0.3)/0.05, float64(p.Z-0.03)/0.11
+					if p.X*s < 0 || x*x+y*y+z*z < 0.8 {
+						t.Fatalf("%s feather %d runs through the body at %.3g", side, k+1, p)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestCreatureTakeOffLand has a feathered bird's take-off lead from its idle into the flap and its landing back, its feet still as long as they are down, and refuses both to a bird whose wings are one surface.
+func TestCreatureTakeOffLand(t *testing.T) {
+	doc := featheredBirdRig(t)
+	_, rp, idle, _ := creatureFrames(t, doc, animclipedit.CreatureOptions{Gait: animclipedit.CreatureIdle})
+	_, _, flap, _ := creatureFrames(t, doc, animclipedit.CreatureOptions{})
+	hips := jointOf(t, rp, "Hips")
+	feet := []int{jointOf(t, rp, "LeftFoot"), jointOf(t, rp, "RightFoot")}
+	for _, gait := range []string{animclipedit.CreatureTakeOff, animclipedit.CreatureLand} {
+		for _, inPlace := range []bool{false, true} {
+			rep, _, gl, times := creatureFrames(t, doc, animclipedit.CreatureOptions{Gait: gait, InPlace: inPlace})
+			ground, air, up := gl[0], gl[len(gl)-1], float32(1)
+			if gait == animclipedit.CreatureLand {
+				ground, air, up = air, ground, -1
+			}
+			samePose(t, gait+" on the ground", hips, ground, idle[0])
+			samePose(t, gait+" in the air", hips, air, flap[0])
+			if rep.Travel <= 0 || rep.Climb <= 0 || rep.PlantError > 1e-4 {
+				t.Errorf("%s report = %+v", gait, rep)
+			}
+			if d := gl[len(gl)-1][hips].Pos.Sub(gl[0][hips].Pos); !inPlace && (math.Abs(float64(d.Z)-rep.Travel) > 0.01 || math.Abs(float64(d.Y*up)-rep.Climb) > 0.05) {
+				t.Errorf("%s carries the bird %.3g, want %.3g ahead and %.3g up", gait, d, rep.Travel, rep.Climb)
+			}
+			// The first wingbeat of a take-off starts as the feet leave, and the footsteps of a landing are where they touch down.
+			var beats, steps []float64
+			for _, e := range rep.Events {
+				if e.Name == "wingbeat" {
+					beats = append(beats, e.Time)
+				} else {
+					steps = append(steps, e.Time)
+				}
+			}
+			if len(beats) != 4 {
+				t.Fatalf("%s beats its wings at %v, want 4 times", gait, beats)
+			}
+			from, to := 0.0, beats[0]
+			if gait == animclipedit.CreatureLand {
+				if len(steps) != 2 || steps[0] <= beats[3] {
+					t.Fatalf("landing, the feet touch down at %v, after the wingbeats at %v", steps, beats)
+				}
+				from, to = steps[0], math.Inf(1)
+			}
+			still := 0
+			for k, g := range gl {
+				for _, j := range feet {
+					d := g[j].Pos.Sub(ground[j].Pos)
+					if at := float64(times[k]); at > from-1e-6 && at < to-1e-3 {
+						still++
+						if d.Len() > 1e-4 {
+							t.Errorf("%s: a foot slides %.3g m at %.3g s", gait, d.Len(), at)
+						}
+					} else if !inPlace && d.Y < -1e-3 {
+						t.Errorf("%s: a foot is %.3g m in the ground at %.3g s", gait, -d.Y, at)
+					}
+				}
+			}
+			if still < 8 {
+				t.Errorf("%s: the feet are down for %d frames", gait, still/2)
+			}
+		}
+		if _, _, err := animclipedit.Creature(birdRig(t), animclipedit.CreatureOptions{Gait: gait, FPS: 30}); err == nil || !strings.Contains(err.Error(), "wings cannot fold") {
+			t.Errorf("%s of a bird whose wings are one surface: %v", gait, err)
+		}
+	}
 }

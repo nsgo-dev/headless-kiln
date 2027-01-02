@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TestSculptDraftAtlas checks that a draft doubles maps of 1024 texels that a stack of boards would share too thinly, and leaves those of a ball and every other size alone.
@@ -34,6 +36,46 @@ func TestSculptDraftAtlas(t *testing.T) {
 			if c.draft && strings.Contains(d.Message, "texel texture asked for") {
 				t.Errorf("%s: a draft warns of its own map size: %s", c.name, d.Message)
 			}
+		}
+	}
+}
+
+// TestSculptDraftDetail checks that a draft without a GPU takes the larger maps for a narrow coloured hem alone, and that it names the weave that its smaller maps leave out and a full build shows.
+func TestSculptDraftDetail(t *testing.T) {
+	shelf := func(boards int, trim string) string {
+		var s strings.Builder
+		fmt.Fprintf(&s, "version: 1\nname: shelf\nresolution: 48\nsmoothness: 0.005\nmaterials: [{name: shirt, surface: cloth, color: '#406080'}]\nprimitives:\n- {shape: panel, material: shirt, thickness: .02, wrap: [[.3, 1.2], [.3, .9]], outline: [[-.5,0],[.5,0],[.5,.25],[-.5,.25]]%s}\n", trim)
+		for i := range boards {
+			fmt.Fprintf(&s, "- {shape: box, material: shirt, pos: [0, %.2f, 0], size: [1, 0.05, 1]}\n", 0.12*float64(i))
+		}
+		return s.String()
+	}
+	hem := ", trim: {width: 0.006, color: '#d9a441'}"
+	for _, c := range []struct {
+		name, src string
+		draft     bool
+		size      int
+		lost      string
+	}{
+		{"a wide hem", shelf(6, ", trim: {width: 0.06, color: '#d9a441'}"), true, 1024, "the weave of shirt"},
+		{"a narrow hem", shelf(6, hem), true, 2048, ""},
+		{"a weave", shelf(1, ""), true, 1024, "the weave of shirt"},
+		{"a weave in full", shelf(1, ""), false, 1024, ""},
+	} {
+		o := DefaultSculptOptions()
+		o.Draft, o.ColorTexture, o.NormalMap = c.draft, "1024", "1024"
+		b, rep := buildGlow(t, c.src, o)
+		if b.Process.UVAtlasSize != c.size {
+			t.Errorf("%s: maps of %d texels, want %d", c.name, b.Process.UVAtlasSize, c.size)
+		}
+		said := ""
+		for _, d := range rep.Diagnostics {
+			if d.Code == diag.CodeSculptDraftDetail {
+				said += d.Message
+			}
+		}
+		if c.lost == "" && said != "" || !strings.Contains(said, c.lost) {
+			t.Errorf("%s: says %q, want %q", c.name, said, c.lost)
 		}
 	}
 }

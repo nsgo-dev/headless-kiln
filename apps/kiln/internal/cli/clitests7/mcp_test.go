@@ -16,10 +16,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clireview"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kilncli"
 )
@@ -257,7 +257,7 @@ func TestMCPViews(t *testing.T) {
 	}
 	dir := t.TempDir()
 	res, text := clitest2.CallTool(t, cs, "views", map[string]any{"path": scene, "dir": dir, "image": true, "args": []string{"-size", "32x18", "-views", "front,top"}})
-	var views clitexpack.ViewsResult
+	var views clireview.ViewsResult
 	if err := json.Unmarshal([]byte(text), &views); err != nil || res.IsError {
 		t.Fatalf("isError %v, %v: %s", res.IsError, err, text)
 	}

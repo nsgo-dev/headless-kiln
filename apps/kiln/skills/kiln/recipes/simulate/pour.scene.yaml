@@ -1,0 +1,10 @@
+version: 4
+name: pour
+layers:
+  - name: main
+    objects:
+      # the closed box the water stays in, as small as the glass and the stream allow: every cell costs time
+      - {id: domain, mesh: box, y: 0.121, scaleX: 0.14, scaleY: 0.24, scaleZ: 0.14}
+      - {id: tumbler, model: tumbler.glb, y: 0.002}
+      # where water comes in: a 2 cm stream, off the middle so that the water turns in the glass
+      - {id: inflow, mesh: box, x: 0.022, y: 0.226, scaleX: 0.02, scaleY: 0.02, scaleZ: 0.02}

@@ -25,7 +25,7 @@ const (
 	CreatureLimbs = "limbs"
 )
 
-// Creature gaits. A serpent undulates; a hexapod walks in alternating tripods and a spider in alternating tetrapods, either in a slower metachronal wave; a bird flaps, glides or hops; each idles.
+// Creature gaits. A serpent undulates; a hexapod walks in alternating tripods and a spider in alternating tetrapods, either in a slower metachronal wave; a bird flaps, glides, hops, takes off or lands; each idles.
 const (
 	CreatureUndulate = "undulate"
 	CreatureTripod   = "tripod"
@@ -34,19 +34,21 @@ const (
 	CreatureFlap     = "flap"
 	CreatureGlide    = "glide"
 	CreatureHop      = "hop"
+	CreatureTakeOff  = "take-off"
+	CreatureLand     = "land"
 	CreatureIdle     = "idle"
 	CreatureSway     = "sway"
 )
 
 // CreatureGaits lists the gaits Creature takes.
-var CreatureGaits = []string{CreatureUndulate, CreatureTripod, CreatureTetrapod, CreatureWave, CreatureFlap, CreatureGlide, CreatureHop, CreatureIdle, CreatureSway}
+var CreatureGaits = []string{CreatureUndulate, CreatureTripod, CreatureTetrapod, CreatureWave, CreatureFlap, CreatureGlide, CreatureHop, CreatureTakeOff, CreatureLand, CreatureIdle, CreatureSway}
 
 // CreatureBodyGaits lists each body plan's gaits, the one an empty gait picks first.
 var CreatureBodyGaits = map[string][]string{
 	CreatureSerpent: {CreatureUndulate, CreatureIdle},
 	CreatureHexapod: {CreatureTripod, CreatureWave, CreatureIdle},
 	CreatureSpider:  {CreatureTetrapod, CreatureWave, CreatureIdle},
-	CreatureBird:    {CreatureFlap, CreatureGlide, CreatureHop, CreatureIdle},
+	CreatureBird:    {CreatureFlap, CreatureGlide, CreatureHop, CreatureTakeOff, CreatureLand, CreatureIdle},
 	CreatureLimbs:   {CreatureSway, CreatureIdle},
 }
 
@@ -97,6 +99,9 @@ type CreatureReport struct {
 	InPlace   bool    `json:"inPlace,omitempty"`
 	// HipDrop is how far the body sits below its rest height so every foot placement is in reach.
 	HipDrop float64 `json:"hipDrop,omitempty"`
+	// Travel is how far ahead a take-off or landing carries the bird and Climb how far up or, landing, down.
+	Travel float64 `json:"travel,omitempty"`
+	Climb  float64 `json:"climb,omitempty"`
 	// PlantError is the largest distance in metres between a planted foot and the point it is planted on; Clearance the least height a foot lifts over the middle half of its swing.
 	PlantError float64             `json:"plantError"`
 	Clearance  float64             `json:"clearance,omitempty"`
@@ -142,6 +147,10 @@ type creaturePose struct {
 	length, amp, wavel float64
 	// A bird flaps with its downstroke the share down of a wingbeat, its wings sweeping stroke radians in all, up above and the rest below their rest.
 	down, strokeUp, strokeDown float64
+	// A bird whose flight feathers have joints folds its wings on the ground and levels its body by level radians in the air.
+	wings [2]*quillWing
+	level float64
+	leave departure
 }
 
 // j returns the joint role names, or -1.
@@ -240,6 +249,7 @@ func creatureClip(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnim
 		return none, rep, fmt.Errorf("clip creature: a %s's gaits are %s, not %s", c.body, strings.Join(gaits, ", "), o.Gait)
 	}
 	c.gait, rep.Gait, c.inPlace = o.Gait, o.Gait, o.InPlace
+	c.findQuills(doc, rig)
 	if err := c.legsFor(rig); err != nil {
 		return none, rep, err
 	}
@@ -272,14 +282,14 @@ func creatureClip(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnim
 	clip := animcore.SampledClip{Times: times}
 	wasDown := make([]bool, len(c.legs))
 	for i, l := range c.legs {
-		wasDown[i] = !c.stepping || animcore.Frac(-l.phase-1e-9) < c.duty
+		wasDown[i] = (!c.stepping || animcore.Frac(-l.phase-1e-9) < c.duty) && c.gait != CreatureLand
 	}
 	clearance := math.Inf(1)
 	lastBeat := -1.0
 	for frame, t := range times {
 		set, rootPos, feet := c.Pose(t)
 		local := applyDeltas(c.rp, set, c.root, rootPos)
-		c.SolveLegs(local, feet)
+		c.solvePose(local, feet, t)
 		gl := c.rp.Globals(local)
 		for i, l := range c.legs {
 			f := feet[i]
@@ -295,8 +305,8 @@ func creatureClip(doc *gltf.Document, o CreatureOptions) (scenecore4.GLBNodeAnim
 				clearance = min(clearance, float64(got.Sub(c.ankle(l, quadFoot{contact: l.contact})).Dot(c.up)))
 			}
 		}
-		if c.gait == CreatureFlap && frame < len(times)-1 {
-			if beat := math.Floor(t/c.T + 1e-9); beat > lastBeat {
+		if aloft, ok := c.beating(t); ok && frame < len(times)-1 {
+			if beat := math.Floor(aloft/c.T + 1e-9); beat > lastBeat {
 				rep.Events = append(rep.Events, animcore.GaitEvent{Time: t, Name: "wingbeat"})
 				lastBeat = beat
 			}
@@ -450,7 +460,7 @@ func newCreaturePose(rig *anim3d.Rig, m *anim3d.BoneMap, rep *CreatureReport) (*
 	return c, nil
 }
 
-// legsFor sets up the legs the gait stands on: every leg of a hexapod or spider, a bird's two when it hops or idles.
+// legsFor sets up the legs the gait stands on: every leg of a hexapod or spider, a bird's two unless it stays in the air.
 func (c *creaturePose) legsFor(rig *anim3d.Rig) error {
 	var names []string
 	var prefixes []string
@@ -465,7 +475,7 @@ func (c *creaturePose) legsFor(rig *anim3d.Rig) error {
 			prefixes = append(prefixes, fmt.Sprintf("Left%d", k), fmt.Sprintf("Right%d", k))
 		}
 	case CreatureBird:
-		if c.gait != CreatureHop && c.gait != CreatureIdle {
+		if c.gait == CreatureFlap || c.gait == CreatureGlide {
 			return nil
 		}
 		ok := true
@@ -473,8 +483,8 @@ func (c *creaturePose) legsFor(rig *anim3d.Rig) error {
 			ok = ok && c.j(r) >= 0
 		}
 		if !ok {
-			if c.gait == CreatureHop {
-				return errors.New("clip creature hop: the bird needs both legs' UpperLeg, LowerLeg and Foot")
+			if c.gait != CreatureIdle {
+				return fmt.Errorf("clip creature %s: the bird needs both legs' UpperLeg, LowerLeg and Foot", c.gait)
 			}
 			return nil
 		}
@@ -659,8 +669,16 @@ func (c *creaturePose) Time(o CreatureOptions, rep *CreatureReport) (float64, er
 	if span <= 1e-6 {
 		c.size = height
 	}
+	if (c.gait == CreatureTakeOff || c.gait == CreatureLand) && c.wings[0] == nil {
+		return 0, fmt.Errorf("clip creature %s: the bird's wings cannot fold: sculpt them as shape wing with feathers and fold 0, whose flight feathers kiln rig -template bird gives bones of their own", c.gait)
+	}
+	if c.wings[0] != nil {
+		// A bird stands with its back steep and flies with it nearly level.
+		spine := c.rp.RestG[c.j("Chest")].Pos.Sub(c.rp.RestG[c.root].Pos)
+		c.level = max(0, math.Atan2(float64(spine.Dot(c.up)), float64(spine.Dot(c.fwd)))-15*math.Pi/180)
+	}
 	switch c.gait {
-	case CreatureFlap:
+	case CreatureFlap, CreatureTakeOff, CreatureLand:
 		// Wingbeats slow with the wingspan as birds' do, about 6.5 a second at a pigeon's 0.65 m and 3 at an eagle's 2 m.
 		f := 4.8 * math.Pow(span, -0.7)
 		c.T = max(4, math.Round(fps/f)) / fps
@@ -673,6 +691,13 @@ func (c *creaturePose) Time(o CreatureOptions, rep *CreatureReport) (float64, er
 		c.bounce = pick(o.Bounce, 0.02*span)
 		rep.Cycle, rep.Stride, rep.Speed = animcore.R6(c.T), animcore.R6(c.stride), animcore.R6(c.v)
 		rep.Frequency, rep.Stroke, rep.Bounce = animcore.R6(1/c.T), 90, animcore.R6(c.bounce)
+		if c.gait != CreatureFlap {
+			if height <= 1e-6 {
+				return 0, fmt.Errorf("clip creature %s: the bird's hips do not stand above its feet", c.gait)
+			}
+			rep.Cycle, rep.Stride = 0, 0
+			return c.depart(height, fps, rep), nil
+		}
 		return c.T * float64(o.Cycles), nil
 	case CreatureGlide:
 		c.v = pick(o.TravelSpeed, 8*math.Sqrt(span))
@@ -766,7 +791,11 @@ func (c *creaturePose) Pose(t float64) (map[int]quadDelta, math3d.Vec3, []quadFo
 		put(set, c.j("Abdomen"), c.Turn(-1.5*yaw).Mul(c.noseUp(2*deg*wave)), false)
 		put(set, c.j("Head"), c.Turn(-yaw), false)
 	default:
+		rest := rootPos
 		rootPos = c.bird(set, t, travel, rootPos)
+		if c.gait == CreatureTakeOff || c.gait == CreatureLand {
+			c.standing(feet, t, rootPos.Sub(rest))
+		}
 	}
 	return set, rootPos, feet
 }
@@ -854,105 +883,6 @@ func (c *creaturePose) slip(gl []math3d.Transform, t float64) float64 {
 		worst = max(worst, best)
 	}
 	return worst
-}
-
-// bird turns the bird's wings, tail, head and legs for t and returns where its hips go.
-func (c *creaturePose) bird(set map[int]quadDelta, t, travel float64, rootPos math3d.Vec3) math3d.Vec3 {
-	deg := math.Pi / 180
-	tau := t / c.T
-	phi := animcore.Frac(tau)
-	sides := [2]struct {
-		p string
-		s float64
-	}{{"Left", 1}, {"Right", -1}}
-	tuck := func() {
-		// The legs fold up and back under the body in flight.
-		for _, sd := range sides {
-			put(set, c.j(sd.p+"UpperLeg"), c.noseUp(30*deg), false)
-			put(set, c.j(sd.p+"LowerLeg"), c.noseUp(-90*deg), false)
-			put(set, c.j(sd.p+"Foot"), c.noseUp(-10*deg), false)
-			put(set, c.j(sd.p+"Toe"), c.noseUp(50*deg), false)
-		}
-	}
-	// wing poses one wing: raised by lift above its rest, its forearm and hand swept back by fold degrees and 1.3 times as far, the hand pitched leading edge down by pitch and the trailing primary spread back by spread.
-	wing := func(p string, s, lift, fold, pitch, spread float64) {
-		put(set, c.j(p+"WingUpper"), c.roll(s*lift), false)
-		put(set, c.j(p+"WingLower"), c.Turn(s*fold), false)
-		put(set, c.j(p+"WingHand"), c.Turn(s*1.3*fold).Mul(c.noseUp(-pitch)), false)
-		put(set, c.j(p+"WingPrimary1"), c.Turn(-s*0.3*spread), false)
-		put(set, c.j(p+"WingPrimary2"), c.Turn(s*spread), false)
-	}
-	fan := func(spread, pitch float64) {
-		put(set, c.j("Tail"), c.noseUp(pitch), false)
-		put(set, c.j("TailFeatherLeft"), c.Turn(-spread), false)
-		put(set, c.j("TailFeatherRight"), c.Turn(spread), false)
-	}
-	// The head holds level whatever the body does, as a bird's does.
-	put(set, c.j("Head"), math3d.QuatIdentity(), true)
-	switch c.gait {
-	case CreatureFlap:
-		// The wings sweep down over the downstroke spread and pronated, then up folded and supinated; the body rises as they push down.
-		var lift, fold, pitch float64
-		if phi < c.down {
-			u := animcore.Ease(phi / c.down)
-			lift = c.strokeUp - (c.strokeUp+c.strokeDown)*u
-			pitch = 8 * deg * math.Sin(math.Pi*phi/c.down)
-		} else {
-			s := (phi - c.down) / (1 - c.down)
-			lift = -c.strokeDown + (c.strokeUp+c.strokeDown)*animcore.Ease(s)
-			fold = math.Sin(math.Pi * s)
-			pitch = -6 * deg * fold
-		}
-		for _, sd := range sides {
-			wing(sd.p, sd.s, lift, 35*deg*fold, pitch, 15*deg*(1-fold))
-		}
-		fan(12*deg, 3*deg*math.Cos(2*math.Pi*phi))
-		tuck()
-		put(set, c.root, c.noseUp(2*deg*math.Cos(2*math.Pi*(phi-c.down))), true)
-		return rootPos.Add(c.fwd.Scale(float32(travel))).Add(c.up.Scale(float32(c.bounce * math.Cos(2*math.Pi*(phi-c.down)))))
-	case CreatureGlide:
-		// Wings held out with a little dihedral, the hands and tail trimming against a slow roll of the body.
-		roll := 2 * deg * math.Sin(2*math.Pi*tau)
-		for _, sd := range sides {
-			wing(sd.p, sd.s, 4*deg+1.5*deg*math.Sin(4*math.Pi*tau), 0, 2*deg*math.Sin(6*math.Pi*tau+sd.s*0.8), 10*deg)
-		}
-		fan(15*deg, 2*deg*math.Sin(2*math.Pi*tau+1))
-		put(set, c.j("Tail"), c.roll(-1.5*roll).Mul(c.noseUp(2*deg*math.Sin(2*math.Pi*tau+1))), false)
-		tuck()
-		put(set, c.root, c.roll(roll), true)
-		return rootPos.Add(c.fwd.Scale(float32(travel))).Add(c.up.Scale(float32(c.bounce * math.Sin(2*math.Pi*tau))))
-	case CreatureHop:
-		// Both feet push off together; the body crouches over the stance, flies a parabola and lands, the wings flicking open in the air.
-		rise := 0.0
-		if phi < c.duty {
-			rise = -c.bounce * math.Sin(math.Pi*phi/c.duty)
-		} else {
-			u := (phi - c.duty) / (1 - c.duty)
-			rise = 4 * c.stepH * u * (1 - u)
-			for _, sd := range sides {
-				wing(sd.p, sd.s, 12*deg*math.Sin(math.Pi*u), 0, 0, 0)
-			}
-		}
-		put(set, c.root, c.noseUp(rise/c.stepH*4*deg), true)
-		fan(8*deg*max(0, rise/c.stepH), 0)
-		return rootPos.Add(c.fwd.Scale(float32(travel))).Add(c.up.Scale(float32(rise - c.drop)))
-	}
-	// Idle: two breaths lift the chest and settle the wings, the head turns in quick glances and holds, and the tail flicks once.
-	breath := (1 - math.Cos(4*math.Pi*tau)) / 2
-	put(set, c.j("Chest"), c.noseUp(1.5*deg*breath), false)
-	for _, sd := range sides {
-		put(set, c.j(sd.p+"WingUpper"), c.roll(sd.s*1.5*deg*breath), false)
-	}
-	glances := []struct{ at, yaw float64 }{{0.2, 25}, {0.45, -20}, {0.7, 10}, {0.95, 0}}
-	yaw, prev := 0.0, 0.0
-	for _, g := range glances {
-		yaw += (g.yaw - prev) * animcore.Ease(min(1, max(0, (phi-(g.at-0.05))/0.05)))
-		prev = g.yaw
-	}
-	put(set, c.j("Head"), c.Turn(yaw*deg), true)
-	flick := math.Exp(-math.Pow((phi-0.6)/0.03, 2))
-	fan(6*deg*flick, 8*deg*flick)
-	return rootPos.Add(c.up.Scale(float32(-c.bounce*breath - c.drop)))
 }
 
 // solveLegs turns each leg's upper and lower joints so its foot joint reaches the foot's target, bending the middle joint the way it bends at rest, and holds the foot at its rest orientation in model space.

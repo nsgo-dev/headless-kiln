@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -32,11 +33,16 @@ primitives:
 - {name: crest, shape: plume, points: [{pos: [0,.03,.19]},{pos: [0,.06,.15]},{pos: [0,.06,.1]}]}
 `
 
-func buildFledgling(t *testing.T, wing, coat string) (*authorbuild.SculptBuild, *authorbuild.SculptReport) {
+// smallMaps is the size of the maps of a bird whose maps no test reads: baking them full size takes nearly all of a build.
+const smallMaps = "256"
+
+// buildFledgling builds the bird with maps of a size, as kiln sculpt's flags take it.
+func buildFledgling(t *testing.T, wing, coat, maps string) (*authorbuild.SculptBuild, *authorbuild.SculptReport) {
 	t.Helper()
 	var rep authorbuild.SculptReport
 	o := authorbuild.DefaultSculptOptions()
 	o.Format = "glb"
+	o.ColorTexture, o.NormalMap, o.AOMap, o.ORMMap = maps, maps, maps, maps
 	b, err := authorbuild.BuildSculpt(context.Background(), "fledgling.sculpt.yaml", []byte(strings.NewReplacer("WING", wing, "COAT", coat).Replace(fledgling)), o, &rep)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +55,7 @@ func buildFledgling(t *testing.T, wing, coat string) (*authorbuild.SculptBuild, 
 
 // TestSculptFeathers builds a bird with all four shapes: its feathers are in the surface, the wings on both sides, each of a wing's moves as one piece with a wing's bone, no warning comes with them, and a second build has the same bytes.
 func TestSculptFeathers(t *testing.T) {
-	b, rep := buildFledgling(t, "", "")
+	b, rep := buildFledgling(t, "", "", smallMaps)
 	for _, d := range rep.Diagnostics {
 		if d.Severity != diag.Info {
 			t.Errorf("%s: %s", d.Code, d.Message)
@@ -80,16 +86,48 @@ func TestSculptFeathers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _ := buildFledgling(t, "", "")
+	again, _ := buildFledgling(t, "", "", smallMaps)
 	if second, err := authorglb.EncodeSculptGLB(again.Scene, nil); err != nil || !bytes.Equal(first, second) {
 		t.Errorf("a second build has other bytes: %v", err)
 	}
 }
 
+// TestFeatherMaps covers the maps of a bird feathered all over: its thousands of charts fill the texture instead of the gaps between them, and its eyes get several times the texels of its feathers.
+func TestFeatherMaps(t *testing.T) {
+	b, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "", "auto")
+	var uv, area [2]float64
+	for _, p := range b.Scene.Built.Drawables[0].Parts {
+		m := p.Mesh
+		if len(m.UVs) != len(m.Positions) {
+			t.Fatal("a part has no UVs")
+		}
+		for c := 0; c+2 < len(m.Indices); c += 3 {
+			i, j, k := m.Indices[c], m.Indices[c+1], m.Indices[c+2]
+			eye := 1
+			for _, v := range []uint32{i, j, k} {
+				q := m.Positions[v]
+				q.X = max(q.X, -q.X)
+				if q.Sub(math3d.Vec3{X: .03, Y: .02, Z: .19}).Len() > .009 {
+					eye = 0
+				}
+			}
+			a, u, w := m.Positions[i], m.UVs[i], m.UVs[j]
+			area[eye] += float64(m.Positions[j].Sub(a).Cross(m.Positions[k].Sub(a)).Len()) / 2
+			uv[eye] += math.Abs(float64((w.X-u.X)*(m.UVs[k].Y-u.Y)-(w.Y-u.Y)*(m.UVs[k].X-u.X))) / 2
+		}
+	}
+	if full := uv[0] + uv[1]; full < .3 {
+		t.Errorf("the charts cover %.0f%% of the maps, want 30%% or more", 100*full)
+	}
+	if finer := math.Sqrt(uv[1] / area[1] * area[0] / uv[0]); !(finer > 2.5) {
+		t.Errorf("the eyes get %.2f times the texels of the feathers along a side, want 2.5 or more", finer)
+	}
+}
+
 // TestFoldedWingHidesCoat folds the wings on the body: the wing lies within the reach of the body, and the coat leaves out what it hides.
 func TestFoldedWingHidesCoat(t *testing.T) {
-	spread, _ := buildFledgling(t, "", "")
-	folded, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "")
+	spread, _ := buildFledgling(t, "", "", smallMaps)
+	folded, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "", smallMaps)
 	wide := func(b *authorbuild.SculptBuild) (x float32, tris int) {
 		for _, p := range b.Scene.Built.Drawables[0].Parts {
 			for _, q := range p.Mesh.Positions {
@@ -113,6 +151,7 @@ func TestFeatherBudget(t *testing.T) {
 		var rep authorbuild.SculptReport
 		o := authorbuild.DefaultSculptOptions()
 		o.Format = "glb"
+		o.ColorTexture, o.NormalMap, o.AOMap, o.ORMMap = smallMaps, smallMaps, smallMaps, smallMaps
 		src := strings.NewReplacer("WING", "", "COAT", "", "resolution: 48", fmt.Sprintf("resolution: 48\ntriangles: %d", budget)).Replace(fledgling)
 		b, err := authorbuild.BuildSculpt(context.Background(), "fledgling.sculpt.yaml", []byte(src), o, &rep)
 		if err != nil || b == nil {

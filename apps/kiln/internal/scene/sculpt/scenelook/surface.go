@@ -32,6 +32,9 @@ type Kind struct {
 	draw func(s *Sample, in *Point, q [3]float64, l *Look)
 	// coats are the coats it wears by itself.
 	coats []Coat
+	// pattern names what the surface is known by where a coarse map leaves it out, and across is how wide that is in units of its scale.
+	pattern string
+	across  float64
 }
 
 // Point is where a surface is evaluated.
@@ -64,6 +67,10 @@ type Point struct {
 	Joint, Lean float64
 	// Nest is how far the point of a feather lies in among the feathers over it, and Rim how near its free edge it is, each from 0 to 1.
 	Nest, Rim float64
+	// Groove is how close beside the point something stands over it, from 0 as far off as a groove is wide to 1 at the bottom of a seam (Around.Groove).
+	Groove float64
+	// Corner is how much of what Open and Curv say comes from the corner between two flat faces, which is sheltered for some way and deep only at its bottom.
+	Corner float64
 	// Piece is a number of the one piece of many the point lies on where they are solids of their own, such as feathers, or 0: what runs down one starts anew on the next.
 	Piece uint64
 	// Texel is the size in metres of what the result is stored in; anything finer fades out rather than turning into noise.
@@ -120,11 +127,11 @@ var kinds = []Kind{
 	{Name: "bark", Doc: "fissured tree bark", Color: "#6d5a47", Roughness: 0.92, AODarken: 0.5, Vary: 0.2, Grain: true, size: grained(0.21, 15), draw: drawBark},
 	{Name: "wood", Doc: "carved wood with grain and rings", Color: "#9a6b42", Roughness: 0.6, AODarken: 0.4, Vary: 0.5, Grain: true, size: grained(0.16, 32), draw: drawWood},
 	{Name: "moss", Doc: "tufts of moss", Color: "#4c6128", Roughness: 0.97, AODarken: 0.6, Vary: 0.4, size: fine(26, 3), draw: drawMoss},
-	{Name: "leather", Doc: "grained leather, creased where it bends", Color: "#6b4329", Roughness: 0.5, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather},
-	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: woven(260, 45), draw: drawCloth},
+	{Name: "leather", Doc: "grained leather, creased where it bends", Color: "#6b4329", Roughness: 0.5, AODarken: 0.45, Vary: 0.2, size: woven(150, 22), draw: drawLeather, pattern: "grain", across: 0.35},
+	{Name: "cloth", Doc: "coarse woven cloth", Color: "#7c7466", Roughness: 0.93, AODarken: 0.45, Vary: 0.2, size: woven(260, 45), draw: drawCloth, pattern: "weave", across: 0.5},
 	{Name: "velvet", Doc: "velvet, felt or baize: an even nap in soft strokes", Color: "#7a1f2b", Roughness: 0.95, AODarken: 0.35, Vary: 0.1, Sheen: 0.35, size: woven(260, 45), draw: drawVelvet},
-	{Name: "straw", Doc: "plaited straw, sewn in rows round a hat or along a mat", Color: "#d2ab5c", Roughness: 0.72, AODarken: 0.45, Vary: 0.1, Rows: true, size: fine(40, 36), draw: drawStraw},
-	{Name: "wicker", Doc: "a basket's rods, over one stake and under the next", Color: "#a87c48", Roughness: 0.68, AODarken: 0.5, Vary: 0.1, Rows: true, size: fine(36, 20), draw: drawWicker},
+	{Name: "straw", Doc: "plaited straw, sewn in rows round a hat or along a mat", Color: "#d2ab5c", Roughness: 0.72, AODarken: 0.45, Vary: 0.1, Rows: true, size: fine(40, 36), draw: drawStraw, pattern: "plait", across: 0.35},
+	{Name: "wicker", Doc: "a basket's rods, over one stake and under the next", Color: "#a87c48", Roughness: 0.68, AODarken: 0.5, Vary: 0.1, Rows: true, size: fine(36, 20), draw: drawWicker, pattern: "weave", across: 0.5},
 	{Name: "metal", Doc: "used steel with scratches and dull patches", Color: "#a3a5a8", Roughness: 0.38, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawMetal},
 	{Name: "painted-metal", Doc: "paint chipped off the edges", Color: "#46695e", Roughness: 0.5, AODarken: 0.5, Vary: 0.1, size: fine(5, 1.2), draw: drawPainted},
 	{Name: "rusty-metal", Doc: "steel eaten by rust", Color: "#8d8f92", Roughness: 0.42, Metallic: 1, AODarken: 0.5, Vary: 0.2, size: fine(5, 1.2), draw: drawRusty},
@@ -177,6 +184,16 @@ func (l *Look) Fit(span, part float64) {
 			c.Reach = ProcessReach(span)
 		}
 	}
+}
+
+// Carved reports whether things of this material are cut or cast, with the lines of their relief deeper than life.
+func (k *Kind) Carved() bool {
+	return slices.Contains([]string{"stone", "cracked-stone", "mossy-stone", "bone"}, k.Name)
+}
+
+// Grooved reports whether a coat of the look's own sits in seams and grooves (Around.Groove).
+func (l *Look) Grooved() bool {
+	return slices.ContainsFunc(l.Coats, func(c Coat) bool { return c.kind.process != nil && c.From == "" })
 }
 
 // ReadsRelief reports whether a coat settles by the relief of the sculpt's detail layers (Point.Low).
@@ -307,6 +324,15 @@ func rimWorn(lean float64) float64 { return step(0.02, 0.22, lean) * step(0.95, 
 // Along is the frame for a pattern that already follows the piece's grain: moved along it, where turning it would cut across.
 func (f *Frame) Along() Frame {
 	return Frame{Axes: [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, Shift: [3]float64{2: f.Shift[2]}}
+}
+
+// Lost names the pattern of which maps of texels this wide show less than half of what ones of texels full wide do, or is empty where there is none or even those hardly show it.
+func (l *Look) Lost(texel, full float64) string {
+	k := l.Kind
+	if shown := l.see(&Point{Texel: full}, k.across); shown < 0.15 || l.see(&Point{Texel: texel}, k.across) >= shown/2 {
+		return ""
+	}
+	return k.pattern
 }
 
 // see is how much of a feature of the given size, in units of the look's scale, the texels can hold: all of it from two texels across, none at two thirds of one, for a texel of noise still reads as grain.

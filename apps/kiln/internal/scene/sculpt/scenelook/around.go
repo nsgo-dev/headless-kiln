@@ -5,6 +5,8 @@ import "slices"
 // Around is what a coat sees of the whole model from a point, as far as Reach metres: Open is the share of the sky that everything on the model leaves, the gaps between its parts too, and Curv how the surface curves over that distance, from -1 to 1.
 type Around struct {
 	Reach, Open, Curv float64
+	// Groove is how close beside the point something stands over it, from 0 as far off as a groove is wide (GrooveReach) to 1 at the bottom of a seam.
+	Groove float64
 }
 
 // looksAround reports whether where the coat settles depends on what lies round a point.
@@ -19,6 +21,15 @@ func Grows(c Coat) bool { return c.filled().kind.process != nil }
 func LooksAround(c Coat) bool {
 	c = c.filled()
 	return c.looksAround()
+}
+
+// groove is how deep in a groove the point lies, as Around.Groove or as Point.Groove.
+func (in *Point) groove() float64 {
+	g := in.Groove
+	for i := range in.Around {
+		g = max(g, in.Around[i].Groove)
+	}
+	return g
 }
 
 // Reaches are the distances the look's coats see the model from, 0 for that of the sculpt's own occlusion.

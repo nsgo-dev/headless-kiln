@@ -15,14 +15,15 @@ import (
 // FinishFunc works on a traced picture while it still holds its surroundings, as a denoiser must.
 type FinishFunc func(*lightbake.CameraImage) (*lightbake.CameraImage, error)
 
-// StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray there, and is empty when the GPU can draw it.
-func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions) (string, error) {
+// StudioDeviceGap names what keeps b in a studio off opts' GPU path tracer, by tracing a single ray of its picture there, and is empty when the GPU can draw it. The ray runs the picture's own pipeline, which a driver may take seconds to compile the first time.
+func StudioDeviceGap(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio) (string, error) {
 	if opts.Caustics != nil {
 		// The photon map would be built twice.
 		return "caustics", nil
 	}
-	opts.Width, opts.Height, opts.Samples, opts.AdaptiveError = 1, 1, 1, 0
-	img, err := t.Render(b, cam, opts)
+	studio, opts := studioPicture(b, opts, in)
+	opts.Width, opts.Height, opts.Samples = 1, 1, 1
+	img, err := t.Render(studio, cam, opts)
 	if err != nil {
 		return "", err
 	}
@@ -34,8 +35,8 @@ type Studio struct {
 	Room, Lamps *render3d.HDRCubemap
 }
 
-// TraceStudio path-traces b, in the surroundings whose baked light its environment holds, and returns its straight linear colour and coverage, without the room behind it. finish, when it is not nil, replaces the traced picture before the room behind b is taken out of it.
-func TraceStudio(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio, finish FinishFunc) (*lightbake.CameraImage, *image.Alpha, error) {
+// studioPicture is b in the surroundings of in, and opts as its picture is traced there.
+func studioPicture(b *scenemodel.Built, opts lightbake.CameraRenderOptions, in Studio) (*scenemodel.Built, lightbake.CameraRenderOptions) {
 	studio := *b
 	env := &studio.Environment
 	env.SkyKind, env.SkyCubemap = sceneformat.SkyHDR, in.Room
@@ -43,18 +44,25 @@ func TraceStudio(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts light
 	// The softboxes are small and bright, so rays that find them by chance alone leave speckle.
 	opts.EnvironmentSampling = true
 	opts.Sampler, opts.FilterGlossy = lightbake.CameraSamplerSobol, 1
-	img, err := t.Render(&studio, cam, opts)
+	return &studio, opts
+}
+
+// TraceStudio path-traces b, in the surroundings whose baked light its environment holds, and returns its straight linear colour and coverage, without the room behind it. finish, when it is not nil, replaces the traced picture before the room behind b is taken out of it.
+func TraceStudio(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.CameraRenderOptions, in Studio, finish FinishFunc) (*lightbake.CameraImage, *image.Alpha, error) {
+	studio, opts := studioPicture(b, opts, in)
+	env := &studio.Environment
+	img, err := t.Render(studio, cam, opts)
 	if err != nil {
 		return nil, nil, err
 	}
-	covered, err := traceCoverage(t, &studio, cam, opts, img)
+	covered, err := traceCoverage(t, studio, cam, opts, img)
 	if err != nil {
 		return nil, nil, err
 	}
 	behind := newBackView(cam, img.Width, img.Height, env.IBLIntensity)
 	if behind.sees(in.Lamps, covered) {
 		// A lamp behind the edge of b is far brighter than b, so what a denoiser or the rounding of the coverage leaves of it would show as a jagged white line.
-		lamps, err := traceBehind(t, &studio, cam, opts, img, in.Lamps)
+		lamps, err := traceBehind(t, studio, cam, opts, img, in.Lamps)
 		if err != nil {
 			return nil, nil, err
 		}

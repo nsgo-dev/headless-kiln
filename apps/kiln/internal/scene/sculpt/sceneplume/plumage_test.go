@@ -167,6 +167,50 @@ func TestCoat(t *testing.T) {
 	}
 }
 
+// TestScales lays a reptile's scales, whose rows run on straight and which stay thick, and the plates of a belly in one column, each across all of the stretch they are given and close to the body.
+func TestScales(t *testing.T) {
+	body, line := capsule(-.2, .2, .08), []Vec{{0, 0, .27}, {0, 0, -.27}}
+	s := Spec{Style: "scale", Size: &[2]float64{.03, .06}}
+	p, err := Coat(&s, []CoatBody{{Solid: body, Line: line, Reach: 1}}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed(t, p)
+	for i, f := range p.feathers {
+		if f.broad || f.soft != 0 || len(f.cuts) > 0 {
+			t.Fatalf("scale %d is %+v", i, f)
+		}
+		if d := body(f.at(1, 0, 0)); d < 0 || d > .012 {
+			t.Fatalf("the tip of scale %d is %.4f m off the body", i, d)
+		}
+	}
+	one := 1
+	s = Spec{Style: "scale", Count: &one, Size: &[2]float64{.06, .06}, Range: &[2]float64{.2, .8}, Around: &[2]float64{2.2, 4.08}}
+	if p, err = Coat(&s, []CoatBody{{Solid: body, Line: line, Reach: 1}}, 3); err != nil {
+		t.Fatal(err)
+	}
+	sealed(t, p)
+	if n := p.Feathers(); n < 8 || n > 24 {
+		t.Errorf("the belly has %d plates", n)
+	}
+	for i, f := range p.feathers {
+		if !f.broad {
+			t.Fatalf("plate %d is %.3f m long and %.3f m wide", i, f.length, f.half[0]+f.half[1])
+		}
+		for _, side := range []float64{-1, 1} {
+			q := f.at(.5, side*f.edge(.5, side), 0)
+			if a := math.Atan2(math.Abs(q[0]), -q[1]); math.Abs(a-.94) > .12 {
+				t.Errorf("plate %d reaches %.2f rad round, want .94", i, a)
+			}
+			for _, y := range []float64{0, .25, .5, .75, 1} {
+				if d := body(f.at(.5, y*side*f.edge(.5, side), 0)); d < 0 || d > .02 {
+					t.Fatalf("plate %d is %.4f m off the body, %g of the way to its edge", i, d, y)
+				}
+			}
+		}
+	}
+}
+
 // TestFit holds a bird's feathers to fewer and fewer triangles: each vane loses some first, then the coat has fewer and larger feathers, which still leave no gap in a wing, and no budget brings all of them back.
 func TestFit(t *testing.T) {
 	body := capsule(-.2, .2, .08)
@@ -254,10 +298,85 @@ func TestSpecErrors(t *testing.T) {
 		shape, key string
 		s          Spec
 	}{
-		{"wing", "count", Spec{Count: &two}}, {"wing", "primaries", Spec{Primaries: &two}}, {"fan", "fold", Spec{Fold: 1}}, {"fan", "spread", Spec{Spread: &wide}}, {"plume", "style", Spec{Style: "fur"}}, {"plumage", "size", Spec{Size: &[2]float64{0, 1}}}, {"plumage", "range", Spec{Range: &[2]float64{.5, .2}}},
+		{"wing", "count", Spec{Count: &two}}, {"wing", "primaries", Spec{Primaries: &two}}, {"fan", "fold", Spec{Fold: 1}}, {"fan", "spread", Spec{Spread: &wide}}, {"plume", "style", Spec{Style: "fur"}}, {"plumage", "count", Spec{Count: new(int)}}, {"plumage", "size", Spec{Size: &[2]float64{0, 1}}}, {"plumage", "range", Spec{Range: &[2]float64{.5, .2}}},
 	} {
 		if e, ok := errors.AsType[*Error](c.s.check(c.shape)); !ok || e.Key != c.key || e.Fix == "" {
 			t.Errorf("%s %s: got %v", c.shape, c.key, c.s.check(c.shape))
 		}
+	}
+}
+
+// TestBeside checks that a place counts as a seam only where another feather stands over it close by, and that some of every wing and coat does.
+func TestBeside(t *testing.T) {
+	body := capsule(-.2, .15, .07)
+	p := wingAt(t, Spec{Fold: .5}, body)
+	const reach = .002
+	// Weighed by area: the mesh is finer along the edges of a feather.
+	seams, all := 0.0, 0.0
+	for i := 0; i < len(p.mesh.owner); i += 7 {
+		own := p.mesh.owner[i]
+		if own < 0 || !p.mesh.top[i] {
+			continue
+		}
+		a, b, c := p.corners(i)
+		q, area := mul(add(add(a, b), c), 1./3), cross(sub(b, a), sub(c, a))
+		out := unit(area, Vec{})
+		near := math.Inf(1)
+		for j, id := range p.mesh.owner {
+			if id == own {
+				continue
+			}
+			a, b, c := p.corners(j)
+			o, _ := closest(q, a, b, c)
+			near = min(near, norm(sub(q, o)))
+		}
+		got := p.Beside(q, out, reach)
+		if got < 0 || got > 1 || got > 0 && near > reach+1e-4 {
+			t.Fatalf("triangle %d is %.2f of a seam with the next feather %.4f m off", i, got, near)
+		}
+		all += norm(area)
+		if got > .5 {
+			seams += norm(area)
+		}
+	}
+	if share := seams / all; share < .01 || share > .5 {
+		t.Errorf("%.1f%% of the feathers' upper sides lies in seams", 100*share)
+	}
+}
+
+// TestCastNormal checks that a cast feather has wider barbs than a grown one, shallow ones, and none where a map would show them as bars.
+func TestCastNormal(t *testing.T) {
+	p := wingAt(t, Spec{}, nil)
+	for i, f := range p.feathers {
+		if f.kind != flightFeather {
+			continue
+		}
+		pitch := min(1.7*f.pitch(), .2*f.half[1])
+		// Normals half a barb apart lean opposite ways where there are barbs, and the same way on a smooth vane.
+		turn := func(texel float64) (most float64) {
+			half := pitch / 2 / f.length
+			for s := .3; s < .7; s += .002 {
+				var n [2]Vec
+				for k := range n {
+					s := s + float64(k)*half
+					y := .5 * f.edge(s, 1)
+					q, out := f.at(s, y, f.high(s, .5, true)), unit(f.slope(s, y), Vec{})
+					if int(p.mesh.owner[p.facing(q, out).tri]) == i {
+						n[k] = p.CastNormal(q, out, texel)
+					}
+				}
+				if n[0] != (Vec{}) && n[1] != (Vec{}) {
+					most = max(most, math.Acos(min(1, dot(n[0], n[1])))/2)
+				}
+			}
+			return most
+		}
+		if fine := turn(pitch / 8); fine < .08 || fine > .35 {
+			t.Errorf("the barbs of feather %d turn its normals by %.3f rad", i, fine)
+		}
+		if coarse := turn(pitch / 3); coarse > .03 {
+			t.Errorf("feather %d has bars three texels wide that turn its normals by %.3f rad", i, coarse)
+		}
+		return
 	}
 }

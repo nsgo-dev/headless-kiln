@@ -20,7 +20,7 @@ func bronzedAt(c Coat, in Point, w Water) (s Sample, spread float64) {
 		p := [3]float64{float64(i%n) * 0.006, float64(i/n) * 0.006, 0.31}
 		w.At = p
 		w.From = c.From
-		v := l.eval(&Point{P: p, Open: in.Open, Nest: in.Nest, Rim: in.Rim, Side: [3]float64{0, 0, 1}, Along: -1, Low: -1, Base: bronze, Rough: 0.35, Metal: 1, Texel: 0.002, Waters: []Water{w}}, false)
+		v := l.eval(&Point{P: p, Open: in.Open, Nest: in.Nest, Rim: in.Rim, Groove: in.Groove, Side: [3]float64{0, 0, 1}, Along: -1, Low: -1, Base: bronze, Rough: 0.35, Metal: 1, Texel: 0.002, Waters: []Water{w}}, false)
 		for k := range s.Color {
 			s.Color[k] += v.Color[k] / (n * n)
 		}
@@ -60,11 +60,11 @@ func TestPatinaGrows(t *testing.T) {
 	}
 }
 
-// TestPatinaFollowsForm checks that the shape says where patina grows and noise only varies it: an open face keeps its metal all over, what is a little sheltered is brown before a hollow is green, and a feather is green where it lies in among the others and bright along its edge.
+// TestPatinaFollowsForm checks that the shape says where patina grows and noise only varies it: an open face keeps its metal all over, under no more than a thin bloom, what is a little sheltered is brown before a hollow is green, and a feather is green where it lies in among the others and bright along its edge.
 func TestPatinaFollowsForm(t *testing.T) {
 	c := Coat{Name: "patina", Amount: 0.5}
 	open, spread := bronzed(c, 1, Water{Run: 0.16})
-	if open.Metal < 0.7 || open.Color[1] > 0.75*open.Color[0] || spread > 0.3 {
+	if open.Metal < 0.55 || open.Color[1] > 0.85*open.Color[0] || spread > 0.3 {
 		t.Errorf("an open face is %.3f and %.2f metal with a spread of %.2f", open.Color, open.Metal, spread)
 	}
 	last := open.Color[1] / open.Color[0]
@@ -79,10 +79,52 @@ func TestPatinaFollowsForm(t *testing.T) {
 	if last < 1.2 {
 		t.Errorf("a hollow has %.2f times as much green as red", last)
 	}
-	in, _ := bronzedAt(c, Point{Open: 0.85, Nest: 1}, Water{Run: 0.16})
+	seam, _ := bronzedAt(c, Point{Open: 0.85, Groove: 1}, Water{Run: 0.16})
+	edge, _ := bronzedAt(c, Point{Open: 0.85, Groove: 0.3}, Water{Run: 0.16})
 	rim, _ := bronzedAt(c, Point{Open: 0.85, Rim: 1}, Water{Run: 0.16})
-	if in.Color[1]/in.Color[0] < 1.3*rim.Color[1]/rim.Color[0] || rim.Color.luma() < bronze.luma() || rim.Metal < 0.95 {
-		t.Errorf("a feather is %.3f among the others and %.3f and %.2f metal along its edge", in.Color, rim.Color, rim.Metal)
+	if seam.Color[1] < 1.5*seam.Color[0] || seam.Metal > 0.3 {
+		t.Errorf("the bottom of a seam is %.3f and %.2f metal, want it green", seam.Color, seam.Metal)
+	}
+	if edge.Color.luma() > 0.6*rim.Color.luma() || edge.Color[1] > edge.Color[0] {
+		t.Errorf("beside a seam the metal is %.3f, want it dark and brown", edge.Color)
+	}
+	if rim.Color.luma() < bronze.luma() || rim.Metal < 0.95 {
+		t.Errorf("along its edge a feather is %.3f and %.2f metal", rim.Color, rim.Metal)
+	}
+}
+
+// TestWeatherStainsStone checks that stone out of doors is darker in its carving, greener at its foot and paler on its edges than on an open face, and stays itself there.
+func TestWeatherStainsStone(t *testing.T) {
+	l := NewLook(Named("stone"), 1, 0, []Coat{{On: "weather", Amount: 0.5}}, 7)
+	l.Fit(1, 0.4)
+	clean := NewLook(Named("stone"), 1, 0, nil, 7)
+	clean.Fit(1, 0.4)
+	mean := func(l *Look, in Point, w Water) (c RGB) {
+		const n = 48
+		for i := range n * n {
+			in.P = [3]float64{float64(i%n) * 0.008, in.P[1], float64(i/n) * 0.008}
+			w.At = in.P
+			in.Side, in.Along, in.Low, in.Base, in.Rough, in.Texel, in.Waters = [3]float64{0, 0, 1}, -1, -1, RGB{0.4, 0.39, 0.36}, 0.8, 0.002, []Water{w}
+			v := l.eval(&in, false)
+			for k := range c {
+				c[k] += v.Color[k] / (n * n)
+			}
+		}
+		return c
+	}
+	high := [3]float64{0, 0.9, 0}
+	face := mean(l, Point{P: high, Open: 1, Top: 1}, Water{})
+	if bare := mean(clean, Point{P: high, Open: 1, Top: 1}, Water{}); face.luma() < 0.6*bare.luma() || face.luma() > bare.luma() {
+		t.Errorf("an open face is %.3f of %.3f", face, bare)
+	}
+	if carved := mean(l, Point{P: high, Open: 0.5, Groove: 1, Top: 1}, Water{}); carved.luma() > 0.7*face.luma() {
+		t.Errorf("carving is %.3f, an open face %.3f", carved, face)
+	}
+	if foot := mean(l, Point{Open: 1, Top: 1}, Water{}); foot[1]/foot[0] < 1.05*face[1]/face[0] {
+		t.Errorf("the foot is %.3f, higher up it is %.3f", foot, face)
+	}
+	if edge := mean(l, Point{P: high, Open: 1, Top: 1}, Water{Rub: 1}); edge.luma() < face.luma() {
+		t.Errorf("a rubbed edge is %.3f, an open face %.3f", edge, face)
 	}
 }
 

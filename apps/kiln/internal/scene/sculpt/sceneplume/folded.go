@@ -47,13 +47,28 @@ func (c *closed) swell(q vec2, stack float64) float64 {
 	rim := smooth(-.02, .2, f) * smooth(-.02, .2, 1-f) * smooth(-.03, .12, u)
 	rim = lerp(rim, 1, smooth(.5, .8, u))
 	muscle := .02 * c.l * math.Sqrt(max(4*f*(1-f), 0)) * smooth(0, .15, u) * (1 - smooth(.3, .8, u))
-	return rim*(.25*stack+muscle) + .75*stack*(.3+.7*rim)
+	// The edges go in under the plumage round them, the bend at the front most of all.
+	return rim*(.25*stack+muscle) + .75*stack*(.3+.7*rim) - .012*c.l*(2-rim-smooth(-.02, .13, u))
+}
+
+// Tucked is how far a folded wing stands over the place q of the body, whose way out is n, and how much the plumage of the body there belongs over it: wholly along the front of the wing and its upper edge, which a bird wears under the feathers of its breast and its shoulders, and not at all further in. It is for places beside the wing too.
+func (p *Plumage) Tucked(q, n Vec) (high, share float64) {
+	if p.fold == nil || dot(n, p.lies.n) < .1 {
+		return 0, 0
+	}
+	d := sub(q, p.lies.org)
+	u, f := p.fold.place(vec2{dot(d, p.lies.a), dot(d, p.lies.b)})
+	front := 1 - smooth(.01, .07, u)
+	upper := (1 - smooth(.06, .3, f)) * (1 - smooth(.45, .6, u))
+	lower := (1 - smooth(.02, .2, 1-f)) * (1 - smooth(.25, .4, u))
+	return p.lid.over(p, q) * dot(n, p.lies.n), max(front, upper, lower)
 }
 
 // closedWing lays a folded wing: the primaries with their tips one behind the other, over them the secondaries and tertials, the upper ones over the lower, and the coverts in rows from there to the bend of the wing.
 func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed int64) {
 	l := at.Length
 	c := &closed{l: l, down: front[0], front: front[1]}
+	p.fold, p.lies, p.lid = c, sh, &lid{}
 	if at.Body != nil {
 		sh.drape = 1
 		lo, hi := vec2{c.down - .07*l, c.front - .04*l}, vec2{c.down + .22*l, c.front + (foldedLength+.04)*l}

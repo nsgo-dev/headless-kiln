@@ -196,7 +196,7 @@ func (d *dressed) refineArm(s int, lm map[string]Landmark, set func(string, [3]f
 	if long {
 		// A glove as long as the forearm is mostly forearm to a fit that puts the wrist too far out in it, and ends the arm all the same.
 		if i := d.sided(partHand, s, side+"Hand", about, side+"UpperArm"); i >= 0 && d.kind[i] == partHand {
-			if _, ok := d.surf.nearest(end, 0.02*d.height, func(q int) bool { return q == i }); ok || d.surf.inside(i, end) {
+			if d.surf.touches(end, 0.02*d.height, i) || d.surf.inside(i, end) {
 				hand = i
 			}
 		}

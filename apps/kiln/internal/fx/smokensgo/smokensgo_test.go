@@ -101,7 +101,7 @@ func bake(t *testing.T, flow string, res, frames, size int) bakedRun {
 	light := [3]float64{-1, 1.5, 1}
 	baked, err := smokesim.Bake(smokesim.BakeOptions{
 		Sim:    sim,
-		Render: smokesim.RenderOptions{View: smokesim.ViewFront, Width: w, Height: h, Absorption: 12, Light: light, SelfShadow: true, SmokeColor: [3]float64{0.45, 0.45, 0.45}, FlameIntensity: 5},
+		Render: smokesim.RenderOptions{View: smokesim.ViewFront, Width: w, Height: h, Absorption: 12, Light: light, SelfShadow: true, SmokeColor: [3]float64{0.45, 0.45, 0.45}, FlameIntensity: 25},
 		Frames: frames, Substeps: 1, FPS: float64(fps),
 		Inspect: func(i int, s *smokesim.Sim) {
 			glow[i] = FlameGlow(s.Flame)
@@ -119,7 +119,7 @@ func bake(t *testing.T, flow string, res, frames, size int) bakedRun {
 	}
 	run := bakedRun{baked: baked, opts: Options{
 		Name: "smoke", Sim: sim, FPS: fps, Substeps: 1, Frames: frames,
-		Look:   Look{Absorption: 12, SmokeColor: "#b3b3b3", FlameIntensity: 5, SelfShadow: true, Light: light},
+		Look:   Look{Absorption: 12, SmokeColor: "#b3b3b3", FlameIntensity: 25, SelfShadow: true, Light: light},
 		Masses: masses, Glow: glow, Fog: &Grid{Dims: baked.Grid, DX: baked.DX, Density: mean}, FogFrame: "mean",
 	}}
 	for _, f := range baked.Frames {

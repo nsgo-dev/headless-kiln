@@ -284,6 +284,8 @@ const (
 	CodeSculptMemberCut           = "sculpt-member-cut"
 	CodeSculptOrder               = "sculpt-order"
 	CodeSculptResolutionLowered   = "sculpt-resolution-lowered"
+	CodeSculptFootFloats          = "sculpt-foot-floats"
+	CodeSculptCoverHidden         = "sculpt-cover-hidden"
 	CodeSculptShellEmpty          = "sculpt-shell-empty"
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 	CodeSculptPaintGap            = "sculpt-paint-gap"
@@ -293,6 +295,7 @@ const (
 	CodeSculptSharpUnused         = "sculpt-sharp-unused"
 	CodeSculptDetailUndersampled  = "sculpt-detail-undersampled"
 	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
+	CodeSculptDraftDetail         = "sculpt-draft-detail"
 	CodeSculptNormalMapMiss       = "sculpt-normal-map-miss"
 	CodeSculptNormalMapCoarse     = "sculpt-normal-map-coarse"
 	CodeSculptShapeNoEffect       = "sculpt-shape-no-effect"
@@ -342,6 +345,7 @@ const (
 	CodeCADNoEffect     = "cad-no-effect"
 	CodeCADBevelClamped = "cad-bevel-clamped"
 	CodeCADEdgesSkipped = "cad-edges-skipped"
+	CodeCADJointsBare   = "cad-joints-bare"
 
 	// localized text
 	CodeLocalizeOverflow      = "localize-overflow"

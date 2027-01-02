@@ -9,7 +9,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -34,13 +33,15 @@ type source struct {
 	all, bare *scenecore7.SurfaceBVH
 	// face holds the eyes, the nose, the claws and the like, nil without any.
 	face *scenecore7.SurfaceBVH
+	// allTris, bareTris and faceTris are what plant makes those of.
+	allTris, bareTris, faceTris [][3][3]float64
 	// normals, covers and weld are per part and vertex: the smooth normals, the fur asked for and a number shared by the vertices at one place.
 	normals [][][3]float64
 	covers  [][]Cover
 	weld    [][]uint32
 	places  [][3]float64
 	floor   float64
-	// gain is how much brighter than the surface the fur's own colours are.
+	// gain is how much brighter than the surface black fur's own colours are; paler fur gains less.
 	gain    float64
 	morphs  []string
 	targets [][]scenemodel.MorphTarget
@@ -54,7 +55,6 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 	s.normals, s.covers, s.weld = make([][][3]float64, n), make([][]Cover, n), make([][]uint32, n)
 	s.targets, s.colors = make([][]scenemodel.MorphTarget, n), make([]*texsample.Sampler, n)
 	index := map[[3]int64]uint32{}
-	var all, bare, face [][3][3]float64
 	var sums [][3]float64
 	for _, o := range b.Drawables {
 		if o == nil || o.Node == nil || !scenecore4.NodeChainVisible(o.Node) {
@@ -95,21 +95,21 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 			each(p.Mesh.Indices, len(at), func(i, j, k int32) {
 				tri := [3][3]float64{at[i], at[j], at[k]}
 				if o != d {
-					bare = append(bare, tri)
+					s.bareTris = append(s.bareTris, tri)
 					return
 				}
-				all = append(all, tri)
+				s.allTris = append(s.allTris, tri)
 				w, c := s.weld[pi], s.covers[pi]
 				a := cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]))
 				for _, v := range [3]int32{i, j, k} {
 					sums[w[v]] = add(sums[w[v]], a)
 				}
 				if c[i].Face && c[j].Face && c[k].Face {
-					face = append(face, tri)
+					s.faceTris = append(s.faceTris, tri)
 				}
 				if c[i].Share <= 0 && c[j].Share <= 0 && c[k].Share <= 0 {
 					if c[i].Share == 0 || c[j].Share == 0 || c[k].Share == 0 {
-						bare = append(bare, tri)
+						s.bareTris = append(s.bareTris, tri)
 					}
 					return
 				}
@@ -127,10 +127,6 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 	}
 	if d.Skin != nil && len(d.Skin.Joints) > 0 {
 		s.jm = d.Skin.JointMatrices(nil, nil)
-	}
-	s.furry, s.all, s.bare = scenecore8.NewSurfaceBVH(s.world), scenecore8.NewSurfaceBVH(all), scenecore8.NewSurfaceBVH(bare)
-	if len(face) > 0 {
-		s.face = scenecore8.NewSurfaceBVH(face)
 	}
 	return s, nil
 }
@@ -165,7 +161,13 @@ type coarse struct {
 	root, tip  [][3]float64
 	len, lift  []float64
 	bare       []float64
-	uv         [][2]float64
+	// line is how near a painted line is, as in Cover.
+	line []float64
+	uv   [][2]float64
+	// axis is the world axis along which unfold sees each vertex.
+	axis []int
+	// stride is how far the strands step sideways from shell to shell, as comb measures it.
+	stride []float64
 	// way is the way the fur flows, nil where Options.Comb says it.
 	way      [][3]float64
 	joints   [][4]uint16
@@ -175,8 +177,8 @@ type coarse struct {
 	idx      []uint32
 }
 
-// skin is the furry surface welded and simplified to about tris triangles, each vertex taking what it needs from the nearest place of the surface itself, so no sliver of the simplification stretches it.
-func (s *source) skin(tris int, length float64) (*coarse, error) {
+// simplified is the furry surface welded and simplified to about tris triangles, and split again where fur of so much length would not hide how far it left the surface.
+func (s *source) simplified(tris int, length float64) (render3d.Mesh, error) {
 	m := render3d.Mesh{}
 	remap := make([]int32, len(s.places))
 	for i := range remap {
@@ -202,11 +204,15 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 		for pass := range 2 {
 			var err error
 			if m, err = render3d.SimplifyMesh(whole, render3d.SimplifyOptions{TargetTriangles: target}); err != nil {
-				return nil, err
+				return m, err
 			}
 			s.even(&m)
 			s.points(&m)
-			added := s.refine(&m, length)
+			room := int(refineShare * float64(len(m.Indices)/3))
+			if pass == 1 {
+				room = min(room, tris-len(m.Indices)/3)
+			}
+			added := s.refine(&m, length, room)
 			if added > 0 {
 				s.points(&m)
 			}
@@ -216,8 +222,24 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 			target = tris * tris / (tris + added)
 		}
 	}
+	return m, nil
+}
+
+// skin is the furry surface welded and simplified to about tris triangles, each vertex taking what it needs from the nearest place of the surface itself, so no sliver of the simplification stretches it. It goes by l where that is not empty, and fills in all of it but the lengths where it is.
+func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
+	m := render3d.Mesh{Positions: l.Positions, Indices: l.Indices}
+	if len(m.Positions) == 0 {
+		var err error
+		if m, err = s.simplified(tris, length); err != nil {
+			return nil, err
+		}
+		l.Positions, l.Indices, l.Tri, l.Bary = m.Positions, m.Indices, make([]int32, len(m.Positions)), make([][3]float64, len(m.Positions))
+		for i, p := range m.Positions {
+			l.Tri[i], l.Bary[i], _ = s.nearest(array(p))
+		}
+	}
 	n := len(m.Positions)
-	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
+	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
 	skinned := false
 	for pi := range s.d.Parts {
 		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
@@ -231,7 +253,7 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 	node := s.d.Node.WorldMatrix()
 	for i, p := range m.Positions {
 		c.pos[i] = array(p)
-		tri, bc, _ := s.nearest(c.pos[i])
+		tri, bc := l.Tri[i], l.Bary[i]
 		t := s.tris[tri]
 		part := &s.d.Parts[t.part]
 		world := node
@@ -255,6 +277,7 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 			c.nrm[i] = add(c.nrm[i], scale(s.normals[t.part][v], bc[k]))
 			cv := &s.covers[t.part][v]
 			c.len[i] += bc[k] * min(max(cv.Share, 0), 1)
+			c.line[i] += bc[k] * cv.Line
 			if cv.Share == 0 {
 				c.bare[i] += bc[k]
 			} else {
@@ -334,8 +357,8 @@ func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
 			col[k] *= tex[k]
 		}
 	}
-	// Bright fur keeps its hue rather than turning white.
-	return scale([3]float64{col[0], col[1], col[2]}, max(min(s.gain, 0.95/max(col[0], col[1], col[2], 1e-6)), 1))
+	// Dark strands take nearly nothing away from pale fur, which they light in turn.
+	return scale([3]float64{col[0], col[1], col[2]}, 1+(s.gain-1)*max(1-max(col[0], col[1], col[2]), 0))
 }
 
 func blend(vs []math3d.Vec3, v [3]int32, bc [3]float64) math3d.Vec3 {

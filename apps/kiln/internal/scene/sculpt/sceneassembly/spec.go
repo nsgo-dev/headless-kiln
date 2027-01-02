@@ -70,13 +70,14 @@ func buildFormats() {
 	scenemarina.InternalSculptPrimitive.Variants = []formspec.Variant{
 		{Name: "sphere", Params: []formspec.Param{formspec.P("pos", ""), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.P("lobes", "")}},
 		{Name: "ellipsoid", Params: []formspec.Param{formspec.P("pos", ""), formspec.PReq("radii"), formspec.P("rot", ""), formspec.P("lobes", "")}},
-		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PDoc("radiusB", "at b"), formspec.P("rot", "")}},
+		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.P("radiusB", ""), formspec.P("rot", "")}},
 		{Name: "box", Params: []formspec.Param{formspec.P("pos", ""), formspec.PReq("size"), formspec.P("round", "0"), formspec.P("rot", "")}},
-		{Name: "torus", Params: []formspec.Param{formspec.P("pos", ""), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
-		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("bones", ""), formspec.P("mirrorBones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("ribs", ""), formspec.P("joints", ""), formspec.P("lobes", ""), formspec.P("trim", "")}, Doc: "profile fills the rest"},
+		{Name: "torus", Params: []formspec.Param{formspec.P("pos", ""), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
+		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("bones", ""), formspec.P("mirrorBones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("ribs", ""), formspec.P("joints", ""), formspec.P("lobes", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
 		{Name: "panel", Params: []formspec.Param{formspec.P("pos", ""), formspec.PDoc("outline", "or cover"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
 		{Name: "band", Params: []formspec.Param{formspec.PReq("on"), formspec.P("pos", ""), formspec.P("rot", ""), formspec.PReq("width"), formspec.PReq("thickness"), formspec.P("around", ""), formspec.P("roll", "0"), formspec.P("ornament", ""), formspec.P("trim", "")}, Doc: "belt across on's +Y"},
 		{Name: "beard", Params: []formspec.Param{formspec.PReq("on"), formspec.PReq("line"), formspec.PReq("tips"), formspec.PReq("thickness"), formspec.P("tufts", "12"), formspec.P("fullness", "3.2")}},
+		{Name: "layer", Params: []formspec.Param{formspec.PReq("pos"), formspec.PReq("radii"), formspec.P("rot", ""), formspec.PReq("thickness"), formspec.P("ragged", "1"), formspec.P("on", "")}, Doc: "moss, snow, icing"},
 		{Name: "eye", Params: []formspec.Param{formspec.PReq("pos"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "half height"}, {Name: "style", Default: "cartoon", Type: formspec.Enum(scenelay.EyeStyleNames...)}, formspec.P("eye", "")}, Doc: "both, on the face nearest pos; color: iris; op: paint: flat"},
 		{Name: "garment", Params: []formspec.Param{{Name: "style", Default: "waistcoat", Type: formspec.Enum(scenelay.GarmentStyles...)}, formspec.P("cut", ""), formspec.P("on", ""), formspec.P("thickness", ""), formspec.P("roll", "0"), formspec.P("trim", "")}, Doc: ""},
 		{Name: "wing", Params: []formspec.Param{formspec.PDoc("pos", "shoulder"), formspec.PReq("length"), formspec.P("dir", ""), formspec.P("feathers", "")}},
@@ -93,7 +94,7 @@ func buildFormats() {
 			"Axes: +Y up, +Z front, +X right; m, rad.",
 			"Types: s str, b bool, i int, n num, v3 [n,n,n], hex '#rrggbb'. ! req, =def, a|b choice.",
 			scenemarina.ExprNote,
-			"Primitives fold in order: union/subtract/intersect blend by k; paint colours only, laid on the nearest surface.",
+			"Primitives fold in order: union/subtract/intersect blend by k; paint only colours the nearest surface.",
 		},
 		Root:  root,
 		Exprs: true,
@@ -110,9 +111,9 @@ primitives:
   - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35], detail: [{type: fbm, amplitude: 0.006, scale: 0.12}]}
   - {shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
   - {shape: eye, style: slit, color: '#eab325', pos: [0.07, 0.55, 0.4], radius: 0.035}
-  - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, 0.45, 0.43], size: [0.14, 0.016, 0.06]}
-  - {shape: tube, material: horn, k: 0.02, colorBlend: 0, from: [0.06, 0.6, 0.27], to: [0.11, 0.74, 0.2], radius: [[0, 0.03], [1, 0.01]]}
-  - {group: fin, shape: tube, from: [0.2, 0.36, 0], to: [0.34, 0.4, -0.1], radius: 0.006, width: 0.025}
+  - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, .45, .43], size: [.14, .016, .06]}
+  - {shape: tube, material: horn, k: .02, colorBlend: 0, from: [.06, .6, .27], to: [.11, .74, .2], radius: [[0, .03], [1, .01]]}
+  - {group: fin, shape: tube, from: [.2, .36, 0], to: [.34, .4, -.1], radius: .006, width: .025}
 `,
 	}
 

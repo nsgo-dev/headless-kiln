@@ -61,6 +61,8 @@ type Vanes struct {
 	*sceneplume.Plumage
 	Axis    int
 	Deforms []*scenesculpt.CompiledDeform
+	// Cast is whether they are of metal or stone.
+	Cast bool
 }
 
 func v3(p vec) math3d.Vec3 {
@@ -109,32 +111,14 @@ func (v *Vanes) bend(m *render3d.Mesh) {
 
 // Normal is the normal the maps store at p, a place of the surface that looks along n, for texels of a size: that of the vane with its curve, its shaft and its barbs, all of which the mesh leaves out.
 func (v *Vanes) Normal(p, n vec, texel float64) vec {
-	q := p
-	for i := len(v.Deforms) - 1; i >= 0; i-- {
-		q[0], q[1], q[2] = v.Deforms[i].Inv(q[0], q[1], q[2])
+	q, at, flat, flip := v.laid(p, n)
+	bent := v.bent
+	out := vec{}
+	if v.Cast {
+		out = v.Plumage.CastNormal(at, flat, texel)
+	} else {
+		out = v.Plumage.Normal(at, flat, texel)
 	}
-	bent := func(q vec) vec {
-		for _, d := range v.Deforms {
-			q = d.Fwd(q)
-		}
-		return q
-	}
-	const h = 1e-4
-	flat := n
-	if len(v.Deforms) > 0 {
-		for k := range flat {
-			a, b := q, q
-			a[k], b[k] = a[k]-h, b[k]+h
-			flat[k] = scenecore3.Dot3(sub(bent(b), bent(a)), n)
-		}
-		flat = scenesculpt.Unit3(flat)
-	}
-	flip := v.Axis >= 0 && v.Written(p)[v.Axis] != q[v.Axis]
-	at := q
-	if flip {
-		at[v.Axis], flat[v.Axis] = -at[v.Axis], -flat[v.Axis]
-	}
-	out := v.Plumage.Normal(at, flat, texel)
 	if flip {
 		out[v.Axis] = -out[v.Axis]
 	}
@@ -147,12 +131,50 @@ func (v *Vanes) Normal(p, n vec, texel float64) vec {
 	}
 	u := scenecore3.Cross3(out, t)
 	along := func(t vec) vec {
-		return sub(bent(add(q, scenesculpt.Scale3(t, h))), bent(add(q, scenesculpt.Scale3(t, -h))))
+		return sub(bent(add(q, scenesculpt.Scale3(t, step))), bent(add(q, scenesculpt.Scale3(t, -step))))
 	}
 	if out = scenecore3.Cross3(along(t), along(u)); scenecore3.Dot3(out, n) < 0 {
 		out = scenesculpt.Scale3(out, -1)
 	}
 	return scenesculpt.Unit3(out)
+}
+
+// step is how far from a point the deforms are measured.
+const step = 1e-4
+
+// bent takes a place of the feathers as they were laid to where the sculpt's deforms bring it.
+func (v *Vanes) bent(q vec) vec {
+	for _, d := range v.Deforms {
+		q = d.Fwd(q)
+	}
+	return q
+}
+
+// laid takes p on the sculpt's surface, which looks along n, back before the deforms, as q, and from there across the mirror when flip says it is on the reflection, as at with the normal flat.
+func (v *Vanes) laid(p, n vec) (q, at, flat vec, flip bool) {
+	q, flat = p, n
+	for i := len(v.Deforms) - 1; i >= 0; i-- {
+		q[0], q[1], q[2] = v.Deforms[i].Inv(q[0], q[1], q[2])
+	}
+	if len(v.Deforms) > 0 {
+		for k := range flat {
+			a, b := q, q
+			a[k], b[k] = a[k]-step, b[k]+step
+			flat[k] = scenecore3.Dot3(sub(v.bent(b), v.bent(a)), n)
+		}
+		flat = scenesculpt.Unit3(flat)
+	}
+	at = q
+	if flip = v.Axis >= 0 && v.Written(p)[v.Axis] != q[v.Axis]; flip {
+		at[v.Axis], flat[v.Axis] = -at[v.Axis], -flat[v.Axis]
+	}
+	return q, at, flat, flip
+}
+
+// Beside is how close to p, which looks along n, another feather stands over the one it is on (sceneplume.Plumage.Beside).
+func (v *Vanes) Beside(p, n vec, reach float64) float64 {
+	_, at, flat, _ := v.laid(p, n)
+	return v.Plumage.Beside(at, flat, reach)
 }
 
 // Written takes p on the sculpt's surface back to where the feathers were laid, across the mirror when it is on the reflection.

@@ -370,7 +370,7 @@ func TestFurCoat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g := furGLTF(t, data); len(g.Materials) != 2 || len(g.Images) != 1 || g.Materials[1].AlphaMode != "MASK" {
+	if g := furGLTF(t, data); len(g.Materials) != 2 || len(g.Images) != 2 || g.Materials[1].AlphaMode != "MASK" {
 		t.Fatalf("%d materials, %d images: %+v", len(g.Materials), len(g.Images), g.Materials)
 	}
 	again := filepath.Join(dir, "again.glb")

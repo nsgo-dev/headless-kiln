@@ -15,7 +15,7 @@ func AddTurnFlags(fs *flag.FlagSet) *OutputFlags {
 	o := AddOutputFlags(flag.NewFlagSet("", flag.ContinueOnError))
 	fs.StringVar(&o.Renderer, "renderer", RendererRaster, "renderer `backend`: raster, or pathtrace for soft light, real reflections and glass, on a GPU with ray queries unless -device is cpu or the scene needs something the GPU path tracer lacks, which deviceFallback then names")
 	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
-	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
+	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace); %d unless given where something transmits light, which takes a bounce at each face of glass", lightbake.MaxCameraBounces, glassBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
 	fs.BoolVar(&o.denoise, "denoise", false, "denoise the path-traced frames (needs -renderer pathtrace; on by default for a model file under kiln's studio lights)")
 	fs.BoolVar(&o.studioFloor, "studio-floor", true, StudioFloorHelp)

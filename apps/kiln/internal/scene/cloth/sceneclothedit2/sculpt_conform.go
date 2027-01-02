@@ -141,12 +141,12 @@ func layBodyOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, gro
 	return b, nil
 }
 
-// refuseLayKeys refuses the keys of a band and a beard on any other shape; an eye, a garment and feathers may name the body they are on.
+// refuseLayKeys refuses the keys of a band, a beard and a layer on any other shape; a layer, an eye, a garment and feathers may name the body they are on.
 func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string, lies bool) error {
 	for _, k := range []struct {
 		key, shapes string
 		set         bool
-	}{{"on", "a band, a beard, an eye, a garment or feathers", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
+	}{{"on", "a band, a beard, a layer, an eye, a garment or feathers", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}, {"ragged", "a layer", p.Ragged != nil && !strings.EqualFold(strings.TrimSpace(p.Shape), "layer")}} {
 		if k.set {
 			return scenesculpt.SculptFieldErr(field(k.key), "only %s has %s, not a %s", k.shapes, k.key, p.Shape)
 		}
@@ -166,7 +166,7 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 	}{
 		{"snap", p.Snap != nil}, {"radius", p.Radius != 0}, {"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}}, {"tubeRadius", p.TubeRadius != 0},
 		{"pos", !band && p.Pos != [3]float64{}}, {"rot", !band && p.Rot != [3]float64{}},
-		{"line", band && p.Line != nil}, {"tips", band && p.Tips != nil}, {"tufts", band && p.Tufts != nil}, {"fullness", band && p.Fullness != nil}, {"around", !band && p.Around != nil},
+		{"line", band && p.Line != nil}, {"tips", band && p.Tips != nil}, {"tufts", band && p.Tufts != nil}, {"fullness", band && p.Fullness != nil}, {"around", !band && p.Around != nil}, {"ragged", p.Ragged != nil},
 	} {
 		if k.set {
 			fix := "drop " + k.key + ": its body, pos, rot, width and thickness give a band its shape"
@@ -755,6 +755,10 @@ func (f *SculptField) vanesOf(i int) *scenefeather.Vanes {
 		return nil
 	}
 	v := &scenefeather.Vanes{Plumage: pl, Axis: -1}
+	if int(cp.Mat) < len(f.Materials) {
+		m := &f.Materials[cp.Mat]
+		v.Cast = m.Mat.Metallic >= 0.5 || m.Look != nil && m.Look.Kind.Carved()
+	}
 	if cp.MirrorAxis != "" {
 		v.Axis = scenesculpt.AxisIdx(cp.MirrorAxis)
 	}
@@ -845,7 +849,7 @@ func featherPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *sc
 		for k := range lie {
 			b := &lie[k]
 			whole = whole && b.Side < 0
-			body := scenefeather.Body{Dist: b.Dist, Skin: b.Dist, Lo: b.Lo, Hi: b.Hi, Line: b.Line, Blocked: b.Blocked, Bare: now.eyesAt, Hidden: now.feathersOver}
+			body := scenefeather.Body{Dist: b.Dist, Skin: b.Dist, Lo: b.Lo, Hi: b.Hi, Line: b.Line, Blocked: b.Blocked, Bare: now.eyesAt, Hidden: now.feathersOver, Over: now.wingOver}
 			for _, m := range on {
 				body.Coated = body.Coated || len(c.prims[m].Coats) > 0
 			}
@@ -929,6 +933,25 @@ func (c *snapContext) feathersOver(p, n [3]float64) bool {
 		}
 	}
 	return false
+}
+
+// wingOver is how high a folded wing laid before stands over the place p of a body whose way out is n, and how much the plumage there goes over it.
+func (c *snapContext) wingOver(p, n [3]float64) (high, share float64) {
+	for i := range c.prims[:c.i] {
+		pl, ok := c.prims[i].Lay.(*sceneplume.Plumage)
+		if !ok || pl.Shape != "wing" {
+			continue
+		}
+		h, s := pl.Tucked(p, n)
+		if m := c.prims[i].MirrorAxis; m != "" && s == 0 {
+			ax := scenesculpt.AxisIdx(m)
+			p[ax], n[ax] = -p[ax], -n[ax]
+			h, s = pl.Tucked(p, n)
+			p[ax], n[ax] = -p[ax], -n[ax]
+		}
+		high, share = max(high, h), max(share, s)
+	}
+	return high, share
 }
 
 // coatColor is c, the colour of primitive i at p, or under a plumage that of the feathers there, so that what shows between them when they move is no other colour.

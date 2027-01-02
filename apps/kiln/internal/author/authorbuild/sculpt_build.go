@@ -70,7 +70,7 @@ type SculptOptions struct {
 	Draft bool
 	// Device is where the field is meshed, as kiln sculpt's -device takes it: cpu (or empty), bit-exact per GOARCH; gpu, sampling the field and placing the vertices with compute shaders on the hardware GPU (sceneclothedit2.SculptGPU); or auto, the GPU when there is one.
 	Device string
-	// Kept, when not nil, is where a build leaves its surfaces and what its bake measured on them ("surfaces", and "texels" with the size of its maps) to the next one, which takes them up when only colours, materials or paints differ and comes out the same as without.
+	// Kept, when not nil, is where a build leaves its surfaces and what its bake measured on them ("surfaces", "texels" with the size of its maps, and "fur" with the number of a coat) to the next one, which takes them up when only colours, materials or paints differ and comes out the same as without.
 	Kept func(kind string) scenesculpt.SculptKept
 }
 
@@ -423,7 +423,16 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	case o.Draft && explicitSize == draftAtlas:
 		bakeSize, bakeMax, bakeSpill = explicitSize, 2*explicitSize, scenecore3.MaxTextureSize
-		minDensity = draftTexels / float64(field.Bounds().Size().Len())
+		across := float64(field.Bounds().Size().Len())
+		minDensity = draftTexels / across
+		if !field.OnGPU() {
+			// A stripe of colour whose edges the smaller maps would fray keeps the larger ones, for it reads as a fault of the model.
+			least := draftTexelsCPU / across
+			if width := field.StripeWidth(); width > 0 {
+				least = max(least, stripeTexels/width)
+			}
+			minDensity = min(minDensity, least)
+		}
 	case explicitSize > 0:
 		bakeSize, bakeMax, bakeSpill = explicitSize, explicitSize, scenecore3.MaxTextureSize
 	case bakeNormals:
@@ -453,6 +462,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		UnwrapAtlasSize:         bakeSize,
 		UnwrapAtlasMax:          bakeMax,
 		UnwrapAtlasSpill:        bakeSpill,
+		UnwrapAtlasGap:          field.AtlasGap(),
 		UnwrapMinTexelsPerUnit:  minDensity,
 		UnwrapOptional:          bakePaint,
 		UnwrapFine:              fine,
@@ -522,9 +532,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	var nm scenesculpt.SculptNormalMap
 	if bakeAO || bakeORM || bakeNormals || modulateBase {
-		var keptTexels scenesculpt.SculptKept
+		var keptTexels, keptLooks scenesculpt.SculptKept
 		if surf.name != "" {
-			keptTexels = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize))
+			keptTexels, keptLooks = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize)), o.Kept(fmt.Sprintf("looks %d", rep.UVAtlasSize))
 		}
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
@@ -537,6 +547,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			SetAOStrength:     o.AOStrength >= 0,
 			Kept:              keptTexels,
 			Surfaces:          surf.name,
+			Looks:             keptLooks,
 		})
 		if err != nil {
 			return nil, err
@@ -550,6 +561,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 		if pbrRes.Normal != nil {
 			nm = *pbrRes.Normal
+		}
+		if o.Draft {
+			doc.Diagnostics = append(doc.Diagnostics, draftDetail(field, &nm, pbrRes.Texel, rep.UVAtlasSize, inPath, sdoc.Name)...)
 		}
 	}
 	switch {
@@ -566,43 +580,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 				Fix:      "decimate less (a larger triangles budget or -target-tris), or raise resolution, so the mesh stays closer to the detailed surface",
 			})
 		}
-		for _, l := range nm.Layers {
-			if l.Texels >= l.Need {
-				continue
-			}
-			line, col := scenesculpt.SculptFieldLine(raw, l.Path)
-			// The texels across a layer grow with the map's size, so the fix names the smallest size up to the largest map that carries it.
-			lower := " or lower its octaves"
-			if l.Need == scenesculpt.SculptStripeMinTexels {
-				lower = ""
-			}
-			fix := fmt.Sprintf("raise the layer's scale%s, since even a %d-texel map gives its finest octave fewer than %g texels on this surface, or make it layer: mesh at a resolution that samples it", lower, scenecore3.MaxTextureSize, l.Need)
-			for size := nm.Size * 2; size <= scenecore3.MaxTextureSize; size *= 2 {
-				if l.Texels*float64(size)/float64(nm.Size) >= l.Need {
-					fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale%s", size, lower)
-					break
-				}
-			}
-			loss := "the map aliases the layer into noise"
-			if l.Need == scenesculpt.SculptStripeMinTexels {
-				loss = "the map fades the stripes"
-				if l.Texels <= scenesculpt.SculptStripeGoneTexels {
-					loss = "the map leaves the stripes out"
-				}
-			}
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Warning,
-				Code:     diag.CodeSculptNormalMapCoarse,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Line:     line,
-				Column:   col,
-				Field:    l.Path,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %g it needs, so %s", l.Path, nm.Size, l.Finest, l.Texels, l.Need, loss),
-				Fix:      fix,
-			})
-		}
+		doc.Diagnostics = append(doc.Diagnostics, coarseNormals(&nm, inPath, sdoc.Name, raw, field.Tag)...)
 	case field.HasNormalLayers():
 		why := "-normal-map off"
 		if !sculptKeepsNormalMaps(format) {
@@ -671,7 +649,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.UVCharts = rep.UVCharts
 	// The fur comes last: the counts and the owners above are the surface's own.
 	var fds []diag.Diagnostic
-	if doc.Fur, fds, err = growSculptFur(ctx, sc, field, rep.Transform, format, inPath, sdoc.Name); err != nil {
+	if doc.Fur, fds, err = growSculptFur(ctx, sc, field, rep.Transform, format, inPath, sdoc.Name, o.Kept); err != nil {
 		return nil, err
 	}
 	doc.Diagnostics = append(doc.Diagnostics, fds...)
@@ -681,11 +659,36 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	return b, nil
 }
 
-// draftAtlas is the explicit texture size that a Draft build doubles where its charts would leave fewer than draftTexels texels along the model's diagonal: a close-up of kiln review, 270 pixels across an eighth of it on each side, then shows a texel on two pixels at most.
+// draftAtlas is the explicit texture size that a Draft build doubles where its charts would leave fewer than draftTexels texels along the model's diagonal: a close-up of kiln review, 270 pixels across an eighth of it on each side, then shows a texel on two pixels at most. Without a GPU, where the larger maps take a minute rather than a second, its close-ups are 200 pixels across and draftTexelsCPU is enough.
 const (
-	draftAtlas  = 1024
-	draftTexels = 576
+	draftAtlas     = 1024
+	draftTexels    = 576.0
+	draftTexelsCPU = 440.0
+	// stripeTexels is how many texels the narrowest stripe of a trim keeps in such a draft.
+	stripeTexels = 4
 )
+
+// draftFull is the size the maps of a full build grow to for fine detail.
+const draftFull = 2048
+
+// draftDetail says which fine detail the maps of a draft, size texels wide and each texel of them texel wide on the sculpt, leave out and a full build shows, so that nobody takes it for missing.
+func draftDetail(field *sceneclothedit2.SculptField, nm *scenesculpt.SculptNormalMap, texel float64, size int, inPath, name string) []diag.Diagnostic {
+	if size <= 0 || size >= draftFull || texel <= 0 {
+		return nil
+	}
+	lost := field.LostDetail(texel, texel*float64(size)/draftFull, nm.Layers)
+	if len(lost) == 0 {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Info,
+		Code:     diag.CodeSculptDraftDetail,
+		Stage:    diag.StageExport,
+		File:     inPath,
+		Object:   name,
+		Message:  fmt.Sprintf("the draft's maps are too coarse for %s, which the full build shows", strings.Join(lost, ", and ")),
+	}}
+}
 
 // fullOnly are the findings of a build that only its full grid and maps of their full size can answer, which a Draft one leaves out.
 var fullOnly = []string{diag.CodeSculptSharpUnused, diag.CodeSculptNormalMapMiss, diag.CodeSculptNormalMapCoarse, diag.CodeSculptColorTextureSize}

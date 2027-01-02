@@ -143,7 +143,7 @@ func Thin(d *scenemodel.Drawable, pi int, share float64, id uint32) error {
 			m.Indices = append(m.Indices, i-uint32(l*n)+uint32(k*n))
 		}
 	}
-	m.Positions, m.Normals, m.UVs, m.Tangents, m.LinearColors = layers(m.Positions, n, at), layers(m.Normals, n, at), layers(m.UVs, n, at), layers(m.Tangents, n, at), layers(m.LinearColors, n, at)
+	m.Positions, m.Normals, m.UVs, m.UV2s, m.Tangents, m.LinearColors = layers(m.Positions, n, at), layers(m.Normals, n, at), layers(m.UVs, n, at), layers(m.UV2s, n, at), layers(m.Tangents, n, at), layers(m.LinearColors, n, at)
 	m.Faces = nil
 	p.VertexColors = layers(p.VertexColors, n, at)
 	if p.Skin != nil {

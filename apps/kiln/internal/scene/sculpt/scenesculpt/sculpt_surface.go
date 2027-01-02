@@ -19,7 +19,7 @@ type SculptCoat struct {
 	Color     string   `yaml:"color"`     // sRGB #rrggbb; a coat without a name needs it
 	Roughness *float64 `yaml:"roughness"` // 0..1
 	Metallic  *float64 `yaml:"metallic"`  // 0..1
-	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high, noise, patina or rust
+	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high, noise, patina, rust or weather
 	Amount    *float64 `yaml:"amount"`    // 0..1, how much of the surface it covers (0.5 when nil)
 	Reach     *float64 `yaml:"reach"`     // metres, how wide a hollow or an edge it sees (the document's aoRadius when nil)
 	Film      string   `yaml:"film"`      // sRGB #rrggbb of the dark film that patina and rust start with
@@ -151,7 +151,7 @@ func CompileCoats(field func(key string) string, in []SculptCoat) ([]scenelook.C
 			}
 			out.Color, out.HasColor = scenelook.RGB{float64(v.X), float64(v.Y), float64(v.Z)}, true
 		} else if out.Name == "" && !scenelook.IsProcess(out.On) {
-			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenelook.CoatNames(), ", ")+"), a color, or where: patina or rust", "a coat needs a name or a color")
+			return nil, SculptFieldErrFix(loaderr.Join(field("coats"), i), "give it a name ("+strings.Join(scenelook.CoatNames(), ", ")+"), a color, or where: patina, rust or weather", "a coat needs a name or a color")
 		}
 		if film := strings.TrimSpace(c.Film); film != "" {
 			v, err := ParseSculptColor(at("film"), film)

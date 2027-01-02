@@ -19,7 +19,7 @@ func (f *SculptField) HasSharp() bool {
 	return false
 }
 
-// sharpGate appends to hits the index in f.sharp of every sharp primitive whose own surface (with its reflection) lies within sculptSharpGate voxels of cell (x, y, z)'s centre, and returns it. It reads the whole primitive rather than a brick's keep, so the sparse and the dense extraction gate the same cells.
+// sharpGate appends to hits the index in f.sharp of every sharp primitive whose own surface (with its reflection) lies within sculptSharpGate voxels of cell (x, y, z)'s centre, and returns it. It reads the whole primitive rather than a brick's keep, so the sparse and the dense extraction gate the same cells. No cell of a held wall is gated: its rim is round, and no wider than a cell or two, where a crease would be laid now on this side and now on that.
 func (f *SculptField) SharpGate(x, y, z int, hits []int32) []int32 {
 	if len(f.Sharp) == 0 {
 		return hits
@@ -27,6 +27,9 @@ func (f *SculptField) SharpGate(x, y, z int, hits []int32) []int32 {
 	h := 0.5 * f.InternalVoxel
 	c := [3]float64{f.GridCoord(0, x) + h, f.GridCoord(1, y) + h, f.GridCoord(2, z) + h}
 	r := scenesculpt.SculptSharpGate * f.InternalVoxel
+	if f.holdsAt(c) {
+		return hits
+	}
 	for si := range f.Sharp {
 		sp := &f.Sharp[si]
 		if !sp.Live || !sp.Near(c) {
@@ -52,7 +55,13 @@ func (f *SculptField) SharpGate(x, y, z int, hits []int32) []int32 {
 	return hits
 }
 
-// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement, with the normal of the face it lies on (faceNormal) rather than a blend of the two beside a crease. Every vertex stays inside the cell, inset by 0.05 voxel, or 0.01 on a crease unless narrow is set (Unfold), so neighbouring vertices never weld. ok is false for a cell with no crossing.
+// crestReach is how far outside its cell, in voxels, a vertex may follow the crest of a thin wall, and crestOff how far off the surface it must be inside for that.
+const (
+	crestReach = .45
+	crestOff   = .02
+)
+
+// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement, with the normal of the face it lies on (faceNormal) rather than a blend of the two beside a crease. Every vertex stays inside the cell, inset by 0.05 voxel, or 0.01 on a crease unless narrow is set (Unfold), so neighbouring vertices never weld, but on the crest of a held wall (crestReach). ok is false for a cell with no crossing.
 func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cval *[2][2][2]float64, x, y, z int, gated, narrow bool) (pos, nrm math3d.Vec3, feature, ok bool) {
 	minB, voxel := f.MinB, f.InternalVoxel
 	gradEps := voxel * 0.25
@@ -165,19 +174,33 @@ func (f *SculptField) PlaceCellVertex(evalSDF func(x, y, z float64) float64, cva
 
 	// Project onto the exact zero isosurface with 2 Newton steps.
 	var gx, gy, gz float64
-	for range 2 {
-		fv := evalSDF(px, py, pz)
-		gx = (evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)) / (2 * gradEps)
-		gy = (evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)) / (2 * gradEps)
-		gz = (evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)) / (2 * gradEps)
-		g2 := gx*gx + gy*gy + gz*gz
-		if g2 < 1e-12 {
-			break
+	mx, my, mz := px, py, pz
+	project := func(out float64) {
+		px, py, pz = mx, my, mz
+		for range 2 {
+			fv := evalSDF(px, py, pz)
+			gx = (evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)) / (2 * gradEps)
+			gy = (evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)) / (2 * gradEps)
+			gz = (evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)) / (2 * gradEps)
+			g2 := gx*gx + gy*gy + gz*gz
+			if g2 < 1e-12 {
+				break
+			}
+			step := fv / g2
+			px = scenesculpt.ClampF64(px-gx*step, loX-out, hiX+out)
+			py = scenesculpt.ClampF64(py-gy*step, loY-out, hiY+out)
+			pz = scenesculpt.ClampF64(pz-gz*step, loZ-out, hiZ+out)
 		}
-		step := fv / g2
-		px = scenesculpt.ClampF64(px-gx*step, loX, hiX)
-		py = scenesculpt.ClampF64(py-gy*step, loY, hiY)
-		pz = scenesculpt.ClampF64(pz-gz*step, loZ, hiZ)
+	}
+	project(0)
+	if f.HoldsWalls() {
+		// The crest of a held wall runs in and out of the cells whose corners it changes, and a vertex held inside them would cut it off at some and not at others.
+		if off := math.Abs(evalSDF(px, py, pz)); off > crestOff*voxel && f.holdsAt([3]float64{px, py, pz}) {
+			qx, qy, qz := px, py, pz
+			if project(crestReach * voxel); math.Abs(evalSDF(px, py, pz)) > off/2 {
+				px, py, pz = qx, qy, qz
+			}
+		}
 	}
 	// Final analytical gradient normal at projected point.
 	gx = evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)

@@ -134,6 +134,79 @@ primitives:
 	}
 }
 
+// A billow hangs the skin between two ribs and leaves it on them, in the frame of its group.
+func TestSculptDeformBillow(t *testing.T) {
+	src := `version: 1
+resolution: 96
+frames:
+  - {name: fan, pos: [0, 1, 0], rot: [1.5707963, 0, 0]}
+groups:
+  - {name: skin, frame: fan, deform: [{type: billow, pos: [0, 0, 0], ribs: [[[1, 0]], [[0.3, 0.2], [0.7, 0.7]], [[0, 1]]], amplitude: 0.12}]}
+primitives:
+  - {name: sheet, group: skin, shape: box, pos: [0.5, 0.4, 0], size: [1, 1.2, 0.04]}
+`
+	f, lo, hi := buildDeformTestSculpt(t, src)
+	// The frame's y runs along the sculpt's z and its z down, so the skin sags below y = 1.
+	for _, c := range []struct {
+		name string
+		u, v float64
+		sag  float64
+	}{
+		{"where the ribs meet", 0.02, 0.01, 0},
+		{"on the first rib", 0.8, 0.001, 0},
+		{"on the middle rib", 0.7, 0.7, 0},
+		{"where the middle rib bends", 0.3, 0.2, 0},
+		{"between two ribs, near the edge", 0.91, 0.38, 0.118},
+		{"between the other two ribs", 0.38, 0.91, 0.118},
+	} {
+		best, at := math.Inf(1), 0.0
+		for y := 0.8; y < 1.2; y += 0.001 {
+			if d := f.SDF(c.u, y, c.v); d < best {
+				best, at = d, y
+			}
+		}
+		if best > 0 || math.Abs(1-at-c.sag) > 0.012 {
+			t.Errorf("%s: the sheet's middle lies %.3f below the ribs (distance %.3f), want %.3f", c.name, 1-at, best, c.sag)
+		}
+	}
+	if lo[1] > 1-0.12 || hi[1] > 1.03 {
+		t.Errorf("the sheet spans y %.3f to %.3f, want it to hang 0.12 below and nothing above", lo[1], hi[1])
+	}
+	deform := f.Groups[0].Deform
+	for _, p := range [][3]float64{{0.9, 1, 0.3}, {0.2, 1.01, 0.8}, {-0.3, 1, 0.1}, {1.4, 0.99, 0.5}} {
+		q := deform.Fwd(p)
+		x, y, z := deform.Inv(q[0], q[1], q[2])
+		if math.Hypot(x-p[0], math.Hypot(y-p[1], z-p[2])) > 1e-9 {
+			t.Errorf("the inverse takes %v to %v, want %v", q, [3]float64{x, y, z}, p)
+		}
+	}
+}
+
+// A billow on a mirrored sculpt hangs on both sides alike.
+func TestSculptDeformBillowMirrored(t *testing.T) {
+	src := `version: 1
+mirror: x
+resolution: 96
+frames:
+  - {name: wing, pos: [0.2, 0, 0], rot: [0, 0.4, 0]}
+groups:
+  - {name: skin, frame: wing, deform: [{type: billow, pos: [0, 0, 0], ribs: [[[1, 0]], [[0, 1]]], amplitude: 0.15}]}
+primitives:
+  - {name: sheet, group: skin, shape: box, pos: [0.5, 0.5, 0], size: [1, 1, 0.04]}
+`
+	f, lo, hi := buildDeformTestSculpt(t, src)
+	if math.Abs(lo[0]+hi[0]) > 0.01 {
+		t.Errorf("the sculpt spans x %.3f to %.3f, want both sides alike", lo[0], hi[0])
+	}
+	for z := -0.6; z < 0.4; z += 0.01 {
+		for _, x := range []float64{0.5, 0.8} {
+			if a, b := f.SDF(x, 0.6, z), f.SDF(-x, 0.6, z); math.Abs(a-b) > 1e-6 {
+				t.Fatalf("at x %.1f, z %.2f the distance is %.4f on one side and %.4f on the other", x, z, a, b)
+			}
+		}
+	}
+}
+
 func TestSculptDeformChained(t *testing.T) {
 	src := `version: 1
 resolution: 32
@@ -157,6 +230,9 @@ func TestSculptDeformValidation(t *testing.T) {
 		{"negativeTaper", "version: 1\ndeform:\n  - {type: taper, factor: -0.5}\nprimitives:\n  - {shape: sphere, radius: 0.5}\n"},
 		{"zeroWaveFreq", "version: 1\ndeform:\n  - {type: wave, amplitude: 0.1, frequency: 0}\nprimitives:\n  - {shape: sphere, radius: 0.5}\n"},
 		{"sameBendDir", "version: 1\ndeform:\n  - {type: bend, axis: x, dir: x, angleDeg: 45}\nprimitives:\n  - {shape: sphere, radius: 0.5}\n"},
+		{"billowWithoutRibs", "version: 1\ndeform:\n  - {type: billow, amplitude: 0.1}\nprimitives:\n  - {shape: sphere, radius: 0.5}\n"},
+		{"billowRibsBothWays", "version: 1\ndeform:\n  - {type: billow, amplitude: 0.1, ribs: [[[1, 0]], [[0, 1]], [[1, 0.5]]]}\nprimitives:\n  - {shape: sphere, radius: 0.5}\n"},
+		{"ribsOnWave", "version: 1\ndeform:\n  - {type: wave, amplitude: 0.1, frequency: 1, ribs: [[[1, 0]], [[0, 1]]]}\nprimitives:\n  - {shape: sphere, radius: 0.5}\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -12,9 +12,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clireview"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 )
 
 func TestCLIRenderFast(t *testing.T) {
@@ -100,7 +100,7 @@ func TestCLIViewsFast(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("views -fast run 1: exit %d, stderr=%s", code, stderr)
 	}
-	var doc1 clitexpack.ViewsResult
+	var doc1 clireview.ViewsResult
 	if err := json.Unmarshal([]byte(stdout1), &doc1); err != nil {
 		t.Fatalf("parse views json 1: %v\n%s", err, stdout1)
 	}
@@ -112,7 +112,7 @@ func TestCLIViewsFast(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("views -fast run 2: exit %d, stderr=%s", code, stderr)
 	}
-	var doc2 clitexpack.ViewsResult
+	var doc2 clireview.ViewsResult
 	if err := json.Unmarshal([]byte(stdout2), &doc2); err != nil {
 		t.Fatalf("parse views json 2: %v", err)
 	}

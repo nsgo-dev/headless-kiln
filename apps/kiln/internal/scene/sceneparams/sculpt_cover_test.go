@@ -213,7 +213,8 @@ func TestSculptCoverTube(t *testing.T) {
 			t.Fatalf("%s rides no bones", f.Paths[i])
 		}
 		rides[[2]int{cp.Ride.B0, cp.Ride.B1}] = true
-		at, _ := tb.ParamAt(cp.Pos[0], cp.Pos[1], cp.Pos[2])
+		face := scenesculpt.PlateFace(cp)
+		at, _ := tb.ParamAt(face[0], face[1], face[2])
 		if at < .05 || at > .95 {
 			continue
 		}
@@ -233,7 +234,8 @@ func TestSculptCoverTube(t *testing.T) {
 	np, nb := len(f.Prims), len(f.Bones)
 	s := &scenesculpt.SculptWeightScratch{Prim: make([]float64, np), Mirrored: make([]bool, np), Bone: make([]float64, nb), Env: make([]float64, nb), Dists: make([]float64, nb)}
 	mid := f.Prims[list[len(list)/2]]
-	joints, w := f.BoneWeights(mid.Pos[0], mid.Pos[1], mid.Pos[2], s)
+	face := scenesculpt.PlateFace(&mid)
+	joints, w := f.BoneWeights(face[0], face[1], face[2], s)
 	if j := int(joints[0]); w.X < .4 || j != mid.Ride.B0 && j != mid.Ride.B1 {
 		t.Errorf("a scale on bones %+v is weighted %v %v", *mid.Ride, joints, w)
 	}
@@ -259,9 +261,9 @@ primitives:
 			if cp.MirrorAxis != "" || cp.Bone != 0 {
 				t.Fatalf("%s mirrors over %q on bone %d, want the hip's and no reflection", f.Paths[i], cp.MirrorAxis, cp.Bone)
 			}
-			if cp.Pos[0] > .01 {
+			if x := scenesculpt.PlateFace(cp)[0]; x > .01 {
 				left++
-			} else if cp.Pos[0] < -.01 {
+			} else if x < -.01 {
 				right++
 			}
 		case cp.MirrorAxis != "x" || cp.Bone != 1 || cp.MirrorBone != 2:
@@ -273,8 +275,9 @@ primitives:
 	}
 	g := compileSculptYAML(t, strings.Replace(src, "{name: big, shape: panel,", "{name: big, shape: panel, bone: LeftLeg, mirrorBone: RightLeg,", 1))
 	for _, i := range first(plates(g)) {
-		if cp := &g.Prims[i]; g.Srcs[i] == 2 && math.Abs(cp.Pos[0]) > .05 && (cp.Bone == 1) != (cp.Pos[0] > 0) {
-			t.Errorf("%s at x %.2f is on bone %d", g.Paths[i], cp.Pos[0], cp.Bone)
+		cp := &g.Prims[i]
+		if x := scenesculpt.PlateFace(cp)[0]; g.Srcs[i] == 2 && math.Abs(x) > .05 && (cp.Bone == 1) != (x > 0) {
+			t.Errorf("%s at x %.2f is on bone %d", g.Paths[i], x, cp.Bone)
 		}
 	}
 }
@@ -296,7 +299,7 @@ func TestSculptCoverKeys(t *testing.T) {
 		t.Errorf("rows: 7 lays %d rows and a cap %v, want 6 and one", len(p.Rings), p.Cap)
 	}
 	for _, i := range first(plates(base)) {
-		c := base.Prims[i].Pos
+		c := scenesculpt.PlateFace(&base.Prims[i])
 		if c[1] < .15 {
 			t.Errorf("%s lies at %v, below the cut", base.Paths[i], c)
 		}
@@ -306,13 +309,13 @@ func TestSculptCoverKeys(t *testing.T) {
 	}
 	upper := compile(panel, "size: .1, from: .5")
 	for _, i := range first(plates(upper)) {
-		if c := upper.Prims[i].Pos; c[1] < .55 {
+		if c := scenesculpt.PlateFace(&upper.Prims[i]); c[1] < .55 {
 			t.Errorf("%s lies at %v, below from", upper.Paths[i], c)
 		}
 	}
 	quarter := compile(panel, "size: .1, around: [0, 1.5707963]")
 	for _, i := range first(plates(quarter)) {
-		if c := quarter.Prims[i].Pos; c[0] < -.08 || c[2] < -.08 {
+		if c := scenesculpt.PlateFace(&quarter.Prims[i]); c[0] < -.08 || c[2] < -.08 {
 			t.Errorf("%s lies at %v, outside the quarter from +z to +x", quarter.Paths[i], c)
 		}
 	}

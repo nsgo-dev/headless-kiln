@@ -199,7 +199,7 @@ func Wing(s *Spec, at WingPlace, seed int64) (*Plumage, error) {
 			t := (v - m.v[2]) / (1 - m.v[2])
 			return l * curve(t, vec2{0, .31 - .03*pointed}, vec2{.5, .405}, vec2{.85, .46 + .05*pointed}, vec2{1, .43 + .07*pointed})
 		}
-		return l * curve(v, vec2{0, .17}, vec2{m.v[1] * .8, lerp(.23, .29, fold)}, vec2{m.v[1], .28}, vec2{m.v[2], .31 - .03*pointed})
+		return l * curve(v, vec2{0, .24}, vec2{m.v[1] * .8, lerp(.27, .29, fold)}, vec2{m.v[1], .28}, vec2{m.v[2], .31 - .03*pointed})
 	}
 	clear := l * lerp(.003, .0023, fold) * lift
 	thick := .55 * clear
@@ -278,7 +278,8 @@ func Wing(s *Spec, at WingPlace, seed int64) (*Plumage, error) {
 		return h
 	}
 	type row struct{ q, len, part, wide float64 }
-	rows := []row{{.1, .46, .5, .36}, {.34, .32, .3, .42}, {.58, .22, .12, .5}}
+	// They are long enough to lie over the roots of the flight feathers when the wing closes.
+	rows := []row{{.1, lerp(.62, .46, fold), .5, lerp(.3, .36, fold)}, {.34, lerp(.44, .32, fold), .3, lerp(.34, .42, fold)}, {.58, lerp(.3, .22, fold), .12, lerp(.42, .5, fold)}}
 	step := 1.3*clear + thick
 	put := func(f *flight, z func(s, y float64) float64) {
 		f.at = func(s, y, dz float64) Vec {

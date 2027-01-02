@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
@@ -93,4 +94,29 @@ func SurfaceCAD(sc *sceneclothedit1.Scene, most int) error {
 		return nil
 	}
 	return scenesurface.Coat(context.Background(), sc.Built, coats, size, func(p *scenemodel.Part) string { return names[p] }, func(p *scenemodel.Part) string { return parts[p] })
+}
+
+// JointStuff is what a CAD material is made of, as far as it decides what holds a part of it: the surface that the detail of a material goes by, told from its name and its parameters.
+func JointStuff(m *scenemodel.Material) cadjoin.Stuff {
+	switch scenesurface.Classify(m) {
+	case scenesurface.Metal:
+		if scenesurface.Finish(m) == scenesurface.Polished {
+			return cadjoin.Brass
+		}
+		return cadjoin.Steel
+	case scenesurface.Wood, scenesurface.PolishedWood, scenesurface.PaintedWood, scenesurface.Shingle:
+		return cadjoin.Wood
+	case scenesurface.Bark:
+		return cadjoin.Living
+	case scenesurface.Stone, scenesurface.Marble, scenesurface.Concrete, scenesurface.Plaster, scenesurface.Terracotta, scenesurface.Brick, scenesurface.Masonry, scenesurface.Tiles, scenesurface.Roof, scenesurface.Slate:
+		return cadjoin.Stone
+	case scenesurface.Leather:
+		return cadjoin.Soft
+	case scenesurface.Paint:
+		if m.Metallic >= .3 {
+			return cadjoin.Steel
+		}
+		return cadjoin.Hard
+	}
+	return cadjoin.Loose
 }

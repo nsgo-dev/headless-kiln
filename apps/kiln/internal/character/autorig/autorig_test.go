@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -330,9 +331,15 @@ func TestHumanoidOpenAndLoose(t *testing.T) {
 	for _, tr := range hat.Triangles {
 		m.Triangles = append(m.Triangles, [3]int32{tr[0] + at, tr[1] + at, tr[2] + at})
 	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
 	r, err := Humanoid(m, Options{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Looking for a body in the hat alone, at as many voxels along its height, took many gigabytes.
+	if runtime.ReadMemStats(&after); after.TotalAlloc-before.TotalAlloc > 2<<30 {
+		t.Errorf("the fit allocated %d MB", (after.TotalAlloc-before.TotalAlloc)>>20)
 	}
 	if !r.Open || r.FallbackVertices != 0 {
 		t.Errorf("open = %v, fallback = %d; want an open surface and the hat's vertices taken from the head", r.Open, r.FallbackVertices)

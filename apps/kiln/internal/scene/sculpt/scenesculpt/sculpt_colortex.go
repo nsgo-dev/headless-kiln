@@ -252,35 +252,34 @@ func DilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
 // DilateRows is DilateAtlasN over height consecutive rows of an atlas width texels wide. A row at least passes rows from an edge of the strip that is not an edge of the atlas gets the values dilating the whole atlas gives it.
 func DilateRows(width, height int, lin []float32, owner []int32, passes int) []bool {
 	cov := make([]bool, width*height)
-	for o, own := range owner {
-		cov[o] = own != AtlasUncovered
-	}
+	ParallelChunks(len(cov), func(lo, hi int) {
+		for o := lo; o < hi; o++ {
+			cov[o] = owner[o] != AtlasUncovered
+		}
+	})
 	type fill struct {
 		o       int
 		r, g, b float32
 	}
-	rows := make([][]fill, height)
-	for range passes {
+	// rows are the fills of this pass and last those of the one before: after the first pass only a texel next to one of them can have gained a covered neighbour.
+	rows, last := make([][]fill, height), make([][]fill, height)
+	seen := make([]int32, width*height)
+	for pass := range passes {
 		Parallel(height, func(y int) {
 			fills := rows[y][:0]
-			for x := range width {
+			try := func(x int) {
 				o := y*width + x
 				if cov[o] {
-					continue
+					return
 				}
 				var r, g, b float64
 				n := 0
-				for dy := -1; dy <= 1; dy++ {
-					ny := y + dy
-					if ny < 0 || ny >= height {
-						continue
-					}
-					for dx := -1; dx <= 1; dx++ {
-						nx := x + dx
-						if (dx == 0 && dy == 0) || nx < 0 || nx >= width || !cov[ny*width+nx] {
+				for ny := max(y-1, 0); ny <= min(y+1, height-1); ny++ {
+					for nx := max(x-1, 0); nx <= min(x+1, width-1); nx++ {
+						no := ny*width + nx
+						if !cov[no] {
 							continue
 						}
-						no := ny*width + nx
 						r += float64(lin[3*no])
 						g += float64(lin[3*no+1])
 						b += float64(lin[3*no+2])
@@ -289,6 +288,23 @@ func DilateRows(width, height int, lin []float32, owner []int32, passes int) []b
 				}
 				if n > 0 {
 					fills = append(fills, fill{o, float32(r / float64(n)), float32(g / float64(n)), float32(b / float64(n))})
+				}
+			}
+			if pass == 0 {
+				for x := range width {
+					try(x)
+				}
+			} else {
+				for ny := max(y-1, 0); ny <= min(y+1, height-1); ny++ {
+					for _, f := range last[ny] {
+						at := f.o - ny*width
+						for x := max(at-1, 0); x <= min(at+1, width-1); x++ {
+							if o := y*width + x; seen[o] != int32(pass) {
+								seen[o] = int32(pass)
+								try(x)
+							}
+						}
+					}
 				}
 			}
 			rows[y] = fills
@@ -303,6 +319,7 @@ func DilateRows(width, height int, lin []float32, owner []int32, passes int) []b
 		if !grown {
 			break
 		}
+		rows, last = last, rows
 	}
 	return cov
 }

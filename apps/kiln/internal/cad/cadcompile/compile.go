@@ -11,7 +11,10 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/expr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
@@ -41,6 +44,12 @@ type CompiledPart struct {
 	Span     cadcore.Span
 	// Shelled is whether one of the part's own ops is a shell.
 	Shelled bool
+	// fasten is the part's own say on what holds it, or the nearest one above it.
+	fasten *fastenSpec
+	// rims are the faces whose edges a row of its heads goes along.
+	rims []cadlay.Outline
+	// lapped is whether the part is one of many that show nothing of what holds them, such as a shingle, a letter or a lump in a heap, or a gear, which turns and is held by its shaft.
+	lapped bool
 	// edges is the part's own say on its edges, or the nearest one above it.
 	edges finishSpec
 	// asIs says the part is a thread or a model from a file, whose edges only its own edges entry finishes.
@@ -73,9 +82,16 @@ type CompiledAssembly struct {
 	FinishedEdges bool
 	// Nodes are the nodes the parts make and the motion the file gives them, in metres.
 	Nodes *partnodes.Plan
+	// from compiled it (BareJoints).
+	from *compiler
 }
 
 const maxTemplateDepth = 16
+
+// EvalExpr deterministically evaluates an arithmetic expression over vars with the functions and constants of package expr.
+func EvalExpr(src string, vars map[string]float64) (float64, error) {
+	return expr.Eval(src, vars, nil)
+}
 
 // MeshLoader reads the model file at path and returns its triangles in metres in kiln's +Y-up frame.
 type MeshLoader func(path string) (verts [][3]float64, tris [][3]int32, err error)
@@ -107,6 +123,8 @@ type CompileOptions struct {
 	LoadMesh MeshLoader
 	// SynthesizeTexture generates procedural PBR maps for materials declaring a texture block.
 	SynthesizeTexture TextureSynthesizer
+	// Stuff tells what a material is made of, which decides what holds a part of it; without it a metallic one is steel and nothing holds the others.
+	Stuff func(*scenemodel.Material) cadjoin.Stuff
 	// Context, when non-nil, stops CAD compilation promptly when cancelled.
 	Context context.Context
 }
@@ -210,12 +228,14 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	if diag.HasErrors(c.diags) {
 		return nil, c.sortedDiags()
 	}
+	outlines(built)
 	if !doc.BareEdges {
 		c.finish(built, all, unitScale)
 	}
 	if c.cancelled() {
 		return nil, nil
 	}
+	built = c.join(built, plan)
 
 	// Convert all parts to metres and verify watertight manifold topology.
 	scaleMat := cadcore.Mat4Scale(cadcore.Vec3{X: unitScale, Y: unitScale, Z: unitScale})
@@ -230,6 +250,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 
 		FinishedEdges: doc.Edges.Set,
 		Nodes:         plan,
+		from:          c,
 	}
 	if asm.Units == "" {
 		asm.Units = "m"
@@ -555,6 +576,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 			Mesh:     mesh,
 			Span:     pd.Span,
 			asIs:     kindOf(pd) == "mesh" || kindOf(pd) == "thread" || pd.Onto.Set || pd.Font == cadcore.BrushFont,
+			lapped:   kindOf(pd) == "text" || kindOf(pd) == "gear",
 			strip:    kindOf(pd) == "loft" || kindOf(pd) == "sweep",
 		}}
 
@@ -673,6 +695,10 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		if !c.partEdges(items, pd.Edges, vars, fullName) {
 			return nil
 		}
+	}
+
+	if pd.Fasten.Set && !c.partFasten(items, &pd, vars, namePrefix, fullName) {
+		return nil
 	}
 
 	// 4. Apply pattern expansion.

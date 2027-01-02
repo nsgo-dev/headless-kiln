@@ -46,6 +46,8 @@ type Spot struct {
 	Radius   float32
 	// Finding is the 1-based number of the finding it shows and Place that of the Options.Places it shows; both are 0 for a place that is only full of detail.
 	Finding, Place int
+	// Tile is the name of the picture when a question asks about it.
+	Tile string
 }
 
 // Report is what Look saw.
@@ -57,6 +59,10 @@ type Report struct {
 	Findings  []Finding
 	// Plain are the places with the least to look at, no faults, and none for a model measured against a finer one.
 	Plain []Finding
+	// Questions are what is left to judge, the weightiest first, and none for a model measured against a finer one.
+	Questions []Question
+	// Shown are points of the model as the large picture of a sheet shows it.
+	Shown []Shown
 	Spots []Spot
 }
 
@@ -77,6 +83,8 @@ type Options struct {
 	SourcePath string
 	// Places are the close-ups to take whatever else there is to show.
 	Places []Place
+	// Named are the things in the model that only its source or its skeleton has names for.
+	Named []Named
 	// AuthoredAt is the source file, with its unit, of what the model has at a point, for a model of several files; nil when Authored made all of it.
 	AuthoredAt func(math3d.Vec3) (path string, unit float64)
 	// Rebuilt says that Path is written anew from its sources each time, so that a fix made in the source holds and one made in the file is lost.
@@ -102,6 +110,9 @@ func (o Options) at(p math3d.Vec3) Options {
 
 // spots is how many close-ups a report asks for: a row of them, or as many rows as Options.Places fill.
 const spots = 4
+
+// reviewDir is where the large picture of a sheet looks from, 32 degrees round and 22 up.
+var reviewDir = math3d.Vec3{X: 0.4913, Y: 0.3746, Z: 0.7863}
 
 // Look examines what b draws at its current pose. It fails only when b draws no surface.
 func Look(b *scenemodel.Built, o Options) (*Report, error) {
@@ -163,7 +174,31 @@ func Look(b *scenemodel.Built, o Options) (*Report, error) {
 		}
 	}
 	if o.Source == nil {
-		rep.Plain = plainest(s, sides, o)
+		p := newPainter(s)
+		tones := make([][]tone, len(quarters))
+		for i, q := range quarters {
+			tones[i] = p.paint(s, &sides[q.side])
+		}
+		rep.Plain = plainest(s, sides, tones, o)
+		rep.Questions, rep.Shown = ask(s, sides, tones, o), s.shown(p, reviewDir)
+		if slices.ContainsFunc(rep.Plain, func(f Finding) bool { return f.Code == PlainGlow }) {
+			rep.Questions = slices.DeleteFunc(rep.Questions, func(q Question) bool { return q.Tile == "GLOW" })
+		}
+		n := min(len(rep.Questions), askTiles)
+		if len(rep.Findings) == 0 {
+			// Places that were asked for leave the questions a row of their own.
+			wanted = max(wanted, (len(rep.Spots)+n+spots-1)/spots*spots)
+		}
+		for i := range rep.Questions[:n] {
+			if len(rep.Spots) >= wanted {
+				break
+			}
+			q := &rep.Questions[i]
+			q.Pictured = true
+			spot := *q.Spot
+			spot.Tile = q.Tile
+			rep.Spots = append(rep.Spots, spot)
+		}
 	}
 	rep.Spots = append(rep.Spots, s.busySpots(sides, rep.Spots, wanted-len(rep.Spots))...)
 	return rep, nil

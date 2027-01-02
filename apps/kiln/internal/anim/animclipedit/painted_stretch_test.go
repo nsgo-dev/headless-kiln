@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -50,7 +51,7 @@ func TestFindPaintedStretch(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("a stripe's edge pulled to 4 times its length: %v, %v", ok, err)
 	}
-	if got.Clip != "lift" || got.Edges != 2 || math.Abs(got.Ratio-4) > 0.01 || got.Time != 1 || math.Abs(got.At[1]-0.55) > 1e-3 || !slices.Equal(got.Bones, []string{"Body", "Arm"}) {
+	if got.Clip != "lift" || got.Edges != 2 || math.Abs(got.Ratio-4) > 0.01 || got.Time != 1 || math.Abs(got.At[1]-0.55) > 1e-3 || math.Abs(got.Posed[1]-0.7) > 1e-3 || !slices.Equal(got.Bones, []string{"Body", "Arm"}) {
 		t.Errorf("got %+v, want 2 edges, the worst 4 times as long at 1 s at 0.55 m between Body and Arm", got)
 	}
 	if got, ok, err := FindPaintedStretch(paintedStrip(white, 0.05)); ok || err != nil {
@@ -58,6 +59,27 @@ func TestFindPaintedStretch(t *testing.T) {
 	}
 	if got, ok, err := FindPaintedStretch(paintedStrip(math3d.Vec4{X: 0.9, W: 1}, 0.3)); ok || err != nil {
 		t.Errorf("nearly one colour: %+v, %v", got, err)
+	}
+	furry := paintedStrip(white, 0.3)
+	coat := furry.Meshes[0].Primitives[0]
+	coat.Material = 0
+	furry.Materials = []gltf.Material{{Name: furcoat.PartName}}
+	furry.Meshes[0].Primitives = append(furry.Meshes[0].Primitives, coat)
+	if got, ok, err := FindPaintedStretch(furry); ok || err != nil {
+		t.Errorf("a stripe under fur: %+v, %v", got, err)
+	}
+	// A sheet of one colour on either side follows the strip's lift.
+	covered := paintedStrip(white, 0.3)
+	for _, z := range []float32{-0.02, 0.02} {
+		sheet := covered.Meshes[0].Primitives[0]
+		sheet.Positions, sheet.Colors0 = nil, nil
+		for _, p := range covered.Meshes[0].Primitives[0].Positions {
+			sheet.Positions = append(sheet.Positions, math3d.Vec3{X: 4*p.X - 1, Y: p.Y, Z: z})
+		}
+		covered.Meshes[0].Primitives = append(covered.Meshes[0].Primitives, sheet)
+	}
+	if got, ok, err := FindPaintedStretch(covered); ok || err != nil {
+		t.Errorf("a stripe between two sheets: %+v, %v", got, err)
 	}
 	still := paintedStrip(white, 0.3)
 	still.Animations = nil

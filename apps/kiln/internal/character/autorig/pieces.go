@@ -3,6 +3,7 @@ package autorig
 import (
 	"math"
 	"slices"
+	"strings"
 )
 
 // Piece is one connected solid of a mesh, such as a shin, a joint ball or a buckle of a figure built of parts.
@@ -276,25 +277,8 @@ const (
 	vanesLeast = 20
 )
 
-// stiffen gives each feather of a winged body wholly to the bone that holds most of it, so that a beating wing opens and closes its feathers instead of bending them.
-func (pm *pieceMesh) stiffen(m Mesh, infl []Influence) {
-	var vanes []*Piece
-	for i := range pm.pieces {
-		p := &pm.pieces[i]
-		area, volume := 0.0, 0.0
-		for _, t := range p.of {
-			a, b, c := m.Positions[m.Triangles[t][0]], m.Positions[m.Triangles[t][1]], m.Positions[m.Triangles[t][2]]
-			n := cross(sub(b, a), sub(c, a))
-			area += length(n) / 2
-			volume += dot(sub(a, p.Center), n) / 6
-		}
-		if area > 0 && 2*math.Abs(volume)/area < vaneThin*math.Sqrt(area/2) {
-			vanes = append(vanes, p)
-		}
-	}
-	if len(vanes) < vanesLeast {
-		return
-	}
+// stiffen gives each feather of a winged body wholly to the bone that holds most of it, so that a beating wing opens and closes its feathers instead of bending them. A feather of the body goes to a leg only when it grows on it: one beside it stays where it is while the thigh moves below.
+func stiffen(vanes []*Piece, bones []Bone, infl []Influence) {
 	for _, p := range vanes {
 		sum := map[uint16]float64{}
 		for _, v := range p.Vertices {
@@ -304,6 +288,9 @@ func (pm *pieceMesh) stiffen(m Mesh, infl []Influence) {
 		}
 		best, most := uint16(0), -1.0
 		for j, w := range sum {
+			if w < .8*float64(len(p.Vertices)) && strings.HasSuffix(bones[j].Name, "UpperLeg") {
+				continue
+			}
 			if w > most || w == most && j < best {
 				best, most = j, w
 			}

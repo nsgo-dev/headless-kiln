@@ -24,7 +24,9 @@ type feather struct {
 	metal bool
 	// arched is whether it bends so much across that it needs points halfway to its edges too.
 	arched bool
-	cuts   []cut
+	// broad is whether it is broader than it is long, as the plates of a belly are, and so ends almost straight.
+	broad bool
+	cuts  []cut
 	// part is where it is among the parts the colours run over, and tone how much lighter it is than its neighbours.
 	part, tone float64
 	// patch is how much lighter the coat is where it grows.
@@ -92,7 +94,7 @@ func (f *feather) stations(level int) (shaft, edge []float64) {
 		}
 		return []float64{0, .55, 1}, []float64{.1, round(.2), round(.8)}
 	}
-	if f.metal && level == 0 {
+	if f.broad || f.metal && level == 0 {
 		return []float64{0, .5, 1}, []float64{.12, round(.05), round(.35), round(.62), round(.82), round(.95)}
 	}
 	if f.kind == contour {
@@ -157,6 +159,10 @@ func (f *feather) slope(s, y float64) Vec {
 // put adds the vane f as feather number id at a level of detail, its upper and, unless it is a lid, its lower side, with points of their own along the edge they share, so that the edge stays sharp.
 func (m *mesh) put(f *feather, id int32, level int) {
 	level = levels[level][f.kind]
+	if f.broad {
+		// There are few of these, and each is a part of the outline.
+		level = 0
+	}
 	shaft, edge := f.stations(level)
 	up := sub(f.at(.5, 0, 1e-3*f.length), f.at(.5, 0, 0))
 	for _, top := range []bool{true, false} {
@@ -207,7 +213,14 @@ func (m *mesh) put(f *feather, id int32, level int) {
 				m.owner, m.top = append(m.owner, id), append(m.top, top)
 			}
 		}
-		var rim, half [2]chain
+		// The chains of either side run from its edge to the last before the shaft.
+		out := []float64{1}
+		if f.broad {
+			out = []float64{1, .75, .5, .25}
+		} else if f.arched {
+			out = []float64{1, .5}
+		}
+		var sides [2][]chain
 		for k, sign := range []float64{-1, 1} {
 			at, deep := slices.Clone(edge), map[float64]float64{}
 			if level < 2 && (f.kind == flightFeather || level == 0) {
@@ -230,23 +243,23 @@ func (m *mesh) put(f *feather, id int32, level int) {
 					return place(s, t*f.edge(s, sign), t, edge)
 				})
 			}
-			rim[k] = side(1, true)
-			if half[k] = rim[k]; f.arched {
-				half[k] = side(.5, false)
+			for _, t := range out {
+				sides[k] = append(sides[k], side(t, t == 1))
 			}
 		}
-		if f.arched {
-			strip(rim[0], half[0])
-			strip(half[1], rim[1])
+		last := len(out) - 1
+		for i := range last {
+			strip(sides[0][i], sides[0][i+1])
+			strip(sides[1][i+1], sides[1][i])
 		}
 		if !top {
-			strip(half[0], half[1])
+			strip(sides[0][last], sides[1][last])
 			m.face(f, first, from, up, top)
 			continue
 		}
 		middle := row(shaft[1:len(shaft)-1], func(s float64) int { return place(s, 0, 0, false) })
-		strip(half[0], middle)
-		strip(middle, half[1])
+		strip(sides[0][last], middle)
+		strip(middle, sides[1][last])
 		m.face(f, first, from, up, top)
 	}
 }

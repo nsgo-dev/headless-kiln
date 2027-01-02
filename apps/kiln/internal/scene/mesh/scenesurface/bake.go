@@ -477,7 +477,7 @@ func unwrapWorn(tris [][3]vec, size int, need detail) ([]math3d.Vec2, int, error
 	if size == 0 {
 		size, most, dense = need.side(area), mostAtlas, need.coarse
 	}
-	r, got, err := scenemesh.UnwrapForAtlas(m, math3d.Mat4Identity(), size, most, dense, true)
+	r, got, err := scenemesh.UnwrapForAtlas(m, math3d.Mat4Identity(), size, most, 0, dense, true)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -791,7 +791,7 @@ func (w *wornAtlas) texelAt(near *near, t int32, bw vec, n vec) (scenelook.Sampl
 	})
 	use := near.at(p)
 	if w.coats != nil {
-		s, slope := w.coats.lay(k.name, &scenelook.Point{P: p, Up: n[1], Side: n, Open: open * (1 - use.crevice), Curv: use.edge - use.crevice, Along: -1, Low: -1, Base: base, Rough: rough, Metal: metal, Texel: w.texel})
+		s, slope := w.coats.lay(k.name, &scenelook.Point{P: p, Up: n[1], Side: n, Open: open * (1 - use.crevice), Curv: use.edge - use.crevice, Groove: w.coats.groove(use.gap, w.texel), Corner: use.crevice, Along: -1, Low: -1, Base: base, Rough: rough, Metal: metal, Texel: w.texel})
 		s.Shade = 1 - open*(1-s.Shade)
 		return s, unit(sub(bump, slope))
 	}

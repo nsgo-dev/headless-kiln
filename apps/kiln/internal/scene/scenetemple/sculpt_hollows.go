@@ -2,7 +2,13 @@ package scenetemple
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
 	"math"
+	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -10,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehollow"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sculptkeep"
 )
 
 const (
@@ -18,35 +25,76 @@ const (
 	hollowLooks = 3
 )
 
-// hollows is what the coats see of the whole sculpt from every texel of a bake (scenelook.Around): a texel's own surface from its field, the others from their triangles.
+// hollows is what the coats see of the whole sculpt from every texel of a bake (scenelook.Around): a texel's own surface from its field, the others from their triangles. It looks only where a coat asks, since few materials wear one that looks far.
 type hollows struct {
 	at      *scenepagoda.AtlasBake
+	gpu     *scenepagoda.GPUTexels
+	shader  *sceneclothedit2.SurfaceShader
 	reaches []float64
-	// near is the sculpt within each reach, far the distance in metres past which two looks are not neighbours on the surface.
-	near []*scenehollow.Near
+	// near is the sculpt within each reach, nil for one without other surfaces, far the distance in metres past which two looks are not neighbours on the surface.
+	near func() []*scenehollow.Near
 	far  float64
 	step int
 	side int
-	// looks holds the looks at every step-th texel of every step-th row, those of one texel together.
-	looks []look
+	// grooves is set for a look at seams no wider than the one reach, where the feathers of one plumage stand beside each other too.
+	grooves bool
+	// looks holds the looks taken at every step-th texel of every step-th row, those of one texel together.
+	looks []keptLook
 	found []place
+	// fresh is set once a look was taken that no earlier bake left.
+	fresh atomic.Bool
 }
 
 // look is what one reach shows from a texel: the sky the other surfaces leave open, and for a reach of the coat's own the sky this surface leaves and its curvature.
 type look struct{ others, self, curv float32 }
 
-// place is where a look was taken: the point, the way the surface faces there, the surface and the mesh it lies on, which is -1 for a texel that holds none.
+// keptLook is a look that rows of the bake running side by side share. Two that need it at once both take it, which gives the same.
+type keptLook struct{ a, b atomic.Uint64 }
+
+// taken marks a keptLook that holds one.
+const taken = 1 << 63
+
+func (k *keptLook) get() (look, bool) {
+	b := k.b.Load()
+	if b&taken == 0 {
+		return look{}, false
+	}
+	a := k.a.Load()
+	return look{math.Float32frombits(uint32(a >> 32)), math.Float32frombits(uint32(a)), math.Float32frombits(uint32(b))}, true
+}
+
+func (k *keptLook) put(l look) {
+	k.a.Store(uint64(math.Float32bits(l.others))<<32 | uint64(math.Float32bits(l.self)))
+	k.b.Store(taken | uint64(math.Float32bits(l.curv)))
+}
+
+// place is where a look was taken: the point, the way the surface faces there, the surface and the mesh it lies on, which is -1 for a texel that holds none, and the texel's sculptkeep.Place.
 type place struct {
 	p, n      [3]float32
 	tag, mesh int32
+	key       uint64
+	// hit and normal are the detailed surface as an earlier bake measured it, when was is set.
+	hit, normal [3]float64
+	was         bool
 }
 
-// newHollows looks round from the texels of at as far as reaches, where 0 stands for usual. It is nil without any.
-func newHollows(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepagoda.AtlasBake, reaches []float64, usual float64) (*hollows, error) {
+// newGrooves is ready to look for what stands close beside the texels of at, no further off than a groove is wide or than a few texels (scenelook.Around.Groove). The rest is as for newHollows.
+func newGrooves(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepagoda.AtlasBake, gpu *scenepagoda.GPUTexels, kept *sculptkeep.Texels, shader *sceneclothedit2.SurfaceShader) (*hollows, error) {
+	return lookRound(ctx, f, &hollows{at: at, gpu: gpu, shader: shader, reaches: []float64{max(scenelook.GrooveReach(f.Span()), 2.5*at.TexelSize())}, grooves: true}, kept, 0)
+}
+
+// newHollows is ready to look round from the texels of at, of which gpu holds those a GPU baked and kept those an earlier bake left, as far as the coats of shader do, where 0 stands for usual. It is nil when none does.
+func newHollows(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepagoda.AtlasBake, gpu *scenepagoda.GPUTexels, kept *sculptkeep.Texels, shader *sceneclothedit2.SurfaceShader, usual float64) (*hollows, error) {
+	reaches := shader.Reaches()
 	if len(reaches) == 0 {
 		return nil, nil
 	}
-	h := &hollows{at: at, reaches: reaches, near: make([]*scenehollow.Near, len(reaches))}
+	return lookRound(ctx, f, &hollows{at: at, gpu: gpu, shader: shader, reaches: reaches}, kept, usual)
+}
+
+// lookRound readies h, which has its reaches.
+func lookRound(ctx context.Context, f *sceneclothedit2.SculptField, h *hollows, kept *sculptkeep.Texels, usual float64) (*hollows, error) {
+	at, reaches := h.at, h.reaches
 	shortest := math.Inf(1)
 	for _, r := range reaches {
 		if r == 0 {
@@ -57,87 +105,244 @@ func newHollows(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepa
 	texel := at.TexelSize()
 	h.step = int(min(hollowStep, max(1, shortest/(hollowLooks*max(texel, 1e-9)))))
 	h.side = (at.Size + h.step - 1) / h.step
-	if f.HasShells() {
-		m := scenehollow.New(at.Pieces())
-		for i, r := range reaches {
-			if r == 0 {
-				r = usual
+	h.near = sync.OnceValue(func() []*scenehollow.Near {
+		near := make([]*scenehollow.Near, len(reaches))
+		if f.HasShells() {
+			m := scenehollow.New(at.Pieces())
+			for i, r := range reaches {
+				if r == 0 {
+					r = usual
+				}
+				near[i] = m.Within(r)
 			}
-			h.near[i] = m.Within(r)
 		}
-	}
+		return near
+	})
 	h.far = 3 * float64(h.step) * texel
-	h.looks, h.found = make([]look, h.side*h.side*len(reaches)), make([]place, h.side*h.side)
+	h.looks, h.found = make([]keptLook, h.side*h.side*len(reaches)), make([]place, h.side*h.side)
 	err := scenesculpt.ParallelCtx(ctx, h.side, func(gy int) {
-		v := h.view()
+		row := kept.Row(gy * h.step)
 		for gx := range h.side {
-			g := gy*h.side + gx
-			h.found[g].mesh = -1
-			x, y := gx*h.step, gy*h.step
-			t, ok := at.Place(x, y)
-			if !ok {
-				continue
-			}
-			if v.fields() {
-				t, _ = at.Texel(&v.s, x, y)
-			}
-			h.found[g] = place{single(t.Point), single(scenepagoda.BakeUnit(t.Normal)), t.Tag, int32(t.Tri.Mesh)}
-			for i := range reaches {
-				h.looks[g*len(reaches)+i] = v.look(i, &t)
+			p := &h.found[gy*h.side+gx]
+			p.mesh = -1
+			if t, ok := at.Place(gx*h.step, gy*h.step); ok {
+				*p = place{p: single(t.Point), n: single(scenepagoda.BakeUnit(t.Normal)), tag: t.Tag, mesh: int32(t.Tri.Mesh), key: sculptkeep.Place(t.Tag, t.Point, t.Normal)}
+				var b sculptkeep.Texel
+				if b, p.was = row.Find(gx*h.step, p.key); p.was {
+					p.hit, p.normal = b.Hit, b.Normal
+				}
 			}
 		}
 	})
 	return h, err
 }
 
+// lookBytes is the length of a look as bytes writes it: where it lies among the looks, the place it was taken from, and the look.
+const lookBytes = 4 + 8 + 3*4
+
+// keptAs names the looks for the next bake of the texels measured: what they depend on besides is every triangle of the sculpt and how far they reach.
+func (h *hollows) keptAs(measured string, usual float64) string {
+	sum := sha256.New()
+	var b []byte
+	for mi := range h.at.Meshes {
+		m := &h.at.Meshes[mi]
+		b = b[:0]
+		for i, p := range m.Positions {
+			for _, v := range [3]float32{p.X, p.Y, p.Z} {
+				if v == 0 {
+					// Surfaces an earlier build kept come back without the sign of a zero.
+					v = 0
+				}
+				b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+			}
+			b = binary.LittleEndian.AppendUint32(b, uint32(h.at.Tag(mi, i)))
+		}
+		for _, i := range m.Indices {
+			b = binary.LittleEndian.AppendUint32(b, i)
+		}
+		fmt.Fprintf(sum, "%d %d ", len(m.Positions), len(m.Indices))
+		sum.Write(b)
+	}
+	what := "looks"
+	if h.grooves {
+		what = "grooves"
+	}
+	return fmt.Sprintf("%s %s %x %d %x %x", measured, what, sum.Sum(nil), h.step, usual, h.reaches)
+}
+
+// allLooks is the looks of one bake, those of the coats and those at the seams, kept together as a store holds one thing for a bake. Each may be nil.
+type allLooks [2]*hollows
+
+// keptAs is hollows.keptAs for all of them, and empty when there is none.
+func (a allLooks) keptAs(measured string, usual float64) (as string) {
+	for _, h := range a {
+		if h != nil {
+			as += h.keptAs(measured, usual) + "\n"
+		}
+	}
+	return as
+}
+
+// fresh reports whether any look was taken that no earlier bake left.
+func (a allLooks) fresh() bool {
+	return slices.ContainsFunc(a[:], func(h *hollows) bool { return h != nil && h.fresh.Load() })
+}
+
+// bytes is the looks of each after their length.
+func (a allLooks) bytes() (all []byte) {
+	for _, h := range a {
+		if h != nil {
+			b := h.bytes()
+			all = append(binary.LittleEndian.AppendUint64(all, uint64(len(b))), b...)
+		}
+	}
+	return all
+}
+
+// takeUp takes the looks that bytes wrote.
+func (a allLooks) takeUp(b []byte) {
+	for _, h := range a {
+		if h == nil {
+			continue
+		}
+		if len(b) < 8 || uint64(len(b)-8) < binary.LittleEndian.Uint64(b) {
+			return
+		}
+		n := binary.LittleEndian.Uint64(b)
+		h.takeUp(b[8 : 8+n])
+		b = b[8+n:]
+	}
+}
+
+// bytes is every look that was taken or taken up.
+func (h *hollows) bytes() []byte {
+	var b []byte
+	for i := range h.looks {
+		if l, ok := h.looks[i].get(); ok {
+			b = binary.LittleEndian.AppendUint32(b, uint32(i))
+			b = binary.LittleEndian.AppendUint64(b, h.found[i/len(h.reaches)].key)
+			for _, v := range [3]float32{l.others, l.self, l.curv} {
+				b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+			}
+		}
+	}
+	return b
+}
+
+// takeUp takes the looks that bytes wrote, those whose place still is where it was.
+func (h *hollows) takeUp(b []byte) {
+	if len(b)%lookBytes != 0 {
+		return
+	}
+	for ; len(b) > 0; b = b[lookBytes:] {
+		i := int(binary.LittleEndian.Uint32(b))
+		if i >= len(h.looks) {
+			return
+		}
+		if p := &h.found[i/len(h.reaches)]; p.mesh < 0 || p.key != binary.LittleEndian.Uint64(b[4:]) {
+			continue
+		}
+		v := func(k int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(b[12+4*k:])) }
+		h.looks[i].put(look{v(0), v(1), v(2)})
+	}
+}
+
 // hollowView reads hollows from one goroutine.
 type hollowView struct {
-	h   *hollows
-	s   scenepagoda.Sampler
-	out []scenelook.Around
+	h    *hollows
+	s    scenepagoda.Sampler
+	need []bool
+	out  []scenelook.Around
 }
 
 func (h *hollows) view() hollowView {
 	if h == nil {
 		return hollowView{}
 	}
-	return hollowView{h: h, out: make([]scenelook.Around, len(h.reaches))}
+	return hollowView{h: h, need: make([]bool, len(h.reaches)), out: make([]scenelook.Around, 0, len(h.reaches))}
 }
 
-// fields reports whether a look reads the texel's own field, as one with a reach of its own does.
-func (v *hollowView) fields() bool {
-	for _, r := range v.h.reaches {
-		if r > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// look looks round as far as reach i from the texel t.
-func (v *hollowView) look(i int, t *scenepagoda.BakeTexel) look {
+// look looks round as far as reach i from the texel t, where the detailed surface has the unit normal n.
+func (v *hollowView) look(i int, t *scenepagoda.BakeTexel, n [3]float64) look {
 	l := look{others: 1, self: 1}
-	if n := v.h.near[i]; n != nil && !n.Alone(t.Point, t.Tag) {
-		l.others = float32(n.Open(t.Point, scenepagoda.BakeUnit(v.h.at.NormalToSculpt(t.Normal)), t.Tag))
+	if m := v.h.near()[i]; m != nil && !m.Alone(t.Point, t.Tag) {
+		l.others = float32(m.Open(t.Point, scenepagoda.BakeUnit(v.h.at.NormalToSculpt(t.Normal)), t.Tag))
 	}
 	if r := v.h.reaches[i]; r > 0 {
 		v.h.at.On(&v.s, t.Tag)
-		l.self = float32(evalSculptAO(&v.s, t.Hit, scenepagoda.BakeUnit(v.s.Shading(t.Hit)), r))
+		if v.h.grooves {
+			if own := v.s.Own(); own != nil {
+				l.self = float32(1 - own.Beside(t.Point, scenepagoda.BakeUnit(v.h.at.NormalToSculpt(t.Normal)), r))
+				return l
+			}
+			// What a straight inner corner hides is a groove already.
+			l.self = float32(max(0, 1-1.7*(1-evalSculptAO(&v.s, t.Hit, n, r))))
+			return l
+		}
+		l.self = float32(evalSculptAO(&v.s, t.Hit, n, r))
 		l.curv = float32(sculptBend(&v.s, t.Hit, r/2))
 	}
 	return l
 }
 
-// at is what the coats see from texel (x, y), which lies at t and whose own surface leaves ao of the sky open, by reach. It is valid until the next call.
-func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, ao float64) []scenelook.Around {
+// grid is the look as far as reach i from the texel at (gx, gy) of the grid, which own is, with the unit normal n of the detailed surface, unless it is nil.
+func (v *hollowView) grid(i, gx, gy int, own *scenepagoda.BakeTexel, n [3]float64) look {
+	h := v.h
+	k := &h.looks[(gy*h.side+gx)*len(h.reaches)+i]
+	if l, ok := k.get(); ok {
+		return l
+	}
+	h.fresh.Store(true)
+	if own != nil {
+		l := v.look(i, own, n)
+		k.put(l)
+		return l
+	}
+	x, y := gx*h.step, gy*h.step
+	t, _ := h.at.Place(x, y)
+	if h.reaches[i] > 0 {
+		o := y*h.at.Size + x
+		if s, _ := h.gpu.At(o); s != nil {
+			t.Hit, n = double(s.Hit), double(s.Normal)
+			if h.gpu.Coarse(o) {
+				h.at.On(&v.s, t.Tag)
+				n = scenepagoda.BakeUnit(v.s.Shading(t.Hit))
+			}
+		} else {
+			p := &h.found[gy*h.side+gx]
+			if h.at.On(&v.s, t.Tag); p.was && v.s.Own() == nil {
+				t.Hit, n = p.hit, p.normal
+			} else {
+				h.at.Settle(&v.s, &t)
+				n = scenepagoda.BakeUnit(v.s.Shading(t.Hit))
+			}
+		}
+	}
+	l := v.look(i, &t, n)
+	k.put(l)
+	return l
+}
+
+// at is what the coats see from texel (x, y) where the primitives hold the shares ground, by reach. The texel lies at t, where the detailed surface has the unit normal hn and leaves ao of the sky open. It is valid until the next call.
+func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, hn [3]float64, ao float64, ground []float64) []scenelook.Around {
 	h := v.h
 	if h == nil {
 		return nil
 	}
+	if h.grooves {
+		v.need[0] = h.shader.Grooves(ground)
+	} else if h.shader.Sees(ground, v.need); h.reaches[0] == 0 {
+		// The maps show it everywhere.
+		v.need[0] = true
+	}
+	v.out = v.out[:0]
+	if !slices.Contains(v.need, true) {
+		return v.out
+	}
 	facing := single(scenepagoda.BakeUnit(t.Normal))
 	gx, gy := x/h.step, y/h.step
 	fx, fy := float32(x%h.step)/float32(h.step), float32(y%h.step)/float32(h.step)
-	var at [4]int
+	var at [4][2]int
 	var w [4]float32
 	n, sum := 0, float32(0)
 	for k := range 4 {
@@ -159,31 +364,45 @@ func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, ao float64) []scenel
 		if p.mesh != int32(t.Tri.Mesh) || p.tag != t.Tag || p.n[0]*facing[0]+p.n[1]*facing[1]+p.n[2]*facing[2] < 0.5 || scenesculpt.Norm3(scenecore3.Sub3(t.Point, [3]float64{float64(p.p[0]), float64(p.p[1]), float64(p.p[2])})) > h.far {
 			continue
 		}
-		at[n], w[n] = cy*h.side+cx, c
+		at[n], w[n] = [2]int{cx, cy}, c
 		sum += c
 		n++
 	}
+	var own *scenepagoda.BakeTexel
+	if x%h.step == 0 && y%h.step == 0 {
+		// A feather's texels have normals of their own, while those around look by its surface's.
+		if h.at.On(&v.s, t.Tag); v.s.Own() == nil {
+			own = t
+		}
+	}
 	for i, r := range h.reaches {
+		if !v.need[i] {
+			continue
+		}
 		var l look
 		for k := range n {
-			q := h.looks[at[k]*len(h.reaches)+i]
+			q := v.grid(i, at[k][0], at[k][1], own, hn)
 			c := w[k] / sum
 			l.others, l.self, l.curv = l.others+c*q.others, l.self+c*q.self, l.curv+c*q.curv
 		}
 		if n == 0 {
-			l = v.look(i, t)
+			l = v.look(i, t, hn)
 		}
 		a := scenelook.Around{Reach: r, Open: float64(l.others) * ao}
 		if r > 0 {
 			a.Open, a.Curv = float64(l.others)*float64(l.self), float64(l.curv)
 		}
-		v.out[i] = a
+		v.out = append(v.out, a)
 	}
 	return v.out
 }
 
 func single(v [3]float64) [3]float32 {
 	return [3]float32{float32(v[0]), float32(v[1]), float32(v[2])}
+}
+
+func double(v [3]float32) [3]float64 {
+	return [3]float64{float64(v[0]), float64(v[1]), float64(v[2])}
 }
 
 // sculptBend is how the surface curves at hit over h metres, from -1 to 1, positive on an edge.

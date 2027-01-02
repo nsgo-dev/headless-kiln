@@ -33,6 +33,8 @@ primitives:
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The cuts leave a wall thinner than the grid, which the fold below does not hold.
+	f.edges, f.groupEdges, f.held = nil, nil, false
 	full := func(x, y, z float64) float64 {
 		d, gd := 0.0, 0.0
 		for n := range f.foldLen(nil) {

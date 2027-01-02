@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 const (
@@ -23,14 +24,26 @@ const (
 	markSide = 4096
 	// edgeBare is how bare a place may be before its colour is no longer the fur's.
 	edgeBare = 0.1
+	// bareFade is how bare a place is where the last strand of the coat ends.
+	bareFade = 0.5
+	// carryStride is the stride, in cells, from which a strand shows the colour of its root alone.
+	carryStride = 2.0
+	// lineNear is how near a painted line, as Cover says it, the coat starts to turn into the plain surface the line is drawn on, and lineFlat where it has.
+	lineNear, lineFlat = 0.78, 0.9
 )
 
-// blurs reports whether the corners of c, which carry one colour each, are too far apart for the markings of the surface. Fur with colours of its own has none.
+// blurs reports whether the corners of c, which carry one colour each, are too far apart for the markings of the surface, or for the border to bare skin, which only a colour map can follow. Fur with colours of its own has none.
 func (s *source) blurs(c *coarse, o Options) bool {
 	for _, covers := range s.covers {
 		if slices.ContainsFunc(covers, func(c Cover) bool { return c.Root != nil || c.Tip != nil }) {
 			return false
 		}
+	}
+	if slices.ContainsFunc(c.line, func(l float64) bool { return l > lineNear }) {
+		return true
+	}
+	if slices.ContainsFunc(c.bare, func(b float64) bool { return b > edgeBare }) {
+		return true
 	}
 	flat := make([][3][3]float64, len(c.idx)/3)
 	for t := range flat {
@@ -82,8 +95,7 @@ type chart struct {
 
 // colourMap draws the strands of the whole coat once, each in the colour the surface has at its root, and moves the coordinates of c, in metres, onto that picture. It is nil when the coat is too large for a picture with enough texels for each strand.
 func (s *source) colourMap(c *coarse, o Options) image.Image {
-	charts := c.charts()
-	p := newPattern(o)
+	charts, p := c.charts(), c.strides(o)
 	for _, by := range []struct{ step, side int }{{1, markSide / 4}, {2, markSide / 2}, {2, markSide}, {4, markSide}} {
 		texel := o.cell() / patternTexels * float64(by.step)
 		for i := range charts {
@@ -189,8 +201,8 @@ func pack(charts []chart, side int) (w, h int, ok bool) {
 	return w, h, h <= side
 }
 
-// draw paints every chart of c with the strands of p, step texels of the pattern to one of the picture.
-func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, p *strands, o Options, step int) {
+// draw paints every chart of c with the strands of the pattern of byStride for each place, step texels of the pattern to one of the picture.
+func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, byStride []*strands, o Options, step int) {
 	var mean [3]float64
 	for i := range c.root {
 		for k := range 3 {
@@ -202,10 +214,13 @@ func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, p *strands, o
 	}
 	for i := range charts {
 		ch := &charts[i]
-		roots := s.rootColours(c, ch, p, o.cell(), step)
-		for y := range ch.size[1] {
+		roots, plain := s.rootColours(c, ch, o, step), s.lines(c, ch, o.cell()/patternTexels*float64(step))
+		scenesculpt.Parallel(ch.size[1], func(y int) {
 			for x := range ch.size[0] {
 				// The texel shows the highest strand in it, and is as high as they are on average.
+				cell := func(px int) int { return int(math.Floor((float64(px*step) + 0.5) / patternTexels)) }
+				level := roots.level[roots.index(cell(ch.lo[0]+x), cell(ch.lo[1]+y))]
+				p := byStride[level]
 				high, top, at, tx, ty := 0.0, -1.0, 0, 0, 0
 				for b := range step {
 					for a := range step {
@@ -217,37 +232,156 @@ func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, p *strands, o
 						}
 					}
 				}
-				col := roots.at(int(math.Floor((float64(tx)+0.5)/patternTexels+p.toRoot[at][0])), int(math.Floor((float64(ty)+0.5)/patternTexels+p.toRoot[at][1])))
-				to := img.Pix[img.PixOffset(ch.at[0]+x, ch.at[1]+y):]
-				for k := range 3 {
-					to[k] = byte8(col[k] * p.bright[at])
+				// A strand that lies down carries the colour of its root along; the top of one that stands is over its root, and has the colour of the very place, or each marking would end in the blocks of the strands' cells.
+				far := min(float64(level)*strideStep/carryStride, 1)
+				col, own := roots.at((float64(tx)+0.5)/patternTexels+far*p.toRoot[at][0], (float64(ty)+0.5)/patternTexels+far*p.toRoot[at][1])
+				bright, rise := p.shine(at, own), high/float64(step*step)
+				if plain != nil && plain[y*ch.size[0]+x].flat > 0 {
+					// Round a painted line the coat is the surface itself: no hair, no gap and nothing out of its place.
+					q := &plain[y*ch.size[0]+x]
+					col = add(scale(col, 1-q.flat), scale(q.col, q.flat))
+					bright, rise = add(scale(bright, 1-q.flat), scale(p.even(linearOf(col)), q.flat)), rise+(1-rise)*q.flat
 				}
-				to[3] = byte8(patternCutoff + (1-patternCutoff)*high/float64(step*step))
+				if plain != nil {
+					// The coat ends where the surface says and not along the edges of its triangles.
+					rise *= 1 - min(plain[y*ch.size[0]+x].bare/bareFade, 1)
+				}
+				texel := img.Pix[img.PixOffset(ch.at[0]+x, ch.at[1]+y):]
+				for k := range 3 {
+					texel[k] = byte8(col[k] * bright[k])
+				}
+				texel[3] = byte8(patternCutoff + (1-patternCutoff)*rise)
 			}
-		}
+		})
 	}
 }
 
-// cells are the colours, in sRGB, of the strands in a rectangle of the pattern, by the cell each has its root in.
-type cells struct {
-	lo, size [2]int
-	col      [][3]float64
+// linearOf is the linear colour of c, in sRGB.
+func linearOf(c [3]float64) [3]float64 {
+	return [3]float64{scenecore1.SrgbToLinear(c[0]), scenecore1.SrgbToLinear(c[1]), scenecore1.SrgbToLinear(c[2])}
 }
 
-func (g *cells) at(x, y int) [3]float64 {
-	return g.col[min(max(y-g.lo[1], 0), g.size[1]-1)*g.size[0]+min(max(x-g.lo[0], 0), g.size[0]-1)]
+// plainTexel is the surface's own colour, in sRGB, at a texel of the coat, how much of the texel it takes from the hair, and how bare the skin is there.
+type plainTexel struct {
+	col              [3]float64
+	flat, deep, bare float64
+}
+
+// lines are the texels of ch, of a side of texel metres, near the painted lines the fur leaves clear and the bare skin it ends at, nil without any.
+func (s *source) lines(c *coarse, ch *chart, texel float64) []plainTexel {
+	var out []plainTexel
+	for _, t := range ch.tris {
+		v := c.idx[3*t : 3*t+3]
+		if max(c.line[v[0]], c.line[v[1]], c.line[v[2]], c.bare[v[0]], c.bare[v[1]], c.bare[v[2]]) <= 0 {
+			continue
+		}
+		var q [3][2]float64
+		for k, i := range v {
+			q[k] = [2]float64{c.uv[i][0]/texel - float64(ch.lo[0]), c.uv[i][1]/texel - float64(ch.lo[1])}
+		}
+		d := (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][0]-q[0][0])
+		if math.Abs(d) < 1e-9 {
+			continue
+		}
+		if out == nil {
+			out = make([]plainTexel, ch.size[0]*ch.size[1])
+			for i := range out {
+				out[i].deep = math.Inf(-1)
+			}
+		}
+		// The texels just outside an edge show along a seam.
+		long := 0.0
+		for k := range 3 {
+			long = max(long, math.Hypot(q[(k+1)%3][0]-q[k][0], q[(k+1)%3][1]-q[k][1]))
+		}
+		rim := 2 * long / math.Abs(d)
+		for y := max(int(min(q[0][1], q[1][1], q[2][1]))-2, 0); y <= min(int(max(q[0][1], q[1][1], q[2][1]))+2, ch.size[1]-1); y++ {
+			for x := max(int(min(q[0][0], q[1][0], q[2][0]))-2, 0); x <= min(int(max(q[0][0], q[1][0], q[2][0]))+2, ch.size[0]-1); x++ {
+				px, py := float64(x)+0.5-q[0][0], float64(y)+0.5-q[0][1]
+				a := (px*(q[2][1]-q[0][1]) - py*(q[2][0]-q[0][0])) / d
+				b := ((q[1][0]-q[0][0])*py - (q[1][1]-q[0][1])*px) / d
+				to := &out[y*ch.size[0]+x]
+				deep := min(a, b, 1-a-b, 0)
+				if deep < -rim || deep <= to.deep {
+					continue
+				}
+				ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
+				tri := s.tris[ti]
+				line, bare := 0.0, 0.0
+				for k, j := range tri.v {
+					cv := &s.covers[tri.part][j]
+					line += bc[k] * cv.Line
+					if cv.Share == 0 {
+						bare += bc[k]
+					} else {
+						bare += bc[k] * cv.Bare
+					}
+				}
+				*to = plainTexel{deep: deep, bare: bare}
+				if line <= lineNear || bare > edgeBare {
+					continue
+				}
+				h := min((line-lineNear)/(lineFlat-lineNear), 1)
+				to.flat = h * h * (3 - 2*h)
+				// A line is few texels wide: the mean over the texel keeps its edges from breaking into beads.
+				var own [3]float64
+				for k := range 4 {
+					sx, sy := px+0.5*float64(k%2)-0.25, py+0.5*float64(k/2)-0.25
+					a := (sx*(q[2][1]-q[0][1]) - sy*(q[2][0]-q[0][0])) / d
+					b := ((q[1][0]-q[0][0])*sy - (q[1][1]-q[0][1])*sx) / d
+					ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
+					own = add(own, scale(s.color(s.tris[ti], bc), 0.25))
+				}
+				for k := range 3 {
+					to.col[k] = scenecore1.InternalLinearToSRGB(own[k])
+				}
+			}
+		}
+	}
+	return out
+}
+
+// cells are the colours, in sRGB, of the strands in a rectangle of the pattern, by the cell each has its root in, and the strideLevel of the coat there.
+type cells struct {
+	lo, size [2]int
+	col, lin [][3]float64
+	level    []int
+}
+
+// index is the place of cell x, y, or of the nearest one of the rectangle.
+func (g *cells) index(x, y int) int {
+	return min(max(y-g.lo[1], 0), g.size[1]-1)*g.size[0] + min(max(x-g.lo[0], 0), g.size[0]-1)
+}
+
+// at is the colour at x, y, in cells, in sRGB and linear: that of the roots round it by how near they are, as if each stood in the middle of its cell.
+func (g *cells) at(x, y float64) (col, lin [3]float64) {
+	x, y = x-0.5, y-0.5
+	cx, cy := math.Floor(x), math.Floor(y)
+	fx, fy := x-cx, y-cy
+	for k, w := range [4]float64{(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy} {
+		i := g.index(int(cx)+k%2, int(cy)+k/2)
+		for ch := range 3 {
+			col[ch] += w * g.col[i][ch]
+			lin[ch] += w * g.lin[i][ch]
+		}
+	}
+	return col, lin
 }
 
 // rootColours are the colours the surface has at the roots of the strands of ch. A root beside the chart or on bare skin takes that of the nearest ones.
-func (s *source) rootColours(c *coarse, ch *chart, p *strands, cell float64, step int) *cells {
-	g := &cells{}
+func (s *source) rootColours(c *coarse, ch *chart, o Options, step int) *cells {
+	g, cell, roots := &cells{}, o.cell(), rootPlaces(o)
 	for k := range 2 {
 		g.lo[k] = int(math.Floor(float64(ch.lo[k]*step)/patternTexels)) - 1
 		g.size[k] = int(math.Ceil(float64((ch.lo[k]+ch.size[k])*step)/patternTexels)) + 1 - g.lo[k]
 	}
 	n := g.size[0] * g.size[1]
 	g.col = make([][3]float64, n)
-	known := make([]bool, n)
+	known, within := make([]bool, n), make([]bool, n)
+	g.level = make([]int, n)
+	for i := range g.level {
+		g.level[i] = strideLevel(c.stride[c.idx[3*ch.tris[0]]])
+	}
 	for _, t := range ch.tris {
 		v := c.idx[3*t : 3*t+3]
 		var q [3][2]float64
@@ -264,11 +398,18 @@ func (s *source) rootColours(c *coarse, ch *chart, p *strands, cell float64, ste
 				if known[i] {
 					continue
 				}
-				in := p.roots[wrap(y, patternCells)*patternCells+wrap(x, patternCells)]
+				in := roots[wrap(y, patternCells)*patternCells+wrap(x, patternCells)]
 				px, py := float64(x)+in[0]-q[0][0], float64(y)+in[1]-q[0][1]
 				a := (px*(q[2][1]-q[0][1]) - py*(q[2][0]-q[0][0])) / d
 				b := ((q[1][0]-q[0][0])*py - (q[1][1]-q[0][1])*px) / d
-				if a < -1e-9 || b < -1e-9 || a+b > 1+1e-9 {
+				inside := a >= -1e-9 && b >= -1e-9 && a+b <= 1+1e-9
+				if !within[i] {
+					// Strands whose roots are just outside the chart reach into it.
+					wa, wb := max(a, 0), max(b, 0)
+					wa, wb = wa/max(wa+wb, 1), wb/max(wa+wb, 1)
+					g.level[i], within[i] = strideLevel((1-wa-wb)*c.stride[v[0]]+wa*c.stride[v[1]]+wb*c.stride[v[2]]), inside
+				}
+				if !inside {
 					continue
 				}
 				ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
@@ -292,6 +433,10 @@ func (s *source) rootColours(c *coarse, ch *chart, p *strands, cell float64, ste
 		}
 	}
 	g.fill(known, c.root[c.idx[3*ch.tris[0]]])
+	g.lin = make([][3]float64, n)
+	for i, own := range g.col {
+		g.lin[i] = linearOf(own)
+	}
 	return g
 }
 

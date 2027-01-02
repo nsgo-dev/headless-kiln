@@ -95,7 +95,7 @@ func (c *compiler) buildCover(pd cadcore.PartDecl, vars map[string]float64, scop
 		if p.Mesh == nil {
 			continue
 		}
-		cp := CompiledPart{Name: fmt.Sprintf("%s_%d", obj, i), Material: mat, Mesh: p.Mesh, Span: pd.Span, asIs: true, piece: true}
+		cp := CompiledPart{Name: fmt.Sprintf("%s_%d", obj, i), Material: mat, Mesh: p.Mesh, Span: pd.Span, asIs: true, piece: true, lapped: cv.Form != "plank" && cv.Form != "plate"}
 		if p.Bevel > 0 {
 			cp.edges = finishSpec{set: true, width: p.Bevel, segs: 1, span: pd.Span}
 		}

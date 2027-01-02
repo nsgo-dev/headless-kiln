@@ -10,9 +10,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clireview"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 )
 
@@ -81,7 +81,7 @@ layers:
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln views: exit %d, stderr=%s", code, stderr)
 	}
-	var dV clitexpack.ViewsResult
+	var dV clireview.ViewsResult
 	clitest1.DecodeOne(t, stV, &dV)
 	if !dV.OK || dV.Command != "views" || len(dV.Views) != 6 || dV.PixelSHA256 == "" {
 		t.Fatalf("views result = %+v", dV)

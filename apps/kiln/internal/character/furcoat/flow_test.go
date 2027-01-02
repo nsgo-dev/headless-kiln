@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -166,5 +167,95 @@ func TestCoatNames(t *testing.T) {
 		if got := [3]bool{FurName(name), PeltName(name), PersonName(name)}; got != want {
 			t.Errorf("%s: %v, want %v", name, got, want)
 		}
+	}
+}
+
+// TestLinesStayClear grows fur round a thin line painted across a ball: none stands on it or leans over it, the coat there is the surface itself with the line in its place, and a length away the fur is as long as without one.
+func TestLinesStayClear(t *testing.T) {
+	const length = 0.03
+	b := pet(t)
+	img := image.NewNRGBA(image.Rect(0, 0, 512, 512))
+	for i := range img.Pix {
+		img.Pix[i] = 255
+	}
+	for y := 253; y < 259; y++ {
+		for x := range 512 {
+			copy(img.Pix[img.PixOffset(x, y):], []uint8{20, 20, 20})
+		}
+	}
+	d := b.Drawables[0]
+	d.Parts[0].Material.BaseColorTexture = &scenemodel.Texture{Name: "line", Image: img}
+	ball := d.Parts[0].Mesh.Positions
+	o := Options{Length: length, Triangles: 40000}
+	st, err := Grow(b, d, func(pi, v int) Cover {
+		if pi != 0 {
+			return Cover{}
+		}
+		return Cover{Share: 1, Line: max(1-math.Abs(float64(ball[v].Y))/length, 0)}
+	}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.MapWidth == 0 {
+		t.Fatalf("a coat with a line in it has no colour map: %+v", st)
+	}
+	p := &d.Parts[2]
+	n := len(p.Mesh.Positions) / st.Shells
+	on, off := 0.0, 0.0
+	solid, dark := 0, 0
+	tex := p.Material.BaseColorTexture.Image.(*image.NRGBA)
+	for v := range n {
+		root, tip := array(p.Mesh.Positions[v]), array(p.Mesh.Positions[len(p.Mesh.Positions)-n+v])
+		stands := norm(sub(tip, root))
+		switch away := math.Abs(root[1]); {
+		case norm(sub(root, [3]float64{0, 0, 0.45})) < 0.2:
+			// The eye shortens the fur round it.
+		case away < 0.004:
+			on = max(on, stands)
+			at := tex.NRGBAAt(int(p.Mesh.UVs[v].X*float32(st.MapWidth)), int(p.Mesh.UVs[v].Y*float32(st.MapHeight)))
+			if at.A > 250 {
+				solid++
+			}
+			if at.R < 60 {
+				dark++
+			}
+		case away > 4*length && away < 0.4:
+			off = max(off, stands)
+		}
+	}
+	if on > 0.12*length || off < 0.6*length {
+		t.Errorf("fur of %.4f m stands on the line and of %.4f m away from it, which is %.3f m long", on, off, length)
+	}
+	if solid == 0 || dark == 0 {
+		t.Errorf("of the corners on the line %d are solid and %d dark", solid, dark)
+	}
+}
+
+// TestThinEdge grows fur on a disc as thin as an ear: round its rim, where the disc is as thick as it is wide along the normal, it is as short as on the faces beside it and changes little from place to place, so the outline stays a clean curve.
+func TestThinEdge(t *testing.T) {
+	const length = 0.05
+	b := pet(t)
+	d := b.Drawables[0]
+	part := &d.Parts[0]
+	for i, p := range part.Mesh.Positions {
+		part.Mesh.Positions[i].X = p.X * 0.08
+		n := math3d.Vec3{X: p.X / 0.08, Y: p.Y, Z: p.Z}
+		part.Mesh.Normals[i] = n.Scale(1 / n.Len())
+	}
+	st := grow(t, b, Options{Length: length, Clump: 0.5, Triangles: 60000})
+	p := &d.Parts[2]
+	n := len(p.Mesh.Positions) / st.Shells
+	lo, hi := math.Inf(1), 0.0
+	for v := range n {
+		root, tip := array(p.Mesh.Positions[v]), array(p.Mesh.Positions[len(p.Mesh.Positions)-n+v])
+		// The lowest fur keeps off the floor and the eye shortens what is round it.
+		if math.Hypot(root[1], root[2]) < 0.47 || root[1] < 0 || norm(sub(root, [3]float64{0, 0, 0.45})) < 0.25 {
+			continue
+		}
+		l := norm(sub(tip, root))
+		lo, hi = min(lo, l), max(hi, l)
+	}
+	if hi > 0.35*length || hi == 0 || hi-lo > 0.15*length {
+		t.Errorf("the fur round the rim is %.4f to %.4f m long, of %.3f m", lo, hi, length)
 	}
 }

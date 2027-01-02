@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy. At lists the copies' places instead of Count, each [x, y, z] or [x, y, z, scale], the primitive being written about the origin as along a curve.
+// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy. At lists the copies' places instead of Count, each [x, y, z] or [x, y, z, scale], the primitive being written about the origin as along a curve. On names what the copies of At or Along stand on: each moves up or down, or to the nearest ground where that is much nearer, until its place is on the surface.
 type SculptRepeat struct {
 	Count     int                    `yaml:"count"`
 	At        [][]float64            `yaml:"at"`
@@ -24,6 +24,7 @@ type SculptRepeat struct {
 	Color     SculptRepeatColor      `yaml:"color"`
 	Ease      string                 `yaml:"ease"`
 	Along     *SculptRepeatAlong     `yaml:"along"`
+	On        string                 `yaml:"on"`
 	T         *[2]float64            `yaml:"t"`
 	Align     string                 `yaml:"align"`
 	Closed    *bool                  `yaml:"closed"`
@@ -98,6 +99,29 @@ func (x *RepeatXform) InternalLength(v float64) float64 {
 		return v
 	}
 	return v * x.S
+}
+
+// Stood is the transform with the copy turned by turn, nil for none, and its place, where the origin goes, at q.
+func (x *RepeatXform) Stood(q [3]float64, turn *[3][3]float64) *RepeatXform {
+	c := RepeatXform{S: 1}
+	if x != nil {
+		c = *x
+	}
+	if !c.Geom {
+		c.Geom, c.S, c.Rotated, c.pivot, c.Off = true, 1, false, [3]float64{}, [3]float64{}
+	}
+	switch {
+	case turn == nil:
+	case c.Rotated:
+		c.R = MulMat3(*turn, c.R)
+	default:
+		c.Rotated, c.R = true, *turn
+	}
+	at := c.Point([3]float64{})
+	for k := range q {
+		c.Off[k] += q[k] - at[k]
+	}
+	return &c
 }
 
 // color fades the copy's linear colour c towards the end colour by mix.
@@ -209,6 +233,8 @@ type expandedPrim struct {
 	J     int          `json:"-" yaml:"-" xml:"-"`
 	Xf    *RepeatXform `json:"-" yaml:"-" xml:"-"`
 	frame *RepeatXform
+	// On names the ground the copy stands on, "" for a copy that stays where its repeat puts it.
+	On string `json:"-" yaml:"-" xml:"-"`
 	// Plate is whether a cover laid the primitive (LayCover), and Ride the bones of the chain it then follows, nil for none.
 	Plate bool       `json:"-" yaml:"-" xml:"-"`
 	Ride  *PlateRide `json:"-" yaml:"-" xml:"-"`
@@ -454,6 +480,9 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		if len(out)+r.Count > SculptMaxExpandedPrimitives || (i == lastRepeat && total > SculptMaxExpandedPrimitives) {
 			return nil, SculptFieldErrFix(field(count), "use fewer copies, or fewer primitives", "the sculpt expands to %d primitives with its repeats, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
 		}
+		if strings.TrimSpace(r.On) != "" && r.Along == nil && r.At == nil {
+			return nil, SculptFieldErrFix(field("on"), "list the copies' places under at, or give a curve under along, and write the primitive about the origin", "on stands each copy's place on a surface, and copies of a count and an offset have no place")
+		}
 		copyXform, err := compileRepeat(x, i, &p, frame)
 		if err != nil {
 			return nil, err
@@ -463,7 +492,7 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			cp := p
 			cp.Repeat = nil
 			stretchPrimitive(&cp, xf.stretch)
-			e := expandedPrim{P: cp, Path: path + "#" + strconv.Itoa(j), Src: i, J: j, Xf: composeXform(frame, xf), frame: frame}
+			e := expandedPrim{P: cp, Path: path + "#" + strconv.Itoa(j), Src: i, J: j, Xf: composeXform(frame, xf), frame: frame, On: strings.TrimSpace(r.On)}
 			e.scalePoints()
 			out = append(out, e)
 		}

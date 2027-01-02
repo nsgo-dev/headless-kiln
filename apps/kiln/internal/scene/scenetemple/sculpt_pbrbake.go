@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -80,6 +81,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	needAO := opts.BakeAO || (opts.ModulateBaseColor && f.HasAODarken())
 	needBlend := opts.BakeORM || opts.ModulateBaseColor
 	shader := f.NewSurfaceShader(meshes, inv, size)
+	res.Texel = sceneclothedit2.MapTexel(meshes, inv, size)
 	if shader != nil {
 		// A surface reads the sky it is open to and its curvature whichever maps bake.
 		needAO, needBlend = true, true
@@ -132,36 +134,58 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	if needBlend && shader == nil {
 		blended = f
 	}
-	onGPU, err := at.BakeGPU(ctx, sceneclothedit2.SculptGPUSearch{Radius: aoRadius, AO: needAO, Curvature: opts.BakeORM || shader != nil}, blended)
-	if err != nil {
-		return res, err
-	}
-	var around *hollows
-	var wet *waters
-	if shader != nil {
-		if around, err = newHollows(ctx, f, at, shader.Reaches(), aoRadius); err != nil {
-			return res, err
-		}
-		if wet, err = newWaters(ctx, f, at, shader); err != nil {
-			return res, err
-		}
-	}
-	// Without a GPU, finding the surface and measuring it is most of the bake, and the next build of these surfaces finds most texels where they are now.
+	// Finding the surface and measuring it is most of the bake, and the next build of these surfaces finds most texels where they are now.
 	var kept, fresh *sculptkeep.Texels
+	var known []bool
 	var measured atomic.Int64
 	keepAs := ""
-	if opts.Kept != nil && onGPU == nil {
+	if opts.Kept != nil {
 		keepAs = measuredAs(at, &opts, aoRadius, needAO, normals != nil, shader != nil || opts.BakeORM, toWorld, inv)
 		if data, ok := opts.Kept.Kept(keepAs); ok {
 			kept = sculptkeep.ReadTexels(data, size)
 		}
-		counts := make([]int, size)
+		counts, missing := make([]int, size), true
 		for o, own := range owner {
 			if own != scenesculpt.AtlasUncovered {
 				counts[o/size]++
 			}
 		}
-		fresh = sculptkeep.NewTexels(counts)
+		if kept != nil {
+			if known, missing, err = knownTexels(ctx, at, kept); err != nil {
+				return res, err
+			}
+		}
+		if missing {
+			fresh = sculptkeep.NewTexels(counts)
+		}
+	}
+	onGPU, err := at.BakeGPU(ctx, sceneclothedit2.SculptGPUSearch{Radius: aoRadius, AO: needAO, Curvature: opts.BakeORM || shader != nil}, blended, known)
+	if err != nil {
+		return res, err
+	}
+	var around, seams *hollows
+	var looks allLooks
+	looksAs := ""
+	var wet *waters
+	if shader != nil {
+		if around, err = newHollows(ctx, f, at, onGPU, kept, shader, aoRadius); err != nil {
+			return res, err
+		}
+		if shader.Grooved() {
+			if seams, err = newGrooves(ctx, f, at, onGPU, kept, shader); err != nil {
+				return res, err
+			}
+		}
+		looks = allLooks{around, seams}
+		if keepAs != "" && opts.Looks != nil {
+			looksAs = looks.keptAs(keepAs, aoRadius)
+			if data, ok := opts.Looks.Kept(looksAs); ok && looksAs != "" {
+				looks.takeUp(data)
+			}
+		}
+		if wet, err = newWaters(ctx, f, at, shader); err != nil {
+			return res, err
+		}
 	}
 	var gpuTexels atomic.Int64
 	samplers := scenepagoda.Samplers()
@@ -177,11 +201,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			w = make([]float64, len(f.Prims))
 		}
 		var under []float64
-		var near hollowView
+		var near, seam hollowView
 		var wets []scenelook.Water
 		if shader != nil {
 			under = make([]float64, len(f.Prims))
-			near = around.view()
+			near, seam = around.view(), seams.view()
 		}
 		var lastColorKey [4]int64
 		var cKeep *scenesculpt.SculptKeep
@@ -197,17 +221,20 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			var ok, same bool
 			var place uint64
 			var before sculptkeep.Texel
+			if t, ok = at.Place(x, y); ok && opts.Kept != nil {
+				place = sculptkeep.Place(t.Tag, t.Point, t.Normal)
+				before, same = was.Find(x, place)
+			}
 			if gs != nil {
-				t, ok = at.Place(x, y)
 				t.Found, t.Hit = gs.Found, [3]float64{float64(gs.Hit[0]), float64(gs.Hit[1]), float64(gs.Hit[2])}
 				row++
+				missed++
 			} else {
-				if t, ok = at.Place(x, y); ok && fresh != nil {
-					place = sculptkeep.Place(t.Tag, t.Point, t.Normal)
-					before, same = was.Find(x, place)
-				}
 				if same {
 					t.Hit, t.Found = before.Hit, before.Found
+					if before.GPU {
+						row++
+					}
 				} else if ok {
 					at.Settle(s, &t)
 					missed++
@@ -252,7 +279,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				curv = evalSculptCurvature(s, hit, finest)
 			}
 			if fresh != nil {
-				now.Put(x, place, &sculptkeep.Texel{Hit: hit, Normal: normal, Open: ao, Curve: curv, Found: t.Found})
+				now.Put(x, place, &sculptkeep.Texel{Hit: hit, Normal: normal, Open: ao, Curve: curv, Found: t.Found, GPU: gs != nil || same && before.GPU})
 			}
 
 			var rough, metal, aoDark, curvRough float64
@@ -270,23 +297,31 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				if cKeep == nil || cKey != lastColorKey {
 					cKeep, lastColorKey = colorKeepAt(cKey), cKey
 				}
-				sf.BlendOf(cKeep, sp[0], sp[1], sp[2], edges[t.Tri.Mesh][t.Tri.Tri], w, nil, scenesculpt.BlendTexel)
+				if shader != nil {
+					sf.BlendLook(cKeep, sp, faceIn(&meshes[t.Tri.Mesh], t.Tri.Idx, inv), edges[t.Tri.Mesh][t.Tri.Tri], w)
+				} else {
+					sf.BlendOf(cKeep, sp[0], sp[1], sp[2], edges[t.Tri.Mesh][t.Tri.Tri], w, nil, scenesculpt.BlendTexel)
+				}
 				rough, metal, aoDark, curvRough = f.BlendPBR(w)
 			}
 
 			if shader != nil {
-				seen := near.at(x, y, &t, ao)
-				if len(seen) > 0 && seen[0].Reach == 0 {
-					// The maps are as dark in the gaps between the surfaces as the coats find them.
-					ao = seen[0].Open
-				}
-				wets = wet.at(wets, sp, normal)
 				ground := w
 				if shader.Tinted(w) {
 					// A paint that only tints hides the weights of what lies under it, whose surface still shows.
 					ground = under
 					f.SurfaceField(tag).BlendOf(cKeep, sp[0], sp[1], sp[2], 0, ground, nil, scenesculpt.BlendGround)
 				}
+				seen := near.at(x, y, &t, normal, ao, ground)
+				if len(seen) > 0 && seen[0].Reach == 0 {
+					// The maps are as dark in the gaps between the surfaces as the coats find them.
+					ao = seen[0].Open
+				}
+				if g := seam.at(x, y, &t, normal, 1, ground); len(g) > 0 {
+					// No coat looks round as far as this, so it says nothing but the groove.
+					seen = append(seen, scenelook.Around{Reach: -1, Groove: 1 - g[0].Open})
+				}
+				wets = wet.at(wets, sp, normal)
 				if st, ok := shader.Shade(w, ground, hit, normal, ao, curv, wets, seen...); ok {
 					_, _, aoDark, curvRough = f.BlendPBR(ground)
 					if normals != nil {
@@ -345,6 +380,9 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 
 	if fresh != nil && measured.Load() > 0 {
 		opts.Kept.Keep(keepAs, fresh.Bytes())
+	}
+	if looksAs != "" && looks.fresh() {
+		opts.Looks.Keep(looksAs, looks.bytes())
 	}
 
 	// Compute deterministic statistics over covered texels before dilation alters buffer contents.
@@ -486,6 +524,24 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	return res, nil
 }
 
+// knownTexels marks the texels of at's atlas that kept holds, and reports whether any is missing.
+func knownTexels(ctx context.Context, at *scenepagoda.AtlasBake, kept *sculptkeep.Texels) (known []bool, missing bool, err error) {
+	known = make([]bool, len(at.Owner))
+	var none atomic.Bool
+	err = scenesculpt.ParallelCtx(ctx, at.Size, func(y int) {
+		row := kept.Row(y)
+		for x := range at.Size {
+			if t, ok := at.Place(x, y); ok {
+				_, found := row.Find(x, sculptkeep.Place(t.Tag, t.Point, t.Normal))
+				if known[y*at.Size+x] = found; !found {
+					none.Store(true)
+				}
+			}
+		}
+	})
+	return known, none.Load(), err
+}
+
 // measuredAs names all but its place on the mesh that a texel's measurements depend on: the surfaces, how the mesh lies on them, how far a texel searches for them, and what is measured how.
 func measuredAs(at *scenepagoda.AtlasBake, opts *scenesculpt.SculptPBRBakeOptions, aoRadius float64, ao, normal, curve bool, toWorld, inv math3d.Mat4) string {
 	finest, texel := at.Field().FinestDetail(), 0.0
@@ -553,4 +609,18 @@ func evalSculptCurvature(s *scenepagoda.Sampler, hit [3]float64, finestDetail fl
 		c = 0.5 * (c + lapAt(hFine))
 	}
 	return scenesculpt.ClampF64(c, -1, 1)
+}
+
+// faceIn is the unit normal of the triangle idx of m, taken to sculpt space by inv, or zero for one without an area.
+func faceIn(m *render3d.Mesh, idx [3]int, inv math3d.Mat4) [3]float64 {
+	var p [3][3]float64
+	for k, i := range idx {
+		v := inv.TransformPoint(m.Positions[i])
+		p[k] = [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
+	}
+	n := scenecore3.Cross3(scenecore3.Sub3(p[1], p[0]), scenecore3.Sub3(p[2], p[0]))
+	if l := scenesculpt.Norm3(n); l > 0 {
+		return scenesculpt.Scale3(n, 1/l)
+	}
+	return n
 }

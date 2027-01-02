@@ -1,6 +1,6 @@
 name: CI
 
-# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux on main, at most every three hours (main.yml), and on Linux for every pull request; the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments, the third-party notices of a release and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds a macOS, Windows or Linux arm64 leg only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, with only the packages it can break; the macOS one starts last, after the others pass, because its minutes cost the most (see the macos job).
+# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux on main, at most every six hours (main.yml), and on Linux for every pull request, there those of the packages its change can alter (affected.sh); the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments, the third-party notices of a release and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds a macOS, Windows or Linux arm64 leg only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, with only the packages it can break; the macOS one starts last, after the others pass, because its minutes cost the most (see the macos job).
 
 on:
   workflow_dispatch:
@@ -64,6 +64,14 @@ jobs:
           for n in 1 4; do
             diff <(go list ./... | sort) <(for i in $(seq "$n"); do ../../.github/scripts/test-shard.sh "$i" "$n" ./...; done | sort)
           done
+      - name: Affected packages
+        # A test affected.sh leaves out wrongly fails only on main: here a package that imports the changed one through others, one that reads the docs and everything for the module graph.
+        working-directory: apps/kiln
+        run: |
+          selects() { ../../.github/scripts/affected.sh <<<"$1" | grep -xE "$2" > /dev/null || { echo "::error file=.github/scripts/affected.sh::$1 does not select $2"; exit 1; }; }
+          selects apps/kiln/internal/scene/sculpt/raytree/raytree.go '.*/internal/author/authorbuild'
+          selects docs/public/en/cli-reference.md '.*/internal/cli/clitests8'
+          selects apps/kiln/go.mod '\./\.\.\.'
       - name: Workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
@@ -76,6 +84,7 @@ jobs:
       legs: ${{ steps.scope.outputs.legs }}
       macos: ${{ steps.scope.outputs.macos }}
       macos_preview: ${{ steps.scope.outputs.macos_preview }}
+      vet_windows: ${{ steps.scope.outputs.vet_windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,14 +117,18 @@ jobs:
             else
               echo "::warning::desktop-scope.sh failed; running every leg"
             fi
-            if [ -n "$windows" ]; then legs+=$(leg windows-latest "$windows" 4); fi
-            if [ -n "$arm64" ]; then legs+=$(leg ubuntu-24.04-arm "$arm64" 4); fi
+            # Setting a machine up takes longer than testing the few packages of most changes, so those go to one.
+            shards() { if [ "$1" = ./... ]; then echo 4; else echo 1; fi; }
+            if [ -n "$windows" ]; then legs+=$(leg windows-latest "$windows" "$(shards "$windows")"); fi
+            if [ -n "$arm64" ]; then legs+=$(leg ubuntu-24.04-arm "$arm64" "$(shards "$arm64")"); fi
             {
               echo "macos=$macos"
               echo "macos_preview=$macos_preview"
+              # Its own leg vets Windows' files only with every package under test; otherwise the Linux legs do.
+              if [ -n "$windows" ] && [ "$windows" != ./... ]; then echo vet_windows=true; fi
             } >> "$GITHUB_OUTPUT"
             {
-              echo "Linux tests every package; main tests every package on macOS, Windows and Linux."
+              echo "Linux tests every package the change can alter; main tests every package on macOS, Windows and Linux."
               echo
               echo "- macOS: \`${macos:-not needed}\`"
               echo "- Windows: \`${windows:-not needed}\`"
@@ -140,6 +153,9 @@ jobs:
         working-directory: apps/kiln
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and the commit it merges into, for affected.sh.
+          fetch-depth: 2
       # setup-go's own cache is keyed on go.sum alone and is never saved again once that key exists, so the build cache froze at the last go.sum change while the code kept growing, and the macOS leg went from about 11 minutes to nearly 4 hours. This cache takes a new key on every push to main and restores the newest one.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -161,7 +177,7 @@ jobs:
             echo "start=$(date +%s)"
             echo "part=${{ runner.os == 'Windows' && format('part{0}-', matrix.shard) || '' }}"
           } >> "$GITHUB_OUTPUT"
-      # Blacksmith's Linux machines keep Go's build outputs in a cache of their own behind GOCACHEPROG, so what this restores there is the module cache alone, which every shard shares; that cache leaves test results out, so Linux runs every test every time. A Windows shard has a cache of its own, as it builds and tests its own packages. main has no arm64 Linux leg to save a cache from.
+      # Blacksmith's Linux machines keep Go's build outputs in a cache of their own behind GOCACHEPROG, so what this restores there is the module cache alone, which every shard shares; that cache leaves test results out, so Linux runs every test it is given every time, which on a pull request leaves out those its change cannot alter (affected.sh). A Windows shard has a cache of its own, as it builds and tests its own packages. main has no arm64 Linux leg to save a cache from.
       - if: matrix.os != 'ubuntu-24.04-arm'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -180,38 +196,53 @@ jobs:
             (cd "$m" && go mod tidy -diff) || { echo "::error file=apps/$m/go.mod::run go mod tidy in apps/$m"; exit 1; }
           done
       # The arm64 leg only checks output; vet finds nothing there that it does not find on ubuntu-latest.
+      # Linux vets as it tests (-vet=all), which loads and compiles every package once rather than twice.
       - name: Vet
-        if: matrix.os != 'ubuntu-24.04-arm'
+        if: matrix.packages == './...' && (matrix.os == 'windows-latest' || matrix.os == 'macos-latest')
         timeout-minutes: ${{ runner.os == 'macOS' && 45 || 30 }}
         shell: bash
-        # Each shard vets its part of all packages, also where it tests only changed ones.
         run: |
           ../../.github/scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }} ./... > "$RUNNER_TEMP/all-packages"
           xargs go vet < "$RUNNER_TEMP/all-packages"
-      # Compiles what the tests of a pull request's changed packages do not. go build leaves out a package with nothing but tests when it matches ./..., but fails on one named by its path, so those are dropped first. It runs with every package under test too, where it adds little, as a pull request that changes this file tests every package and would otherwise never run it.
-      - name: Build
-        if: matrix.os == 'windows-latest'
-        timeout-minutes: 30
-        shell: bash
-        run: xargs go list -f '{{if or .GoFiles .CgoFiles}}{{.ImportPath}}{{end}}' < "$RUNNER_TEMP/all-packages" | xargs go build
       - name: Test
         id: test
         timeout-minutes: ${{ runner.os == 'macOS' && 75 || 40 }}
         shell: bash
         env:
           PACKAGES: ${{ matrix.packages }}
+          AFFECTED: ${{ matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request' && vars.NSGO_PR_FULL_DESKTOP_TESTS != 'true' }}
+          VET: ${{ matrix.os == 'ubuntu-latest' && 'all' || '' }}
+          # Blacksmith's 8 vCPU machines have 32 GB, of which the tests leave 25 free; collecting garbage less often took 5% off their processor time on 2027-01-02.
+          GOGC: ${{ matrix.os == 'ubuntu-latest' && '400' || '100' }}
         # finished marks a test run that got to the end, passing or failing, rather than one the step's cap stopped.
         run: |
           rc=0
+          # A pull request's Linux leg tests what its change can alter; a failure to tell, such as a merge commit without its parent, tests every package.
+          if [ "$AFFECTED" = true ]; then
+            if changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && affected=$(../../.github/scripts/affected.sh <<<"$changed"); then
+              PACKAGES=$affected
+            else
+              echo "::warning::affected.sh failed; testing every package"
+            fi
+          fi
           # shellcheck disable=SC2086 # PACKAGES is a space-separated list of patterns.
           ../../.github/scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }} $PACKAGES > "$RUNNER_TEMP/packages"
           # With few packages a shard can be left without any, and go test without arguments would test this directory.
           if [ -s "$RUNNER_TEMP/packages" ]; then
             # shellcheck disable=SC2046 # one import path a line
-            go test -timeout 30m $(cat "$RUNNER_TEMP/packages") || rc=$?
+            go test ${VET:+-vet=$VET} -timeout 30m $(cat "$RUNNER_TEMP/packages") || rc=$?
           fi
           echo finished=true >> "$GITHUB_OUTPUT"
           exit "$rc"
+      # Compiles and vets for Windows what the change can alter. No file here uses cgo, so nothing of Windows is left out, and a Linux processor costs half as much and has the build cache every run shares.
+      - name: Vet for Windows
+        if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.vet_windows == 'true'
+        timeout-minutes: 20
+        shell: bash
+        env:
+          GOOS: windows
+          CGO_ENABLED: "0"
+        run: xargs -r go vet < "$RUNNER_TEMP/packages"
       # The desktop viewer the Release workflow ships beside kiln; it builds on apps/kiln through a replace directive, so with the kiln packages cached it takes a minute or two.
       - name: Preview
         if: matrix.os != 'ubuntu-24.04-arm' && matrix.shard == matrix.shards

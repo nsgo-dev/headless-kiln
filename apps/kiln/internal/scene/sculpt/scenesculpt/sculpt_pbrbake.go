@@ -59,6 +59,8 @@ type SculptPBRBakeOptions struct {
 	// Kept, when not nil, holds what an earlier bake measured on the same surfaces, which Surfaces names, so that an edit of their colours measures nothing again. A bake on a GPU leaves it alone.
 	Kept     SculptKept
 	Surfaces string
+	// Looks holds the same way what the coats saw of the whole sculpt (scenelook.Around), apart from Kept, since a store may keep only the last thing it is given.
+	Looks SculptKept
 }
 
 // SculptKept holds what one build of a sculpt leaves to the next, under a name of all it depends on.
@@ -74,6 +76,8 @@ type SculptPBRBakeResult struct {
 	ORM          *SculptORMMap
 	ColorTexture *SculptColorTexture
 	Normal       *SculptNormalMap
+	// Texel is the side in sculpt units of a texel of the maps.
+	Texel float64
 	// Texels counts who baked the covered texels, nil for a field without a GPU.
 	Texels *SculptBakeTexels
 }

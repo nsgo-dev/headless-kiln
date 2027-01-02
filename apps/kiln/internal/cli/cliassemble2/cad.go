@@ -219,6 +219,8 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, asm.BareJoints()...)
+
 		sc, matNames, surfaces := clicore.BuildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
 			unwrapAtlasSize := uvSize

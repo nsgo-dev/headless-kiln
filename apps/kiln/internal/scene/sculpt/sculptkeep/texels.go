@@ -10,14 +10,17 @@ type Texel struct {
 	Hit, Normal [3]float64
 	Open, Curve float64
 	Found       bool
+	// GPU says that a GPU measured it.
+	GPU bool
 }
 
 // texelBytes is the length of a stored texel: its column, the place it was measured from and the Texel.
 const texelBytes = 4 + 8 + 8*8
 
-// found marks a column whose texel found the surface, and blank one without a texel.
+// found marks a column whose texel found the surface, onGPU one that a GPU measured, and blank one without a texel.
 const (
 	found = 1 << 31
+	onGPU = 1 << 30
 	blank = 1<<31 - 1
 )
 
@@ -77,7 +80,7 @@ func (r *Row) Find(x int, place uint64) (Texel, bool) {
 	for len(r.rest) > 0 {
 		b := r.rest[:texelBytes]
 		col := binary.LittleEndian.Uint32(b)
-		c := int(col &^ found)
+		c := int(col &^ (found | onGPU))
 		if c > x {
 			break
 		}
@@ -92,7 +95,7 @@ func (r *Row) Find(x int, place uint64) (Texel, bool) {
 		for i := range v {
 			v[i] = math.Float64frombits(binary.LittleEndian.Uint64(b[12+8*i:]))
 		}
-		return Texel{Hit: [3]float64(v[:3]), Normal: [3]float64(v[3:6]), Open: v[6], Curve: v[7], Found: col&found != 0}, true
+		return Texel{Hit: [3]float64(v[:3]), Normal: [3]float64(v[3:6]), Open: v[6], Curve: v[7], Found: col&found != 0, GPU: col&onGPU != 0}, true
 	}
 	return Texel{}, false
 }
@@ -107,6 +110,9 @@ func (r *Row) Put(x int, place uint64, t *Texel) {
 	col := uint32(x)
 	if t.Found {
 		col |= found
+	}
+	if t.GPU {
+		col |= onGPU
 	}
 	binary.LittleEndian.PutUint32(b, col)
 	binary.LittleEndian.PutUint64(b[4:], place)

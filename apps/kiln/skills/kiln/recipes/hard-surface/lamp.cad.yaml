@@ -1,6 +1,7 @@
 version: 1
 name: desk_lamp
 units: mm
+joints: true
 params: {base_r: 85, arm: 220, th1: 20, th2: 65}
 materials:
   teal_paint: {color: '#1f6f73', roughness: 0.4}

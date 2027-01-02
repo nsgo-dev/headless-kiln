@@ -51,6 +51,10 @@ func ValidateSculptDeforms(prefix string, raw []scenesculpt.SculptDeform) error 
 			return err
 		}
 
+		if typ != "billow" && (d.Pos != nil || d.Ribs != nil) {
+			return scenesculpt.SculptFieldErr(field(""), "only billow takes pos or ribs")
+		}
+
 		switch typ {
 		case "twist":
 			if d.Dir != "" {
@@ -147,8 +151,21 @@ func ValidateSculptDeforms(prefix string, raw []scenesculpt.SculptDeform) error 
 			if *d.Frequency <= 0 {
 				return scenesculpt.SculptFieldErr(field("frequency"), "must be positive, got %v", *d.Frequency)
 			}
+		case "billow":
+			if d.Axis != "" || d.Dir != "" || d.Angle != nil || d.AngleDeg != nil || d.Factor != nil || d.Frequency != nil || d.Phase != 0 {
+				return scenesculpt.SculptFieldErr(field(""), "billow takes only pos, ribs and amplitude")
+			}
+			if d.Amplitude == nil {
+				return scenesculpt.SculptFieldErr(field("amplitude"), "billow requires amplitude")
+			}
+			if err := scenesculpt.CheckFinite(field("amplitude"), *d.Amplitude); err != nil {
+				return err
+			}
+			if err := scenesculpt.ValidateBillow(&d, field); err != nil {
+				return err
+			}
 		default:
-			return scenesculpt.SculptFieldErr(field("type"), "unknown deform type %q (want twist, bend, taper or wave)", d.Type)
+			return scenesculpt.SculptFieldErr(field("type"), "unknown deform type %q (want twist, bend, taper, wave or billow)", d.Type)
 		}
 	}
 	return nil
