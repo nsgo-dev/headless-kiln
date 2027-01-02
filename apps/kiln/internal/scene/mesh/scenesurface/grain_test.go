@@ -167,6 +167,32 @@ func TestBarkOnCrookedTrunk(t *testing.T) {
 	}
 }
 
+// TestHandmadeStump checks that bark is no shorter on a stump whose rings are a little out of true than on one turned on a lathe.
+func TestHandmadeStump(t *testing.T) {
+	const n, repeat = 24, 0.5
+	rings := [][2]float64{{0.33, 0}, {0.28, 0.1}, {0.27, 0.3}, {0.26, 0.5}}
+	at := func(i, j int) math3d.Vec3 {
+		a := 2 * math.Pi * float64(i%n) / n
+		r, y := rings[j][0]+0.004*math.Sin(float64(i%n*7+j*3)), rings[j][1]+0.004*math.Sin(float64(i%n*5+j*11))
+		return math3d.Vec3{X: float32(r * math.Cos(a)), Y: float32(y), Z: float32(-r * math.Sin(a))}
+	}
+	var m render3d.Mesh
+	for j := range len(rings) - 1 {
+		for i := range n {
+			a, b, c, d := at(i, j), at(i+1, j), at(i+1, j+1), at(i, j+1)
+			m.Positions = append(m.Positions, a, b, c, a, c, d)
+		}
+	}
+	_, l := lain(m, math3d.QuatIdentity(), Bark, "", repeat)
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, uv := range l.uv {
+		lo, hi = min(lo, uv[1]), max(hi, uv[1])
+	}
+	if got := (hi - lo) * repeat; got < 0.5 || got > 0.58 {
+		t.Errorf("the bark of a stump half a metre high is %.2f m long", got)
+	}
+}
+
 func TestTurnedGrain(t *testing.T) {
 	still := turned(math3d.Vec3{Y: 1}, 0)
 	board := box(2, 0.4, 0.05)
