@@ -174,7 +174,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptFramePose":               {Doc: "Replaces keys it sets."},
 	"SculptFramePose.rot":           {Unit: "rad"},
 	"SculptPrimitive.shape":         {Required: true},
-	"SculptPrimitive.op":            {Enum: SculptPrimOps, Default: "union", Doc: "first: union"},
+	"SculptPrimitive.op":            {Enum: SculptPrimOps, Default: "union"},
 	"SculptPrimitive.k":             {Doc: "default smoothness"},
 	"SculptPrimitive.colorBlend":    {Unit: "m"},
 	"SculptPrimitive.pos":           {Doc: "centre"},
