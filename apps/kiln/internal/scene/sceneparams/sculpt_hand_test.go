@@ -31,6 +31,34 @@ func TestSculptHand(t *testing.T) {
 	}
 }
 
+// TestSculptHandReflected reads the field of a hand sampled on one side and reflected: it is the same on both, so the maps baked for the reflection find the hand there and not the arm.
+func TestSculptHandReflected(t *testing.T) {
+	f := compileSculptYAML(t, handArm+"- {shape: hand, a: [.49, 1.1, 0], b: [.66, 1.1, 0]}\n")
+	in := 0
+	for i := range f.Shells {
+		sh := &f.Shells[i]
+		if sh.Mirror != 0 {
+			t.Fatalf("shell %d is reflected across axis %d, want x", i, sh.Mirror)
+		}
+		for x := .5; x < .67; x += .01 {
+			for y := 1.06; y < 1.14; y += .01 {
+				for z := -.05; z < .05; z += .01 {
+					d, r := sh.Field.SdfOf(nil, x, y, z), sh.Field.SdfOf(nil, -x, y, z)
+					if math.Abs(d-r) > 1e-9 {
+						t.Fatalf("the hand is %g from (%g, %g, %g) and its reflection %g", d, x, y, z, r)
+					}
+					if d < 0 {
+						in++
+					}
+				}
+			}
+		}
+	}
+	if in < 50 {
+		t.Errorf("only %d of the points are in the hand", in)
+	}
+}
+
 func TestSculptHandErrors(t *testing.T) {
 	for _, c := range []struct{ line, want string }{
 		{"- {shape: hand, style: claw, a: [.49, 1.1, 0], b: [.66, 1.1, 0]}", "claw"},
