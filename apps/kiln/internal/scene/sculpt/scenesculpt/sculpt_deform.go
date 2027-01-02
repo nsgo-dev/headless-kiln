@@ -10,7 +10,7 @@ const SculptMaxDeforms = 8
 
 // SculptDeform is one domain-warp deformer applied to a sculpt document or blend group via exact inverse mapping during SDF evaluation.
 type SculptDeform struct {
-	Type      string   `yaml:"type"`      // twist, bend, taper or wave
+	Type      string   `yaml:"type"`      // twist, bend, taper, wave or billow
 	Axis      string   `yaml:"axis"`      // x, y (default) or z
 	Dir       string   `yaml:"dir"`       // perpendicular axis for bend/wave (default x for y/z, y for x)
 	Angle     *float64 `yaml:"angle"`     // twist/bend total angle in radians
@@ -19,6 +19,9 @@ type SculptDeform struct {
 	Amplitude *float64 `yaml:"amplitude"` // wave displacement in metres
 	Frequency *float64 `yaml:"frequency"` // wave cycles per metre (> 0)
 	Phase     float64  `yaml:"phase"`     // optional wave phase offset in radians
+	// Pos and Ribs are a billow's fan: the point its ribs leave, and each rib in order as the places it passes from there to its tip, in x and y of the group's frame (the sculpt's own axes without one).
+	Pos  *[3]float64    `yaml:"pos"`
+	Ribs [][][2]float64 `yaml:"ribs"`
 }
 
 // Deform layer kinds.
@@ -27,6 +30,7 @@ const (
 	deformBend
 	deformTaper
 	deformWave
+	deformBillow
 )
 
 type deformStep struct {
@@ -47,6 +51,8 @@ type deformStep struct {
 	amp   float64 // wave amplitude (m)
 	omega float64 // wave angular frequency (2*pi*frequency)
 	phase float64 // wave phase (rad)
+
+	fan *billow // billow
 
 	lip float64 // global Lipschitz upper bound on inverse Jacobian over the deformed solid
 }
@@ -77,8 +83,8 @@ func SculptDefaultPerpAxis(ax int) int {
 	return 0
 }
 
-// compileSculptDeforms compiles validated deformers against the undeformed bounding box [lo, hi].
-func CompileSculptDeforms(raw []SculptDeform, lo, hi [3]float64) *CompiledDeform {
+// compileSculptDeforms compiles validated deformers against the undeformed bounding box [lo, hi]. frame is the group's, nil for none, and mirror the axis of the document's mirror plane, -1 for none.
+func CompileSculptDeforms(raw []SculptDeform, lo, hi [3]float64, frame *RepeatXform, mirror int) *CompiledDeform {
 	if len(raw) == 0 || lo[0] > hi[0] {
 		return nil
 	}
@@ -165,6 +171,12 @@ func CompileSculptDeforms(raw []SculptDeform, lo, hi [3]float64) *CompiledDeform
 				k := math.Abs(st.amp) * st.omega
 				st.lip = 0.5 * (k + math.Sqrt(k*k+4))
 			}
+		case "billow":
+			st.kind = deformBillow
+			st.amp = *d.Amplitude
+			st.fan = newBillow(&d, frame, mirror)
+			k := math.Abs(st.amp) * st.fan.steep
+			st.lip = 0.5 * (k + math.Sqrt(k*k+4))
 		}
 
 		steps = append(steps, st)
@@ -220,6 +232,8 @@ func (s *deformStep) fwd(p [3]float64) [3]float64 {
 		}
 		p[s.dirAx] += s.amp * math.Sin(s.omega*(p[s.ax]-s.mid)+s.phase)
 		return p
+	case deformBillow:
+		return s.fan.shift(p, s.amp)
 	}
 	return p
 }
@@ -276,6 +290,8 @@ func (s *deformStep) Inv(p [3]float64) [3]float64 {
 		}
 		p[s.dirAx] -= s.amp * math.Sin(s.omega*(p[s.ax]-s.mid)+s.phase)
 		return p
+	case deformBillow:
+		return s.fan.shift(p, -s.amp)
 	}
 	return p
 }
@@ -318,7 +334,7 @@ func (s *deformStep) InvBound(p [3]float64, r float64) ([3]float64, float64, boo
 		rLocal := math.Hypot(p[s.u]-s.cu, p[s.v]-s.cv) + r
 		lip := 1.0/s.sMin + rLocal*math.Abs(s.factor-1.0)/(s.span*s.sMin*s.sMin)
 		return q, r * lip, true
-	case deformWave:
+	case deformWave, deformBillow:
 		return q, r * s.lip, true
 	}
 	return q, r, true
@@ -352,6 +368,16 @@ func (s *deformStep) Bounds(lo, hi [3]float64) ([3]float64, [3]float64) {
 		a := math.Abs(s.amp)
 		outLo[s.dirAx] = math.Min(outLo[s.dirAx], lo[s.dirAx]-a)
 		outHi[s.dirAx] = math.Max(outHi[s.dirAx], hi[s.dirAx]+a)
+	}
+	// A billow moves nothing farther than its amplitude along the frame's z, either end of the box.
+	if s.kind == deformBillow {
+		for c := range 3 {
+			d := s.amp * s.fan.z[c]
+			outLo[c], outHi[c] = lo[c]+math.Min(0, d), hi[c]+math.Max(0, d)
+			if c == s.fan.fold {
+				outLo[c], outHi[c] = lo[c]-math.Abs(d), hi[c]+math.Abs(d)
+			}
+		}
 	}
 	return outLo, outHi
 }

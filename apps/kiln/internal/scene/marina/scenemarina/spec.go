@@ -22,7 +22,7 @@ var (
 	InternalSculptSurfaces = []string{"fused", "separate"}
 	SculptShells           = []string{"group", "member"}
 	SculptDetailTypes      = []string{"fbm", "ridged", "stripes", "voronoi", "cracks"}
-	SculptDeformTypes      = []string{"twist", "bend", "taper", "wave"}
+	SculptDeformTypes      = []string{"twist", "bend", "taper", "wave", "billow"}
 	SculptLayers           = []string{"mesh", "normal", "both"}
 	SculptRegions          = []string{"sphere", "ellipsoid", "capsule", "box"}
 	SculptEases            = []string{"linear", "in", "out", "inOut"}
@@ -48,7 +48,7 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Fields: []formspec.Field{
 	formspec.Key("metallic", formspec.Num()),
 	formspec.Key("where", formspec.Enum(scenelook.Masks...)).Note("low, high: of detail"),
 	formspec.Key("amount", formspec.Num()).Def("0.5").Note("0..1"),
-	formspec.Key("reach", formspec.Num()).Def("aoRadius").Note("m; gap seen"),
+	formspec.Key("reach", formspec.Num()).Def("aoRadius").Note("m"),
 	formspec.Key("film", formspec.Str()).Note("patina, rust"),
 	formspec.Key("from", formspec.AnyOf(formspec.Str(), formspec.List(formspec.Str()))).Note("materials"),
 }}
@@ -165,7 +165,6 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptGroup.shells":            {Enum: SculptShells, Default: "group"},
 	"SculptGroup.smooth":            {Default: "0"},
 	"SculptGroup.blend":             {Doc: "fillet by k"},
-	"SculptGroup.deform":            {Doc: "<=8"},
 	"SculptFrame":                   {Doc: "parent·T(pos)·R(rot)·S(scale); or axes: x or lookAt, with up."},
 	"SculptFrame.name":              {Required: true},
 	"SculptFrame.pos":               {Unit: "m"},
@@ -247,6 +246,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDeform.amplitude":        {Unit: "m"},
 	"SculptDeform.frequency":        {Doc: "1/m"},
 	"SculptDeform.phase":            {Unit: "rad", Default: "0"},
+	"SculptDeform.ribs":             {Doc: "billow: paths from pos"},
 	"SculptFlow":                    {Doc: "One key."},
 	"SculptFlow.tube":               {Doc: "centre; of a group: each tube's"},
 	"SculptRegion.shape":            {Enum: SculptRegions, Required: true},
