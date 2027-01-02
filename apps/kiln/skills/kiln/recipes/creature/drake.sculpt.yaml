@@ -1,59 +1,61 @@
 version: 1
 name: drake
 resolution: 256
-triangles: 50000
-smoothness: .05
+triangles: 70000
+smoothness: .04
 colorBlend: .004
 mirror: x
-color: '#3f8f86'
+color: '#2f6f66'
 surface: scaly-hide
+surfaceScale: .3
 materials:
-- {name: belly, surface: hide, color: '#ecd9a8'}
-- {name: horn, surface: horn, color: '#f1e4c6'}
-- {name: plate, surface: horn, color: '#d9683a'}
-- {name: wing, surface: skin, color: '#e58a4a', doubleSided: true}
+- {name: horn, surface: horn, color: '#b8a67e'}
+- {name: vein, color: '#3d1613'}
+- {name: membrane, surface: skin, subsurface: {amount: .8, color: '#ffa65c'}, gradient: {axis: x, stops: [[0,'#5e211b'],[1,'#bd6f43']]}}
 groups:
-- {name: wings, surface: separate, shells: member, resolution: 480}
-- {name: hard, surface: separate, shells: member, resolution: 96}
+- {name: head, frame: head, surface: separate, resolution: 224, k: .012}
+- {name: wings, frame: wing, surface: separate, shells: member, resolution: 480, deform: [{type: billow, pos: [.51,.415,0], amplitude: -.07, ribs: [[[.72,.435],[1.08,.29],[1.26,.145]],[[.75,.18],[.86,-.18]],[[.53,.06],[.45,-.32]],[[0,-.19]]]}]}
+- {name: hard, surface: separate, shells: member, resolution: 128}
 frames:
-- {name: head, pos: [0,1.12,.78], rot: [.12,0,0]}
+- {name: head, pos: [0,1.12,.78], rot: [.16,0,0]}
 - {name: wing, pos: [.13,.88,.2], rot: [0,.5,.35]}
+- {name: foot, pos: [.18,.045,.29]}
+- {name: hindFoot, pos: [.175,.045,-.39]}
 primitives:
-# trunk: one tube, tail tip to skull
-- {name: trunk, shape: tube, points: [{pos: [0,.32,-1.45], radius: .015},{pos: [0,.36,-1.15], radius: .05},{pos: [0,.5,-.8], radius: .095},{pos: [0,.64,-.45], radius: .17},{pos: [0,.66,-.1], radius: .19},{pos: [0,.7,.25], radius: .21},{pos: [0,.86,.5], radius: .13},{pos: [0,1.05,.68], radius: .1},{pos: [0,1.16,.8], radius: .1}]}
-- {name: bellyPaint, shape: tube, op: paint, material: belly, colorBlend: .02, points: [{pos: [0,.25,-1.2], radius: .07},{pos: [0,.33,-.7], radius: .12},{pos: [0,.4,-.1], radius: .14},{pos: [0,.44,.3], radius: .16},{pos: [0,.72,.62], radius: .11},{pos: [0,.94,.8], radius: .09}]}
-# head, around the skull's centre
-- {name: skull, bone: Head, frame: head, shape: ellipsoid, pos: [0,.03,.02], radii: [.12,.11,.14]}
-- {name: snout, bone: Head, frame: head, shape: capsule, a: [0,-.01,.1], b: [0,-.025,.27], radius: .075, radiusB: .058}
-- {name: jaw, bone: Head, frame: head, shape: capsule, material: belly, a: [0,-.07,.04], b: [0,-.075,.24], radius: .05, radiusB: .038, k: .012, colorBlend: .002}
-- {name: browRidge, bone: Head, frame: head, shape: capsule, a: [.045,.085,.13], b: [.105,.105,.03], radius: .022, radiusB: .026, k: .02}
-- {name: nostrilBump, bone: Head, frame: head, shape: sphere, pos: [.03,.015,.305], radius: .022, k: .02}
-- {name: eyes, bone: Head, frame: head, shape: eye, style: slit, color: '#f4b72e', pos: [.09,.06,.11], radius: .039}
-- {name: nostril, frame: head, shape: sphere, op: paint, color: '#22322f', pos: [.036,.022,.326], radius: .011}
-- {name: mouth, frame: head, shape: tube, op: paint, color: '#22322f', points: [{pos: [.105,-.035,.04], radius: .012},{pos: [.078,-.046,.11], radius: .014},{pos: [.062,-.05,.18], radius: .012},{pos: [.052,-.056,.28], radius: .012},{pos: [0,-.056,.33], radius: .012}]}
-- {name: horn, bone: Head, frame: head, shape: tube, group: hard, material: horn, points: [{pos: [.06,.1,-.03], radius: .034},{pos: [.09,.18,-.12], radius: .026},{pos: [.11,.21,-.23], radius: .015},{pos: [.11,.26,-.32], radius: .002}]}
-- {name: earFin, bone: Head, frame: head, shape: tube, group: hard, material: plate, up: [0,.5,1], points: [{pos: [.1,.02,-.03], radius: .01, width: .025},{pos: [.17,.04,-.09], radius: .008, width: .04},{pos: [.23,.07,-.17], radius: .002, width: .002}]}
-# legs
-- {name: shoulder, shape: ellipsoid, pos: [.17,.62,.26], radii: [.085,.15,.12]}
-- {name: foreUpper, shape: capsule, a: [.2,.58,.24], b: [.21,.36,.18], radius: .08, radiusB: .056}
-- {name: foreLower, shape: capsule, a: [.21,.36,.18], b: [.21,.1,.24], radius: .056, radiusB: .046}
-- {name: forePaw, shape: ellipsoid, pos: [.21,.05,.29], radii: [.07,.05,.095], k: .03}
-- {name: haunch, shape: ellipsoid, pos: [.16,.58,-.42], radii: [.1,.17,.16]}
-- {name: hindUpper, shape: capsule, a: [.19,.5,-.38], b: [.21,.36,-.3], radius: .1, radiusB: .065}
-- {name: hindMid, shape: capsule, a: [.21,.36,-.3], b: [.21,.18,-.5], radius: .062, radiusB: .042}
-- {name: hindLow, shape: capsule, a: [.21,.18,-.5], b: [.21,.06,-.44], radius: .042, radiusB: .044}
-- {name: hindPaw, shape: ellipsoid, pos: [.21,.05,-.38], radii: [.07,.05,.1], k: .03}
-- {name: claw, shape: tube, group: hard, material: horn, points: [{pos: [.165,.045,.36], radius: .018},{pos: [.16,.035,.405], radius: .013},{pos: [.158,.01,.43], radius: .002}], repeat: {count: 3, offset: [.09,0,0]}}
-- {name: hindClaw, shape: tube, group: hard, material: horn, points: [{pos: [.165,.045,-.305], radius: .018},{pos: [.16,.035,-.26], radius: .013},{pos: [.158,.01,-.235], radius: .002}], repeat: {count: 3, offset: [.09,0,0]}}
-# plates along the back
-- {name: plates, shape: tube, group: hard, material: plate, mirror: false, up: [1,0,0], points: [{pos: [0,-.02,0], radius: .014, width: .05},{pos: [0,.05,-.02], radius: .01, width: .036},{pos: [0,.12,-.06], radius: .003, width: .003}], repeat: {count: 15, along: [[0,1.2,.66],[0,1.0,.44],[0,.89,.2],[0,.85,-.1],[0,.81,-.45],[0,.6,-.8],[0,.41,-1.15],[0,.33,-1.42]], align: none, scale: [[0,.6],[.35,1.2],[1,.35]]}}
-# wings, drawn flat: x out, y up
-- {name: wingArm, bone: LeftWingUpper, mirrorBone: RightWingUpper, frame: wing, shape: tube, points: [{pos: [-.06,-.06,0], radius: .05},{pos: [.26,.2,0], radius: .036},{pos: [.52,.42,0], radius: .026}], k: .03}
-- {name: finger1, frame: wing, shape: tube, points: [{pos: [.52,.42,0], radius: .026},{pos: [.88,.4,0], radius: .016},{pos: [1.2,.18,0], radius: .006}], k: .01}
-- {name: membrane, frame: wing, shape: panel, group: wings, material: wing, thickness: .014, outline: [[0,-.04],[.26,.2],[.52,.42],[.88,.4],[1.2,.18],[.98,.12],[.84,-.12],[.66,0],[.48,-.26],[.32,-.12],[.06,-.3]]}
-- {name: finger2, frame: wing, shape: tube, group: wings, points: [{pos: [.52,.42,0], radius: .022},{pos: [.72,.2,0], radius: .015},{pos: [.84,-.12,0], radius: .006}], k: .008}
-- {name: finger3, frame: wing, shape: tube, group: wings, points: [{pos: [.52,.42,0], radius: .022},{pos: [.5,.1,0], radius: .015},{pos: [.48,-.26,0], radius: .006}], k: .008}
-# joints
+- {name: trunk, shape: tube, points: [{pos: [0,1.15,.79], radius: .06},{pos: [0,1.13,.7], radius: .082},{pos: [0,1.02,.58], radius: .09},{pos: [0,.87,.46], radius: .12},{pos: [0,.74,.26], radius: .195},{pos: [0,.69,-.05], radius: .185},{pos: [0,.68,-.38], radius: .16},{pos: [0,.6,-.68], radius: .105},{pos: [0,.46,-1], radius: .066},{pos: [0,.28,-1.38], radius: .034},{pos: [0,.235,-1.8], radius: .008}]}
+# head
+- &flat {name: skull, bone: Head, group: head, shape: tube, up: [0,1,0], points: [{pos: [0,.002,.35], radius: .02, width: .014},{pos: [0,.014,.17], radius: .046, width: .012},{pos: [0,.03,.05], radius: .08},{pos: [0,.01,-.07], radius: .086},{pos: [0,-.03,-.14], radius: .05}]}
+- {<<: *flat, name: jaw, points: [{pos: [0,-.045,-.13], radius: .045, width: .02},{pos: [0,-.078,.12], radius: .024, width: .024},{pos: [0,-.08,.325], radius: .012, width: .01}]}
+- &lump {bone: Head, group: head, shape: ellipsoid, pos: [.056,-.014,.01], radii: [.046,.056,.085], k: .03}
+- {bone: Head, group: head, shape: tube, points: [{pos: [.02,.036,.2], radius: .01},{pos: [.056,.076,.125], radius: .019},{pos: [.098,.094,.04], radius: .019},{pos: [.118,.098,-.05], radius: .004}]}
+- {<<: *lump, name: nostril, pos: [.026,.018,.3], radii: [.015,.017,.03], rot: [-.3,.3,0], k: .008}
+- {<<: *lump, name: hole, op: subtract, color: '#101a18', pos: [.038,.027,.315], radii: [.01,.008,.015], rot: [-.5,.5,0], k: .003}
+- {name: eyes, bone: Head, frame: head, shape: eye, style: slit, color: '#f4b72e', pos: [.076,.05,.09], radius: .03}
+- &horn {bone: Head, frame: head, shape: tube, group: hard, material: horn, points: [{pos: [.05,.075,-.03], radius: .034},{pos: [.085,.15,-.12], radius: .028},{pos: [.12,.2,-.25], radius: .019},{pos: [.14,.27,-.38], radius: .002}]}
+- {<<: *horn, points: [{pos: [.09,-.01,-.05], radius: .02},{pos: [.13,-.005,-.12], radius: .013},{pos: [.15,.02,-.2], radius: .002}]}
+- {<<: *horn, points: [{pos: [0,.012,0], radius: .008},{pos: [0,-.03,0], radius: .001}], repeat: {count: 6, along: [[.022,-.012,.35],[.048,-.018,.23],[.05,-.022,.135]], align: none, scale: [[0,1.1],[1,.5]]}}
+- {name: foreLeg, shape: tube, points: [{pos: [.12,.72,.27], radius: .09},{pos: [.185,.58,.26], radius: .095},{pos: [.215,.36,.175], radius: .058},{pos: [.215,.11,.24], radius: .04},{pos: [.215,.05,.275], radius: .044}]}
+- {name: hindLeg, shape: tube, points: [{pos: [.08,.62,-.42], radius: .1},{pos: [.165,.54,-.4], radius: .125},{pos: [.205,.42,-.32], radius: .088},{pos: [.21,.35,-.31], radius: .062},{pos: [.21,.24,-.42], radius: .046},{pos: [.21,.15,-.485], radius: .037},{pos: [.21,.05,-.41], radius: .044}]}
+- &toe {frame: foot, shape: tube, k: .02, points: [{pos: [0,0,0], radius: .034},{pos: [-.015,0,.06], radius: .027},{pos: [-.022,-.019,.11], radius: .024}], repeat: &splay {count: 3, offset: [[0,[0,0,0]],[.5,[.035,0,.02]],[1,[.07,0,0]]], rot: [[0,[0,0,0]],[1,[0,.35,0]]], pivot: [0,0,0]}}
+- {<<: *toe, frame: hindFoot}
+- &claw {frame: foot, shape: tube, group: hard, material: horn, points: [{pos: [-.02,-.011,.115], radius: .017},{pos: [-.026,-.009,.15], radius: .012},{pos: [-.03,-.039,.18], radius: .0015}], repeat: *splay}
+- {<<: *claw, frame: hindFoot}
+- {name: spines, shape: tube, group: hard, material: horn, mirror: false, up: [1,0,0], points: [{pos: [0,-.03,.02], radius: .016, width: .045},{pos: [0,.03,-.005], radius: .012, width: .028},{pos: [0,.085,-.06], radius: .002, width: .002}], repeat: {count: 19, along: [[0,1.215,.68],[0,.98,.4],[0,.925,.22],[0,.835,-.38],[0,.52,-1],[0,.24,-1.58]], align: none, scale: [[0,.7],[.3,1.25],[1,.4]]}}
+# wings, drawn flat: arm, skin (x, y, radius of the corner), thumb, fingers, veins
+- {name: wingArm, bone: LeftWingUpper, frame: wing, shape: tube, points: [{pos: [-.08,-.08,0], radius: .07},{pos: [.1,.06,0], radius: .05},{pos: [.26,.2,0], radius: .036},{pos: [.52,.42,0], radius: .03}], k: .03}
+- {name: membrane, shape: panel, group: wings, material: membrane, thickness: .008, outline: [[0,-.04],[.26,.2],[.52,.42],[.72,.435],[.9,.4],[1.08,.29],[1.24,.16],[1.04,.13,.3],[.9,0,.27],[.86,-.16],[.73,-.085,.18],[.56,-.13,.21],[.46,-.3],[.34,-.17,.24],[.14,-.145,.33],[0,-.19]]}
+- {frame: wing, shape: tube, group: hard, material: horn, points: [{pos: [.52,.42,0], radius: .02},{pos: [.53,.5,.03], radius: .015},{pos: [.57,.55,.05], radius: .002}]}
+- &finger {group: wings, shape: tube, k: .008, points: [{pos: [.5,.405,0], radius: .028},{pos: [.72,.435,0], radius: .019},{pos: [1.08,.29,0], radius: .012},{pos: [1.26,.145,0], radius: .005}]}
+- {<<: *finger, points: [{pos: [.51,.415,0], radius: .024},{pos: [.75,.18,0], radius: .015},{pos: [.865,-.18,0], radius: .005}]}
+- {<<: *finger, points: [{pos: [.51,.415,0], radius: .024},{pos: [.53,.06,0], radius: .015},{pos: [.455,-.325,0], radius: .005}]}
+- {<<: *finger, material: vein, points: [{pos: [.56,.395,0], radius: .0075},{pos: [.79,.29,0], radius: .0065},{pos: [.97,.16,0], radius: .005}], repeat: {count: 3, rot: [0,0,-1.45], pivot: [.51,.415,0]}}
+- {shape: plumage, on: trunk, feathers: {style: scale, size: [.03,.085], range: [0,.46], around: [-2.25,2.25], colors: ['#2c6a62','#357a6c']}}
+- {shape: plumage, on: trunk, feathers: {style: scale, size: [.085,.03], range: [.46,.97], around: [-2.25,2.25], colors: ['#2b655f','#3f8a74']}}
+- {shape: plumage, on: trunk, feathers: {style: scale, count: 1, size: [.075,.06], range: [0,.9], around: [2.2,4.08], colors: ['#d8c495','#b39a68']}}
+- {shape: plumage, on: skull, feathers: {style: scale, size: [.02,.036], around: [-1.9,1.9], colors: ['#33746a']}}
+- {shape: plumage, on: wingArm, feathers: {style: scale, size: [.04,.024], colors: ['#2c6159']}}
+- {shape: plumage, on: foreLeg, feathers: &leg {style: scale, size: [.06,.026], colors: ['#357a6c','#2c6159']}}
+- {shape: plumage, on: hindLeg, feathers: *leg}
 skinBlend: .08
 bones:
 - {name: Hips, head: [0,.64,-.42], tail: [0,.68,-.2]}
@@ -61,24 +63,14 @@ bones:
 - {name: Chest, parent: Spine, head: [0,.7,.05], tail: [0,.74,.3]}
 - {name: Neck, parent: Chest, head: [0,.82,.42], tail: [0,1.08,.7]}
 - {name: Head, parent: Neck, head: [0,1.08,.7], tail: [0,1.12,1.1]}
-- {name: Tail1, parent: Hips, head: [0,.62,-.5], tail: [0,.5,-.8]}
-- {name: Tail2, parent: Tail1, head: [0,.5,-.8], tail: [0,.36,-1.15]}
-- {name: Tail3, parent: Tail2, head: [0,.36,-1.15], tail: [0,.32,-1.45]}
-- {name: FrontLeftUpperLeg, parent: Chest, head: [.19,.62,.26], tail: [.21,.36,.18]}
-- {name: FrontRightUpperLeg, parent: Chest, head: [-.19,.62,.26], tail: [-.21,.36,.18]}
-- {name: FrontLeftLowerLeg, parent: FrontLeftUpperLeg, head: [.21,.36,.18], tail: [.21,.1,.24]}
-- {name: FrontRightLowerLeg, parent: FrontRightUpperLeg, head: [-.21,.36,.18], tail: [-.21,.1,.24]}
-- {name: FrontLeftFoot, parent: FrontLeftLowerLeg, head: [.21,.1,.24], tail: [.21,.03,.34]}
-- {name: FrontRightFoot, parent: FrontRightLowerLeg, head: [-.21,.1,.24], tail: [-.21,.03,.34]}
-- {name: HindLeftUpperLeg, parent: Hips, head: [.17,.56,-.42], tail: [.21,.36,-.3]}
-- {name: HindRightUpperLeg, parent: Hips, head: [-.17,.56,-.42], tail: [-.21,.36,-.3]}
-- {name: HindLeftLowerLeg, parent: HindLeftUpperLeg, head: [.21,.36,-.3], tail: [.21,.18,-.5]}
-- {name: HindRightLowerLeg, parent: HindRightUpperLeg, head: [-.21,.36,-.3], tail: [-.21,.18,-.5]}
-- {name: HindLeftFoot, parent: HindLeftLowerLeg, head: [.21,.18,-.5], tail: [.21,.04,-.33]}
-- {name: HindRightFoot, parent: HindRightLowerLeg, head: [-.21,.18,-.5], tail: [-.21,.04,-.33]}
-- {name: LeftWingUpper, parent: Chest, head: [.13,.88,.2], tail: [.41,1.43,-.05]}
-- {name: RightWingUpper, parent: Chest, head: [-.13,.88,.2], tail: [-.41,1.43,-.05]}
-- {name: LeftWingLower, parent: LeftWingUpper, head: [.41,1.43,-.05], tail: [.72,1.52,-.22]}
-- {name: RightWingLower, parent: RightWingUpper, head: [-.41,1.43,-.05], tail: [-.72,1.52,-.22]}
-- {name: LeftWingHand, parent: LeftWingLower, head: [.72,1.52,-.22], tail: [1.05,1.41,-.37]}
-- {name: RightWingHand, parent: RightWingLower, head: [-.72,1.52,-.22], tail: [-1.05,1.41,-.37]}
+- {name: Tail1, parent: Hips, head: [0,.64,-.55], tail: [0,.47,-1]}
+- {name: Tail2, parent: Tail1, head: [0,.47,-1], tail: [0,.235,-1.8]}
+- {name: FrontLeftUpperLeg, parent: Chest, head: [.19,.62,.26], tail: [.21,.36,.18], mirror: true}
+- {name: FrontLeftLowerLeg, parent: FrontLeftUpperLeg, head: [.21,.36,.18], tail: [.21,.1,.24], mirror: true}
+- {name: FrontLeftFoot, parent: FrontLeftLowerLeg, head: [.21,.1,.24], tail: [.21,.03,.34], mirror: true}
+- {name: HindLeftUpperLeg, parent: Hips, head: [.17,.56,-.42], tail: [.21,.36,-.3], mirror: true}
+- {name: HindLeftLowerLeg, parent: HindLeftUpperLeg, head: [.21,.36,-.3], tail: [.21,.18,-.5], mirror: true}
+- {name: HindLeftFoot, parent: HindLeftLowerLeg, head: [.21,.18,-.5], tail: [.21,.04,-.33], mirror: true}
+- {name: LeftWingUpper, parent: Chest, head: [.13,.88,.2], tail: [.41,1.43,-.05], mirror: true}
+- {name: LeftWingLower, parent: LeftWingUpper, head: [.41,1.43,-.05], tail: [.72,1.52,-.22], mirror: true}
+- {name: LeftWingHand, parent: LeftWingLower, head: [.72,1.52,-.22], tail: [1.05,1.41,-.37], mirror: true}

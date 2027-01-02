@@ -60,6 +60,9 @@ const barb = .9
 // outline is the share of its width the vane has at s.
 func (f *feather) outline(s float64) float64 {
 	w := .25 + .75*smooth(-.02, .22, s)
+	if f.broad {
+		w = 1
+	}
 	if t := (s - 1 + f.tip) / f.tip; t > 0 {
 		w *= math.Pow(max(0, 1-math.Pow(t, f.blunt)), 1/f.blunt)
 	}
@@ -94,7 +97,11 @@ func (f *feather) stations(level int) (shaft, edge []float64) {
 		}
 		return []float64{0, .55, 1}, []float64{.1, round(.2), round(.8)}
 	}
-	if f.broad || f.metal && level == 0 {
+	if f.broad {
+		// It is as broad at its root as further on, so that no gap opens beside it.
+		return []float64{0, .5, 1}, []float64{.01, .22, round(.05), round(.35), round(.62), round(.82), round(.95)}
+	}
+	if f.metal && level == 0 {
 		return []float64{0, .5, 1}, []float64{.12, round(.05), round(.35), round(.62), round(.82), round(.95)}
 	}
 	if f.kind == contour {
@@ -162,6 +169,10 @@ func (m *mesh) put(f *feather, id int32, level int) {
 	if f.broad {
 		// There are few of these, and each is a part of the outline.
 		level = 0
+	}
+	if f.kind == contour && f.arched {
+		// One that bends over a wing shows the gaps long straight pieces would leave beside its neighbours.
+		level = -1
 	}
 	shaft, edge := f.stations(level)
 	up := sub(f.at(.5, 0, 1e-3*f.length), f.at(.5, 0, 0))
