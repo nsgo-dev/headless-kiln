@@ -889,6 +889,7 @@ primitives:
 				mean, area, worst = mean+w*d, area+w, max(worst, d)
 				if step := face.Norm().Scale(2e-4); at(mid.Add(step)) < at(mid.Sub(step)) {
 					turned++
+					t.Logf("turned %v %v %v, area %.3g, at %.3g", a, b, c, w/2, at(mid))
 				}
 			}
 			return mean / area, worst, turned
