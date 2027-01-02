@@ -52,36 +52,54 @@ func (s *source) blurs(c *coarse, o Options) bool {
 		}
 	}
 	mesh := scenecore8.NewSurfaceBVH(flat)
-	wrong, bold, all := 0.0, 0.0, 0.0
-	for ti, t := range s.tris {
-		if s.edge(t) {
-			continue
+	// seen are, of each triangle, its area, the looks taken at it and how many of them show a colour that is off, and boldly off.
+	type seen struct {
+		area               float64
+		looks, wrong, bold int
+	}
+	at := make([]seen, len(s.tris))
+	scenesculpt.ParallelChunks(len(s.tris), func(lo, hi int) {
+		for ti := lo; ti < hi; ti++ {
+			t := s.tris[ti]
+			if s.edge(t) {
+				continue
+			}
+			w := &s.world[ti]
+			area := norm(cross(sub(w[1], w[0]), sub(w[2], w[0]))) / 2
+			// A large triangle can hold a whole drawing in its texture.
+			looks := min(max(int(math.Ceil(area/(16*o.cell()*o.cell()))), 1), 64)
+			at[ti] = seen{area: area, looks: looks}
+			for k := range looks {
+				u, v := math.Sqrt((float64(k)+0.5)/float64(looks)), math.Mod((float64(k)+0.5)*0.6180339887498949, 1)
+				bc := [3]float64{1 - u, u * (1 - v), u * v}
+				p := add(add(scale(w[0], bc[0]), scale(w[1], bc[1])), scale(w[2], bc[2]))
+				near, _ := mesh.Closest(p, nil)
+				f := &flat[near]
+				_, a, b := scenecore4.ClosestPointOnTri(p, f[0], f[1], f[2])
+				i := c.idx[3*near : 3*near+3]
+				has := add(add(scale(c.root[i[0]], 1-a-b), scale(c.root[i[1]], a)), scale(c.root[i[2]], b))
+				wants := s.color(t, bc)
+				off := 0.0
+				for ch := range 3 {
+					off = max(off, math.Abs(scenecore1.InternalLinearToSRGB(has[ch])-scenecore1.InternalLinearToSRGB(wants[ch])))
+				}
+				if off > markStep {
+					at[ti].wrong++
+				}
+				if off > boldStep {
+					at[ti].bold++
+				}
+			}
 		}
-		w := &s.world[ti]
-		area := norm(cross(sub(w[1], w[0]), sub(w[2], w[0]))) / 2
-		// A large triangle can hold a whole drawing in its texture.
-		looks := min(max(int(math.Ceil(area/(16*o.cell()*o.cell()))), 1), 64)
-		all += area
-		for k := range looks {
-			u, v := math.Sqrt((float64(k)+0.5)/float64(looks)), math.Mod((float64(k)+0.5)*0.6180339887498949, 1)
-			bc := [3]float64{1 - u, u * (1 - v), u * v}
-			p := add(add(scale(w[0], bc[0]), scale(w[1], bc[1])), scale(w[2], bc[2]))
-			near, _ := mesh.Closest(p, nil)
-			f := &flat[near]
-			_, a, b := scenecore4.ClosestPointOnTri(p, f[0], f[1], f[2])
-			i := c.idx[3*near : 3*near+3]
-			has := add(add(scale(c.root[i[0]], 1-a-b), scale(c.root[i[1]], a)), scale(c.root[i[2]], b))
-			wants := s.color(t, bc)
-			off := 0.0
-			for ch := range 3 {
-				off = max(off, math.Abs(scenecore1.InternalLinearToSRGB(has[ch])-scenecore1.InternalLinearToSRGB(wants[ch])))
-			}
-			if off > markStep {
-				wrong += area / float64(looks)
-			}
-			if off > boldStep {
-				bold += area / float64(looks)
-			}
+	})
+	wrong, bold, all := 0.0, 0.0, 0.0
+	for i := range at {
+		all += at[i].area
+		for range at[i].wrong {
+			wrong += at[i].area / float64(at[i].looks)
+		}
+		for range at[i].bold {
+			bold += at[i].area / float64(at[i].looks)
 		}
 	}
 	return wrong > markShare*all || bold > boldShare*all
@@ -257,6 +275,12 @@ func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, byStride []*s
 	}
 }
 
+// inRows runs fn over n rows, a few at a time, on every core: what a triangle leaves in one row says nothing of another, and every row sees the triangles in their order.
+func inRows(n int, fn func(lo, hi int)) {
+	const rows = 16
+	scenesculpt.Parallel((n+rows-1)/rows, func(i int) { fn(i*rows, min(i*rows+rows, n)) })
+}
+
 // linearOf is the linear colour of c, in sRGB.
 func linearOf(c [3]float64) [3]float64 {
 	return [3]float64{scenecore1.SrgbToLinear(c[0]), scenecore1.SrgbToLinear(c[1]), scenecore1.SrgbToLinear(c[2])}
@@ -270,75 +294,80 @@ type plainTexel struct {
 
 // lines are the texels of ch, of a side of texel metres, near the painted lines the fur leaves clear and the bare skin it ends at, nil without any.
 func (s *source) lines(c *coarse, ch *chart, texel float64) []plainTexel {
-	var out []plainTexel
+	var near []int
 	for _, t := range ch.tris {
-		v := c.idx[3*t : 3*t+3]
-		if max(c.line[v[0]], c.line[v[1]], c.line[v[2]], c.bare[v[0]], c.bare[v[1]], c.bare[v[2]]) <= 0 {
-			continue
-		}
-		var q [3][2]float64
-		for k, i := range v {
-			q[k] = [2]float64{c.uv[i][0]/texel - float64(ch.lo[0]), c.uv[i][1]/texel - float64(ch.lo[1])}
-		}
-		d := (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][0]-q[0][0])
-		if math.Abs(d) < 1e-9 {
-			continue
-		}
-		if out == nil {
-			out = make([]plainTexel, ch.size[0]*ch.size[1])
-			for i := range out {
-				out[i].deep = math.Inf(-1)
-			}
-		}
-		// The texels just outside an edge show along a seam.
-		long := 0.0
-		for k := range 3 {
-			long = max(long, math.Hypot(q[(k+1)%3][0]-q[k][0], q[(k+1)%3][1]-q[k][1]))
-		}
-		rim := 2 * long / math.Abs(d)
-		for y := max(int(min(q[0][1], q[1][1], q[2][1]))-2, 0); y <= min(int(max(q[0][1], q[1][1], q[2][1]))+2, ch.size[1]-1); y++ {
-			for x := max(int(min(q[0][0], q[1][0], q[2][0]))-2, 0); x <= min(int(max(q[0][0], q[1][0], q[2][0]))+2, ch.size[0]-1); x++ {
-				px, py := float64(x)+0.5-q[0][0], float64(y)+0.5-q[0][1]
-				a := (px*(q[2][1]-q[0][1]) - py*(q[2][0]-q[0][0])) / d
-				b := ((q[1][0]-q[0][0])*py - (q[1][1]-q[0][1])*px) / d
-				to := &out[y*ch.size[0]+x]
-				deep := min(a, b, 1-a-b, 0)
-				if deep < -rim || deep <= to.deep {
-					continue
-				}
-				ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
-				tri := s.tris[ti]
-				line, bare := 0.0, 0.0
-				for k, j := range tri.v {
-					cv := &s.covers[tri.part][j]
-					line += bc[k] * cv.Line
-					if cv.Share == 0 {
-						bare += bc[k]
-					} else {
-						bare += bc[k] * cv.Bare
-					}
-				}
-				*to = plainTexel{deep: deep, bare: bare}
-				if line <= lineNear || bare > edgeBare {
-					continue
-				}
-				h := min((line-lineNear)/(lineFlat-lineNear), 1)
-				to.flat = h * h * (3 - 2*h)
-				// A line is few texels wide: the mean over the texel keeps its edges from breaking into beads.
-				var own [3]float64
-				for k := range 4 {
-					sx, sy := px+0.5*float64(k%2)-0.25, py+0.5*float64(k/2)-0.25
-					a := (sx*(q[2][1]-q[0][1]) - sy*(q[2][0]-q[0][0])) / d
-					b := ((q[1][0]-q[0][0])*sy - (q[1][1]-q[0][1])*sx) / d
-					ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
-					own = add(own, scale(s.color(s.tris[ti], bc), 0.25))
-				}
-				for k := range 3 {
-					to.col[k] = scenecore1.InternalLinearToSRGB(own[k])
-				}
-			}
+		if v := c.idx[3*t : 3*t+3]; max(c.line[v[0]], c.line[v[1]], c.line[v[2]], c.bare[v[0]], c.bare[v[1]], c.bare[v[2]]) > 0 {
+			near = append(near, t)
 		}
 	}
+	if len(near) == 0 {
+		return nil
+	}
+	out := make([]plainTexel, ch.size[0]*ch.size[1])
+	for i := range out {
+		out[i].deep = math.Inf(-1)
+	}
+	inRows(ch.size[1], func(lo, hi int) {
+		for _, t := range near {
+			v := c.idx[3*t : 3*t+3]
+			var q [3][2]float64
+			for k, i := range v {
+				q[k] = [2]float64{c.uv[i][0]/texel - float64(ch.lo[0]), c.uv[i][1]/texel - float64(ch.lo[1])}
+			}
+			d := (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][0]-q[0][0])
+			if math.Abs(d) < 1e-9 {
+				continue
+			}
+			// The texels just outside an edge show along a seam.
+			long := 0.0
+			for k := range 3 {
+				long = max(long, math.Hypot(q[(k+1)%3][0]-q[k][0], q[(k+1)%3][1]-q[k][1]))
+			}
+			rim := 2 * long / math.Abs(d)
+			for y := max(int(min(q[0][1], q[1][1], q[2][1]))-2, lo); y <= min(int(max(q[0][1], q[1][1], q[2][1]))+2, hi-1); y++ {
+				for x := max(int(min(q[0][0], q[1][0], q[2][0]))-2, 0); x <= min(int(max(q[0][0], q[1][0], q[2][0]))+2, ch.size[0]-1); x++ {
+					px, py := float64(x)+0.5-q[0][0], float64(y)+0.5-q[0][1]
+					a := (px*(q[2][1]-q[0][1]) - py*(q[2][0]-q[0][0])) / d
+					b := ((q[1][0]-q[0][0])*py - (q[1][1]-q[0][1])*px) / d
+					to := &out[y*ch.size[0]+x]
+					deep := min(a, b, 1-a-b, 0)
+					if deep < -rim || deep <= to.deep {
+						continue
+					}
+					ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
+					tri := s.tris[ti]
+					line, bare := 0.0, 0.0
+					for k, j := range tri.v {
+						cv := &s.covers[tri.part][j]
+						line += bc[k] * cv.Line
+						if cv.Share == 0 {
+							bare += bc[k]
+						} else {
+							bare += bc[k] * cv.Bare
+						}
+					}
+					*to = plainTexel{deep: deep, bare: bare}
+					if line <= lineNear || bare > edgeBare {
+						continue
+					}
+					h := min((line-lineNear)/(lineFlat-lineNear), 1)
+					to.flat = h * h * (3 - 2*h)
+					// A line is few texels wide: the mean over the texel keeps its edges from breaking into beads.
+					var own [3]float64
+					for k := range 4 {
+						sx, sy := px+0.5*float64(k%2)-0.25, py+0.5*float64(k/2)-0.25
+						a := (sx*(q[2][1]-q[0][1]) - sy*(q[2][0]-q[0][0])) / d
+						b := ((q[1][0]-q[0][0])*sy - (q[1][1]-q[0][1])*sx) / d
+						ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
+						own = add(own, scale(s.color(s.tris[ti], bc), 0.25))
+					}
+					for k := range 3 {
+						to.col[k] = scenecore1.InternalLinearToSRGB(own[k])
+					}
+				}
+			}
+		}
+	})
 	return out
 }
 
@@ -384,57 +413,59 @@ func (s *source) rootColours(c *coarse, ch *chart, o Options, step int) *cells {
 	for i := range g.level {
 		g.level[i], g.long[i] = strideLevel(c.stride[c.idx[3*ch.tris[0]]]), c.len[c.idx[3*ch.tris[0]]]/o.Length
 	}
-	for _, t := range ch.tris {
-		v := c.idx[3*t : 3*t+3]
-		var q [3][2]float64
-		for k, i := range v {
-			q[k] = [2]float64{c.uv[i][0] / cell, c.uv[i][1] / cell}
-		}
-		d := (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][0]-q[0][0])
-		if math.Abs(d) < 1e-12 {
-			continue
-		}
-		for y := int(math.Floor(min(q[0][1], q[1][1], q[2][1]))); y <= int(math.Floor(max(q[0][1], q[1][1], q[2][1]))); y++ {
-			for x := int(math.Floor(min(q[0][0], q[1][0], q[2][0]))); x <= int(math.Floor(max(q[0][0], q[1][0], q[2][0]))); x++ {
-				i := (y-g.lo[1])*g.size[0] + x - g.lo[0]
-				if known[i] {
-					continue
-				}
-				in := roots[wrap(y, patternCells)*patternCells+wrap(x, patternCells)]
-				px, py := float64(x)+in[0]-q[0][0], float64(y)+in[1]-q[0][1]
-				a := (px*(q[2][1]-q[0][1]) - py*(q[2][0]-q[0][0])) / d
-				b := ((q[1][0]-q[0][0])*py - (q[1][1]-q[0][1])*px) / d
-				inside := a >= -1e-9 && b >= -1e-9 && a+b <= 1+1e-9
-				if !within[i] {
-					// Strands whose roots are just outside the chart reach into it.
-					wa, wb := max(a, 0), max(b, 0)
-					wa, wb = wa/max(wa+wb, 1), wb/max(wa+wb, 1)
-					g.level[i], within[i] = strideLevel((1-wa-wb)*c.stride[v[0]]+wa*c.stride[v[1]]+wb*c.stride[v[2]]), inside
-					g.long[i] = ((1-wa-wb)*c.len[v[0]] + wa*c.len[v[1]] + wb*c.len[v[2]]) / o.Length
-				}
-				if !inside {
-					continue
-				}
-				ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
-				tri, bare := s.tris[ti], 0.0
-				for k, j := range tri.v {
-					if cv := &s.covers[tri.part][j]; cv.Share == 0 {
-						bare += bc[k]
-					} else {
-						bare += bc[k] * cv.Bare
+	inRows(g.size[1], func(lo, hi int) {
+		for _, t := range ch.tris {
+			v := c.idx[3*t : 3*t+3]
+			var q [3][2]float64
+			for k, i := range v {
+				q[k] = [2]float64{c.uv[i][0] / cell, c.uv[i][1] / cell}
+			}
+			d := (q[1][0]-q[0][0])*(q[2][1]-q[0][1]) - (q[1][1]-q[0][1])*(q[2][0]-q[0][0])
+			if math.Abs(d) < 1e-12 {
+				continue
+			}
+			for y := max(int(math.Floor(min(q[0][1], q[1][1], q[2][1]))), g.lo[1]+lo); y <= min(int(math.Floor(max(q[0][1], q[1][1], q[2][1]))), g.lo[1]+hi-1); y++ {
+				for x := int(math.Floor(min(q[0][0], q[1][0], q[2][0]))); x <= int(math.Floor(max(q[0][0], q[1][0], q[2][0]))); x++ {
+					i := (y-g.lo[1])*g.size[0] + x - g.lo[0]
+					if known[i] {
+						continue
 					}
+					in := roots[wrap(y, patternCells)*patternCells+wrap(x, patternCells)]
+					px, py := float64(x)+in[0]-q[0][0], float64(y)+in[1]-q[0][1]
+					a := (px*(q[2][1]-q[0][1]) - py*(q[2][0]-q[0][0])) / d
+					b := ((q[1][0]-q[0][0])*py - (q[1][1]-q[0][1])*px) / d
+					inside := a >= -1e-9 && b >= -1e-9 && a+b <= 1+1e-9
+					if !within[i] {
+						// Strands whose roots are just outside the chart reach into it.
+						wa, wb := max(a, 0), max(b, 0)
+						wa, wb = wa/max(wa+wb, 1), wb/max(wa+wb, 1)
+						g.level[i], within[i] = strideLevel((1-wa-wb)*c.stride[v[0]]+wa*c.stride[v[1]]+wb*c.stride[v[2]]), inside
+						g.long[i] = ((1-wa-wb)*c.len[v[0]] + wa*c.len[v[1]] + wb*c.len[v[2]]) / o.Length
+					}
+					if !inside {
+						continue
+					}
+					ti, bc, _ := s.nearest(add(add(scale(c.pos[v[0]], 1-a-b), scale(c.pos[v[1]], a)), scale(c.pos[v[2]], b)))
+					tri, bare := s.tris[ti], 0.0
+					for k, j := range tri.v {
+						if cv := &s.covers[tri.part][j]; cv.Share == 0 {
+							bare += bc[k]
+						} else {
+							bare += bc[k] * cv.Bare
+						}
+					}
+					if bare > edgeBare {
+						continue
+					}
+					own := s.color(tri, bc)
+					for k := range 3 {
+						g.col[i][k] = scenecore1.InternalLinearToSRGB(own[k])
+					}
+					known[i] = true
 				}
-				if bare > edgeBare {
-					continue
-				}
-				own := s.color(tri, bc)
-				for k := range 3 {
-					g.col[i][k] = scenecore1.InternalLinearToSRGB(own[k])
-				}
-				known[i] = true
 			}
 		}
-	}
+	})
 	g.fill(known, c.root[c.idx[3*ch.tris[0]]])
 	g.lin = make([][3]float64, n)
 	for i, own := range g.col {
