@@ -365,7 +365,7 @@ var SculptNotes = map[string]formspec.Note{
 	"CutSpec.hemBand":                 {Doc: "motif"},
 	"SculptPrimitive.eye":             {Doc: "changes to the style"},
 	"Spec":                            {Doc: "fold: 1 folded; size: at head, tail."},
-	"Spec.style":                      {Enum: []string{"soft", "plate"}},
+	"Spec.style":                      {Enum: []string{"soft", "plate", "scale"}},
 	"EyeSpec.line":                    {Doc: "lid"},
 	"EyeSpec.irisSize":                {Default: "1"},
 	"EyeSpec.pupilSize":               {Default: "1"},

@@ -2997,6 +2997,7 @@ primitives:
 | `pointed` | -1 to 1: a falcon's wing or an eagle's, a wedge or a fork of a tail. |
 | `width`, `lift`, `ruffle`, `splits` | A feather's width as a share of its length; how far the feathers stand off each other, 1 as they are; how much they differ and how many have a split vane, 0 to 1. |
 | `style: plate` | Sheet metal cut to the outline of feathers, with a rib, a bevel and rivets, for a mechanical bird. Give it a metal `material`. |
+| `style: scale` | The scales of a reptile: thick, domed and keeled, in rows that run along the body and over each other. One `plumage` for each tube, `size` small at the face and large on the back, and a second one with `count: 1` and `around: [2.2, 4.08]` for the broad plates of the belly: `count` is in how many columns they lie, each as broad as its share of the way round. |
 | `colors` | From a wing's shoulder over its coverts to its tips, from a plumage's head to its tail, or along a plume. Without it the primitive's `color`. |
 | `tip`, `edge`, `shaft`, `bar`, `bars` | The colour of those parts of every feather, and how many bars cross it. |
 

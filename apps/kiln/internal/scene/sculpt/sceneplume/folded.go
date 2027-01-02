@@ -47,7 +47,8 @@ func (c *closed) swell(q vec2, stack float64) float64 {
 	rim := smooth(-.02, .2, f) * smooth(-.02, .2, 1-f) * smooth(-.03, .12, u)
 	rim = lerp(rim, 1, smooth(.5, .8, u))
 	muscle := .02 * c.l * math.Sqrt(max(4*f*(1-f), 0)) * smooth(0, .15, u) * (1 - smooth(.3, .8, u))
-	return rim*(.25*stack+muscle) + .75*stack*(.3+.7*rim)
+	// The edges go in under the plumage round them, the bend at the front most of all.
+	return rim*(.25*stack+muscle) + .75*stack*(.3+.7*rim) - .012*c.l*(2-rim-smooth(-.02, .13, u))
 }
 
 // closedWing lays a folded wing: the primaries with their tips one behind the other, over them the secondaries and tertials, the upper ones over the lower, and the coverts in rows from there to the bend of the wing.

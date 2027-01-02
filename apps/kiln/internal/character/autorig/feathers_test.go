@@ -81,7 +81,7 @@ func TestBirdQuills(t *testing.T) {
 			if length(sub(b.Head, c.m.Positions[f[0]])) > 0.014 || length(sub(b.Tail, c.m.Positions[f[1]-1])) > 0.014 {
 				t.Errorf("%s runs from %.3f to %.3f, not along its feather", want, b.Head, b.Tail)
 			}
-			if got := on(covert[s][i]); got != want && got != side+"WingHand" {
+			if got := on(covert[s][i]); got != side+"WingHand" && (i < 6 || !strings.HasPrefix(got, side+"Covert")) {
 				t.Errorf("the covert over %s is on %s", want, got)
 			}
 		}
