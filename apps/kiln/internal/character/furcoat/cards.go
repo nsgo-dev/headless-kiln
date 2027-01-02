@@ -20,10 +20,9 @@ import (
 const CardsName = "fur_cards"
 
 const (
-	// CardTriangles is the budget of the locks of all the long hair of a model that names none, CombedTriangles that of manes, tails, beards and tied hair, whose locks are finer, and UnderTriangles that of the short fur under them.
-	CardTriangles   = 112000
-	CombedTriangles = 162000
-	UnderTriangles  = 24000
+	// CardTriangles is the budget of the locks of all the long hair of a model that names none, and UnderTriangles that of the short fur under them.
+	CardTriangles  = 162000
+	UnderTriangles = 24000
 	// underShare is how long the short fur under the locks is for the length of the hair, and underPart the part of a budget that names one for both, one in so many, it takes.
 	underShare = 0.13
 	underPart  = 3
@@ -54,9 +53,10 @@ const (
 	// lockAcross is how many places a lock has from edge to edge, over which it turns archTurn to both sides of its middle: a round lock always has a side in the light, where a flat one is all bright or all black.
 	lockAcross = 3
 	archTurn   = 65 * math.Pi / 180
-	// combedFine is how much narrower the locks of combed hair are.
+	// combedFine is how much narrower than the distance between them asks for the locks of combed hair are, and bodyFine those of a whole coat.
+	bodyFine   = 0.85
 	combedFine = 0.68
-	// topFrom is from which of its layers on, from 0 to 1, the locks of combed hair are narrower, and topFine how much.
+	// topFrom is from which of its layers on, from 0 to 1, the locks are narrower, and topFine how much.
 	topFrom = 0.55
 	topFine = 0.4
 	// combedTurn is archTurn for a mane, a tail or a beard, whose locks lie side by side as one sheet.
@@ -66,7 +66,7 @@ const (
 	// brightest is the most a lock is coloured: the strands drawn on it are darker, and pale hair is bright because next to nothing of the light is lost in it.
 	brightest = 0.98
 	// mostDense is how many times as many locks as it asks for a coat gets while the budget lasts.
-	mostDense = 3
+	mostDense = 4.3
 	// evener is the power of the locks a part such as a mane asks for that it gets.
 	evener = 0.25
 	// fewestLocks is the fewest locks a coat has.
@@ -224,11 +224,7 @@ func GrowCards(b *scenemodel.Built, d *scenemodel.Drawable, coats []CardCoat) ([
 		} else {
 			under = int(UnderTriangles * h.area / area)
 			// What a small coat leaves of the budget makes it the denser.
-			budget := CardTriangles
-			if !h.body {
-				budget = CombedTriangles
-			}
-			n = int(float64(n) * min(float64(budget/each)/float64(asked), mostDense*float64(budget)/CardTriangles))
+			n = int(float64(n) * min(float64(CardTriangles/each)/float64(asked), mostDense))
 		}
 		n = max(n/cardLayers*cardLayers, fewestLocks)
 		locks = append(locks, h.grow(n, int64(i))...)
@@ -928,12 +924,14 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	}
 	long *= 1 + o.Variation*(2*rnd(i, 10)-1)
 	half := 0.5 * h.width() * fine * (0.75 + 0.5*rnd(i, 26))
-	if !h.body {
+	if h.body {
+		half *= bodyFine
+	} else {
 		// Every gap shows as shade in pale hair, and every outline of a wide lock in dark hair.
 		half *= combedFine + (1-combedFine)*math.Sqrt(pale(h.s.color(h.s.tris[r.tri], r.bc)))
 	}
-	if !h.body && rnd(i, 23) > topFrom {
-		// What lies on top of combed hair is fine, over wide locks that leave nothing bare.
+	if rnd(i, 23) > topFrom {
+		// What lies on top is fine, over wide locks that leave nothing bare.
 		half *= topFine
 	}
 	along := func(v, n [3]float64) [3]float64 { return sub(v, scale(n, dot(v, n))) }
@@ -1434,12 +1432,12 @@ func cardBright(dark float64) float64 { return 0.85 + 1.35*dark }
 func combedBright(dark float64) float64 { return 0.95 + 0.7*dark }
 
 // underBright is the same for the short fur under the locks.
-const underBright = 3.5
+const underBright = 4.6
 
 // tiedBright is underBright for hair drawn to a tie, whose short fur shows at the hairline alone, and underGrey how much less colour pale short fur under locks has, dark fur two thirds of that.
 const (
 	tiedBright = 1.9
-	underGrey  = 0.35
+	underGrey  = 0.5
 )
 
 // held is how far the place at share t of a lock moves with the body d below it rather than with the lock's root: the more the nearer the tip and the closer it lies, so that a shoulder that rises takes along the mane that lies on it, while a tail hangs from its root alone.

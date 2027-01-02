@@ -26,7 +26,7 @@ func TestGrowCards(t *testing.T) {
 	d := b.Drawables[0]
 	st := growCards(t, b, shag)
 	p := &d.Parts[len(d.Parts)-1]
-	if len(d.Parts) != 4 || !Cards(p) || Shells(&d.Parts[2]) == 0 || Cards(&d.Parts[2]) || Shells(p) != cardLayers || st.Locks == 0 || st.Undercoat == 0 || st.Triangles-st.Undercoat != len(p.Mesh.Indices)/3 || st.Triangles > CombedTriangles+UnderTriangles {
+	if len(d.Parts) != 4 || !Cards(p) || Shells(&d.Parts[2]) == 0 || Cards(&d.Parts[2]) || Shells(p) != cardLayers || st.Locks == 0 || st.Undercoat == 0 || st.Triangles-st.Undercoat != len(p.Mesh.Indices)/3 || st.Triangles > CardTriangles+UnderTriangles {
 		t.Fatalf("%d parts, %d layers, %+v", len(d.Parts), Shells(p), st)
 	}
 	size := lockSize(p)
@@ -106,7 +106,7 @@ func TestCardsBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st[0].Triangles + st[1].Triangles; len(b.Drawables[0].Parts) != 5 || got > CombedTriangles+UnderTriangles || st[0].Locks == 0 || st[1].Locks == 0 || st[2].Locks != 0 {
+	if got := st[0].Triangles + st[1].Triangles; len(b.Drawables[0].Parts) != 5 || got > CardTriangles+UnderTriangles || st[0].Locks == 0 || st[1].Locks == 0 || st[2].Locks != 0 {
 		t.Errorf("two coats in %d parts: %+v", len(b.Drawables[0].Parts), st)
 	}
 }
@@ -191,7 +191,7 @@ func TestCardsLeaveNoBaldSkin(t *testing.T) {
 	}
 }
 
-// TestCardsTied checks that hair with a tie ends at it and lies flat on the skin all the way there, whatever length is asked for.
+// TestCardsTied checks that hair with a tie starts at the hairline, ends at the tie and lies flat on the skin all the way there, whatever length is asked for.
 func TestCardsTied(t *testing.T) {
 	b := pet(t)
 	o := shag
@@ -203,13 +203,25 @@ func TestCardsTied(t *testing.T) {
 	}
 	p := &b.Drawables[0].Parts[3]
 	const corners = lockAcross * (cardRows + 1)
-	far, high := 0.0, 0.0
+	far, high, back := 0.0, 0.0, 0.0
+	var starts []float64
 	for i := 0; i+corners <= len(p.Mesh.Positions); i += corners {
 		end := rowMiddle(p, i+corners-lockAcross)
 		far = max(far, norm(sub(end, tie)))
+		starts = append(starts, norm(sub(rowMiddle(p, i), tie)))
+		back = max(back, starts[len(starts)-1])
 		for _, q := range p.Mesh.Positions[i : i+corners-4] {
 			high = max(high, norm(array(q)))
 		}
+	}
+	first := 0
+	for _, d := range starts {
+		if d > 0.9*back {
+			first++
+		}
+	}
+	if 3*first < len(starts) {
+		t.Errorf("only %d of %d locks start where the hair does", first, len(starts))
 	}
 	if far > 0.12 {
 		t.Errorf("a lock ends %.2f m from the tie", far)

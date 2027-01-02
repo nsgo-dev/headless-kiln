@@ -20,7 +20,9 @@ const (
 	lockFill   = 1.3
 	lockFinest = 2
 	// lockDeep is how much light the strands at the back of a lock get.
-	lockDeep = 0.5
+	lockDeep = 0.58
+	// lockPull is how much of the way to its tuft a strand goes: closed all the way, tufts are feathers.
+	lockPull = 0.7
 	// combed is how much less the strands of a mane, a tail or a beard close into tips, and combedDeep lockDeep for them.
 	combed     = 0.25
 	combedDeep = 0.7
@@ -104,7 +106,7 @@ func drawLocks(h *hide, pale float64) lockMaps {
 	n := int(math.Round(min(max(h.width()/h.strand(), leastStrands), mostStrands)))
 	thick := 0.014 * math.Sqrt(lockStrands/float64(n))
 	// Shaggier hair closes into tighter tufts.
-	pull, deep, round := min(0.45+0.6*o.Clump, 0.95), lockDeep, 0.3
+	pull, deep, round := lockPull*min(0.45+0.6*o.Clump, 0.95), lockDeep, 0.2
 	if !h.body {
 		// Combed hair lies strand by strand: it frays at its ends rather than close into points.
 		pull, deep, round = combed*pull, combedDeep, 0.14
@@ -146,7 +148,7 @@ func drawLocks(h *hide, pale float64) lockMaps {
 				if u >= 1 || t <= s.from {
 					continue
 				}
-				taper := 1 - 0.85*math.Pow(u, 2.5)
+				taper := 1 - 0.6*math.Pow(u, 2.5)
 				if !h.body {
 					// A hair is as thick at its end as at its root.
 					taper = min(1, 8*(1-u))
