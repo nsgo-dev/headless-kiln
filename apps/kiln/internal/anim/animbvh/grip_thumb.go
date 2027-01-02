@@ -186,14 +186,18 @@ func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed
 	}
 	along, across, palm := VecOf(hr.Along), VecOf(hr.Across), VecOf(hr.Palm)
 	var index Vec
-	var beside []gripCapsule
+	var beside, tips []gripCapsule
 	phalanx := 0.0
 	for i, f := range hr.Fingers {
 		if f.Name == "Index" {
 			index, phalanx = VecOf(h.Rp.RestG[f.Joints[0]].Pos), h.segment(f, 0).Len()
 		}
 		if f.Name == "Index" || f.Name == "Middle" || f.Name == "Ring" {
-			beside = append(beside, h.fingerCapsules(f, closed[i])...)
+			bones := h.fingerCapsules(f, closed[i])
+			beside = append(beside, bones...)
+			if f.Name != "Ring" {
+				tips = append(tips, bones[len(bones)-1])
+			}
 		}
 	}
 	if phalanx == 0 {
@@ -253,7 +257,7 @@ func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed
 		}
 		return wrap + touch - gf.Swing/300 - 0.1*max(0, tip.Sub(index).Dot(across))/phalanx - 5*max(0, sunk-thumbSinks), sunk
 	}
-	if gf, ok := h.layThumb(hr, fr, o, thumbRoom{centre: centre, radius: radius, lane: index.Dot(across), phalanx: phalanx, pivot: pivot, probes: probes, beside: beside, onHandle: onHandle}); ok {
+	if gf, ok := h.layThumb(hr, fr, o, thumbRoom{centre: centre, radius: radius, lane: index.Dot(across), phalanx: phalanx, pivot: pivot, probes: probes, beside: beside, tips: tips, onHandle: onHandle}); ok {
 		return gf
 	}
 	score := func(gf GripFinger, axes []Vec, base mat3) (good, sunk float64) {
@@ -305,18 +309,18 @@ func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed
 	return fine
 }
 
-// thumbRoom is what a thumb closes round: a handle about the line through centre along the palm's width, radius thick, the fingers beside already on it, and the distance of a point from it. lane is how far across the palm the index finger's knuckle lies, and phalanx the length of its first bone.
+// thumbRoom is what a thumb closes round: a handle about the line through centre along the palm's width, radius thick, the fingers beside already on it, and the distance of a point from it. lane is how far across the palm the index finger's knuckle lies, and phalanx the length of its first bone. tips are the last bones of the index and the middle finger.
 type thumbRoom struct {
 	centre        Vec
 	radius        float64
 	lane, phalanx float64
 	pivot         []Vec
 	probes        [][]gripProbe
-	beside        []gripCapsule
+	beside, tips  []gripCapsule
 	onHandle      func(p Vec) float64
 }
 
-// layThumb lays the thumb fr of hr round the handle of room as a person's lies: its last joint under the handle at the wrist's side, and its last bone across the front of it or of the fingers that reach there, as far round as it comes, against them and no deeper than flesh gives. ok is false where it reaches no such place.
+// layThumb lays the thumb fr of hr round the handle of room as a person's lies: its last joint under the handle at the wrist's side, and its last bone over the ends of the index and the middle finger where it reaches them, or else across the front of the handle or of the fingers that reach there, as far round as it comes, against them and no deeper than flesh gives. ok is false where it reaches no such place.
 func (h *handPose) layThumb(hr *animcore.HandRig, fr animcore.FingerRig, o GripOptions, room thumbRoom) (GripFinger, bool) {
 	gf := GripFinger{Finger: fr.Name}
 	along, across, palm := VecOf(hr.Along), VecOf(hr.Across), VecOf(hr.Palm)
@@ -342,9 +346,8 @@ func (h *handPose) layThumb(hr *animcore.HandRig, fr animcore.FingerRig, o GripO
 		// bend is how far in degrees its two outer joints bend past what folds their flesh.
 		bend float64
 	}
-	lay := func(under, over, lane, off float64) lie {
-		at := room.lane + lane*room.phalanx
-		l := lie{turns: thumb.To(about(under, off, at+0.5*last), about(over, off, at)), near: math.Inf(1), press: math.Inf(1)}
+	layTo := func(joint, tip Vec) lie {
+		l := lie{turns: thumb.To(joint, tip), near: math.Inf(1), press: math.Inf(1)}
 		rot, origin := mat3(l.turns[0]), room.pivot[0]
 		was := rot.Apply(h.segment(fr, 0)).Norm()
 		for k := range fr.Joints {
@@ -376,8 +379,56 @@ func (h *handPose) layThumb(hr *animcore.HandRig, fr animcore.FingerRig, o GripO
 		}
 		return l
 	}
+	lay := func(under, over, lane, off float64) lie {
+		at := room.lane + lane*room.phalanx
+		return layTo(about(under, off, at+0.5*last), about(over, off, at))
+	}
 	clear := func(l lie) bool { return l.near >= o.Skin && l.press >= -thumbPress*r }
 	best := 0.0
+	take := func(l lie, good float64) {
+		if good <= best+1e-6 {
+			return
+		}
+		best = good
+		gap := animcore.R6(l.near)
+		gf.Contact, gf.Gap, gf.Joint = l.near <= 1.25*o.Skin, &gap, h.Rp.Rig.BoneName(fr.Joints[2])
+		if !gf.Contact {
+			gf.Gap, gf.Joint = nil, ""
+		}
+		gf.turns, gf.Curl = nil, nil
+		for _, t := range l.turns {
+			q, deg := quatOf(mat3(t))
+			gf.turns, gf.Curl = append(gf.turns, q), append(gf.Curl, animcore.R6(deg))
+		}
+		gf.Swing = gf.Curl[0]
+	}
+	if len(room.tips) == 2 {
+		// out is the way from the handle's axis to p and how far it is.
+		out := func(p Vec) (Vec, float64) {
+			d := p.Sub(room.centre)
+			d = d.Sub(across.Scale(d.Dot(across)))
+			return d.Norm(), d.Len()
+		}
+		on := func(c *gripCapsule, t, off float64) Vec {
+			p := c.a.Add(c.b.Sub(c.a).Scale(t))
+			way, _ := out(p)
+			return p.Add(way.Scale(off * (c.r + r)))
+		}
+		index, middle := &room.tips[0], &room.tips[1]
+		_, skin := out(middle.b)
+		for _, joint := range []float64{0.5, 0.75, 1} {
+			for _, tip := range []float64{0.25, 0.5, 0.75, 1} {
+				for off := 0.5; off < 1.6; off += 0.1 {
+					l := layTo(on(index, joint, off), on(middle, tip, off))
+					// Past the index finger, outside the middle one and on them.
+					if _, far := out(l.end); !clear(l) || l.press > 0.15*r || far < skin+0.5*r || l.end.Sub(index.b).Dot(across) > 0 {
+						continue
+					}
+					take(l, 2.2-l.bend/60-0.5*math.Abs(l.press+0.1*r)/r)
+				}
+			}
+		}
+	}
 	for _, under := range []float64{90, 70, 50, 30} {
 		for _, over := range []float64{20, 0, -20, -40, -60} {
 			for _, lane := range []float64{0.1, -0.2, -0.35, -0.5} {
@@ -408,21 +459,7 @@ func (h *handPose) layThumb(hr *animcore.HandRig, fr animcore.FingerRig, o GripO
 				on := max(0, min(l.near-o.Skin, l.press))
 				good := 1 - on/0.006 + max(-0.5, min(1, (60-round)/100)) - 0.1*math.Abs(lane+0.35)
 				good -= l.bend / 60
-				if good <= best+1e-6 {
-					continue
-				}
-				best = good
-				gap := animcore.R6(l.near)
-				gf.Contact, gf.Gap, gf.Joint = l.near <= 1.25*o.Skin, &gap, h.Rp.Rig.BoneName(fr.Joints[2])
-				if !gf.Contact {
-					gf.Gap, gf.Joint = nil, ""
-				}
-				gf.turns, gf.Curl = nil, nil
-				for _, t := range l.turns {
-					q, deg := quatOf(mat3(t))
-					gf.turns, gf.Curl = append(gf.turns, q), append(gf.Curl, animcore.R6(deg))
-				}
-				gf.Swing = gf.Curl[0]
+				take(l, good)
 			}
 		}
 	}

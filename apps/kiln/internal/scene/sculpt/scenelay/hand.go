@@ -49,8 +49,8 @@ type handStyle struct {
 var handStyles = map[string]handStyle{
 	"bare": {
 		fingers: []handFinger{{.5, .012, .155, .445, .051, .13, 0}, {.515, .02, .05, .485, .053, .03, .02}, {.495, .01, -.055, .46, .05, -.06, .05}, {.45, -.012, -.152, .365, .043, -.19, .09}},
-		wrist:   .1, palm: 1,
-		thumb: [4]hj{{.09, -.035, .095, .07}, {.265, -.095, .215, .058}, {.4, -.135, .297, .05}, {.543, -.142, .378, .037}}, web: .016,
+		wrist:   .115, palm: 1,
+		thumb: [4]hj{{.09, -.035, .095, .07}, {.26, -.095, .222, .058}, {.388, -.135, .314, .05}, {.525, -.142, .404, .037}}, web: .016,
 		thin: 1, swell: .03, pads: true, nails: true,
 	},
 	"glove": {
@@ -235,6 +235,12 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 			l.put(HandPalm, .05, heel(bent[0]), heel(bent[len(bent)-1]))
 		}
 		if !one {
+			// The valleys between the knuckles end round, not in a notch.
+			row := make([]hv, len(s.fingers))
+			for i, f := range s.fingers {
+				row[i] = hv{f.x + .01, f.y - .02, f.z, .7 * f.radius * full}
+			}
+			l.put(HandPalm, .03, row...)
 			// Under the tip of the index finger, behind the thumb.
 			b := bent[0]
 			under := hv{b.tip[0] - .8*b.r, b.tip[1] - .6*b.r, in[0][2], .75 * b.r * full}

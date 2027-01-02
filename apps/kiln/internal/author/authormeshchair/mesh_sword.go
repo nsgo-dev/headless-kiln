@@ -395,8 +395,8 @@ func mswdBuildBroadsword(cfg mswdNormalizedOpts, blade, guard, grip *mswdBuilder
 	yTip := yPommelBot + L
 
 	// Grip: leather-wrapped oval cylinder centered at (0, 0, 0).
-	gripRx := math.Max(w*0.30, 0.014*L)
-	gripRz := math.Max(thick*0.95, 0.011*L)
+	gripRx := math.Max(w*0.24, 0.011*L)
+	gripRz := math.Max(thick*0.87, 0.01*L)
 	mswdAddWrappedGrip(grip, yGripBot, yGripTop, gripRx, gripRz, 12, 7, 0.08)
 
 	// Pommel: faceted wheel/octagonal pommel in guard material.

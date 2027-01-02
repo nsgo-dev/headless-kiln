@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -151,6 +152,127 @@ func TestHandPresets(t *testing.T) {
 	}
 	if _, _, err := animbvh.HandPose(doc, animbvh.GripOptions{Hands: []int{1}, Preset: "claw"}); err == nil || !strings.Contains(err.Error(), "unknown hand preset") {
 		t.Errorf("unknown preset: %v", err)
+	}
+}
+
+// sculptedHands gives the VRM skeleton the joints of sculpted hands of a length, as broad as broad, with skin round every bone and over the palms, and returns where the joints of the same hands sculpted as fists lie, by bone.
+func sculptedHands(t *testing.T, length, broad float64) (*gltf.Document, map[string]math3d.Vec3) {
+	t.Helper()
+	doc := vrmRig(t)
+	node := map[string]int{}
+	for i := range doc.Nodes {
+		node[doc.Nodes[i].Name] = i
+	}
+	to := func(p [5]float64) math3d.Vec3 {
+		return math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
+	}
+	fist := map[string]math3d.Vec3{}
+	var pts []math3d.Vec3
+	var joints [][4]uint16
+	// wrap puts skin of a joint round the line from a to b.
+	wrap := func(joint int, a, b [5]float64) {
+		p, q := to(a), to(b)
+		dir := q.Sub(p).Norm()
+		u := dir.Cross(math3d.Vec3{X: 0.3, Y: 0.2, Z: 0.9}).Norm()
+		v := dir.Cross(u)
+		for i := range 5 {
+			s := float32(i) / 4
+			r := float32(a[3]) + s*float32(b[3]-a[3])
+			for k := range 12 {
+				sin, cos := math.Sincos(math.Pi / 6 * float64(k))
+				pts = append(pts, p.Add(q.Sub(p).Scale(s)).Add(u.Scale(r*float32(cos))).Add(v.Scale(r*float32(sin))))
+				joints = append(joints, [4]uint16{uint16(joint)})
+			}
+		}
+	}
+	one := 1.0
+	for _, side := range []string{"Left", "Right"} {
+		hand := node[side+"Hand"]
+		at := doc.Nodes[hand].WorldMatrix.TransformPoint(math3d.Vec3{})
+		wrist := [3]float64{float64(at.X), float64(at.Y), float64(at.Z)}
+		pose, ok := scenelay.PoseHand(wrist, [3]float64{wrist[0], wrist[1] - length, wrist[2]}, nil, side == "Right")
+		if !ok {
+			t.Fatal("no pose")
+		}
+		for closed, curl := range []*float64{nil, &one} {
+			n := 0
+			for _, part := range scenelay.Hand("bare", &scenelay.HandSpec{Curl: curl, Broad: &broad}, pose, 0, 0) {
+				var names [3]string
+				ends := [4]int{0, 2, 4, 6}
+				switch part.Kind {
+				case scenelay.HandFinger:
+					f := []string{"Index", "Middle", "Ring", "Little"}[n]
+					names = [3]string{f + "Proximal", f + "Intermediate", f + "Distal"}
+					n++
+				case scenelay.HandThumb:
+					names, ends = [3]string{"ThumbMetacarpal", "ThumbProximal", "ThumbDistal"}, [4]int{0, 1, 3, 5}
+				case scenelay.HandPalm:
+					// The flesh of the fingers is no part of the palm.
+					inside := closed == 0
+					for _, p := range part.Points {
+						inside = inside && wrist[1]-p[1] < .5*length
+					}
+					for i := 1; inside && i < len(part.Points); i++ {
+						wrap(hand, part.Points[i-1], part.Points[i])
+					}
+					continue
+				default:
+					continue
+				}
+				parent := at
+				for k, name := range names {
+					p := part.Points[ends[k]]
+					if closed == 1 {
+						fist[side+name] = to(p)
+						continue
+					}
+					j := node[side+name]
+					doc.Nodes[j].Translation = to(p).Sub(parent)
+					parent = to(p)
+					for i := ends[k] + 1; i <= ends[k+1]; i++ {
+						wrap(j, part.Points[i-1], part.Points[i])
+					}
+				}
+			}
+		}
+	}
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	var skin gltf.Skin
+	for i := range doc.Nodes {
+		inv, _ := doc.Nodes[i].WorldMatrix.Inverse()
+		skin.Joints, skin.InverseBindMatrices = append(skin.Joints, i), append(skin.InverseBindMatrices, inv)
+	}
+	weights := make([]math3d.Vec4, len(pts))
+	for i := range weights {
+		weights[i].X = 1
+	}
+	doc.Skins = []gltf.Skin{skin}
+	doc.Meshes = append(doc.Meshes, gltf.Mesh{Name: "hands", Primitives: []gltf.Primitive{{Positions: pts, Joints0: joints, Weights0: weights}}})
+	doc.Nodes = append(doc.Nodes, gltf.Node{Name: "hands", Parent: -1, Rotation: math3d.QuatIdentity(), Scale: math3d.Vec3One(), Mesh: len(doc.Meshes) - 1, Skin: 0, Camera: -1, Light: -1})
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return doc, fist
+}
+
+// TestFistAsSculpted closes the joints of a sculpted hand into a fist: each comes to where the same hand sculpted as a fist has it, within a few hundredths of the hand's length.
+func TestFistAsSculpted(t *testing.T) {
+	const length = 0.19
+	doc, want := sculptedHands(t, length, 1)
+	rig, rp := newHandPoseRig(t, doc)
+	local := slices.Clone(rp.RestLocal)
+	animclipedit.NewDetail(doc, rp, nil).Apply(local, animcore.DetailState{Hand: [2]float64{1, 1}})
+	gl := rp.Globals(local)
+	for _, name := range slices.Sorted(maps.Keys(want)) {
+		j, ok := rig.BoneIndex(name)
+		if !ok {
+			t.Fatalf("no %s", name)
+		}
+		if d := float64(gl[j].Pos.Sub(want[name]).Len()) / length; d > 0.06 {
+			t.Errorf("%s of the fist lies %.3f of the hand from the sculpted one", name, d)
+		}
 	}
 }
 

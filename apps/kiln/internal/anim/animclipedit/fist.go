@@ -11,7 +11,7 @@ import (
 )
 
 // fistBend is how far in radians the three joints of a finger bend in a fist, from a straight finger in line with the hand, so that its tip comes round to the palm.
-var fistBend = [3]float64{1.55, 2.05, 1.4}
+var fistBend = [3]float64{1.5, 2.02, 1.45}
 
 // Closing is how far toward a fist a hand of curl c above 0 has come: less at first, so a hand at rest stays loose, and all the way at 1.
 func Closing(c float64) float64 { return c * (.6 + .4*c) }
@@ -212,7 +212,7 @@ func (d *Detail) shut(h *animcore.HandRig, skin map[int][][3]float64) {
 			return [3]turn{ease.then(about(axis, t*bend[0])), about(axis, t*bend[1]), about(axis, t*bend[2])}
 		}
 		// A finger bends on up to about a person's reach, until its tip is sunk in the flesh of the palm, its nail out of sight.
-		t := 1.1
+		t := .97
 		for ; t > .5; t -= .02 {
 			pose, last := g.posed(at(t))
 			tip := pose[2].b
@@ -220,7 +220,7 @@ func (d *Detail) shut(h *animcore.HandRig, skin map[int][][3]float64) {
 			for _, p := range g.skin {
 				low = min(low, dot(plus(pose[2].a, last.of(plus(p, g.at[2], -1)), 1), palm))
 			}
-			if up, ok := flesh(tip, .5*length(bone)); !ok || low > up-2*pose[2].r {
+			if up, ok := flesh(tip, .5*length(bone)); !ok || low > up-2.2*pose[2].r {
 				break
 			}
 		}
@@ -336,7 +336,7 @@ func (t *Thumb) to(joint, tip v3) [3]turn {
 	to := plus(joint, g.at[0], -1)
 	dir, far := unit(to), min(max(length(to), 1.001*math.Abs(a-b)), .999*(a+b))
 	cos := (a*a + far*far - b*b) / (2 * a * far)
-	side := t.in(.6, .8, .2)
+	side := t.in(.7, .8, .1)
 	side = unit(plus(side, dir, -dot(side, dir)))
 	knee := plus(plus(g.at[0], dir, a*cos), side, a*math.Sqrt(max(0, 1-cos*cos)))
 	joint = plus(g.at[0], dir, far)
@@ -375,10 +375,10 @@ func (t *Thumb) over(index, middle [3]bar) [3]turn {
 	r := t.g.r[2]
 	var best [3]turn
 	most := math.Inf(-1)
-	for s := .6; s < 2; s += .05 {
-		joint := plus(index[1].b, t.in(-.3*r, -.3*r, .8*s*(index[1].r+r)), 1)
-		tip := plus(middle[1].b, t.palm, .88*s*(middle[1].r+r))
-		tip = plus(tip, t.along, .6*dot(index[1].b, t.along)+.4*dot(index[0].b, t.along)-1.1*r-dot(tip, t.along))
+	for s := .4; s < 2; s += .05 {
+		joint := plus(index[1].b, t.in(-.6*r, -.2*r, .7*s*(index[1].r+r)), 1)
+		tip := plus(middle[1].b, t.palm, .72*s*(middle[1].r+r))
+		tip = plus(tip, t.along, .4*dot(index[1].b, t.along)+.6*dot(index[0].b, t.along)-1.1*r-dot(tip, t.along))
 		q := t.to(joint, tip)
 		pose, _ := t.g.posed(q)
 		free := math.Inf(1)
@@ -395,7 +395,7 @@ func (t *Thumb) over(index, middle [3]bar) [3]turn {
 		if free > most {
 			best, most = q, free
 		}
-		if free > -.25*r {
+		if free > -.7*r {
 			break
 		}
 	}
