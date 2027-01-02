@@ -2,10 +2,13 @@ package authorbuild
 
 import (
 	"fmt"
+	"image"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // TestSculptDraftAtlas checks that a draft doubles maps of 1024 texels that a stack of boards would share too thinly, and leaves those of a ball and every other size alone.
@@ -91,5 +94,46 @@ func TestSculptStripeAtlas(t *testing.T) {
 		if b.Process.UVAtlasSize != c.want {
 			t.Errorf("a hem of %s: maps of %d texels, want %d", c.width, b.Process.UVAtlasSize, c.want)
 		}
+	}
+}
+
+// oneSlot keeps the last thing it is given, as the store of the command line does.
+type oneSlot struct {
+	name string
+	data []byte
+}
+
+func (s *oneSlot) Kept(name string) ([]byte, bool) { return s.data, s.data != nil && s.name == name }
+func (s *oneSlot) Keep(name string, data []byte)   { s.name, s.data = name, data }
+
+// TestSculptDraftMapsStayDrafts checks that a draft whose narrow hem needs the larger colour map measures its other maps at half that, and that a full build after it, which finds what it kept, is one from an empty store.
+func TestSculptDraftMapsStayDrafts(t *testing.T) {
+	const src = "version: 1\nname: shelf\nresolution: 48\nsmoothness: 0.005\nmaterials: [{name: shirt, surface: cloth, color: '#406080'}]\nprimitives:\n- {shape: panel, material: shirt, thickness: .03, wrap: [[.3, 1.2], [.3, .9], [.32, .6]], trim: {width: 0.006, color: '#d9a441'}}\n"
+	build := func(draft bool, kept map[string]*oneSlot) []*image.NRGBA {
+		o := DefaultSculptOptions()
+		o.Draft, o.ColorTexture, o.NormalMap = draft, "1024", "1024"
+		o.Kept = func(kind string) scenesculpt.SculptKept {
+			if kept[kind] == nil {
+				kept[kind] = &oneSlot{}
+			}
+			return kept[kind]
+		}
+		b, _ := buildGlow(t, src, o)
+		m := &b.Scene.Built.Drawables[0].Parts[0].Material
+		return []*image.NRGBA{m.BaseColorTexture.Image.(*image.NRGBA), m.NormalTexture.Image.(*image.NRGBA), m.MetallicRoughnessTexture.Image.(*image.NRGBA)}
+	}
+	store := map[string]*oneSlot{}
+	draft := build(true, store)
+	for i, want := range []int{2048, 1024, 1024} {
+		if got := draft[i].Rect.Dx(); got != want {
+			t.Errorf("map %d of the draft is %d texels wide, want %d", i, got, want)
+		}
+	}
+	full := build(false, store)
+	if !reflect.DeepEqual(full, build(false, map[string]*oneSlot{})) {
+		t.Error("a full build after a draft differs from one from an empty store")
+	}
+	if again := build(true, store); !reflect.DeepEqual(again, draft) {
+		t.Error("a draft after a full build differs from the first")
 	}
 }
