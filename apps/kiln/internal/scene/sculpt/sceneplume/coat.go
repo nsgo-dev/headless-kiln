@@ -232,6 +232,14 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		sin, cos := math.Sincos(yaw)
 		dir = add(mul(dir, cos), mul(cross(n, dir), sin))
 	}
+	if b.Over != nil {
+		if _, share := b.Over(q, n); share >= .5 {
+			if high, _ := b.Over(add(q, mul(dir, .7*l)), n); high > 0 {
+				// Over the round edge of a wing neighbours part, and wider ones close the gaps.
+				half *= 1.3
+			}
+		}
+	}
 	free := false
 	const give = .32
 	for k := range st {
@@ -332,8 +340,12 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		at, side, up := bent(st[max(k-1, 0)].p, a.p, c.p, st[min(k+2, steps)].p, t), unit(mix(a.side, c.side, t), a.side), unit(mix(a.up, c.up, t), a.up)
 		// A feather lies on the next row at its tip, and under the one before it at its root.
 		rise := clear*(.6+2.4*s+layers) + high
-		if over {
-			rise += mix(lifted[k], lifted[k+1], t)[1] + math.Abs(y)/half*(mix(lifted[k], lifted[k+1], t)[2*e]-mix(lifted[k], lifted[k+1], t)[1])
+		ride := mix(lifted[k], lifted[k+1], t)
+		if ride := lerp(ride[1], ride[2*e], math.Abs(y)/half); over {
+			rise += ride
+		} else {
+			// What goes in under a wing is pressed flat by it.
+			rise *= 1 - .8*smooth(0, .1*l, ride)
 		}
 		drop := lerp(a.drop[e], c.drop[e], t) * y * y
 		return add(add(at, mul(side, y)), mul(up, rise+drop+z))
@@ -342,24 +354,22 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 	return f, true
 }
 
-// lifts is how high a feather rides over the edge of a folded wing at each of its stations, at one edge, in the middle and at the other, and whether it grows where the plumage goes over the wing and meets it at all.
+// lifts is how high a folded wing stands over the body at each station of a feather, at one edge, in the middle and at the other, and whether the feather grows where the plumage goes over the wing and meets it at all.
 func (b *CoatBody) lifts(half float64, at func(k int) (at, side, up Vec)) (o [steps + 1]Vec, over bool) {
 	if b.Over == nil {
 		return o, false
 	}
-	var high [steps + 1]Vec
-	for k := range high {
+	belongs := false
+	for k := range o {
 		c, side, up := at(k)
-		for e := range high[k] {
+		for e := range o[k] {
 			h, share := b.Over(add(c, mul(side, half*float64(e-1))), up)
-			if k == 0 && e == 1 && share < .5 {
-				return o, false
-			}
-			high[k][e] = h
+			belongs = belongs || k == 0 && e == 1 && share >= .5
+			o[k][e] = h
 			over = over || h > 0
 		}
 	}
-	return high, over
+	return o, over && belongs
 }
 
 // across is how many places a broad plate is laid on the body at from its middle to either edge.
