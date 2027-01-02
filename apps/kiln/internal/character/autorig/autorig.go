@@ -621,7 +621,11 @@ func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 				}
 			}
 		}
-		out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, skip)
+		falloff := falloffShare
+		if template == TemplateQuadruped {
+			falloff = quadFalloffShare
+		}
+		out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, falloff, skip)
 		if drs != nil {
 			for v, b := range skip {
 				if b >= 0 {
@@ -636,7 +640,7 @@ func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 						loose[v] = -1
 					}
 				}
-				infl, _ := bindWeights(fit.dressed, m, out.Bones, fit.dressedRegions, owners, fit.height, fit.armpit, loose)
+				infl, _ := bindWeights(fit.dressed, m, out.Bones, fit.dressedRegions, owners, fit.height, fit.armpit, falloff, loose)
 				for v, b := range loose {
 					if b < 0 {
 						out.Influences[v] = infl[v]
@@ -681,7 +685,19 @@ func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 		below = freeFlanks(m, out.Bones, out.Influences, [2][3]float64{fit.lm["armpit.L"].Pos, fit.lm["armpit.R"].Pos}, fit.flanks, fit.height)
 	}
 	if fig == nil {
+		soft := template == TemplateQuadruped && drs == nil && pinned == nil
+		var s skin
+		if soft {
+			s = skinOf(m)
+			keepTrunk(m, s, out.Bones, out.Influences, fit.height)
+		}
 		settle(m, out.Bones, pinned, out.Influences, below, drs)
+		if soft {
+			keepTrunk(m, s, out.Bones, out.Influences, fit.height)
+			evenBends(m, s, out.Bones, out.Influences, fit.height)
+			// On a coarse mesh the evening may have stretched a triangle again.
+			settle(m, out.Bones, pinned, out.Influences, below, drs)
+		}
 		if _, wings := index["LeftWingUpper"]; wings {
 			if template == TemplateBird {
 				toes(m, out.Bones, out.Influences)

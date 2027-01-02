@@ -8,8 +8,11 @@ import (
 	"sync"
 )
 
-// A bone's weight falls with how much farther it is than the nearest bone: it weighs (1 + (d - nearest)/s)^-4, with s the nearest distance but at most falloffShare of the body's height. Near a limb's bones, where s is the nearest distance, a bone weighs half as much as the nearest at 1.19 times its distance and under 5% at twice it, so two bones share a joint over about the limb's thickness; far out on a part such as an ear or a tail, a bone a few centimetres farther than the nearest weighs next to nothing, rather than every bone weighing alike because all are far.
-const falloffShare = 0.03
+// A bone's weight falls with how much farther it is than the nearest bone: it weighs (1 + (d - nearest)/s)^-4, with s the nearest distance but at most falloffShare of the body's height, or quadFalloffShare of a quadruped's, whose flank and shoulder lie so deep over the bones that the narrower band folds them along an edge. Near a limb's bones, where s is the nearest distance, a bone weighs half as much as the nearest at 1.19 times its distance and under 5% at twice it, so two bones share a joint over about the limb's thickness; far out on a part such as an ear or a tail, a bone a few centimetres farther than the nearest weighs next to nothing, rather than every bone weighing alike because all are far.
+const (
+	falloffShare     = 0.03
+	quadFalloffShare = 0.08
+)
 
 // minWeight is the share below which an influence is dropped and the rest renormalised.
 const minWeight = 0.02
@@ -28,8 +31,8 @@ func regionCost(own, at int8) float64 {
 	}
 }
 
-// bindWeights weights every vertex of m to bones by geodesic voxel binding: Dijkstra through the solid from the voxels each bone passes through, each step costing more in a body region other than the bone's own (regionCost, with region the region of every voxel and owners every bone's), gives every voxel its distance to the bone, a vertex extends that by its straight-line distance to the nearest centres of the eight voxels around it, and the four nearest bones share the vertex by how much farther each is than the nearest (see falloffShare). Vertices on parts no bone passes through use straight-line distances to the bones' segments instead; fallback counts them. Below armpit, the shoulder bones reach only a quarter as far, so they take the top of the shoulder and not the side of the torso below it. Vertices pinned to a bone (pinned at or above 0; nil pins none) are left for pin.
-func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height, armpit float64, pinned []int) (out []Influence, fallback int) {
+// bindWeights weights every vertex of m to bones by geodesic voxel binding: Dijkstra through the solid from the voxels each bone passes through, each step costing more in a body region other than the bone's own (regionCost, with region the region of every voxel and owners every bone's), gives every voxel its distance to the bone, a vertex extends that by its straight-line distance to the nearest centres of the eight voxels around it, and the four nearest bones share the vertex by how much farther each is than the nearest, falloff being the most s may be of the height (see falloffShare). Vertices on parts no bone passes through use straight-line distances to the bones' segments instead; fallback counts them. Below armpit, the shoulder bones reach only a quarter as far, so they take the top of the shoulder and not the side of the torso below it. Vertices pinned to a bone (pinned at or above 0; nil pins none) are left for pin.
+func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height, armpit, falloff float64, pinned []int) (out []Influence, fallback int) {
 	nb := len(bones)
 	dist := make([][]float64, nb)
 	solid := g.ways(g.solid)
@@ -88,7 +91,7 @@ func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, he
 			ds[b] = math.Max(ds[b], floor)
 			nearest = math.Min(nearest, ds[b])
 		}
-		scale := math.Min(nearest, float64(falloffShare*height))
+		scale := math.Min(nearest, float64(falloff*height))
 		var idx [4]uint16
 		var top [4]float64
 		for b := range nb {
