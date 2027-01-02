@@ -20,9 +20,10 @@ import (
 const CardsName = "fur_cards"
 
 const (
-	// CardTriangles is the budget of the locks of all the long hair of a model that names none, and UnderTriangles that of the short fur under them.
-	CardTriangles  = 112000
-	UnderTriangles = 24000
+	// CardTriangles is the budget of the locks of all the long hair of a model that names none, CombedTriangles that of manes, tails, beards and tied hair, whose locks are finer, and UnderTriangles that of the short fur under them.
+	CardTriangles   = 112000
+	CombedTriangles = 162000
+	UnderTriangles  = 24000
 	// underShare is how long the short fur under the locks is for the length of the hair, and underPart the part of a budget that names one for both, one in so many, it takes.
 	underShare = 0.13
 	underPart  = 3
@@ -37,6 +38,8 @@ const (
 	tiedRoot = 0.92
 	// tiedFrom is how much of a lock drawn to a tie lies before the place it grows from.
 	tiedFrom = 0.05
+	// tiedFront is the share of the locks that start at the hairline, where there are none from farther back to cover the scalp.
+	tiedFront = 0.55
 	// tiedStart is where in the texture such a lock starts.
 	tiedStart = 0.04
 	// cardLayers is how many layers the locks are shared over, each of them a thin coat of its own, so a distant model can wear fewer.
@@ -49,9 +52,8 @@ const (
 	// lockAcross is how many places a lock has from edge to edge, over which it turns archTurn to both sides of its middle: a round lock always has a side in the light, where a flat one is all bright or all black.
 	lockAcross = 3
 	archTurn   = 65 * math.Pi / 180
-	// combedFine is how much narrower the locks of combed hair are, and combedMore how many more there are of them.
+	// combedFine is how much narrower the locks of combed hair are.
 	combedFine = 0.68
-	combedMore = 1.45
 	// topFrom is from which of its layers on, from 0 to 1, the locks of combed hair are narrower, and topFine how much.
 	topFrom = 0.55
 	topFine = 0.4
@@ -220,10 +222,11 @@ func GrowCards(b *scenemodel.Built, d *scenemodel.Drawable, coats []CardCoat) ([
 		} else {
 			under = int(UnderTriangles * h.area / area)
 			// What a small coat leaves of the budget makes it the denser.
-			n = int(float64(n) * min(float64(CardTriangles/each)/float64(asked), mostDense))
+			budget := CardTriangles
 			if !h.body {
-				n = int(combedMore * float64(n))
+				budget = CombedTriangles
 			}
+			n = int(float64(n) * min(float64(budget/each)/float64(asked), mostDense*float64(budget)/CardTriangles))
 		}
 		n = max(n/cardLayers*cardLayers, fewestLocks)
 		locks = append(locks, h.grow(n, int64(i))...)
@@ -925,7 +928,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	half := 0.5 * h.width() * fine * (0.75 + 0.5*rnd(i, 26))
 	if !h.body {
 		// Every gap shows as shade in pale hair, and every outline of a wide lock in dark hair.
-		half *= combedFine + (1-combedFine)*pale(h.s.color(h.s.tris[r.tri], r.bc))
+		half *= combedFine + (1-combedFine)*math.Sqrt(pale(h.s.color(h.s.tris[r.tri], r.bc)))
 	}
 	if !h.body && rnd(i, 23) > topFrom {
 		// What lies on top of combed hair is fine, over wide locks that leave nothing bare.
@@ -933,6 +936,11 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	}
 	along := func(v, n [3]float64) [3]float64 { return sub(v, scale(n, dot(v, n))) }
 	_, n := h.over(r.pos)
+	if len(o.Ties) > 0 && rnd(i, 42) < tiedFront {
+		p := h.upstream(r.pos, long)
+		long, r.pos = long+norm(sub(p, r.pos)), p
+		_, n = h.over(p)
+	}
 	comb := o.Comb
 	ahead := false
 	if !h.body && comb == scenesculpt.SculptFurComb {
@@ -982,7 +990,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 			way = unit(along(add(scale(way, 1-0.9*top), scale(unit(across), side)), n))
 			up := maneRise
 			if ahead {
-				up /= 2
+				up /= 4
 			}
 			rise += up * top
 			// Combed hair lies side by side, and no lock shows its inside.
@@ -1181,6 +1189,27 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		}
 	}
 	return l
+}
+
+// upstream is the place at the hairline from which hair drawn to a tie runs over p, no farther from it than long.
+func (h *hide) upstream(p [3]float64, long float64) [3]float64 {
+	step := long / 40
+	for range 40 {
+		if ti, _ := h.s.bare.ClosestWithin(p, nil, 1.5*step); ti >= 0 {
+			break
+		}
+		_, n := h.over(p)
+		tie, _ := h.o.tie(p)
+		back := sub(p, tie)
+		back = sub(back, scale(n, dot(back, n)))
+		if norm(back) < 1e-9 {
+			break
+		}
+		q := add(p, scale(unit(back), step))
+		d, m := h.over(q)
+		p = sub(q, scale(m, d))
+	}
+	return p
 }
 
 // strip is the level way across the strip of hair around p, as far as d, longer the more level the strip itself runs, the middle of it there and how near p is to an end of it, from 0 to about 0.5.
@@ -1399,7 +1428,7 @@ const underBright = 3.5
 
 // tiedBright is underBright for hair drawn to a tie, whose short fur shows at the hairline alone, and underGrey how much less colour pale short fur under locks has, dark fur two thirds of that.
 const (
-	tiedBright = 1.5
+	tiedBright = 1.9
 	underGrey  = 0.35
 )
 

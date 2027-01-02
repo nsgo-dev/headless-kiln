@@ -136,9 +136,13 @@ func drawLocks(h *hide, pale float64) lockMaps {
 			}
 			for i := range strands {
 				s := &strands[i]
-				u := t / s.long
+				u, bright := t/s.long, s.bright
+				if !h.body {
+					// Dark strands show among light ones in brown hair, and not at all in white hair.
+					bright = math.Pow(bright, 2-pale)
+				}
 				x, z := s.at(min(u, 1), pull)
-				cuts[i] = cut{x: x, shade: (deep + (1-deep)*ease((z+0.9)/1.5)) * s.bright}
+				cuts[i] = cut{x: x, shade: (deep + (1-deep)*ease((z+0.9)/1.5)) * bright}
 				if u >= 1 || t <= s.from {
 					continue
 				}
@@ -226,6 +230,9 @@ func drawLocks(h *hide, pale float64) lockMaps {
 		// Light that has gone deeper into a lock has taken on more of its colour.
 		b := 1 - (1-min(float64(light[i])/top, 1))*(1-0.6*math.Sqrt(pale))
 		w := float64(warm[i]) * (1 - pale)
+		if !h.body {
+			w *= 1.6
+		}
 		colour.SetNRGBA(i%row, i/row, color.NRGBA{R: tint(b * (1 + w)), G: tint(math.Pow(b, 1.1)), B: tint(math.Pow(b, 1.35) * (1 - 1.3*w)), A: byte(math.Round(255 * float64(min(cover[i], 1))))})
 	}
 	for y := range lockLength / 2 {

@@ -26,7 +26,7 @@ func TestGrowCards(t *testing.T) {
 	d := b.Drawables[0]
 	st := growCards(t, b, shag)
 	p := &d.Parts[len(d.Parts)-1]
-	if len(d.Parts) != 4 || !Cards(p) || Shells(&d.Parts[2]) == 0 || Cards(&d.Parts[2]) || Shells(p) != cardLayers || st.Locks == 0 || st.Undercoat == 0 || st.Triangles-st.Undercoat != len(p.Mesh.Indices)/3 || st.Triangles > CardTriangles+UnderTriangles {
+	if len(d.Parts) != 4 || !Cards(p) || Shells(&d.Parts[2]) == 0 || Cards(&d.Parts[2]) || Shells(p) != cardLayers || st.Locks == 0 || st.Undercoat == 0 || st.Triangles-st.Undercoat != len(p.Mesh.Indices)/3 || st.Triangles > CombedTriangles+UnderTriangles {
 		t.Fatalf("%d parts, %d layers, %+v", len(d.Parts), Shells(p), st)
 	}
 	size := lockSize(p)
@@ -106,7 +106,7 @@ func TestCardsBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st[0].Triangles + st[1].Triangles; len(b.Drawables[0].Parts) != 5 || got > CardTriangles+UnderTriangles || st[0].Locks == 0 || st[1].Locks == 0 || st[2].Locks != 0 {
+	if got := st[0].Triangles + st[1].Triangles; len(b.Drawables[0].Parts) != 5 || got > CombedTriangles+UnderTriangles || st[0].Locks == 0 || st[1].Locks == 0 || st[2].Locks != 0 {
 		t.Errorf("two coats in %d parts: %+v", len(b.Drawables[0].Parts), st)
 	}
 }

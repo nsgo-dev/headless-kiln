@@ -57,7 +57,7 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Fields: []formspec.Field{
 var SculptFurObj = &formspec.Object{Name: "Fur", Fields: []formspec.Field{
 	formspec.Key("length", formspec.Num()).In("m").Def("3%"),
 	formspec.Key("density", formspec.Num()).In("/cm²"),
-	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0..1"),
+	formspec.Key("clump", formspec.Num()).Def("0.5"),
 	formspec.Key("ticked", formspec.Num()).Note("agouti"),
 	formspec.Key("flat", formspec.Num()),
 	formspec.Key("colors", formspec.List(formspec.Str())).Note("[root,tip]"),
