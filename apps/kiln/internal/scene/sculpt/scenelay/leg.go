@@ -402,7 +402,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	}
 	if h, c := m.heel, m.calf; h[2] > 0 {
 		// The heel bone, the cord that pulls it and the skin between the cord and the shin, which lies in a hollow.
-		m.put(LegSkin, .012, side, [5]float64{h[0] + .035, h[1] - .05, 0, 1.15 * h[2] * b, 0}, [5]float64{h[0] + .004, h[1] - .024, 0, 1.1 * h[2] * b, 0}, [5]float64{h[0], h[1], 0, .95 * h[2] * b, 0})
+		m.put(LegSkin, .012, side, [5]float64{h[0] + .026, h[1] - .05, 0, 1.05 * h[2] * b, 0}, [5]float64{h[0] + .004, h[1] - .024, 0, 1.1 * h[2] * b, 0}, [5]float64{h[0], h[1], 0, .95 * h[2] * b, 0})
 		var cord [][5]float64
 		for _, s := range smoothSections([]legSection{{f: h[0], y: h[1], half: .85 * h[2]}, {f: h[0] + .014, y: h[1] + .038, half: 1.2 * m.cord}, {f: (h[0]+c[0])/2 + .009, y: (h[1]+c[1])/2 + .014, half: 1.1 * m.cord}, {f: c[0] + .012, y: c[1], half: .9 * c[2]}, {f: c[0] + .030, y: c[1] + .05, half: .6 * c[2]}}) {
 			cord = append(cord, [5]float64{s.f, s.y, 0, s.half * b, 0})
