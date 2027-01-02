@@ -47,7 +47,7 @@ func (s *source) tuck(c *coarse, o Options) {
 	})
 }
 
-// pieces numbers the connected pieces of the mesh by place, nil when it is a single one.
+// pieces numbers the connected pieces of the mesh by place, nil when only one of them has fur.
 func (s *source) pieces() []uint32 {
 	up := make([]uint32, len(s.places))
 	for i := range up {
@@ -68,14 +68,11 @@ func (s *source) pieces() []uint32 {
 			a = min(a, b)
 		}
 	}
-	if len(s.allPlaces) == 0 {
-		return nil
+	furry := map[uint32]bool{}
+	for _, t := range s.tris {
+		furry[root(s.weld[t.part][t.v[0]])] = true
 	}
-	first, several := root(s.allPlaces[0][0]), false
-	for _, t := range s.allPlaces {
-		several = several || root(t[0]) != first
-	}
-	if !several {
+	if len(furry) < 2 {
 		return nil
 	}
 	for i := range up {
