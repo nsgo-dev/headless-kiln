@@ -77,7 +77,7 @@ const (
 var furLayerFlags = []string{"width", "tip-width", "density-map", "tex-size", "hair-mask", "lod-distance"}
 
 // furCoatFlags are the flags only -format glb takes.
-var furCoatFlags = []string{"clump", "material", "bare", "bone"}
+var furCoatFlags = []string{"clump", "ticked", "flat", "material", "bare", "bone"}
 
 func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	o := furshell.DefaultOptions()
@@ -85,7 +85,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out, format, object, rootColor, tipColor, comb, densityMap, lengthMap string
 		materials, bones, bare                                                string
 		shells, budget                                                        int
-		length, density, clump                                                float64
+		length, density, clump, ticked, flat                                  float64
 		lod                                                                   float64
 		asJSON, hairMask                                                      bool
 	)
@@ -97,6 +97,8 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&bare, "bare", "", "leave the materials of these `names` bare too")
 	fs.StringVar(&bones, "bone", "", "grow fur only where the joints of these `names` move the model, such as tail*,head, fading out with their weights")
 	fs.Float64Var(&clump, "clump", furcoat.DefaultClump, "how far the strands gather into tufts, a `share` from 0 for an even plush to 1 for shaggy")
+	fs.Float64Var(&ticked, "ticked", 0, "`share` of dark hairs among the pale ones, 0-1, as in the agouti fur of a tabby cat or a wolf")
+	fs.Float64Var(&flat, "flat", 0, "how close to the skin the fur lies, a `share` from 0 as -comb says to 1, where each hair shows as a stroke")
 	fs.Float64Var(&density, "density", 0, fmt.Sprintf("`strands` per square centimetre (default suits -length; %v for layers and nsgo)", furshell.DefaultDensity))
 	fs.StringVar(&rootColor, "root-color", "", "sRGB `#rrggbb` colour at the roots (default the model's own; #3b2a1a for layers and nsgo)")
 	fs.StringVar(&tipColor, "tip-color", "", "sRGB `#rrggbb` colour at the tips (default the model's own; #c8a070 for layers and nsgo)")
@@ -211,7 +213,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := FurResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "fur", Diagnostics: []diag.Diagnostic{}}, Input: in, Object: object, Format: format, Output: out, Budget: budget}
-		co := furCoatOptions{Options: furcoat.Options{Length: length, Density: density, Clump: clump, Variation: o.LengthVariation, Mottle: furcoat.TuftMottle * clump, Comb: o.Comb, Shells: shells, Triangles: budget, Seed: o.Seed}, materials: names(materials), bones: names(bones), bare: names(bare), lengthMap: lengthMap}
+		co := furCoatOptions{Options: furcoat.Options{Length: length, Density: density, Clump: clump, Variation: o.LengthVariation, Mottle: furcoat.TuftMottle * clump, Ticked: ticked, Flat: flat, Comb: o.Comb, Shells: shells, Triangles: budget, Seed: o.Seed}, materials: names(materials), bones: names(bones), bare: names(bare), lengthMap: lengthMap}
 		if coat {
 			co.Comb[1] -= o.Gravity
 			check := co.Options

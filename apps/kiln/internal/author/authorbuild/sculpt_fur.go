@@ -29,6 +29,7 @@ type SculptFurInfo struct {
 // furKind is what one coat shares: materials whose fur differs in it grow coats of their own, while length and colour may change within one.
 type furKind struct {
 	density, clump float64
+	ticked, flat   float64
 	comb           [3]float64
 	strokes        *[][][3]float64
 	triangles      int
@@ -215,7 +216,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	kindOf := make([]int, n)
 	for m := range wearers {
 		f := wearers[m].fur
-		k := furKind{f.Density, f.Clump, f.Comb, f.Strokes, f.Triangles, f.Named}
+		k := furKind{f.Density, f.Clump, f.Ticked, f.Flat, f.Comb, f.Strokes, f.Triangles, f.Named}
 		at := 0
 		for at < len(kinds) && kinds[at] != k {
 			at++
@@ -260,7 +261,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			}
 			return c
 		}
-		o := furcoat.Options{Length: longest[at], Density: k.density, Clump: k.clump, Variation: furcoat.DefaultVariation, Mottle: furcoat.TuftMottle * k.clump, Comb: k.comb, Strokes: strokesIn(k.strokes, field.MirAx, transform), Triangles: k.triangles, Seed: int64(at + 1)}
+		o := furcoat.Options{Length: longest[at], Density: k.density, Clump: k.clump, Variation: furcoat.DefaultVariation, Mottle: furcoat.TuftMottle * k.clump, Ticked: k.ticked, Flat: k.flat, Comb: k.comb, Strokes: strokesIn(k.strokes, field.MirAx, transform), Triangles: k.triangles, Seed: int64(at + 1)}
 		if k.named {
 			seed := o.Seed
 			o = short

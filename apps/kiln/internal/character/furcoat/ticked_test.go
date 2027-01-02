@@ -1,0 +1,68 @@
+package furcoat
+
+import (
+	"math"
+	"testing"
+)
+
+// TestTicked checks that ticked fur mixes dark hairs among pale ones by their share, that short hair differs less at the same mean, and that fur of one colour stays as it was.
+func TestTicked(t *testing.T) {
+	o := Options{Length: 0.05, Clump: 0.5, Seed: 1}
+	plain := newPattern(o, 0)
+	for i := range plain.high {
+		if plain.ticks(i, 1) != 1 {
+			t.Fatal("fur of one colour is ticked")
+		}
+	}
+	dark := func(ticked float64) float64 {
+		o.Ticked = ticked
+		p := newPattern(o, 0)
+		n, all := 0.0, 0.0
+		for i, h := range p.high {
+			if h != plain.high[i] {
+				t.Fatal("ticking moved a hair")
+			}
+			if h > undercoat {
+				all++
+				if p.ticks(i, 1) < 0.65 {
+					n++
+				}
+			}
+		}
+		return n / all
+	}
+	for _, share := range []float64{0.2, 0.5, 0.8} {
+		if got := dark(share); math.Abs(got-share) > 0.07 {
+			t.Errorf("%.2f of the fur is dark, not %v", got, share)
+		}
+	}
+	o.Ticked = 0.5
+	p := newPattern(o, 0)
+	var mean, spread [2]float64
+	for k, c := range [2]float64{contrast(1), contrast(0.2)} {
+		for i := range p.high {
+			mean[k] += p.ticks(i, c) / float64(len(p.high))
+			spread[k] += math.Abs(p.ticks(i, c)-p.mean) / float64(len(p.high))
+		}
+	}
+	if math.Abs(mean[0]-mean[1]) > 1e-9 || spread[1] > 0.5*spread[0] {
+		t.Errorf("long hair is %.3f bright and differs by %.3f, short hair %.3f by %.3f", mean[0], spread[0], mean[1], spread[1])
+	}
+}
+
+// TestFlat checks that flat fur leans farther along the skin than it was combed, over the same roots.
+func TestFlat(t *testing.T) {
+	lean := func(flat float64) float64 {
+		b := pet(t)
+		grow(t, b, Options{Length: 0.05, Comb: [3]float64{0, 0, -0.7}, Flat: flat})
+		_, ways := leans(b)
+		sum := 0.0
+		for _, w := range ways {
+			sum += norm(w) / float64(len(ways))
+		}
+		return sum
+	}
+	if as, flat := lean(0), lean(1); flat < 1.6*as {
+		t.Errorf("flat fur leans %.4f m, and fur as combed %.4f m", flat, as)
+	}
+}

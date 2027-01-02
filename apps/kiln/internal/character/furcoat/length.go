@@ -53,10 +53,15 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if l > 0 {
 			l = min(l, thick[i]*(thinShare+(thickShare-thinShare)*min(thick[i]/(thinPart*full), 1)))
 			gap := clearGap * full
-			// Bare skin behind the fur, such as the hollow of an ear seen from its back, is out of its way.
+			// Bare skin straight behind the fur, such as the hollow of an ear seen from its back, is out of its way; at its own edge, as round that hollow, the fur ends.
 			ahead := func(t int32) bool {
 				b := &s.bare.Tris[t]
-				return dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 || dot(sub(b[0], p), n) > 0
+				if c.bare[i] > edgeBare || dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 {
+					return true
+				}
+				q, _, _ := scenecore4.ClosestPointOnTri(p, b[0], b[1], b[2])
+				way := sub(q, p)
+				return dot(way, n) >= -0.3*norm(way)
 			}
 			if ti, d := s.bare.ClosestWithin(p, ahead, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
 				l = clearSlope * max(d-gap, 0)
@@ -199,7 +204,7 @@ func (c *coarse) dropBare(cut bool) {
 		if cut {
 			furry = min(c.bare[i], c.bare[j], c.bare[k]) < bareFade
 		}
-		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest {
+		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest && !c.crumpled(i, j, k) {
 			idx = append(idx, c.idx[t:t+3]...)
 		}
 	}
@@ -215,6 +220,11 @@ func (c *coarse) dropBare(cut bool) {
 	}
 	c.idx = idx
 	c.pick(from)
+}
+
+// crumpled reports whether the triangle of i, j and k faces away from the skin it lies on, as where the edge of the fur runs round the end of a narrow hollow: it would stand up there as a flap.
+func (c *coarse) crumpled(i, j, k uint32) bool {
+	return dot(unit(cross(sub(c.pos[j], c.pos[i]), sub(c.pos[k], c.pos[i]))), unit(add(add(c.nrm[i], c.nrm[j]), c.nrm[k]))) < 0.5
 }
 
 // pick makes the vertices from, in order, the vertices of c.

@@ -173,8 +173,16 @@ func (s *source) slide(pos [][3]float64, idx []uint32) {
 			continue
 		}
 		way := sub(mid, was)
-		_, _, q := s.nearest(add(was, scale(sub(way, scale(out, dot(way, out))), 0.5)))
-		pos[v] = q
+		to := add(was, scale(sub(way, scale(out, dot(way, out))), 0.5))
+		// Across a wall as thin as an ear's the other side may be nearer.
+		ti, _ := s.furry.Closest(to, func(f int32) bool {
+			w := &s.world[f]
+			return dot(cross(sub(w[1], w[0]), sub(w[2], w[0])), out) > 0
+		})
+		if ti < 0 {
+			continue
+		}
+		pos[v] = s.onto(ti, to)
 		i := 0
 		if slices.ContainsFunc(fans[v], func(t int) bool {
 			i++
