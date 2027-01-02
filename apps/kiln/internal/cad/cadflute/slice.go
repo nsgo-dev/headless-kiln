@@ -13,7 +13,7 @@ type mark struct {
 	f float64
 }
 
-// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle in takes. value gets a point and one beside it on the same face, and gives no number for one that lies on all the lines. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp.
+// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle or both ends in takes, and the faces whose middle it does. value gets a point and one beside it on the same face, and gives no number for one that lies on all the lines. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp.
 func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, levels []float64, in func(cadcore.Vec3) bool, sharp func(level float64) bool) *cadcore.PolyMesh {
 	if len(levels) == 0 {
 		return m.Clone()
@@ -41,7 +41,8 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		}
 		p, q := m.Verts[e.A], m.Verts[e.B]
 		var at []int
-		if mid := p.Lerp(q, .5); in(mid) {
+		// The middle of a chord lies nearer to the axis than its ends, so it may be just out where they are in.
+		if mid := p.Lerp(q, .5); in(mid) || in(p) && in(q) {
 			fp, fq := snap(value(p, mid)), snap(value(q, mid))
 			if math.IsNaN(fp) || math.IsNaN(fq) {
 				cuts[e] = nil
