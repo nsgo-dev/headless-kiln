@@ -37,6 +37,7 @@
 - Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
 - Groups marked `surface: separate` are extracted on their own grids, then smoothed and decimated independently so thin layered parts never weld; `shareTriangles` splits the `triangles` budget among the surfaces by the size of their pieces (`ShareWeight`). `scenemeshops.KeepParts` goes over a share rather than lose a part of the surface to it.
   - They extract in parallel with the main surface but are budgeted in serial order, so meshes and errors match a serial run.
+- A shell that is one tube thinning out to its last end, such as a lock of hair, takes no grid (`sweptShell`): `CompiledPrim.Sweep` lays rings along it in the triangles it ships in, so its end is whole and its neighbours do not change it. One whose sweep strays more than a cell from it, as where it folds back on itself, or that has relief of its own, is extracted.
 - Mirrored halves of a shell that almost touch share one grid, at the voxel one half alone would get.
 - A `blend` shell's fold is the fused sculpt's, cut to where its group's field is within the group's `k`, so it carries the fused fillet and meets the main solid tangentially where the fillet ends.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.

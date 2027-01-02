@@ -86,6 +86,18 @@ func TestReviewSaysWhatADraftLacks(t *testing.T) {
 	}
 }
 
+// TestReviewSaysWhatWasLowered checks that the review of a build whose shells were sampled more coarsely than asked says so once, before its verdict and the questions.
+func TestReviewSaysWhatWasLowered(t *testing.T) {
+	lowered := diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeSculptResolutionLowered, Message: "75 of the group's shells were sampled at resolution 137, not 256"}
+	doc := &ReviewResult{}
+	doc.Diagnostics = []diag.Diagnostic{{Severity: diag.Warning, Code: diag.CodeAssetTopology, Message: "another"}, lowered}
+	lines := reviewText(doc, &review.Report{}, nil, true)
+	said, verdict := slices.Index(lines, lowered.String()), slices.Index(lines, "no measurable fault")
+	if said < 0 || said > verdict || slices.Contains(lines[said+1:], lowered.String()) {
+		t.Errorf("line %d, and the verdict on line %d:\n%s", said, verdict, strings.Join(lines, "\n"))
+	}
+}
+
 func TestReviewAtPlaceWithACamera(t *testing.T) {
 	var l reviewAts
 	for _, s := range []string{"orbit=70,15 on=0.1,0.2,-0.3,0.05", "orbit=70,15 look=0.1,0.2,-0.3,0.05", "orbit=70,15 on=lid,left"} {

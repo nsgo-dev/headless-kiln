@@ -52,7 +52,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	areas, weights := make([]float64, len(pieces)), make([]float64, len(pieces))
 	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
 		m := pieces[k].Mesh
-		tris[k], areas[k], weights[k] = len(m.Indices)/3, scenesculpt.MeshArea(m), ShareWeight(m)
+		tris[k], areas[k], weights[k] = max(len(m.Indices)/3, pieces[k].Gridded), scenesculpt.MeshArea(m), ShareWeight(m)
 		if tag := pieces[k].Tag; tag > 0 && f.Groups[f.Shells[tag-1].Group].Hand != nil {
 			weights[k] *= scenesculpt.HandShare
 		}
@@ -63,9 +63,6 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	swept, err := f.BrokenTubesCtx(ctx, pieces)
 	if err != nil {
 		return nil, rep, err
-	}
-	for _, n := range tris {
-		rep.SampledTriangles += n
 	}
 	// The triangles of the surfaces that ship as they are come off the budget the others share.
 	shared, budget := slices.Clone(tris), opts.TargetTriangles
@@ -104,13 +101,28 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 			pc.Mesh = f.SweepTube(pc, target)
 			return
 		}
-		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && opts.DecimateRatio <= 0 {
+		ratio := opts.DecimateRatio
+		if pc.Gridded > 0 {
+			// There are no steps of a grid to smooth, and a share of the triangles is one of those the grid would have taken.
+			iters = 0
+			if target <= 0 && ratio > 0 {
+				target = max(int(ratio*float32(pc.Gridded)), scenesculpt.SculptMinShellTriangles)
+			}
+			if ratio, tris[k] = 0, len(pc.Mesh.Indices)/3; target >= tris[k] {
+				target = 0
+			}
+		}
+		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && ratio <= 0 {
+			return
+		}
+		if pc.Gridded > 0 {
+			pc.Mesh, errs[k] = ThinSkin(ctx, f, pc, target, &strays[k])
 			return
 		}
 		ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
 		// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 		organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
-		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic, Simplify: scenemeshops.KeepParts(&strays[k])}); errs[k] == nil {
+		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: ratio, TargetTriangles: target, Organic: organic, Simplify: scenemeshops.KeepParts(&strays[k])}); errs[k] == nil {
 			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
 		}
 	}); err != nil {
@@ -119,6 +131,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	for k := range pieces {
 		pc := &pieces[k]
 		tris := tris[k]
+		rep.SampledTriangles += tris
 		area := scenesculpt.RoundSig(areas[k])
 		if pc.Tag == 0 {
 			rep.Main = &scenesculpt.SculptSurfaceInfo{SampledTriangles: tris, Area: area}
@@ -154,6 +167,18 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	sc := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial(), VertexColors: carrier}})
 	sc.SculptShellCarrier = true
 	return sc, rep, nil
+}
+
+// ThinSkin is pc, a tube laid without a grid, in target triangles, or more where those would lose a part of it, which stray tells. Where it curls tighter than it is thick, decimating may turn one over, which is turned back, and a corner it leaves at a thin end gets a normal that both sides have in front of them.
+func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenesculpt.SculptPiece, target int, stray *scenemeshops.Stray) (render3d.Mesh, error) {
+	ws := sceneclothedit2.WrapSculptAsScene("", []scenemodel.Part{{Mesh: pc.Mesh}})
+	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target, Simplify: scenemeshops.KeepParts(stray)}); err != nil {
+		return pc.Mesh, err
+	}
+	m := ws.Built.Drawables[0].Parts[0].Mesh
+	f.TurnBack(pc.Tag, m)
+	scenesculpt.RightNormals(m)
+	return m, nil
 }
 
 // takeShellTags moves the surface tags BuildSculptShellScene put in the vertex colours of sc's one part into sc.sculptShellTags. A sculpt with shells must come from BuildSculptShellScene.

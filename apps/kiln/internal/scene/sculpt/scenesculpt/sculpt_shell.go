@@ -140,6 +140,8 @@ type SculptPiece struct {
 	Mesh render3d.Mesh
 	// Fixed is whether the mesh ships as it is, without smoothing or decimation: a lens of an eye is made of as many triangles as it needs.
 	Fixed bool
+	// Gridded is how many triangles a grid of the shell's resolution would take for a tube laid without one (CompiledPrim.Skin), 0 for any other surface.
+	Gridded int
 }
 
 // withReflection is m followed by its mirror image across the plane through the origin normal to axis ax, wound outwards.

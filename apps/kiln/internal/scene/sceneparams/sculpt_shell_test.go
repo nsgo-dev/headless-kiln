@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculptgrid"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // compileShellDoc parses and compiles the sculpt src.
@@ -772,11 +773,13 @@ groups:
   - {name: hair, surface: separate, shells: member, resolution: 48}
   - {name: rope, surface: separate, shells: member, resolution: 48}
   - {name: bow, surface: separate, shells: member, resolution: 48}
+  - {name: claw, surface: separate, shells: member, resolution: 48}
 primitives:
   - {shape: sphere, radius: 0.1}
   - {name: thin, shape: tube, group: hair, points: [{pos: [0.3, 0.5, 0], radius: 0.02, width: 0.03}, {pos: [0.34, 0.2, 0.03], radius: 0.012, width: 0.02}, {pos: [0.4, 0, 0.1], radius: 0.002, width: 0.004}]}
   - {name: thick, shape: tube, group: rope, points: [{pos: [-0.3, 0.5, 0], radius: 0.03}, {pos: [-0.3, 0, 0], radius: 0.03}]}
   - {name: ribbon, shape: tube, group: bow, points: [{pos: [0, 0.5, 0.3], radius: 0.002, width: 0.03}, {pos: [0.03, 0, 0.33], radius: 0.002, width: 0.03}]}
+  - {name: hook, shape: tube, group: claw, points: [{pos: [0, 0.5, -0.3], radius: 0.06}, {pos: [0, 0.3, -0.3], radius: 0.06}, {pos: [0.02, 0.29, -0.3], radius: 0.05}, {pos: [0.05, 0.5, -0.3], radius: 0.012}, {pos: [0.3, 0.9, -0.2], radius: 0.003}, {pos: [0.5, 1.1, -0.1], radius: 0.002}]}
 `)
 	pieces, _, err := f.PolygonizeFittedShellsCtx(t.Context(), scenesculpt.SculptMaxSampledTriangles)
 	if err != nil {
@@ -803,15 +806,28 @@ primitives:
 		all, _ := scenetopology.WeldShells(pos, tris)
 		return len(all), len(pos) - len(tris)/2, low
 	}
-	if n, e, _ := count(pieces[1].Mesh); n == 1 && e == 2 {
+	grid, _, _, err := f.Shells[0].Field.Extract(scenesculpt.SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, e, _ := count(grid); n == 1 && e == 2 {
 		t.Fatal("the thin end does not break at the group's resolution, so this tests nothing")
 	}
+	for k, want := range []bool{false, true, false, false, false} {
+		if got := pieces[k].Gridded > 0; got != want {
+			t.Errorf("piece %d is swept: %v, want %v", k, got, want)
+		}
+	}
+	if n, want := pieces[1].Gridded, len(grid.Indices)/3; n < want*3/4 || n > want*4/3 {
+		t.Errorf("a grid would take %d triangles for the thin tube, want about %d", n, want)
+	}
+	// The sweep cuts the corner of a tube that folds back on itself, so the grid draws that one, and its thin end breaks there.
 	swept, err := f.BrokenTubesCtx(t.Context(), pieces)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(swept, []bool{false, true, false, false}) {
-		t.Fatalf("the broken tubes are %v, want the thin one", swept)
+	if !slices.Equal(swept, []bool{false, false, false, false, true}) {
+		t.Fatalf("the broken tubes are %v, want the folded one", swept)
 	}
 	for _, tris := range []int{150, 300, 1000} {
 		m := f.SweepTube(&pieces[1], tris)
@@ -833,6 +849,82 @@ primitives:
 			}
 			if d := scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z)); d > 0.002 || d < -0.002 && p.Y > 0.15 {
 				t.Errorf("a corner of the thin tube at %v lies %.4f m off its surface", p, d)
+			}
+		}
+	}
+}
+
+// TestSweptLocksHoldTheirShape checks that locks swept in the few triangles they ship in lie about as close to their own surface as the grid's mesh decimated to as many, and look the same beside a neighbour that takes most of what a sculpt may sample.
+func TestSweptLocksHoldTheirShape(t *testing.T) {
+	const head = `version: 1
+resolution: 32
+groups:
+  - {name: hair, surface: separate, shells: member, resolution: 192}
+primitives:
+  - {shape: sphere, radius: 0.1}
+`
+	for _, c := range []struct{ name, tube string }{
+		{"crescent", "section: crescent, edge: .4, points: [{pos: [.3,1.68,-.54], radius: .03, width: .06}, {pos: [.418,1.489,-.56], radius: .028, width: .055}, {pos: [.477,1.262,-.646], radius: .018, width: .035}, {pos: [.482,1,-.638], radius: .003, width: .003}]"},
+		{"round", "points: [{pos: [.3,.6,0], radius: .03}, {pos: [.36,.4,.05], radius: .024}, {pos: [.3,.2,.1], radius: .014}, {pos: [.4,0,.1], radius: .002}]"},
+		{"lens", "section: lens, edge: .3, points: [{pos: [.3,.6,0], radius: .012, width: .05}, {pos: [.4,.3,.1], radius: .01, width: .04}, {pos: [.3,0,.2], radius: .002, width: .004}]"},
+		{"thin", "points: [{pos: [.3,1,0], radius: .012, width: .02}, {pos: [.34,.6,.05], radius: .008, width: .014}, {pos: [.3,.3,.1], radius: .003, width: .004}, {pos: [.4,0,.1], radius: .0008}]"},
+		{"curl", "points: [{pos: [.3,.6,0], radius: .025}, {pos: [.3,.4,0], radius: .024}, {pos: [.38,.3,0], radius: .02}, {pos: [.46,.38,0], radius: .014}, {pos: [.4,.46,0], radius: .004}]"},
+	} {
+		name := c.name
+		f := compileSculptYAML(t, head+"  - {name: lock, shape: tube, group: hair, "+c.tube+"}\n")
+		tube, field := &f.Prims[f.Shells[0].Member], f.Shells[0].Field
+		grid, _, _, err := field.Extract(scenesculpt.SculptMaxSampledTriangles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := func(p math3d.Vec3) float64 {
+			return scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z))
+		}
+		// off is how far the middles of m's triangles lie off the tube, by area, and at most.
+		off := func(m render3d.Mesh) (mean, worst float64) {
+			var area float64
+			for i := 0; i < len(m.Indices); i += 3 {
+				a, b, c := m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]
+				mid, face := a.Add(b).Add(c).Scale(1.0/3), b.Sub(a).Cross(c.Sub(a))
+				w, d := float64(face.Len()), math.Abs(at(mid))
+				mean, area, worst = mean+w*d, area+w, max(worst, d)
+			}
+			return mean / area, worst
+		}
+		pieces, _, err := f.PolygonizeFittedShellsCtx(t.Context(), scenesculpt.SculptMaxSampledTriangles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pieces[1].Gridded == 0 {
+			_, off := tube.Skin()
+			t.Errorf("%s: takes the grid of %.2g m, its skin is %.2g m off", c.name, field.InternalVoxel, off)
+			continue
+		}
+		for _, tris := range []int{140, 300, 1000, 4000} {
+			ws := sceneclothedit2.WrapSculptAsScene("lock", []scenemodel.Part{{Mesh: grid}})
+			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
+				t.Fatal(err)
+			}
+			mine, err := scenefloristry.ThinSkin(t.Context(), f, &pieces[1], tris, new(scenemeshops.Stray))
+			if err != nil {
+				t.Fatal(err)
+			}
+			mean, worst := off(mine)
+			turned := f.TurnedOver(1, mine)
+			for i := 0; i < len(mine.Indices); i += 3 {
+				a, b, c := mine.Indices[i], mine.Indices[i+1], mine.Indices[i+2]
+				face := mine.Positions[b].Sub(mine.Positions[a]).Cross(mine.Positions[c].Sub(mine.Positions[a])).Norm()
+				if least := min(face.Dot(mine.Normals[a]), face.Dot(mine.Normals[b]), face.Dot(mine.Normals[c])); least < 0 {
+					t.Errorf("%s in %d triangles: one at %v is lit from behind, its corner's normal is %.2f off its own", name, tris, mine.Positions[a], least)
+				}
+			}
+			laid := ws.Built.Drawables[0].Parts[0].Mesh
+			gridMean, gridWorst := off(laid)
+			gridTurned := f.TurnedOver(1, laid)
+			t.Logf("%s in %d triangles: %.2g m off, %.2g at most, %d turned; the grid's %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
+			// What is left of a few thousand triangles is a fraction of a millimetre either way.
+			if mean > max(1.1*gridMean, 1.5e-4) || worst > 1.1*gridWorst || turned > gridTurned {
+				t.Errorf("%s in %d triangles lies %.2g m off its surface, %.2g at most, with %d triangles turned over; the grid's mesh %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
 			}
 		}
 	}

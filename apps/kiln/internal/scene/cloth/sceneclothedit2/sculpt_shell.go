@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
@@ -245,8 +246,9 @@ func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts 
 		mesh render3d.Mesh
 		ext  scenesculpt.SculptExtraction
 		err  error
-		// own makes the mesh of a surface that needs no grid, nil for any other.
-		own func() render3d.Mesh
+		// own makes the mesh of a surface that needs no grid, nil for any other, and gridded is what a grid would take for a tube laid without one.
+		own     func() render3d.Mesh
+		gridded int
 	}
 	var jobs []job
 	if !f.NoMain {
@@ -271,6 +273,11 @@ func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts 
 		if j.own != nil {
 			j.mesh, j.mirror = j.own(), -1
 			over(len(j.mesh.Indices) / 3)
+			return
+		}
+		if m, gridded := f.sweptShell(j.tag); gridded > 0 {
+			j.mesh, j.mirror, j.gridded = m, -1, gridded
+			over(len(m.Indices) / 3)
 			return
 		}
 		g, gerr := NewSculptGridCtx(ctx, j.field)
@@ -339,7 +346,7 @@ func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts 
 			ext.Add(e)
 		}
 		ext.Add(e)
-		out = append(out, scenesculpt.SculptPiece{Tag: j.tag, Mesh: m, Fixed: j.own != nil})
+		out = append(out, scenesculpt.SculptPiece{Tag: j.tag, Mesh: m, Fixed: j.own != nil, Gridded: j.gridded})
 		used += len(m.Indices) / 3
 	}
 	if used == 0 {
@@ -501,6 +508,111 @@ func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int
 	return nil, ext, err
 }
 
+// sweptShell is the surface of the shell tag names and how many triangles its grid would take, when it is a tube that thins out to an end, such as a lock of hair, whose skin is as close to it as a cell of the grid: a shell of a few hundred triangles then costs no grid of a hundred thousand, its end is whole however thin it is, and it looks the same whatever its neighbours are. The count is 0 for any other surface.
+func (f *SculptField) sweptShell(tag int32) (render3d.Mesh, int) {
+	if tag == 0 || !f.sweepable(tag) {
+		return render3d.Mesh{}, 0
+	}
+	sh := &f.Shells[tag-1]
+	p := &f.Prims[sh.Member]
+	if p.Detail != nil && p.Detail.Amp > 0 {
+		return render3d.Mesh{}, 0
+	}
+	m, off := p.Skin()
+	// Where the skin strays further, or a bend turns it over, the grid is closer.
+	if off > sh.Field.InternalVoxel {
+		return render3d.Mesh{}, 0
+	}
+	if across := sh.across(); across >= 0 {
+		m = scenesculpt.WithReflection(m, across)
+	}
+	// Three triangles for the square of a cell is what a grid makes of a surface that lies askew in it.
+	return m, max(int(3*scenesculpt.MeshArea(m)/(sh.Field.InternalVoxel*sh.Field.InternalVoxel)), 1)
+}
+
+// turned tells of a triangle whether it faces into the surface tag names: whether all its corners say so, for the middle of one may lie deep in a thin rim, where another side is nearer.
+func (f *SculptField) turned(tag int32) func(a, b, c math3d.Vec3) bool {
+	sf := f.SurfaceField(tag)
+	at := func(p math3d.Vec3) float64 { return sf.SDF(float64(p.X), float64(p.Y), float64(p.Z)) }
+	return func(a, b, c math3d.Vec3) bool {
+		step := b.Sub(a).Cross(c.Sub(a)).Norm().Scale(float32(sf.InternalVoxel / 25))
+		for _, p := range [3]math3d.Vec3{a, b, c} {
+			if at(p.Add(step)) >= at(p.Sub(step)) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
+// TurnedOver counts the triangles of m, a mesh of the surface tag names, that face into it.
+func (f *SculptField) TurnedOver(tag int32, m render3d.Mesh) int {
+	turned, n := f.turned(tag), 0
+	for i := 0; i < len(m.Indices); i += 3 {
+		if turned(m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]) {
+			n++
+		}
+	}
+	return n
+}
+
+// TurnBack turns the triangles of m, a closed mesh of the surface tag names, that face into it: one and a neighbour are replaced by the two the other diagonal makes of them, where both of those face out.
+func (f *SculptField) TurnBack(tag int32, m render3d.Mesh) {
+	turned := f.turned(tag)
+	out := func(a, b, c uint32) bool { return !turned(m.Positions[a], m.Positions[b], m.Positions[c]) }
+	// across is the corner that the edge from a to b has on its left, and where its triangle is.
+	across := func(a, b uint32) (corner uint32, at int) {
+		for i := 0; i < len(m.Indices); i += 3 {
+			for k := range 3 {
+				if m.Indices[i+k] == a && m.Indices[i+(k+1)%3] == b {
+					return m.Indices[i+(k+2)%3], i
+				}
+			}
+		}
+		return 0, -1
+	}
+	for i := 0; i < len(m.Indices); i += 3 {
+		if t := m.Indices[i : i+3]; out(t[0], t[1], t[2]) {
+			continue
+		}
+		for k := range 3 {
+			a, b, c := m.Indices[i+k], m.Indices[i+(k+1)%3], m.Indices[i+(k+2)%3]
+			d, at := across(b, a)
+			if at < 0 || d == c || !out(a, d, c) || !out(d, b, c) {
+				continue
+			}
+			// The other diagonal may be an edge of other triangles already.
+			if _, there := across(c, d); there >= 0 {
+				continue
+			}
+			if _, there := across(d, c); there >= 0 {
+				continue
+			}
+			copy(m.Indices[i:], []uint32{a, d, c})
+			copy(m.Indices[at:], []uint32{d, b, c})
+			break
+		}
+	}
+}
+
+// sweepable reports whether the shell tag names is one tube that thins out to an end, with no more to its shape.
+func (f *SculptField) sweepable(tag int32) bool {
+	sh := &f.Shells[tag-1]
+	if g := &f.Groups[sh.Group]; f.Detail != nil || f.deform != nil || sh.Member < 0 || len(sh.members) != 1 || g.Blend || g.Detail != nil || g.Deform != nil {
+		return false
+	}
+	_, ok := f.Prims[sh.Member].Thinnest()
+	return ok
+}
+
+// across is the axis of the plane the shell has a mirror image beyond, -1 for none.
+func (sh *sculptShell) across() int {
+	if sh.Mirror >= 0 {
+		return sh.Mirror
+	}
+	return sh.Field.MirAx
+}
+
 // BrokenTubesCtx tells which of pieces are tubes that thin out to an end, such as the locks of a head of hair, in a group where the grid was too coarse for one of them: where a tube gets thinner than a cell it has holes or comes apart into crumbs. SweepTube gives such a piece its surface without a grid.
 func (f *SculptField) BrokenTubesCtx(ctx context.Context, pieces []scenesculpt.SculptPiece) ([]bool, error) {
 	broken := make([]bool, len(pieces))
@@ -510,19 +622,16 @@ func (f *SculptField) BrokenTubesCtx(ctx context.Context, pieces []scenesculpt.S
 	tips, faulty := make([]bool, len(pieces)), make([]bool, len(pieces))
 	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
 		pc := &pieces[k]
-		if pc.Tag == 0 || pc.Fixed || len(pc.Mesh.Indices) == 0 {
+		if pc.Tag == 0 || pc.Fixed || pc.Gridded > 0 || len(pc.Mesh.Indices) == 0 || !f.sweepable(pc.Tag) {
 			return
 		}
 		sh := &f.Shells[pc.Tag-1]
-		if g := &f.Groups[sh.Group]; sh.Member < 0 || len(sh.members) != 1 || g.Blend || g.Detail != nil || g.Deform != nil {
-			return
-		}
-		least, ok := f.Prims[sh.Member].Thinnest()
-		if tips[k] = ok; !ok || least >= sh.Field.InternalVoxel {
+		tips[k] = true
+		if least, _ := f.Prims[sh.Member].Thinnest(); least >= sh.Field.InternalVoxel {
 			return
 		}
 		surfaces := 1
-		if sh.Mirror >= 0 || sh.Field.MirAx >= 0 {
+		if sh.across() >= 0 {
 			surfaces = 2
 		}
 		faulty[k] = meshFaults(pc.Mesh, surfaces) > 0
@@ -545,10 +654,7 @@ func (f *SculptField) BrokenTubesCtx(ctx context.Context, pieces []scenesculpt.S
 // SweepTube is the surface of the tube of pc, a piece BrokenTubesCtx told of, and of its mirror image, in about tris triangles.
 func (f *SculptField) SweepTube(pc *scenesculpt.SculptPiece, tris int) render3d.Mesh {
 	sh := &f.Shells[pc.Tag-1]
-	across := sh.Mirror
-	if across < 0 {
-		across = sh.Field.MirAx
-	}
+	across := sh.across()
 	if across < 0 {
 		return f.Prims[sh.Member].Sweep(tris)
 	}
@@ -585,6 +691,10 @@ func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int, cou
 		if own := f.ownMesh(int32(k + 1)); own != nil {
 			// An eye or a feather has the triangles it has, whatever the resolution.
 			fixed[k] = float64(len(own().Indices) / 3)
+			return
+		}
+		if m, gridded := f.sweptShell(int32(k + 1)); gridded > 0 {
+			fixed[k] = float64(len(m.Indices) / 3)
 			return
 		}
 		n := 0

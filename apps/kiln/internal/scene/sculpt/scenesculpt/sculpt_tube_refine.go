@@ -203,6 +203,89 @@ func (p *CompiledPrim) Thinnest() (float64, bool) {
 
 // Sweep is the surface of p, a tube Thinnest knows, as rings of its cross-section along the centre line with closed ends, of about tris triangles and no more where that is enough for it. Each part of it is there however thin it is, which a grid does not say, and its last end runs out to a rounded point.
 func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
+	// A lock of few triangles needs them along it. One of many takes rounder rings too, for flat sides would let the lock beneath show through.
+	around := 6
+	for _, n := range [][2]int{{200, 8}, {400, 12}, {1200, 16}, {3000, 24}, {8000, 32}} {
+		if tris >= n[0] {
+			around = n[1]
+		}
+	}
+	m, _ := p.sweep(tris, around, []float64{0.6, 0.95}, nil)
+	return m
+}
+
+const (
+	// skinTriangles and skinAround are how finely Skin lays a tube: as few hundred triangles as a lock ships in are then as close to it as those of a grid, and a few thousand too.
+	skinTriangles, skinAround = 12000, 40
+	// skinDomes is how many rings round off an end as thick as the tube's widest place.
+	skinDomes = 8
+	// pointShare is how thin the last end of a tube is at most, as a share of its widest place, for Skin to draw it out to a point as Sweep does: one that has no thickness there. Any other ends round, as the field has it.
+	pointShare = 1e-3
+)
+
+// Skin is the surface of p, a tube Thinnest knows, without a grid: a fine Sweep with each corner moved onto the surface its distance field has, and how far the middles of its triangles then lie off that at most, leaving out an end drawn out to a point. That is +Inf where a triangle is turned over, as in a bend tighter than the tube is wide.
+func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
+	sts := p.Tube.Stations(0)
+	widest := 0.0
+	for i := range sts {
+		widest = max(widest, sts[i].R+sts[i].W)
+	}
+	last := &sts[len(sts)-1]
+	// An end is rounded by more rings the thicker it is.
+	domes := func(st *TubeStation) []float64 {
+		out := make([]float64, max(int(skinDomes*(st.R+st.W)/widest), 2))
+		for i := range out {
+			out[i] = math.Sin(math.Pi / 2 * float64(i+1) / float64(len(out)+1))
+		}
+		return out
+	}
+	var tip []float64
+	if last.R+last.W > pointShare*widest {
+		tip = domes(last)
+	}
+	m, end := p.sweep(skinTriangles, skinAround, domes(&sts[0]), tip)
+	at := func(v math3d.Vec3) float64 { return EvalPrim(p, float64(v.X), float64(v.Y), float64(v.Z)) }
+	h := float32(1e-3 * widest)
+	ways := [4]math3d.Vec3{{X: h, Y: -h, Z: -h}, {X: -h, Y: -h, Z: h}, {X: -h, Y: h, Z: -h}, {X: h, Y: h, Z: h}}
+	// grad is how the distance grows at v: by less than 1 per metre where the section is bent.
+	grad := func(v math3d.Vec3) math3d.Vec3 {
+		var g math3d.Vec3
+		for _, w := range ways {
+			g = g.Add(w.Scale(float32(at(v.Add(w)))))
+		}
+		return g.Scale(1 / (4 * h * h))
+	}
+	for i := range m.Positions[:end] {
+		v := &m.Positions[i]
+		for range 2 {
+			d := at(*v)
+			if math.Abs(d) < 1e-3*widest {
+				break
+			}
+			g := grad(*v)
+			*v = v.Sub(g.Scale(float32(d) / max(g.Dot(g), 0.1)))
+		}
+	}
+	m.Normals = cornerNormals(m.Positions, m.Indices)
+	off := 0.0
+	for i := 0; i < len(m.Indices); i += 3 {
+		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		if int(max(a, b, c)) >= end {
+			continue
+		}
+		pa, pb, pc := m.Positions[a], m.Positions[b], m.Positions[c]
+		mid, face := pa.Add(pb).Add(pc).Scale(1.0/3), pb.Sub(pa).Cross(pc.Sub(pa)).Norm()
+		// A triangle that lies the way its corners do is not turned over, and asking the field costs more.
+		if least := min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])); least < 0.5 && face.Len() > 0 && face.Dot(grad(mid)) <= 0 {
+			return m, math.Inf(1)
+		}
+		off = max(off, math.Abs(at(mid)))
+	}
+	return m, off
+}
+
+// sweep is Sweep with rings of around corners, whose first end is rounded by rings beyond it at root, as shares of the radius, and whose last end is so at tip or, without any, runs out to a point, and the number of corners before the point.
+func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Mesh, int) {
 	t := p.Tube
 	sts := t.Stations(0)
 	at := make([]float64, len(sts))
@@ -236,19 +319,14 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 		}
 		return q
 	}
-	// A lock of few triangles needs them along it. One of many takes rounder rings too, for flat sides would let the lock beneath show through.
-	around := 6
-	for _, n := range [][2]int{{200, 8}, {400, 12}, {1200, 16}, {3000, 24}, {8000, 32}} {
-		if tris >= n[0] {
-			around = n[1]
-		}
-	}
-	// The first end is round, as the field has it: the rings beyond it, as shares of the radius.
-	domes := []float64{0.6, 0.95}
 	last := &sts[len(sts)-1]
 	run := ClampF64(tipRun*(last.R+last.W), long/50, long/5)
 	points := []float64{0.75, 0.5, 0.3, 0.14, 0.04}
-	ends := len(domes) + len(points)
+	point := len(tip) == 0
+	if !point {
+		run, points = 0, nil
+	}
+	ends := len(root) + len(points)
 	// Each ring but the last starts two triangles a side, and the closing fans are one each.
 	between := max(tris/(2*around)-ends, 4)
 	var rings []TubeStation
@@ -258,8 +336,8 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 		return end
 	}
 	out := Unit3(scenecore3.Sub3(sts[0].Pos, place(long/50).Pos))
-	for i := len(domes) - 1; i >= 0; i-- {
-		rings = append(rings, dome(place(0), out, domes[i]))
+	for i := len(root) - 1; i >= 0; i-- {
+		rings = append(rings, dome(place(0), out, root[i]))
 	}
 	for i := range between {
 		rings = append(rings, eased((long-run)*float64(i)/float64(between-1)))
@@ -270,12 +348,25 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 		q.R, q.W = q.R*keep, q.W*keep
 		rings = append(rings, q)
 	}
+	over := last.Pos
+	if !point {
+		out := Unit3(scenecore3.Sub3(last.Pos, place(long-long/50).Pos))
+		for _, share := range tip {
+			rings = append(rings, dome(place(long), out, share))
+		}
+		over = scenecore3.Sub3(last.Pos, Scale3(out, -last.R))
+	}
 	m := render3d.Mesh{}
 	vertex := func(v [3]float64) uint32 {
 		m.Positions = append(m.Positions, math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])})
 		return uint32(len(m.Positions) - 1)
 	}
-	root := vertex(rings[0].Pos)
+	// The middle of a bent section lies outside it, so its flat ends are closed from rim to rim instead of from a corner in the middle.
+	bent := t.curl > 0
+	if !bent {
+		vertex(rings[0].Pos)
+	}
+	first := uint32(len(m.Positions))
 	curl := tubeSeg{curl: t.curl}
 	for i := range rings {
 		q := &rings[i]
@@ -295,30 +386,88 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 			vertex([3]float64{q.Pos[0] + u*side[0] + v*down[0], q.Pos[1] + u*side[1] + v*down[1], q.Pos[2] + u*side[2] + v*down[2]})
 		}
 	}
-	end := vertex(last.Pos)
+	end := uint32(len(m.Positions))
+	if point || !bent {
+		vertex(over)
+	}
 	n := uint32(around)
+	top := first + uint32(len(rings)-1)*n
 	for k := range n {
 		next := (k + 1) % n
-		m.Indices = append(m.Indices, root, 1+next, 1+k)
+		if !bent {
+			m.Indices = append(m.Indices, 0, first+next, first+k)
+		}
 		for i := range uint32(len(rings) - 1) {
-			a, b := 1+i*n, 1+(i+1)*n
+			a, b := first+i*n, first+(i+1)*n
 			m.Indices = append(m.Indices, a+k, a+next, b+k, a+next, b+next, b+k)
 		}
-		top := 1 + uint32(len(rings)-1)*n
-		m.Indices = append(m.Indices, end, top+k, top+next)
-	}
-	m.Normals = make([]math3d.Vec3, len(m.Positions))
-	for i := 0; i < len(m.Indices); i += 3 {
-		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
-		f := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
-		for _, v := range [3]uint32{a, b, c} {
-			m.Normals[v] = m.Normals[v].Add(f)
+		if point || !bent {
+			m.Indices = append(m.Indices, end, top+k, top+next)
 		}
 	}
-	for i := range m.Normals {
-		m.Normals[i] = m.Normals[i].Norm()
+	if bent {
+		for k := range n / 2 {
+			a, b, c, d := k, k+1, (n-k)%n, n-k-1
+			if a != c {
+				m.Indices = append(m.Indices, first+b, first+a, first+c)
+			}
+			if b != d {
+				m.Indices = append(m.Indices, first+b, first+c, first+d)
+			}
+			if point {
+				continue
+			}
+			if a != c {
+				m.Indices = append(m.Indices, top+a, top+b, top+c)
+			}
+			if b != d {
+				m.Indices = append(m.Indices, top+c, top+b, top+d)
+			}
+		}
 	}
-	return m
+	m.Normals = cornerNormals(m.Positions, m.Indices)
+	before := len(m.Positions)
+	if point {
+		before = int(first) + around*(len(rings)-len(points))
+	}
+	return m, before
+}
+
+// RightNormals gives each corner of m, a smooth closed surface, that has a normal which a triangle there faces away from the mean of its triangles' instead: decimating a thin end leaves it a corner of one side with that side's normal, and the other side would be lit from behind.
+func RightNormals(m render3d.Mesh) {
+	if len(m.Normals) != len(m.Positions) {
+		return
+	}
+	var mean []math3d.Vec3
+	for i := 0; i < len(m.Indices); i += 3 {
+		a := m.Positions[m.Indices[i]]
+		face := m.Positions[m.Indices[i+1]].Sub(a).Cross(m.Positions[m.Indices[i+2]].Sub(a)).Norm()
+		for _, v := range m.Indices[i : i+3] {
+			if face.Dot(m.Normals[v]) >= 0.05 || face.Len() == 0 {
+				continue
+			}
+			if mean == nil {
+				mean = cornerNormals(m.Positions, m.Indices)
+			}
+			m.Normals[v] = mean[v]
+		}
+	}
+}
+
+// cornerNormals are the normals of a smooth closed surface at its corners.
+func cornerNormals(at []math3d.Vec3, tris []uint32) []math3d.Vec3 {
+	normals := make([]math3d.Vec3, len(at))
+	for i := 0; i < len(tris); i += 3 {
+		a, b, c := tris[i], tris[i+1], tris[i+2]
+		f := at[b].Sub(at[a]).Cross(at[c].Sub(at[a]))
+		for _, v := range [3]uint32{a, b, c} {
+			normals[v] = normals[v].Add(f)
+		}
+	}
+	for i := range normals {
+		normals[i] = normals[i].Norm()
+	}
+	return normals
 }
 
 // stands is how far the surface of a cross-section like q stands off its middle sheet, u from the centre line along the side.
