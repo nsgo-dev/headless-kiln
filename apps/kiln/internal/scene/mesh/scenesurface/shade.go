@@ -364,7 +364,7 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 			ribbed[h.b] = ribbed[h.b] || hollow[a] > 0.25*around[a]
 		}
 	}
-	ribs := map[int32]bool{}
+	ribs := map[int]bool{}
 	for t := range tri {
 		if worn[t] > 0 && (ribbed[t] || ribbed[face(int32(t))]) {
 			worn[t], ribs[tri[t]] = 0, true
