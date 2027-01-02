@@ -198,13 +198,17 @@ func (c *coarse) dropBare(cut bool) {
 		longest = max(longest, l)
 	}
 	var idx []uint32
+	crumpled := c.crumpled(0.1 * longest)
 	for t := 0; t < len(c.idx); t += 3 {
+		if crumpled[t/3] {
+			continue
+		}
 		i, j, k := c.idx[t], c.idx[t+1], c.idx[t+2]
 		furry := max(c.bare[i], c.bare[j], c.bare[k]) < edgeBare
 		if cut {
 			furry = min(c.bare[i], c.bare[j], c.bare[k]) < bareFade
 		}
-		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest && !c.crumpled(i, j, k) {
+		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest {
 			idx = append(idx, c.idx[t:t+3]...)
 		}
 	}
@@ -222,9 +226,37 @@ func (c *coarse) dropBare(cut bool) {
 	c.pick(from)
 }
 
-// crumpled reports whether the triangle of i, j and k faces away from the skin it lies on, as where the edge of the fur runs round the end of a narrow hollow: it would stand up there as a flap.
-func (c *coarse) crumpled(i, j, k uint32) bool {
-	return dot(unit(cross(sub(c.pos[j], c.pos[i]), sub(c.pos[k], c.pos[i]))), unit(add(add(c.nrm[i], c.nrm[j]), c.nrm[k]))) < 0.5
+// crumpled says which triangles stand more than square to one beside them, close to bare skin and under fur shorter than short: where the wall at the end of an ear's hollow is thinner than the grid the skin is creased, and its shells would stand there as dark flaps with next to no hair to hide them.
+func (c *coarse) crumpled(short float64) []bool {
+	edge, near := make([]bool, len(c.pos)), c.neighbours()
+	for i, b := range c.bare {
+		edge[i] = b > 0
+	}
+	for range 2 {
+		next := slices.Clone(edge)
+		for i := range edge {
+			next[i] = edge[i] || slices.ContainsFunc(near[i], func(j uint32) bool { return edge[j] })
+		}
+		edge = next
+	}
+	out := make([]bool, len(c.idx)/3)
+	face := func(t int) [3]float64 {
+		v := c.idx[3*t : 3*t+3]
+		return cross(sub(c.pos[v[1]], c.pos[v[0]]), sub(c.pos[v[2]], c.pos[v[0]]))
+	}
+	scanty := func(t int) bool {
+		v := c.idx[3*t : 3*t+3]
+		return max(c.len[v[0]], c.len[v[1]], c.len[v[2]]) < short && (edge[v[0]] || edge[v[1]] || edge[v[2]])
+	}
+	at, _ := edgeTris(c.idx)
+	for _, ts := range at {
+		if len(ts) == 2 && dot(face(ts[0]), face(ts[1])) < 0 {
+			for _, t := range ts {
+				out[t] = scanty(t)
+			}
+		}
+	}
+	return out
 }
 
 // pick makes the vertices from, in order, the vertices of c.
