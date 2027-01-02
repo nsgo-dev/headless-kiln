@@ -53,7 +53,12 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if l > 0 {
 			l = min(l, thick[i]*(thinShare+(thickShare-thinShare)*min(thick[i]/(thinPart*full), 1)))
 			gap := clearGap * full
-			if ti, d := s.bare.ClosestWithin(p, nil, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
+			// Bare skin behind the fur, such as the hollow of an ear seen from its back, is out of its way.
+			ahead := func(t int32) bool {
+				b := &s.bare.Tris[t]
+				return dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 || dot(sub(b[0], p), n) > 0
+			}
+			if ti, d := s.bare.ClosestWithin(p, ahead, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
 				l = clearSlope * max(d-gap, 0)
 				// Skin inside an eye or under a garment grows nothing into it.
 				t := &s.bare.Tris[ti]
