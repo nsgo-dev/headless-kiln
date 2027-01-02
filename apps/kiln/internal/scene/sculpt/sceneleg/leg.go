@@ -206,6 +206,8 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 		if part.Kind != scenelay.LegSkin {
 			q.Group = p.FootGroup
 		}
+		// A crease where horn comes out of the skin gives the two colours a clean edge.
+		q.Sharp = part.Kind != scenelay.LegSkin && part.Kind != scenelay.LegFoot
 		switch part.Kind {
 		case scenelay.LegClaw, scenelay.LegHoof:
 			q.Material, q.Color, q.Detail = claw, "", nil
