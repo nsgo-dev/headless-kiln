@@ -348,7 +348,7 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 		q.R, q.W = q.R*keep, q.W*keep
 		rings = append(rings, q)
 	}
-	close := last.Pos
+	over := last.Pos
 	if !point {
 		out := Unit3(scenecore3.Sub3(last.Pos, place(long-long/50).Pos))
 		for _, share := range tip {
