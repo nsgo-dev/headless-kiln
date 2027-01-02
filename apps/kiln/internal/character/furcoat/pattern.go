@@ -21,7 +21,7 @@ const (
 
 // strands are the strands of a seamless pattern seen from above: how high the fur reaches at each texel, how bright the strand there is among dark ones, how dark it is among pale ones, from 0 to 1, and the way to its root in cells, 0 where there is only undercoat.
 type strands struct {
-	high, bright, dark []float64
+	high, bright, dark, tone []float64
 	toRoot             [][2]float64
 }
 
@@ -68,6 +68,13 @@ func newPattern(o Options, stride float64) *strands {
 	high := make([]float64, patternSize*patternSize)
 	bright, dark := make([]float64, patternSize*patternSize), make([]float64, patternSize*patternSize)
 	toRoot := make([][2]float64, patternSize*patternSize)
+	tone := make([]float64, patternSize*patternSize)
+	for i := range tone {
+		tone[i] = 1
+		if trialTick > 0 {
+			tone[i] = math.Pow(trialDeep, 1/2.2)
+		}
+	}
 	for i := range high {
 		high[i], bright[i], dark[i] = undercoat, scenecore1.SrgbToLinear(0.9), 0.75
 	}
@@ -88,6 +95,14 @@ func newPattern(o Options, stride float64) *strands {
 				shine *= 1 - trialDark
 				deep = 1
 			}
+			own := 1.0
+			if trialTick > 0 {
+				own = 0.7 + 0.3*rnd(cx, cy, 24)
+				if rnd(cx, cy, 23) < trialTick {
+					own = trialDeep * (0.6 + 0.8*rnd(cx, cy, 24))
+				}
+				own = math.Pow(own, 1/2.2)
+			}
 			for k := 1; k <= steps; k++ {
 				up := float64(k) / steps
 				h := top * up
@@ -104,7 +119,7 @@ func newPattern(o Options, stride float64) *strands {
 							continue
 						}
 						if i := wrap(ty, patternSize)*patternSize + wrap(tx, patternSize); h > high[i] {
-							high[i], bright[i], dark[i] = h, shine, deep
+							high[i], bright[i], dark[i], tone[i] = h, shine, deep, own
 							toRoot[i] = [2]float64{x - (float64(tx)+0.5)/patternTexels, y - (float64(ty)+0.5)/patternTexels}
 						}
 					}
@@ -112,7 +127,7 @@ func newPattern(o Options, stride float64) *strands {
 			}
 		}
 	}
-	return &strands{high, bright, dark, toRoot}
+	return &strands{high, bright, dark, tone, toRoot}
 }
 
 // paleDepth is how much darker than the rest the darkest hair of white fur is, and hueDepth how much more so that of fur which throws nothing back. Few are as dark, so that they tell the hairs apart without greying the coat.
@@ -123,7 +138,7 @@ const (
 
 // shine is how bright strand texel i shows, in sRGB, in fur that throws back a share of each channel of the light: a coloured hair in the shade of the others is deeper in colour too, since what reaches it comes off them.
 func (p *strands) shine(i int, albedo [3]float64) [3]float64 {
-	return shone(p.bright[i], p.dark[i]*p.dark[i]*p.dark[i], albedo)
+	return scale(shone(p.bright[i], p.dark[i]*p.dark[i]*p.dark[i], albedo), p.tone[i])
 }
 
 // even is how bright such fur is on average where it is flat, as round a painted line, which keeps the two alike.
