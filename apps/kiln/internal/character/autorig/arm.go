@@ -258,8 +258,11 @@ func wristIn(arc, width, depth []float64, n int) (float64, bool) {
 			best, flat = r, t
 		}
 	}
-	// A forearm in a narrow sleeve is narrowest short of the cuff, and the hand comes out of that little wider: there too it is where the arm flattens.
-	if at > 0 && (flat < at+0.04 || mean(flat-0.015, flat+0.015) > 1.15*narrowest) {
+	if at > 0 && flat >= at+0.04 && mean(flat-0.015, flat+0.015) <= 1.15*narrowest {
+		// A forearm in a narrow sleeve is narrowest short of its cuff, and the hand that comes out of it little wider: the wrist is under the cuff, between there and where the palm is flat.
+		return (at + flat) / 2, true
+	}
+	if at > 0 {
 		return at, true
 	}
 	return flat, flat > 0
