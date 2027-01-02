@@ -892,7 +892,15 @@ primitives:
 			t.Fatal(err)
 		}
 		if pieces[1].Gridded == 0 {
+			n := 0
+			scenesculpt.SkinTrace = func(i int, a, b, c uint32, pa, pb, pc math3d.Vec3, least float32) {
+				if n++; n < 9 {
+					t.Errorf("turned %d corners %d %d %d at %v %v %v, %.2f", i, a, b, c, pa, pb, pc, least)
+				}
+			}
 			_, off := tube.Skin()
+			scenesculpt.SkinTrace = nil
+			t.Errorf("%d turned", n)
 			t.Errorf("%s: takes the grid of %.2g m, its skin is %.2g m off", c.name, field.InternalVoxel, off)
 			continue
 		}
