@@ -152,3 +152,5 @@ golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da h1:noIWHXmPHxILtqtCOPIhS
 golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da/go.mod h1:NDW/Ps6MPRej6fsCIbMTohpP40sJ/P/vI1MoTEGwX90=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102122052-3cfe34aadb59 h1:uvzUA/mC0c+AuWpqk5XHdglv4q3vRshaLlDTCgVgyro=
+github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102122052-3cfe34aadb59/go.mod h1:URuEZuW1tSqlF75vyVgoYq1UXmc6m5SPR0r7gkmkhwk=
