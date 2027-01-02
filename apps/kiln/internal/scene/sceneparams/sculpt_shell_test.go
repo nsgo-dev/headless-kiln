@@ -779,7 +779,7 @@ primitives:
   - {name: thin, shape: tube, group: hair, points: [{pos: [0.3, 0.5, 0], radius: 0.02, width: 0.03}, {pos: [0.34, 0.2, 0.03], radius: 0.012, width: 0.02}, {pos: [0.4, 0, 0.1], radius: 0.002, width: 0.004}]}
   - {name: thick, shape: tube, group: rope, points: [{pos: [-0.3, 0.5, 0], radius: 0.03}, {pos: [-0.3, 0, 0], radius: 0.03}]}
   - {name: ribbon, shape: tube, group: bow, points: [{pos: [0, 0.5, 0.3], radius: 0.002, width: 0.03}, {pos: [0.03, 0, 0.33], radius: 0.002, width: 0.03}]}
-  - {name: hook, shape: tube, group: claw, points: [{pos: [0, 0.5, -0.3], radius: 0.06}, {pos: [0, 0.3, -0.3], radius: 0.06}, {pos: [0.02, 0.29, -0.3], radius: 0.05}, {pos: [0.05, 0.5, -0.3], radius: 0.002}]}
+  - {name: hook, shape: tube, group: claw, points: [{pos: [0, 0.5, -0.3], radius: 0.06}, {pos: [0, 0.3, -0.3], radius: 0.06}, {pos: [0.02, 0.29, -0.3], radius: 0.05}, {pos: [0.05, 0.5, -0.3], radius: 0.012}, {pos: [0.3, 0.9, -0.2], radius: 0.003}, {pos: [0.5, 1.1, -0.1], radius: 0.002}]}
 `)
 	pieces, _, err := f.PolygonizeFittedShellsCtx(t.Context(), scenesculpt.SculptMaxSampledTriangles)
 	if err != nil {
@@ -864,7 +864,7 @@ primitives:
   - {shape: sphere, radius: 0.1}
 `
 	for _, c := range []struct{ name, tube string }{
-		{"crescent", "section: crescent, edge: .4, radius: [[0,.03],[.5,.027],[.85,.014],[1,.003]], width: [[0,.06],[.35,.055],[.7,.032],[1,.003]], points: [{pos: [.3,1.68,-.54]}, {pos: [.418,1.489,-.56]}, {pos: [.477,1.262,-.646]}, {pos: [.482,1,-.638]}]"},
+		{"crescent", "section: crescent, edge: .4, points: [{pos: [.3,1.68,-.54], radius: .03, width: .06}, {pos: [.418,1.489,-.56], radius: .028, width: .055}, {pos: [.477,1.262,-.646], radius: .018, width: .035}, {pos: [.482,1,-.638], radius: .003, width: .003}]"},
 		{"round", "points: [{pos: [.3,.6,0], radius: .03}, {pos: [.36,.4,.05], radius: .024}, {pos: [.3,.2,.1], radius: .014}, {pos: [.4,0,.1], radius: .002}]"},
 		{"lens", "section: lens, edge: .3, points: [{pos: [.3,.6,0], radius: .012, width: .05}, {pos: [.4,.3,.1], radius: .01, width: .04}, {pos: [.3,0,.2], radius: .002, width: .004}]"},
 		{"curl", "points: [{pos: [.3,.6,0], radius: .025}, {pos: [.3,.4,0], radius: .024}, {pos: [.38,.3,0], radius: .02}, {pos: [.46,.38,0], radius: .014}, {pos: [.4,.46,0], radius: .004}]"},
