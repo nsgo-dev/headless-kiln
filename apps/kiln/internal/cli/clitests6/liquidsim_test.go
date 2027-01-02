@@ -73,7 +73,14 @@ func TestLiquidsimFlipbookAndParticles(t *testing.T) {
 	out := filepath.Join(dir, "pour.glb")
 	parts := filepath.Join(dir, "particles")
 	args := []string{scenePath, "-resolution", "10", "-frames", "6", "-mesh-scale", "1", "-velocity", "0,-0.5,0", "-seed", "3", "-o", out}
-	doc := runLiquidsim(t, append(args, "-particles", parts)...)
+	vol := filepath.Join(dir, "vdb")
+	doc := runLiquidsim(t, append(args, "-particles", parts, "-volume", vol)...)
+	if len(doc.VolumeFiles) != 6 || doc.VolumeFiles[5] != filepath.Join(vol, "pour_0005.vdb") {
+		t.Fatalf("level sets %q", doc.VolumeFiles)
+	}
+	if data, err := os.ReadFile(doc.VolumeFiles[5]); err != nil || !bytes.HasPrefix(data, []byte(" BDV")) || !bytes.Contains(data, []byte("level set")) {
+		t.Fatalf("%s is no level set: %v", doc.VolumeFiles[5], err)
+	}
 	st := doc.Stats
 	if st == nil || st.Frames != 6 || len(st.PerFrame) != 6 || doc.Clip != "liquidsim" {
 		t.Fatalf("unexpected result %+v", doc)

@@ -102,7 +102,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.BoolVar(&loop, "loop", false, "simulate -loop-frames more frames and crossfade them into the first, so the sheet loops")
 	fs.IntVar(&loopN, "loop-frames", 0, "frames crossfaded by -loop (default a quarter of -frames)")
 	fs.StringVar(&volumeDir, "volume", "", "also write every frame's density, temperature and, for fire, flame as 3D grids into `directory`, with a volume.json of their bounds, ranges and engine axes")
-	fs.StringVar(&volumeFormat, "volume-format", "slices-png", "comma-separated volume `encodings`: "+strings.Join(clispatial.SmokeVolumeFormats, ", ")+"; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout")
+	fs.StringVar(&volumeFormat, "volume-format", "slices-png", "comma-separated volume `encodings`: "+strings.Join(clispatial.SmokeVolumeFormats, ", ")+"; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout, and vdb one sparse OpenVDB file a frame with every channel, Z up, for Blender, Houdini and Unreal's Heterogeneous Volumes")
 	fs.IntVar(&volumeEvery, "volume-every", 1, "write a volume every `N` frames of the sheet, from the first")
 	fs.IntVar(&volumeRes, "volume-res", 0, "box-filter the volumes down to `N` cells along the domain's longest side (default the simulation's)")
 	fs.BoolVar(&volumeVelocity, "volume-velocity", false, "also write the velocity at cell centres in m/s, which kiln vectorfield -from-smokesim reads")

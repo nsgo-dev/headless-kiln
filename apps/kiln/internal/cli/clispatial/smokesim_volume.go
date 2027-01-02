@@ -21,7 +21,7 @@ import (
 )
 
 // smokeVolumeFormats are the encodings -volume-format takes, in the order the help lists them.
-var SmokeVolumeFormats = []string{"slices-png", "raw-half", "raw-float"}
+var SmokeVolumeFormats = []string{"slices-png", "raw-half", "raw-float", "vdb"}
 
 // smokeVolumeMaxBytes bounds the grids a bake holds before writing them, since every channel's range spans all frames.
 const SmokeVolumeMaxBytes = 1 << 30
@@ -132,6 +132,10 @@ func WriteSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 	patterns := func(name string) map[string]string {
 		files := map[string]string{}
 		for _, f := range formats {
+			if f == "vdb" {
+				files[f] = smokeVDBFile
+				continue
+			}
 			files[f] = name + "_%04d" + map[string]string{"slices-png": ".png", "raw-half": "-half.raw", "raw-float": ".raw"}[f]
 		}
 		return files
@@ -168,6 +172,8 @@ func WriteSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 				var data []byte
 				var err error
 				switch f {
+				case "vdb":
+					continue
 				case "slices-png":
 					data, err = EncodeGray16Atlas(vals, dims, columns, rows, quant)
 				default:
@@ -201,6 +207,8 @@ func WriteSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 				var data []byte
 				var err error
 				switch f {
+				case "vdb":
+					continue
 				case "slices-png":
 					data, err = vectorfield.EncodeSlicesPNG(g, columns, maxMag)
 				default:
@@ -215,6 +223,20 @@ func WriteSmokeVolumes(dir string, baked *smokesim.BakeResult, formats []string,
 			}
 		}
 		meta.Channels = append(meta.Channels, ch)
+	}
+
+	if slices.Contains(formats, "vdb") {
+		peaks := smokePeaks(baked.Volumes)
+		cell := [3]float64{size[0] / float64(dims[0]), size[1] / float64(dims[1]), size[2] / float64(dims[2])}
+		for n, v := range baked.Volumes {
+			data, err := encodeSmokeVDB(v, peaks, lo, cell)
+			if err != nil {
+				return nil, err
+			}
+			if err := write(smokeVDBFile, n, data); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	b, err := json.MarshalIndent(meta, "", "  ")

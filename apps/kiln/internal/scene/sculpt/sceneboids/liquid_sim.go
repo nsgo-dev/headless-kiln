@@ -82,8 +82,18 @@ type LiquidSimOptions struct {
 	Sheet []int
 	// KeepParticles records every frame's particles in LiquidSimResult.Particles.
 	KeepParticles bool
+	// Level, when set, is called with the surface of every frame as it is baked.
+	Level func(frame int, l LiquidLevel) error
 	// Hardware, when set, runs the solver's substeps in compute shaders on that GPU in float32, within the CPU solver's tolerances but not bit for bit; nil keeps the float64 CPU solver, bit-exact per GOARCH. Seeding, inflow seeding, exact obstacle push-out and meshing stay on the CPU either way.
 	Hardware *gpu.HardwareRenderer
+}
+
+// LiquidLevel is the surface of a liquid as how far each point of a grid is from it, negative inside: point (i, j, k) is at Min + (i, j, k)·Cell, at index i + Dims[0]·(j + Dims[1]·k). The outermost points lie on the walls of the domain. Distance is valid until the next frame.
+type LiquidLevel struct {
+	Dims     [3]int
+	Cell     float64
+	Min      [3]float64
+	Distance []float32
 }
 
 // LiquidFrameStats describes one baked frame.
@@ -333,6 +343,11 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 			return nil, fmt.Errorf("liquidsim: frame %d surface: %w", f, err)
 		}
 		stats.MeshGrid = grid
+		if opts.Level != nil {
+			if err := opts.Level(f, LiquidLevel{Dims: s.level.n, Cell: s.level.hf, Min: s.level.lo, Distance: s.level.phi}); err != nil {
+				return nil, fmt.Errorf("liquidsim: frame %d level set: %w", f, err)
+			}
+		}
 		if white != nil {
 			white.advance(s, frameDt)
 			n := white.kinds()

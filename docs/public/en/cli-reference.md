@@ -7286,6 +7286,7 @@ kiln liquidsim [flags] <scene.yaml|model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdc|.u
 | `-sheet file` |  | file (.png) for a picture of the liquid and its obstacles at six moments (default the .glb's name, none for no picture), rendered on -device, or auto when that is not given |
 | `-velocity x,y,z` | `0,0,0` | initial velocity x,y,z in m/s of liquid and inflow volumes |
 | `-viscosity m^2/s` |  | kinematic viscosity in m^2/s (water 1e-6, honey about 2e-3) |
+| `-volume dir` |  | also write each frame's surface to dir as an OpenVDB level set, surface, Z up, which Blender, Houdini and Unreal Engine mesh or render themselves |
 
 ## kiln matanim
 
@@ -7475,7 +7476,7 @@ kiln smokesim [flags]
 | `-view view` | `front` | orthographic view: front (along -z), side (along -x) or top (down -y) |
 | `-volume directory` |  | also write every frame's density, temperature and, for fire, flame as 3D grids into directory, with a volume.json of their bounds, ranges and engine axes |
 | `-volume-every N` | `1` | write a volume every N frames of the sheet, from the first |
-| `-volume-format encodings` | `slices-png` | comma-separated volume encodings: slices-png, raw-half, raw-float; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout |
+| `-volume-format encodings` | `slices-png` | comma-separated volume encodings: slices-png, raw-half, raw-float, vdb; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout, and vdb one sparse OpenVDB file a frame with every channel, Z up, for Blender, Houdini and Unreal's Heterogeneous Volumes |
 | `-volume-res N` |  | box-filter the volumes down to N cells along the domain's longest side (default the simulation's) |
 | `-volume-velocity` |  | also write the velocity at cell centres in m/s, which kiln vectorfield -from-smokesim reads |
 | `-vorticity float` | `0.2` | vorticity confinement strength (>= 0) |

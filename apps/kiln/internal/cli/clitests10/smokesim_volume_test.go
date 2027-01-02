@@ -230,7 +230,7 @@ func TestSmokesimVolumeUsageErrors(t *testing.T) {
 	}{
 		{[]string{"smokesim", "-o", out, "-volume-every", "2"}, "need -volume"},
 		{[]string{"smokesim", "-o", out, "-volume", vol, "-volume-every", "0"}, "-volume-every"},
-		{[]string{"smokesim", "-o", out, "-volume", vol, "-volume-format", "vdb"}, "-volume-format"},
+		{[]string{"smokesim", "-o", out, "-volume", vol, "-volume-format", "nanovdb"}, "-volume-format"},
 		{[]string{"smokesim", "-o", out, "-resolution", "16", "-volume", vol, "-volume-res", "17"}, "-volume-res"},
 		{[]string{"smokesim", "-o", out, "-resolution", "128", "-frames", "1024", "-volume", vol}, "raise -volume-every"},
 	} {
@@ -238,6 +238,44 @@ func TestSmokesimVolumeUsageErrors(t *testing.T) {
 		code := cliassetgraph.Run(tc.args, nil, &stdout, &stderr)
 		if code != clicore.ExitUsage || !strings.Contains(stderr.String(), tc.want) {
 			t.Errorf("%v: exit=%d stderr=%q, want usage error with %q", tc.args, code, stderr.String(), tc.want)
+		}
+	}
+}
+
+// TestSmokesimVolumeVDB checks that -volume-format vdb writes one file a volume with every channel, the same bytes each time.
+func TestSmokesimVolumeVDB(t *testing.T) {
+	dir := t.TempDir()
+	bake := func(name string) (string, []byte) {
+		vol := filepath.Join(dir, name)
+		doc := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, name+".png"), "-type", "both", "-volume", vol, "-volume-every", "2", "-volume-format", "vdb", "-volume-velocity"))
+		if v := doc.Volume; v == nil || v.Frames != 3 || v.Files != 3 {
+			t.Fatalf("volume report = %+v", doc.Volume)
+		}
+		data, err := os.ReadFile(filepath.Join(vol, "volume_0002.vdb"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return vol, data
+	}
+	vol, data := bake("a")
+	if _, again := bake("b"); !bytes.Equal(data, again) {
+		t.Error("the same fire gave another .vdb")
+	}
+	if !bytes.HasPrefix(data, []byte(" BDV")) {
+		t.Errorf("the file starts with %q", data[:8])
+	}
+	for _, grid := range []string{"density", "temperature", "flame", "velocity"} {
+		if !bytes.Contains(data, []byte("\x00\x00\x00"+grid+"\x1a\x00\x00\x00Tree_")) {
+			t.Errorf("no grid %s", grid)
+		}
+	}
+	meta := readVolumeMeta(t, vol)
+	if meta.Atlas != nil || len(meta.Channels) != 4 {
+		t.Errorf("volume.json = %+v", meta)
+	}
+	for _, c := range meta.Channels {
+		if c.Files["vdb"] != "volume_%04d.vdb" || c.Encoding != nil {
+			t.Errorf("channel %s = %+v", c.Name, c)
 		}
 	}
 }

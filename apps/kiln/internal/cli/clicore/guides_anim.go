@@ -145,7 +145,8 @@ var animGuides = map[string]*clikit.Guide{
 			{Title: "Which node is what", Flags: "domain liquid inflow obstacle"},
 			{Title: "Moving obstacles", Flags: "clip anim"},
 			{Title: "Surface", Flags: "mesh-scale mesh-smoothing particle-radius"},
-			{Title: "Solver", Flags: "gravity seed device particles"},
+			{Title: "Solver", Flags: "gravity seed device"},
+			{Title: "Level sets and points", Flags: "volume particles"},
 		},
 	},
 	"audiobake": {
