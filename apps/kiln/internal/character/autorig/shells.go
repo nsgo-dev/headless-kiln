@@ -46,7 +46,9 @@ type dressed struct {
 	allow   [][]bool
 	garment []bool
 	on      []int
-	surf    *surfaces
+	// limb marks the pieces lying on others that turned out to turn with an arm or a leg.
+	limb []bool
+	surf *surfaces
 }
 
 // coverWords are what of partHead hides the head's shape.
@@ -58,7 +60,7 @@ func dress(m Mesh, pm *pieceMesh, names []PartName) *dressed {
 		return nil
 	}
 	lo, hi := bounds(Mesh{Positions: pm.pos})
-	d := &dressed{pieceMesh: pm, mesh: m, at: m.Positions, height: hi[1] - lo[1], head: -1, cover: make([]bool, len(pm.pieces)), on: make([]int, len(pm.pieces)), names: pm.nameTheirs(names), kind: make([]partKind, len(pm.pieces)), twin: make([]int, len(pm.pieces))}
+	d := &dressed{pieceMesh: pm, mesh: m, at: m.Positions, height: hi[1] - lo[1], head: -1, cover: make([]bool, len(pm.pieces)), on: make([]int, len(pm.pieces)), limb: make([]bool, len(pm.pieces)), names: pm.nameTheirs(names), kind: make([]partKind, len(pm.pieces)), twin: make([]int, len(pm.pieces))}
 	if !(d.height > 0) {
 		return nil
 	}

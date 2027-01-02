@@ -619,7 +619,7 @@ func (d *dressed) ride(bones []Bone, infl []Influence) {
 					continue
 				}
 				if d.follow(i, l, infl) {
-					done[i] = true
+					done[i], d.limb[i] = true, d.limb[l]
 					on = append(on, i)
 					continue
 				}
@@ -627,7 +627,7 @@ func (d *dressed) ride(bones []Bone, infl []Influence) {
 			if h := d.host(i, reach, done); h >= 0 {
 				d.rideOn(i, h, bones, infl)
 				d.on[i] = h
-				done[i] = true
+				done[i], d.limb[i] = true, onLimb(infl[d.pieces[i].Vertices[0]], bones)
 				on = append(on, i)
 			}
 		}
@@ -655,7 +655,12 @@ func (d *dressed) host(i int, reach float64, on []bool) int {
 		if x == 0 {
 			continue
 		}
-		if set := d.allow[q]; set != nil {
+		set := d.allow[q]
+		if d.strap(i) && (d.limb[q] || set != nil && !d.trunkOf(set)) {
+			// A strap hangs the plate of a limb from what does not turn with it.
+			x *= 0.2
+		}
+		if set != nil {
 			hand := set[d.bone["LeftHand"]] || set[d.bone["RightHand"]]
 			if hand && !d.trunkOf(set) {
 				x *= 0.3
@@ -673,6 +678,17 @@ func (d *dressed) host(i int, reach float64, on []bool) int {
 		}
 	}
 	return best
+}
+
+// onLimb reports whether most of w goes to the bones of an arm or a leg.
+func onLimb(w Influence, bones []Bone) bool {
+	x := float32(0)
+	for k, b := range w.Joints {
+		if LimbBone(bones[b].Name) {
+			x += w.Weights[k]
+		}
+	}
+	return x > 0.5
 }
 
 // rideOn gives piece i the weights of the surface of host under it.
