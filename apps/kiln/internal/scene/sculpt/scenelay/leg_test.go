@@ -135,6 +135,28 @@ func TestPoseLeg(t *testing.T) {
 	}
 }
 
+// TestHareStands lifts a standing hare's hock off the ground that it sits on, and keeps its toes there.
+func TestHareStands(t *testing.T) {
+	up := &LegSpec{Stand: true}
+	sit, stand := LegJoints("hare", true, nil, standing(t)), LegJoints("hare", true, up, standing(t))
+	if a, b := sit[2].Pos[1], stand[2].Pos[1]; b < 2*a {
+		t.Errorf("the hock of a standing hare is at %.3f, that of a sitting one at %.3f", b, a)
+	}
+	parts := Leg("hare", true, up, standing(t))
+	if n := len(toesOf(parts)); n != 4 {
+		t.Errorf("%d toes, want 4", n)
+	}
+	low := math.Inf(1)
+	for _, p := range parts {
+		for _, v := range p.Points {
+			low = math.Min(low, v[1]-v[3])
+		}
+	}
+	if low > .002 || low < -.08 {
+		t.Errorf("the lowest of the foot is at %.4f", low)
+	}
+}
+
 // TestLegJoints has the joints of a leg run down from the body to the toes, the elbow and the hock behind the line from the joint above to the one below and the knee before it.
 func TestLegJoints(t *testing.T) {
 	for _, style := range []string{"paw", "cat", "bear", "cloven", "hoof", "hare", "lizard"} {

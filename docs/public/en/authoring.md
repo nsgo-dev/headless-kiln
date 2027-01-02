@@ -2892,12 +2892,13 @@ The shoulder or thigh runs into the body over `k`, the elbow, knee, wrist and ho
 | Key | Meaning |
 | --- | --- |
 | `leg: {hind}` | Whether it is a hind leg; when absent the one of two that stands further back is. |
+| `leg: {stand}` | `true` has a hare stand up on its toes behind; when absent it sits on its long soles. |
 | `leg: {broad}` | How thick the leg is for its length, 0.5 to 2, 1 when absent. |
 | `leg: {foot}` | How large the foot is, 0.5 to 2, 1 when absent. |
 | `leg: {sock}` | The colour of the foot, which runs up into the leg's own below the elbow. |
 | `leg: {claw}` | The material of claws, hooves and pads, a dark horn when absent. |
 
-- Set `a` at about 0.72 of the height of the back in front and 0.8 behind: everything else is measured from `a` to `b`. A `frame` turns the leg. Put `a` at about 0.6 of the trunk's half width there, so that shoulder and thigh lie in the body and bulge out of it only a little.
+- Set `a` at about 0.72 of the height of the back in front and 0.8 behind: everything else is measured from `a` to `b`. A cat's and a standing hare's hip lies 0.12 and 0.1 of that height behind the middle of the foot, every other joint above it. A `frame` turns the leg. Put `a` at about 0.6 of the trunk's half width there, so that shoulder and thigh lie in the body and bulge out of it only a little.
 - Without a `group` the foot becomes a surface of its own, sampled finely enough to keep the toes apart, which wears the coat of the leg; claws and hooves stay bare. Keep fur shorter at the feet than a toe is thick.
 - `kiln rig -template quadruped` puts its bones at the joints the leg was made with, unless a `-landmark` says otherwise, and the clips plant its feet. A `bird` leg has none to give, as its template is another.
 

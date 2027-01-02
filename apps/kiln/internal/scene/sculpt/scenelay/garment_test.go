@@ -180,3 +180,33 @@ func TestGarmentRefusesWhatItCannotCut(t *testing.T) {
 		}
 	}
 }
+
+// TestNearStud checks that leaving out the buttons too far off to matter changes no distance.
+func TestNearStud(t *testing.T) {
+	knots, rng := 4, rand.New(rand.NewPCG(1, 2))
+	for _, style := range []string{"round", "knot"} {
+		g, err := NewGarment(figures["stout"](), "robe", &CutSpec{Buttons: &knots, ButtonStyle: style}, 0, .003)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(g.studs) < 2 {
+			t.Fatalf("%s: %d buttons", style, len(g.studs))
+		}
+		size := g.studs[0].size
+		for range 20000 {
+			s := &g.studs[rng.IntN(len(g.studs))]
+			var p Vec
+			for c := range p {
+				p[c] = s.at[c] + 8*size*(rng.Float64()-.5)
+			}
+			d := []float64{math.Inf(1), size * (rng.Float64() - .3)}[rng.IntN(2)]
+			want := d
+			for k := range g.studs {
+				want = min(want, g.studs[k].dist(p))
+			}
+			if got := nearStud(g.studs, p, d); got != want {
+				t.Fatalf("%s: %v lies %v from the buttons, want %v", style, p, got, want)
+			}
+		}
+	}
+}

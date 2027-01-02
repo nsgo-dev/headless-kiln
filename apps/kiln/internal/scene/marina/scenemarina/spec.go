@@ -74,7 +74,7 @@ var (
 		formspec.Key("emissive", formspec.Str()).Note("light; def color"),
 		formspec.Key("strength", formspec.Num()).Def("1"),
 	}}
-	SculptGradientObj = &formspec.Object{Name: "Gradient", Doc: "Along axis, from..to, or out from over radius.", Fields: []formspec.Field{
+	SculptGradientObj = &formspec.Object{Name: "Gradient", Doc: "Along axis, from..to or out over radius.", Fields: []formspec.Field{
 		formspec.Key("axis", formspec.Enum(scenesculpt.SculptGradientAxes...)).Def("y"),
 		formspec.Key("from", formspec.Vec(formspec.Num(), 3)),
 		formspec.Key("to", formspec.Vec(formspec.Num(), 3)),
@@ -232,7 +232,6 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDetail.ridge":            {Doc: "sharpen"},
 	"SculptDetail.invert":           {Doc: "recess"},
 	"SculptDetail.layer":            {Enum: SculptLayers, Default: "mesh"},
-	"SculptDetail.region":           {Doc: "mask"},
 	"SculptDetail.falloff":          {Doc: "edge"},
 	"SculptDetail.stretch":          {Default: "4", Doc: "1..16"},
 	"SculptDeform.type":             {Enum: SculptDeformTypes, Required: true},
@@ -351,7 +350,8 @@ var SculptNotes = map[string]formspec.Note{
 	"HandSpec.spread":                 {Default: "1"},
 	"HandSpec.broad":                  {Default: "1"},
 	"HandSpec.side":                   {Enum: scenelay.HandSides},
-	"LegSpec.hind":                    {Doc: "rear if unset"},
+	"LegSpec.hind":                    {Doc: "auto"},
+	"LegSpec.stand":                   {Doc: "hare"},
 	"LegSpec.broad":                   {Default: "1"},
 	"LegSpec.foot":                    {Doc: "size", Default: "1"},
 	"LegSpec.sock":                    {Doc: "foot colour"},
@@ -392,7 +392,6 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptLocks.lift":                {Unit: "m"},
 	"SculptLocks.flare":               {Unit: "rad"},
 	"SculptLocks.flick":               {Unit: "m"},
-	"SculptPrimitive.cover":           {Doc: "scales"},
 	"SculptCover.on":                  {Required: true},
 	"SculptCover.along":               {Enum: scenesculpt.SculptCoverAxes, Default: "y"},
 	"SculptCover.form":                {Enum: scenesculpt.SculptCoverForms, Default: "plate"},
