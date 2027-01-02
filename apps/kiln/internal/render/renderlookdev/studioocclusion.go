@@ -176,7 +176,7 @@ func (g *GroundShadow) open(p, n, face math3d.Vec3, rays *[groundTile * groundTi
 
 // occlusionRays returns, for each pixel of a tile, its share of the directions above a level surface, spread by the cosine it receives light with.
 func occlusionRays() *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3 {
-	_, room := groundRays(math3d.Vec3{Y: 1})
+	_, room := groundRays(math3d.Vec3{Y: 1}, catcherLamp)
 	return room
 }
 

@@ -59,9 +59,24 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 		// The room lights every side, so the lamps only model the shape and cast the shadows.
 		scale = 1 - 0.65*rig.Softbox
 	}
+	// The room that leaves the modelling to the key stands only where the scene has no image-based light of its own.
+	keyed := softbox && (!(origEnv.IBLIntensity > 0) || StudioLit(b))
+	if keyed && rig.Fill < 1 && !stage && origEnv.SkyKind != sceneformat.SkyColor {
+		// The exposure that lifts a model in this studio would lift the sky of the scene too, so the lamps burn brighter.
+		scale *= mostLift
+		rig.Fill *= mostLift
+	}
+	if keyed && rig.Fill < 1 {
+		// Black keeps its form in the dark only by what the room and the lamps behind it add, and the key stays as it is.
+		more := 1 + blackFill*nearBlack(b)
+		rig.Fill *= more
+		for i := range rig.Lights[1:] {
+			rig.Lights[i+1].Intensity *= more
+		}
+	}
 	lights := make([]*scenemodel.Light, len(rig.Lights))
 	for i, spec := range rig.Lights {
-		lights[i] = makeDir(spec, scale*beside(spec, softbox))
+		lights[i] = makeDir(spec, scale*beside(spec, keyed))
 	}
 	b.Lights = lights
 
@@ -108,9 +123,9 @@ func ApplyStudioLightingWith(b *scenemodel.Built, opts scenecore3.StudioOptions)
 	}
 }
 
-// beside is how much brighter spec burns than the room leaves it where a softbox room lights the model too.
-func beside(spec scenecore3.StudioLightSpec, softbox bool) float32 {
-	if !softbox || spec.Beside == 0 {
+// beside is how much brighter spec burns than the room leaves it where the room of the studio lights the model too.
+func beside(spec scenecore3.StudioLightSpec, keyed bool) float32 {
+	if !keyed || spec.Beside == 0 {
 		return 1
 	}
 	return spec.Beside
@@ -133,7 +148,7 @@ func addSoftbox(env *scenemodel.Environment, rig scenecore5.StudioRigSpec, yaw f
 	if env.IBLIntensity > 0 {
 		return
 	}
-	env.IBLIntensity = softboxIntensity * rig.Softbox
+	env.IBLIntensity = softboxIntensity * rig.Softbox * rig.Fill
 	lightFromRoom(env, softboxRoom(yaw))
 	// The room already lights every side, so the flat ambient that would wash the shapes out goes.
 	env.Ambient.Intensity = 0
@@ -152,14 +167,15 @@ func lightFromRoom(env *scenemodel.Environment, room scenemodel.Environment) {
 // softboxRooms keeps the rooms softboxRoom and StandOnPaper built, by roomKey, since a command lights one model after another.
 var softboxRooms sync.Map
 
-// roomKey is a softbox room turned by yaw radians, with paper of this radiance below the horizon; a zero paper is the room's own floor.
+// roomKey is a softbox room turned by yaw radians, with paper of this radiance below the horizon, which is the sheet of this colour where the lamps light it; a zero paper is the room's own floor. Metal and gloss mirror the softboxes panels times as bright as they are, or as they are for 0.
 type roomKey struct {
-	yaw   float32
-	paper math3d.Vec3
+	yaw          float32
+	paper, sheet math3d.Vec3
+	panels       float32
 }
 
-// paperGlow is the share of its light a studio's paper gives back to what stands on it, where it lies partly in shadow.
-const paperGlow = 0.6
+// paperGlow is the share of its light a studio's paper gives back to what stands on it, where it lies partly in shadow, and keyedGlow the share in the default studio, whose key would light the model from two sides if all of it came back.
+const paperGlow, keyedGlow = 0.6, 0.35
 
 // StandOnPaper makes the sheet the model of b stands on, of linear colour paper, the lower half of the softbox room that lights it: the sheet shows in metal and gloss and lights the model from below. It does nothing to a scene without such a room.
 func StandOnPaper(b *scenemodel.Built, paper math3d.Vec3) {
@@ -168,7 +184,13 @@ func StandOnPaper(b *scenemodel.Built, paper math3d.Vec3) {
 	if !ok || key.paper != (math3d.Vec3{}) || !(env.IBLIntensity > 0) {
 		return
 	}
-	key.paper = paper.Scale(paperGlow / env.IBLIntensity)
+	glow := float32(paperGlow)
+	if inDefaultStudio(b) {
+		// The softboxes give way to the key, and what metal shows of them would pale beside the paper.
+		key.panels = keyedGlow / paperGlow * softboxIntensity / env.IBLIntensity
+		glow = keyedGlow
+	}
+	key.paper, key.sheet = paper.Scale(glow/env.IBLIntensity), paper
 	if built, ok := softboxRooms.Load(key); ok {
 		lightFromRoom(env, built.(scenemodel.Environment))
 		return
@@ -237,6 +259,12 @@ func softboxRoom(yaw float32) scenemodel.Environment {
 // StudioLit reports whether b's lights are a studio rig that ApplyStudioLightingWith set up, rather than lights of the scene's own.
 func StudioLit(b *scenemodel.Built) bool {
 	return len(b.Lights) > 0 && strings.HasPrefix(b.Lights[0].Object, "_studio_")
+}
+
+// inDefaultStudio reports whether b is lit by the rig that lights a model file unless another is asked for.
+func inDefaultStudio(b *scenemodel.Built) bool {
+	key := scenecore6.StudioRigFor(scenecore3.StudioPreset3Point).Lights[0]
+	return StudioLit(b) && b.Lights[0].Object == key.Name && b.Lights[0].Doc.Color == key.Color
 }
 
 // studioPaper is the sheet a model stands on in the light studios, brighter than their StageClear so that a shadow reads on it.

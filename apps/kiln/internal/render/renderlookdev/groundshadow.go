@@ -14,12 +14,14 @@ import (
 )
 
 const (
-	// groundLampTan is the tangent of the angle a studio softbox spans from its middle to its edge as the ground sees it, which is what makes the shadow blur with distance.
-	groundLampTan = 0.24
+	// catcherLamp is the lamp of a shadow catcher, and StudioFloorLamp the broader one of the paper in a studio: the tangent of the angle it spans from its middle to its edge as the ground sees it, which is what makes the shadow blur with distance. Under the broader one neither leaves nor a hanging hand leave a blotch of their own.
+	catcherLamp, StudioFloorLamp = 0.24, 0.4
 	// The ground is measured in two squares of the model's diagonal: a fine one close around the model and a coarse one that holds the far end of the shadow.
 	groundNear, groundFar = 0.3, 2.0
 	// groundTile is the side of the square of texels that share out the rays: each texel traces another sixteenth of them, and averaging a tile adds them up without noise.
 	groundTile = 4
+	// A tile adds up to 256 rays, which leaves grain of a few hundredths where many edges cross, as under leaves. groundGrain is the difference up to which neighbours count as grain and not as an edge, and grainPasses the times each texel is averaged with them, each time twice as far away.
+	groundGrain, grainPasses = 0.08, 3
 )
 
 // GroundShadow is how much of a studio's light the visible geometry of a scene keeps from the horizontal plane under it: a broad lamp in the key light's direction and the light of the whole room, whose loss is what darkens the ground where something stands on it. It is measured once, for a pose, and looked up from any camera.
@@ -41,8 +43,8 @@ type groundGrid struct {
 	lamp, room []float32
 }
 
-// NewGroundShadow measures the shadow of b's visible geometry on the plane at height y, with keyDir pointing to the light. detail is the longer side of the picture it is made for, in pixels. It returns nil when nothing is drawn.
-func NewGroundShadow(b *scenemodel.Built, keyDir math3d.Vec3, y float32, detail int) *GroundShadow {
+// NewGroundShadow measures the shadow of b's visible geometry on the plane at height y, with keyDir pointing to the light, a lamp whose half width is spread times its distance. detail is the longer side of the picture it is made for, in pixels. It returns nil when nothing is drawn.
+func NewGroundShadow(b *scenemodel.Built, keyDir math3d.Vec3, spread, y float32, detail int) *GroundShadow {
 	if b == nil {
 		return nil
 	}
@@ -73,7 +75,7 @@ func NewGroundShadow(b *scenemodel.Built, keyDir math3d.Vec3, y float32, detail 
 	g.far = newGroundGrid(max(n/2, 32), half+groundFar)
 	bvh := buildSCBVH(tris)
 	g.bvh = bvh
-	lamp, room := groundRays(keyDir)
+	lamp, room := groundRays(keyDir, spread)
 	g.fine.trace(bvh, lamp, room, nil)
 	g.far.trace(bvh, lamp, room, &g.fine)
 	return g
@@ -104,6 +106,9 @@ func (g *groundGrid) trace(bvh *scBVH, lamp, room *[groundTile * groundTile][gro
 	})
 	for _, v := range [][]float32{g.lamp, g.room} {
 		blurTiles(v, g.n)
+		for i := range grainPasses {
+			smoothGrain(v, g.n, 1<<i)
+		}
 	}
 }
 
@@ -137,6 +142,36 @@ func blurTiles(v []float32, n int) {
 			v[j*n+i] = (a[i] + 2*(b[i]+c[i]+d[i]) + e[i]) / 8
 		}
 	})
+}
+
+// smoothGrain averages each value of v, n by n, with those up to two steps away that differ from it by little.
+func smoothGrain(v []float32, n, step int) {
+	weights := [5]float32{1, 4, 6, 4, 1}
+	out := make([]float32, len(v))
+	spreadRows(n, func(j int) {
+		for i := range n {
+			own := v[j*n+i]
+			var sum, all float32
+			for b, wb := range weights {
+				y := j + (b-2)*step
+				if y < 0 || y >= n {
+					continue
+				}
+				for a, wa := range weights {
+					x := i + (a-2)*step
+					if x < 0 || x >= n {
+						continue
+					}
+					off := (v[y*n+x] - own) / groundGrain
+					off *= off
+					w := wa * wb / (1 + off*off)
+					sum, all = sum+w*v[y*n+x], all+w
+				}
+			}
+			out[j*n+i] = sum / all
+		}
+	})
+	copy(v, out)
 }
 
 // At returns the shares of the lamp's and the room's light, 0 to 1, that do not reach the plane at world x, z.
@@ -183,8 +218,8 @@ func smooth(t float32) float32 {
 	return t * t * (3 - 2*t)
 }
 
-// groundRays returns, for each texel of a tile, its share of the directions to a round lamp around keyDir and to the room above the plane, the latter spread by the cosine that a level surface receives light with. Each share covers the whole lamp and room evenly, and those of a tile lie between each other's.
-func groundRays(keyDir math3d.Vec3) (lamp, room *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3) {
+// groundRays returns, for each texel of a tile, its share of the directions to a round lamp of half width spread around keyDir and to the room above the plane, the latter spread by the cosine that a level surface receives light with. Each share covers the whole lamp and room evenly, and those of a tile lie between each other's.
+func groundRays(keyDir math3d.Vec3, spread float32) (lamp, room *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3) {
 	lamp, room = new([groundTile * groundTile][groundTile * groundTile]math3d.Vec3), new([groundTile * groundTile][groundTile * groundTile]math3d.Vec3)
 	up := math3d.Vec3{Y: 1}
 	if math.Abs(float64(keyDir.Y)) > 0.95 {
@@ -201,7 +236,7 @@ func groundRays(keyDir math3d.Vec3) (lamp, room *[groundTile * groundTile][groun
 			v := (float64(s/n) + (float64((sy+s%n)%n)+0.5)/n) / n
 			r, a := math.Sqrt(u), 2*math.Pi*v
 			dx, dy := float32(r*math.Cos(a)), float32(r*math.Sin(a))
-			d := keyDir.Add(tu.Scale(dx * groundLampTan)).Add(tv.Scale(dy * groundLampTan))
+			d := keyDir.Add(tu.Scale(dx * spread)).Add(tv.Scale(dy * spread))
 			d.Y = max(d.Y, 0.02)
 			lamp[k][s] = d.Norm()
 			room[k][s] = math3d.Vec3{X: dx, Y: float32(math.Sqrt(max(1-u, 1e-4))), Z: dy}.Norm()

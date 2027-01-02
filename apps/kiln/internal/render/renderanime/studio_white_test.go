@@ -49,7 +49,7 @@ func TestStudioKeepsWhiteShaded(t *testing.T) {
 			t.Errorf("%s: %d of the %d pixels of a white ball are plain white, and it has %d shades", preset, burnt, covered, len(steps))
 		}
 	}
-	if !bytes.Equal(shot("", 0.35, "", false), shot("", 0.35, "none", false)) {
+	if !bytes.Equal(shot(scenecore3.StudioPresetProduct, 0.35, "", false), shot(scenecore3.StudioPresetProduct, 0.35, "none", false)) {
 		t.Error("a grey ball is exposed as a white one is")
 	}
 	was, is := shot("", 0.88, "none", true), shot("", 0.88, "", true)

@@ -33,12 +33,18 @@ func card(toward math3d.Vec3, yaw float32) float32 {
 	return paper * (float32(light) + cardShade + cardFoot*softStep((-toward.Y-0.45)/0.3) - 1)
 }
 
-// bakeMirrored bakes what metal and gloss mirror of the room of key: room, which stays as it is, with the card in it.
+// bakeMirrored bakes what metal and gloss mirror of the room of key: room, which stays as it is, with the softboxes as bright as key has them and the card before them.
 func bakeMirrored(room *render3d.HDRCubemap, key roomKey) (*render3d.HDRCubemap, error) {
 	carded := *room
 	carded.Mips = nil
 	for f := range carded.Faces {
 		carded.Faces[f] = slices.Clone(carded.Faces[f])
+	}
+	if key.panels > 0 {
+		eachTexel(&carded, func(c *[3]float32, toward math3d.Vec3, _ float32) {
+			k := 1 + (key.panels-1)*(1-softStep(-toward.Y*8))
+			c[0], c[1], c[2] = c[0]*k, c[1]*k, c[2]*k
+		})
 	}
 	hangCard(&carded, key, 1)
 	// The size and samples NSGo Game bakes a scene's sky with.

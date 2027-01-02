@@ -49,7 +49,9 @@ type StudioRigSpec struct {
 	SkyColor     math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 	SkyClear     core.Color
 	// Softbox is how bright the softbox room of StudioOptions.Softbox is, and StageColor and StageClear its backdrop, in linear light and as drawn; a preset that is dark on purpose keeps its own.
-	Softbox    float32
+	Softbox float32
+	// Fill is how much of its light the softbox room lays on the model; what metal and gloss mirror of it dims as much.
+	Fill       float32
 	StageColor math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 	StageClear core.Color
 }
