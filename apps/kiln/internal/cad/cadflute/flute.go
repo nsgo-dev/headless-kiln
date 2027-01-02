@@ -133,14 +133,15 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	// The round ends begin on the ridges, so their lines come after these.
 	out, corners = slice(out, corners, across, rounds, inside, nil)
 	// Curves from ridge to ridge lie round each end, the outermost where the flute begins.
+	rounded := func(p cadcore.Vec3, far bool) bool {
+		x, e := r.phase(p, p), r.end(p, far)
+		return e > 0 && e < 1 && (r.closed || x > 0 && x < float64(r.Count))
+	}
 	for _, far := range [2]bool{false, true} {
 		if far && r.To == 1 || !far && r.From == 0 {
 			continue
 		}
-		out, corners = slice(out, corners, func(p, beside cadcore.Vec3) float64 { return r.nose(p, beside, far) }, []float64{.35, .7, 1}, func(p cadcore.Vec3) bool {
-			x, e := r.phase(p, p), r.end(p, far)
-			return e > 0 && e < 1 && (r.closed || x > 0 && x < float64(r.Count))
-		}, func(level float64) bool { return level == 1 })
+		out, corners = slice(out, corners, func(p, beside cadcore.Vec3) float64 { return r.nose(p, beside, far) }, []float64{.35, .7, 1}, func(p cadcore.Vec3) bool { return rounded(p, far) }, func(level float64) bool { return level == 1 })
 	}
 	flat := slices.Clone(out.Verts)
 	moved := make([]bool, len(out.Verts))
@@ -174,6 +175,15 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		f := &out.Faces[i]
 		if slices.ContainsFunc(f.Verts, func(v int) bool { return moved[v] }) {
 			f.Surface, f.Tag, f.Smooth = nil, cadcore.FluteTag, true
+		} else {
+			// The corners left round an end have an edge of the flutes, not one of the part's.
+			mid := cadcore.Vec3{}
+			for _, v := range f.Verts {
+				mid = mid.Add(flat[v].Scale(1 / float64(len(f.Verts))))
+			}
+			if r.From > 0 && rounded(mid, false) || r.To < 1 && rounded(mid, true) {
+				f.Tag = cadcore.FluteTag
+			}
 		}
 		if f.Surface == nil && slices.ContainsFunc(f.Verts, func(v int) bool { return moved[v] || v >= len(m.Verts) }) {
 			// The cells are too slender to tell how the surface runs.
