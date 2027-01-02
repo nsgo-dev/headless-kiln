@@ -141,6 +141,16 @@ func (d *dressed) sheathes(i, b int) bool {
 		return false
 	}
 	dir := scale(sub(bone.Tail, bone.Head), 1/l)
+	for _, at := range [2]float64{0.5, 0.65} {
+		if d.roundBone(i, lerp(bone.Head, bone.Tail, at), dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// roundBone reports whether piece i goes round the place q of a limb that runs along dir, close to it.
+func (d *dressed) roundBone(i int, q, dir [3]float64) bool {
 	side := cross(dir, [3]float64{0, 0, 1})
 	if length(side) < 0.1 {
 		side = cross(dir, [3]float64{1, 0, 0})
@@ -148,17 +158,12 @@ func (d *dressed) sheathes(i, b int) bool {
 	side = scale(side, 1/length(side))
 	up := cross(dir, side)
 	const rays = 8
-	for _, at := range [2]float64{0.5, 0.65} {
-		q, n := lerp(bone.Head, bone.Tail, at), 0
-		for k := range rays {
-			s, c := math.Sincos(2 * math.Pi * (float64(k) + 0.3) / rays)
-			if h := d.hits(&d.pieces[i], q, add(scale(side, c), scale(up, s))); h > 0 && h < cladReach*d.height {
-				n++
-			}
-		}
-		if n >= rays-2 {
-			return true
+	n := 0
+	for k := range rays {
+		s, c := math.Sincos(2 * math.Pi * (float64(k) + 0.3) / rays)
+		if h := d.hits(&d.pieces[i], q, add(scale(side, c), scale(up, s))); h > 0 && h < cladReach*d.height {
+			n++
 		}
 	}
-	return false
+	return n >= rays-2
 }
