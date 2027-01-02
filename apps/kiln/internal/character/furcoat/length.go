@@ -53,15 +53,15 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if l > 0 {
 			l = min(l, thick[i]*(thinShare+(thickShare-thinShare)*min(thick[i]/(thinPart*full), 1)))
 			gap := clearGap * full
-			// Bare skin straight behind the fur, such as the hollow of an ear seen from its back, is out of its way; beside it, as round that hollow, the fur ends.
+			// Bare skin straight behind the fur, such as the hollow of an ear seen from its back, is out of its way; at its own edge, as round that hollow, the fur ends.
 			ahead := func(t int32) bool {
 				b := &s.bare.Tris[t]
-				if dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 {
+				if c.bare[i] > edgeBare || dot(cross(sub(b[1], b[0]), sub(b[2], b[0])), n) > 0 {
 					return true
 				}
 				q, _, _ := scenecore4.ClosestPointOnTri(p, b[0], b[1], b[2])
 				way := sub(q, p)
-				return dot(way, n) > -0.3*norm(way)
+				return dot(way, n) >= -0.3*norm(way)
 			}
 			if ti, d := s.bare.ClosestWithin(p, ahead, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
 				l = clearSlope * max(d-gap, 0)
