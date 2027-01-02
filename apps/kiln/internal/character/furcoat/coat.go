@@ -64,6 +64,8 @@ type Options struct {
 	Kept scenesculpt.SculptKept
 	// bright is how much brighter than the surface dark fur is that lies in the shade of longer hair, 0 for as bright.
 	bright float64
+	// grey is how much less colour it has.
+	grey float64
 }
 
 // Validate reports the first option out of range.
@@ -150,7 +152,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if err != nil {
 		return Stats{}, err
 	}
-	s.gain, s.bright = 1+o.Mottle, o.bright
+	s.gain, s.bright, s.grey = 1+o.Mottle, o.bright, o.grey
 	budget := o.Triangles
 	if budget == 0 {
 		budget = DefaultTriangles

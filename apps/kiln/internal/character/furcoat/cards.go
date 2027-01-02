@@ -239,11 +239,14 @@ func GrowCards(b *scenemodel.Built, d *scenemodel.Drawable, coats []CardCoat) ([
 		n = max(n/cardLayers*cardLayers, fewestLocks)
 		locks = append(locks, h.grow(n, int64(i))...)
 		stats[i] = Stats{Shells: cardLayers, Locks: n, Triangles: n * each, Vertices: n * lockAcross * (cardRows + 1), SkinTriangles: n * each / cardLayers, SourceTriangles: len(h.s.tris), Area: h.area, MeanLength: h.mean, Density: 1e-4 / (h.strand() * h.strand())}
-		short, bright := underShare, underBright
+		short, bright, grey := underShare, underBright, underGrey
+		if !h.body {
+			grey = combedGrey
+		}
 		if len(o.Ties) > 0 {
 			short, bright = tiedShare, tiedBright
 		}
-		o.Length, o.Density, o.Triangles, o.Shells, o.bright = short*o.Length, 0, under, 0, bright
+		o.Length, o.Density, o.Triangles, o.Shells, o.bright, o.grey = short*o.Length, 0, under, 0, bright, grey
 		st, err := Grow(b, d, coats[i].Cover, o)
 		if err != nil && !errors.Is(err, ErrBare) {
 			return nil, err
@@ -436,10 +439,15 @@ func (s *source) hide(o Options, most float64, body bool) *hide {
 	edge := reach / max(edges, 1)
 	h.nrm = make([][3]float64, n)
 	share, line := make([]float64, n), make([]float64, n)
+	bare := 0.5
+	if !body {
+		// Hair blends into the skin at the edge of a beard, where single locks would stand alone.
+		bare = 0.25
+	}
 	for pi := range s.weld {
 		for v, id := range s.weld[pi] {
 			h.nrm[id] = s.normals[pi][v]
-			if c := &s.covers[pi][v]; c.Share > 0.05 && c.Bare < 0.5 {
+			if c := &s.covers[pi][v]; c.Share > 0.05 && c.Bare < bare {
 				h.bears[id], share[id] = true, max(share[id], min(c.Share, 1))
 			}
 			line[id] = max(line[id], s.covers[pi][v].Line)
@@ -708,10 +716,14 @@ func (h *hide) grow(n int, channel int64) []lock {
 	roots := h.sow(n, rnd)
 	skinned := h.s.skinned()
 	even := make([]lock, 0, n)
-	for i := range n - n/patchShare {
+	share := patchShare
+	if !h.body {
+		share /= 2
+	}
+	for i := range n - n/share {
 		even = append(even, h.hang(i, roots[i], skinned, -1, rnd, bell))
 	}
-	patches := h.patch(even, n/patchShare, func(i int, r root) lock {
+	patches := h.patch(even, n/share, func(i int, r root) lock {
 		return h.hang(n+i, r, skinned, 0.35, rnd, bell)
 	}, rnd)
 	for i := len(even); len(even)+len(patches) < n; i++ {
@@ -928,6 +940,7 @@ func sortSearch(sums []float64, v float64) int {
 // hang lets lock i grow from r, or the share from of its length upstream of it if that is not negative: along the comb and the slope of the surface at first, then bending down step by step, never into the body, its tip over the roots of the locks below it.
 func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(int, uint64) float64) lock {
 	o := &h.o
+	even := from < 0
 	_, ids, _ := h.triangle(r.tri)
 	long, fine := 0.0, 0.0
 	for k, b := range r.bc {
@@ -1046,12 +1059,13 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	way = unit(along(way, m))
 	way = unit(add(way, scale(m, loose*rise*(0.5+rnd(i, 22)))))
 	layer, turn, curl := 0.5+rnd(i, 23), 2*math.Pi*rnd(i, 28), 0.25*bell(i, 36)/hangSteps
+	top := even && layer-0.5 > topFrom
 	var path, lit [][3]float64
 	narrow := func(float64) float64 { return 1 }
 	if !h.body {
 		// It thins out to single hairs, the more the nearer to the outside it lies.
 		thin := 0.2
-		if rnd(i, 23) > topFrom {
+		if top {
 			thin = 0.55
 		}
 		narrow = func(t float64) float64 { return 1 - thin*ease((t-0.5)/0.5) }
@@ -1089,7 +1103,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		if !h.body {
 			broad = max(combedBroad*long, 0.6*h.gap)
 		}
-		if half = min(half, broad); rnd(i, 23) > topFrom {
+		if half = min(half, broad); top {
 			// What lies on top is fine, over wide locks that leave nothing bare.
 			half *= topFine
 		}
@@ -1237,6 +1251,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 // upstream is the place at the hairline from which hair drawn to a tie runs over p, no farther from it than long.
 func (h *hide) upstream(p [3]float64, long float64) [3]float64 {
 	step := long / 40
+	walk := [][3]float64{p}
 	for range 40 {
 		if ti, _ := h.s.bare.ClosestWithin(p, nil, 1.5*step); ti >= 0 {
 			break
@@ -1251,8 +1266,22 @@ func (h *hide) upstream(p [3]float64, long float64) [3]float64 {
 		q := add(p, scale(unit(back), step))
 		d, m := h.over(q)
 		p = sub(q, scale(m, d))
+		walk = append(walk, p)
 	}
-	return p
+	// Where the hairline bends in, as behind an ear, the straight way from there would cross the skin.
+	for k := len(walk) - 1; k > 0; k-- {
+		crosses := false
+		for _, t := range [3]float64{0.25, 0.5, 0.75} {
+			q := add(scale(walk[k], 1-t), scale(walk[0], t))
+			d, m := h.over(q)
+			ti, _ := h.s.bare.ClosestWithin(sub(q, scale(m, d)), nil, 1.5*step)
+			crosses = crosses || ti >= 0 && float64(k)*min(t, 1-t) > 2
+		}
+		if !crosses {
+			return walk[k]
+		}
+	}
+	return walk[0]
 }
 
 // strip is the level way across the strip of hair around p, as far as d, longer the more level the strip itself runs, the middle of it there and how near p is to an end of it, from 0 to about 0.5.
@@ -1375,7 +1404,7 @@ func (h *hide) draw(p, m, tie [3]float64, long, layer, sway, turn float64) (path
 		q := add(p, scale(left, step))
 		q = add(q, scale(unit(cross(left, m)), 6*sway*norm(left)*step*math.Sin(turn+5*t)))
 		d, n := h.over(q)
-		lift := (tiedShare + tiedLie*max(tiedLeast, (0.75+0.25*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
+		lift := (tiedShare + tiedLie*max(tiedLeast, (0.88+0.12*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
 		if t < 0.85 || d < lift {
 			q = add(q, scale(n, lift-d))
 		}
@@ -1477,6 +1506,8 @@ const underBright = 4.6
 const (
 	tiedBright = 1.9
 	underGrey  = 0.5
+	// combedGrey is underGrey for combed hair, at whose edges it shows.
+	combedGrey = 0.15
 )
 
 // held is how far the place at share t of a lock moves with the body d below it rather than with the lock's root: the more the nearer the tip and the closer it lies, so that a shoulder that rises takes along the mane that lies on it, while a tail hangs from its root alone.

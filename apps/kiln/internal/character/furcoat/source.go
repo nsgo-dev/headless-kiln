@@ -47,7 +47,9 @@ type source struct {
 	// gain is how much brighter than the surface black fur's own colours are; paler fur gains less.
 	gain float64
 	// bright is how much brighter still dark fur is, 0 for not at all.
-	bright  float64
+	bright float64
+	// grey is how much less colour such fur has.
+	grey    float64
 	morphs  []string
 	targets [][]scenemodel.MorphTarget
 	colors  []*texsample.Sampler
@@ -410,7 +412,7 @@ func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
 		// Bright fur keeps its hue rather than turning white.
 		gain = min(gain*(1+(s.bright-1)*(1-pale([3]float64{col[0], col[1], col[2]}))), max(0.95/max(most, 1e-6), gain))
 		// What light reaches the skin under the locks has been from strand to strand, which deepens its colour: that is taken off here, or the short fur would glow between them.
-		grey, share := 0.2126*col[0]+0.7152*col[1]+0.0722*col[2], underGrey*(2+pale([3]float64{col[0], col[1], col[2]}))/3
+		grey, share := 0.2126*col[0]+0.7152*col[1]+0.0722*col[2], s.grey*(2+pale([3]float64{col[0], col[1], col[2]}))/3
 		for k := range 3 {
 			col[k] += share * (grey - col[k])
 		}
