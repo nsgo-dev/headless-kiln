@@ -67,7 +67,7 @@ func (f *SculptField) Nearer(x, y, z, r float64, keep *scenesculpt.SculptKeep) {
 					cs[1][ax] = -cs[1][ax]
 					centres = cs[:2]
 				}
-				found, _, _ = cp.Tube.Nearer(centres, cr, found)
+				found, _, _ = cp.Tube.Nearer(centres, cr, found, &keep.Los)
 			}
 		}
 		// A range only ever moves towards the front, over sub-segments already read.
@@ -128,6 +128,10 @@ func (b keepBands) drop(k, cb float64, painted bool) float64 {
 //
 // A blend group is one operand of the sculpt's fold: its members' intervals fold into the group's interval, each member dropped only when it cannot change the group's field in the ball, and the whole group is dropped, with every member it kept, only when the group's field cannot change the sculpt's there.
 func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKeep, bands keepBands) (lo, hi float64) {
+	list := &keep.Segs
+	if keep.Whole {
+		list = nil
+	}
 	ox, oy, oz, or := x, y, z, r
 	if f.deform != nil {
 		qx, qy, qz, qr, ok := f.deform.InvBound(x, y, z, r)
@@ -154,7 +158,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 				continue
 			}
 			start := int32(len(keep.Segs))
-			plo, _ := f.primDistanceInterval(i, x, y, z, r, &keep.Segs)
+			plo, _ := f.primDistanceInterval(i, x, y, z, r, list)
 			if h := scenesculpt.SminTerm(max(cp.Cb, bands.wide)) / 2; plo > h+scenesculpt.SculptMargin(h) {
 				keep.Segs = keep.Segs[:start]
 				continue
@@ -169,7 +173,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 				continue
 			}
 			start := int32(len(keep.Segs))
-			plo, phi := f.primDistanceInterval(i, x, y, z, r, &keep.Segs)
+			plo, phi := f.primDistanceInterval(i, x, y, z, r, list)
 			if i == 0 {
 				lo, hi = plo, phi
 				keep.Prims = append(keep.Prims, 0)
@@ -207,7 +211,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 					continue
 				}
 				start := int32(len(keep.Segs))
-				plo, phi := f.primDistanceInterval(int(m), gx, gy, gz, gr, &keep.Segs)
+				plo, phi := f.primDistanceInterval(int(m), gx, gy, gz, gr, list)
 				if mi == 0 {
 					glo, ghi = plo, phi
 				} else {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 )
@@ -125,11 +126,29 @@ type SculptKeep struct {
 	Span [][2]int32
 	// los is boundIn's scratch space for a tube's sub-segment lower bounds, kept with the list so it is allocated once.
 	Los []float64 `json:"-" yaml:"-" xml:"-"`
+	// Whole has Bound keep the tubes without a list of their sub-segments, so that a sample searches all of them by their chunks, which is faster where few samples share the keep of a finely divided tube.
+	Whole bool `json:"-" yaml:"-" xml:"-"`
 }
 
 // reset empties k for reuse.
 func (k *SculptKeep) Reset() {
-	k.Prims, k.Segs, k.Span = k.Prims[:0], k.Segs[:0], k.Span[:0]
+	k.Prims, k.Segs, k.Span, k.Whole = k.Prims[:0], k.Segs[:0], k.Span[:0], false
+}
+
+// keepRooms are the lists that KeepOf finds in before it copies what is left.
+var keepRooms = sync.Pool{New: func() any { return &SculptKeep{} }}
+
+// KeepOf is what find leaves in an empty keep, in lists no longer than that: find appends every candidate before it drops most of them.
+func KeepOf(find func(*SculptKeep)) SculptKeep {
+	found := keepRooms.Get().(*SculptKeep)
+	defer keepRooms.Put(found)
+	found.Reset()
+	find(found)
+	np := len(found.Prims)
+	ints := make([]int32, np+len(found.Segs))
+	copy(ints, found.Prims)
+	copy(ints[np:], found.Segs)
+	return SculptKeep{Prims: ints[:np:np], Segs: ints[np:], Span: slices.Clone(found.Span)}
 }
 
 // tubeSegs is the kept sub-segments of the k-th kept primitive, nil when it is not a tube.

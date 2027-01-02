@@ -116,8 +116,9 @@ type bakeSurface struct {
 	step  float64
 	// own are the feathers the surface is made of, whose mesh is the surface itself, nil for any other.
 	own *scenefeather.Vanes
-	// smooth is the surface with its tubes divided finer (SculptField.SmoothTubes), nil when they need not be.
+	// smooth is the surface with its tubes divided finer (SculptField.SmoothTubes), nil when they need not be, and fine is set on it: it is read six times a texel, for which its tubes are faster to search than to list by brick.
 	smooth *bakeSurface
+	fine   bool
 }
 
 // bakeKeep is one brick's keep with the bound of how fast the field changes in the brick (SculptField.SlopeIn) once a search asks for it, as float64 bits, 0 before.
@@ -138,6 +139,7 @@ func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *n
 		bs := surface(f.SurfaceField(int32(tag)))
 		if smooth != nil {
 			bs.smooth = surface(smooth.SurfaceField(int32(tag)))
+			bs.smooth.fine = true
 		}
 		bs.own = f.Vanes(int32(tag))
 		b.surf = append(b.surf, bs)
@@ -209,9 +211,11 @@ func (bs *bakeSurface) keepAt(key [3]int64) *bakeKeep {
 		return k.(*bakeKeep)
 	}
 	c := bs.centre(key)
-	k := &bakeKeep{}
-	bs.F.Bound(c[0], c[1], c[2], bs.reach, &k.SculptKeep)
-	bs.F.Nearer(c[0], c[1], c[2], bs.reach, &k.SculptKeep)
+	k := &bakeKeep{SculptKeep: scenesculpt.KeepOf(func(k *scenesculpt.SculptKeep) {
+		k.Whole = bs.fine
+		bs.F.Bound(c[0], c[1], c[2], bs.reach, k)
+		bs.F.Nearer(c[0], c[1], c[2], bs.reach, k)
+	})}
 	actual, _ := bs.keeps.LoadOrStore(key, k)
 	return actual.(*bakeKeep)
 }

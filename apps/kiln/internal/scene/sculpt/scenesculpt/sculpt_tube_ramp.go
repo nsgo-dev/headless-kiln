@@ -288,9 +288,20 @@ func (t *compiledTube) ParamAt(x, y, z float64) (float64, float64) {
 // nearest is the sub-segment nearest (x, y, z), -1 when none is finite, and its distance.
 func (t *compiledTube) Nearest(x, y, z float64) (int, float64) {
 	best, bd := -1, math.Inf(1)
+	// under is a distance the nearest has at most: of a finely divided tube, that of the middle of the chunk that comes nearest.
+	under := math.Inf(1)
+	if t.fine {
+		near, least := 0, math.Inf(1)
+		for ci := range t.chunks {
+			if lb := t.chunks[ci].Lower(x, y, z, 0); lb < least {
+				near, least = ci, lb
+			}
+		}
+		under = t.Segs[(t.chunks[near].from+t.chunks[near].to)/2].Dist(x, y, z)
+	}
 	for ci := range t.chunks {
 		c := &t.chunks[ci]
-		if lb := c.Lower(x, y, z, 0); lb-SculptMargin(lb) > bd {
+		if lb := c.Lower(x, y, z, 0); lb-SculptMargin(lb) > min(bd, under) {
 			continue
 		}
 		for j := c.from; j < c.to; j++ {

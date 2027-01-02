@@ -369,30 +369,31 @@ func (c *coverSolid) near(key [3]int32) *solidCell {
 	at := &solidCell{key: key, terms: make([]scenesculpt.SculptKeep, len(c.terms))}
 	lo, hi := 0.0, 0.0
 	for n, t := range c.terms {
-		keep := &at.terms[n]
 		tlo, thi := 0.0, 0.0
-		for k, m := range t.members {
-			start := int32(len(keep.Segs))
-			plo, phi := c.interval(m, q, r, &keep.Segs)
-			if cp := &c.f.Prims[m]; k == 0 {
-				tlo, thi = plo, phi
-			} else {
-				var drop bool
-				if drop, tlo, thi = scenesculpt.FoldInterval(tlo, thi, plo, phi, cp.Op, cp.K, scenesculpt.SminTerm(cp.K)); drop {
-					keep.Segs = keep.Segs[:start]
-					continue
+		at.terms[n] = scenesculpt.KeepOf(func(keep *scenesculpt.SculptKeep) {
+			for k, m := range t.members {
+				start := int32(len(keep.Segs))
+				plo, phi := c.interval(m, q, r, &keep.Segs)
+				if cp := &c.f.Prims[m]; k == 0 {
+					tlo, thi = plo, phi
+				} else {
+					var drop bool
+					if drop, tlo, thi = scenesculpt.FoldInterval(tlo, thi, plo, phi, cp.Op, cp.K, scenesculpt.SminTerm(cp.K)); drop {
+						keep.Segs = keep.Segs[:start]
+						continue
+					}
 				}
+				keep.Prims = append(keep.Prims, m)
+				keep.Span = append(keep.Span, [2]int32{start, int32(len(keep.Segs))})
 			}
-			keep.Prims = append(keep.Prims, m)
-			keep.Span = append(keep.Span, [2]int32{start, int32(len(keep.Segs))})
-		}
+		})
 		if n == 0 {
 			lo, hi = tlo, thi
 			continue
 		}
 		var drop bool
 		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, tlo, thi, t.op, t.k, scenesculpt.SminTerm(t.k)); drop {
-			keep.Reset()
+			at.terms[n] = scenesculpt.SculptKeep{}
 		}
 	}
 	return at

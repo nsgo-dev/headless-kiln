@@ -108,9 +108,8 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		for a := range 3 {
 			c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
 		}
-		k := &scenesculpt.SculptKeep{}
-		sf.ColorBoundIn(c[0], c[1], c[2], reach, widest, k)
-		actual, _ := colorKeeps.LoadOrStore(key, k)
+		k := scenesculpt.KeepOf(func(k *scenesculpt.SculptKeep) { sf.ColorBoundIn(c[0], c[1], c[2], reach, widest, k) })
+		actual, _ := colorKeeps.LoadOrStore(key, &k)
 		return actual.(*scenesculpt.SculptKeep)
 	}
 
