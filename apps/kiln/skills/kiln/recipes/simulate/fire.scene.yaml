@@ -1,0 +1,18 @@
+version: 4
+name: fire
+environment:
+  sky: {kind: gradient, zenith: '#0b1020', horizon: '#1d2740', ground: '#0b0c10'}
+  ambientIntensity: 0.25
+  tonemapping: aces
+  antialiasing: msaa4x
+  glow: {intensity: 0.5, threshold: 0.8}
+layers:
+  - name: main
+    objects:
+      - {id: ground, model: ground.glb, tint: '#4a3d30'}
+      - {id: logs, model: logs.glb}
+      # a frame is 256 pixels high and shows 1.5 m of gas, so a pixel is 1.5 / 256 m and the middle of the picture stands 0.75 m above the gas's floor
+      - {id: flames, y: 0.75, sprite3d: {texture: fire.png, frames: [8, 6], fps: 24, loop: true, pixelSize: 0.00586, billboard: axial}}
+      - {id: glow, y: 0.5, light: {kind: point, color: '#ff9a4a', intensity: 8, range: 9, shadows: true}}
+      - {id: moon, x: -4, y: 6, posZ: 3, rotX: -0.8, rotY: -0.9, light: {kind: directional, color: '#8fa8e0', intensity: 0.5}}
+      - {id: cam, y: 0.8, posZ: 3, rotX: -0.07, camera: {fov: 40, current: true}}

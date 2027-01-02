@@ -33,8 +33,6 @@ const (
 	depthSpread = 1.4
 	// wallDepth is the share of its depth a wall shows, so that a block of water is as clear from the side as it is from above.
 	wallDepth = 0.5
-	// glassClear is how much of what is behind it glass that transmits all light shows.
-	glassClear = 0.84
 )
 
 var waterTint = math3d.Vec3{X: 0.36, Y: 0.68, Z: 0.76}
@@ -181,7 +179,6 @@ func (k *liquidBook) glb(shots []liquidShot, only []int, obstacles bool) ([]byte
 				ids[parts[i].MaterialID] = id
 			}
 			parts[i].MaterialID = id
-			parts[i].Material = clearGlass(parts[i].Material)
 		}
 		return parts
 	}
@@ -297,19 +294,6 @@ func frameTime(f int, rate float64) float32 {
 		t = math.Nextafter32(t, 0)
 	}
 	return t
-}
-
-// clearGlass is a see-through material that shows the liquid behind it: real-time renderers draw what transmits light, as the liquid does, after a picture of everything else, and so leave it out behind glass that transmits light too. Blended glass comes after both.
-func clearGlass(m scenemodel.Material) scenemodel.Material {
-	if m.Transmission <= 0 {
-		return m
-	}
-	m.BaseColor = glassvolume.Tint(&m)
-	m.BaseColor.W *= 1 - glassClear*m.Transmission
-	m.AlphaMode = render3d.AlphaBlend
-	m.Transmission, m.TransmissionTexture = 0, nil
-	m.Volume, m.ThicknessTexture = scenemodel.MaterialVolume{}, nil
-	return m
 }
 
 // worldParts are the parts drawn at and beneath node as they stand now, in world space.

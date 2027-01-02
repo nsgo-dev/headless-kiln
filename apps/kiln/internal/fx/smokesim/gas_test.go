@@ -100,3 +100,45 @@ func TestPoissonSolvesUnevenBoxes(t *testing.T) {
 		}
 	}
 }
+
+// TestOpenDomainKeepsItsPace holds a wide fire in an open domain to about the speed its heat can lift gas to over the domain's height. Air drawn in through the sides at the speed of the gas there fed its own draught to several times that, which blew the flames out.
+func TestOpenDomainKeepsItsPace(t *testing.T) {
+	o := tinyOptions()
+	o.Res, o.Domain, o.Flow, o.Burn, o.Turbulence = 32, [3]float64{1.2, 1.5, 1.2}, FlowFire, 2, 0.8
+	o.Emitters[0].Center, o.Emitters[0].Size = [3]float64{0, 0.15, 0}, [3]float64{0.5, 0.5, 0.5}
+	s := newSim(t, o)
+	top := 0.0
+	for range 48 {
+		s.Frame(1.0/24, 0)
+		for _, f := range s.gas.velocity() {
+			for _, v := range f {
+				top = max(top, math.Abs(float64(v)))
+			}
+		}
+	}
+	free := math.Sqrt(2 * buoyancyAccel * o.MaxTemp * o.Domain[1])
+	t.Logf("fastest gas %.1f m/s, freely lifted %.1f m/s", top, free)
+	if top > 1.5*free {
+		t.Errorf("gas reaches %.1f m/s, more than half again the %.1f m/s its heat can lift it to", top, free)
+	}
+}
+
+// TestTurbulentEmitterIsPatchy holds that an emitter with turbulence gives off patches of fuel, and one without the same everywhere.
+func TestTurbulentEmitterIsPatchy(t *testing.T) {
+	o := tinyOptions()
+	o.Res, o.Flow = 32, FlowFire
+	for _, turbulence := range []float64{0, 0.3} {
+		o.Turbulence = turbulence
+		s := newSim(t, o)
+		s.emit(o.DT)
+		lo, hi := 1.0, 0.0
+		for c, a := range s.cover[0] {
+			if a == 1 {
+				lo, hi = min(lo, float64(s.Fuel[c])), max(hi, float64(s.Fuel[c]))
+			}
+		}
+		if turbulence == 0 && (lo != 1 || hi != 1) || turbulence > 0 && (lo > 0.5 || hi < 0.9) {
+			t.Errorf("turbulence %v: fuel from %.2f to %.2f within the emitter", turbulence, lo, hi)
+		}
+	}
+}

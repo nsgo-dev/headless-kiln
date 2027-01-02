@@ -238,6 +238,28 @@ func TestFireGlowsOnlyWhereFuelBurns(t *testing.T) {
 	}
 }
 
+// TestFlameOutshinesItsSmoke wants a fire that smokes as it burns to be the colour of flame where it burns hottest, not of the white smoke it is mixed with, at the intensity kiln smokesim has by default.
+func TestFlameOutshinesItsSmoke(t *testing.T) {
+	o := tinyOptions()
+	o.Flow = FlowBoth
+	look := testRender()
+	look.FlameIntensity = 25
+	r, err := Bake(BakeOptions{Sim: o, Render: look, Frames: 3, Substeps: 1, FPS: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var red, green, blue, n int
+	pix := r.Frames[2].Color.Pix
+	for i := 0; i < len(pix); i += 4 {
+		if pix[i] > 200 {
+			red, green, blue, n = red+int(pix[i]), green+int(pix[i+1]), blue+int(pix[i+2]), n+1
+		}
+	}
+	if n == 0 || 100*green > 97*red || 100*blue > 70*red {
+		t.Fatalf("the %d brightest pixels are %d, %d, %d on average, want yellow to orange", n, red/max(n, 1), green/max(n, 1), blue/max(n, 1))
+	}
+}
+
 func TestRenderedFlameOnlyFromFire(t *testing.T) {
 	bake := func(flow string) *BakeResult {
 		o := tinyOptions()

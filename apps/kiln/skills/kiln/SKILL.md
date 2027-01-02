@@ -1,6 +1,6 @@
 ---
 name: kiln
-description: Make, check, review, rig, animate and export 3D models and scenes with the kiln command line, headless and without a GPU. Use when a task asks for a 3D model, character, creature, prop, hard-surface part, room or level, game asset, texture, turntable, sprite sheet or glTF/.glb file, when it gives concept art or a photo to model from, or when a model must be repaired, shrunk, converted, rigged or animated.
+description: Make, check, review, rig, animate and export 3D models and scenes with the kiln command line, headless and without a GPU. Use when a task asks for a 3D model, character, creature, prop, hard-surface part, room or level, game asset, texture, fire, water, turntable, sprite sheet or glTF/.glb file, when it gives concept art or a photo to model from, or when a model must be repaired, shrunk, converted, rigged or animated.
 ---
 
 # Kiln
@@ -22,6 +22,7 @@ You write a YAML file, `kiln` builds and renders it, you look at the picture and
 | repair, bend or recolour by formula, fewer triangles, LODs, UVs, bake, budget, convert, report | `fix-optimise` | |
 | tileable material, sprite sheet | `texture-2d` | wood, wall, plate, lava |
 | product shot, turntable, icon | `present` | vase |
+| fire, smoke, water | `simulate` | fire, pour |
 
 2. **Write the file** from the example, never from nothing, with every edit you already know of in one go. Parts of different kinds are files of their own, each where it stands in the whole. What makes it more than the list you were given goes in now, where it costs lines and not rounds:
    - what the eye goes to, and what it feels: a face with large open eyes that look at you, brows, mouth and blush, a lit window in a house;
@@ -46,7 +47,7 @@ It builds, textures and joins the files and draws one sheet: large, four sides, 
 
 The recipes are `recipes/<recipe>.md` beside this file, in MCP `kiln://skill/recipes/<recipe>.md`.
 
-No recipe fits (smoke, fire `smokesim`, water `liquidsim`, sound, UI, film)? `kiln help -search "<task in English>"` ranks all commands and `kiln gen -search "<thing>"` the 1,100 generators of finished models, places and textures.
+No recipe fits (sound, UI, film)? `kiln help -search "<task in English>"` ranks all commands and `kiln gen -search "<thing>"` the 1,100 generators of models, places, textures.
 
 ## What holds everywhere
 

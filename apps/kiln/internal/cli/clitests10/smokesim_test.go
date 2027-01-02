@@ -18,7 +18,7 @@ import (
 func TestSmokesimSheetAtlasAndCompanions(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "smoke.png")
-	doc := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(out, "-type", "both", "-normals", "-motion-vectors", "-loop", "-atlas-format", "kiln"))
+	doc := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(out, "-type", "both", "-normals", "-motion-vectors", "-loop", "-warmup", "0", "-atlas-format", "kiln"))
 	if !doc.OK || doc.Command != "smokesim" || doc.Frames != 5 || doc.Cols != 3 || doc.Rows != 2 || doc.LoopFrames != 1 || doc.Steps != 6 {
 		t.Fatalf("unexpected report: %+v", doc)
 	}
@@ -155,6 +155,17 @@ func TestSmokesimUsageErrors(t *testing.T) {
 		if code != clicore.ExitUsage || !strings.Contains(stderr.String(), tc.want) {
 			t.Errorf("%v: exit=%d stderr=%q, want usage error with %q", tc.args, code, stderr.String(), tc.want)
 		}
+	}
+}
+
+// TestSmokesimLoopWarmsUp holds that a looping sheet starts two seconds in, where the gas is steady, unless -warmup says otherwise or a burst is to be seen.
+func TestSmokesimLoopWarmsUp(t *testing.T) {
+	dir := t.TempDir()
+	steps := func(name string, extra ...string) int {
+		return clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, name+".png"), append(extra, "-fps", "12", "-substeps", "1", "-loop")...)).Steps
+	}
+	if loop, burst, none := steps("loop"), steps("burst", "-burst", "0.2"), steps("none", "-warmup", "0"); loop != none+24 || burst != none {
+		t.Errorf("-loop runs %d steps, %d with a burst and %d without a warm-up, want 24 more without a burst alone", loop, burst, none)
 	}
 }
 

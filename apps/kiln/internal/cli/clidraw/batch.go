@@ -535,7 +535,7 @@ func runBatchJob(
 		o.Spp = jb.SPP
 	}
 	if jb.Bounces > 0 {
-		o.Bounces = jb.Bounces
+		o.Bounces, o.BouncesGiven = jb.Bounces, true
 	}
 	if jb.Seed != nil {
 		if *jb.Seed < 0 {

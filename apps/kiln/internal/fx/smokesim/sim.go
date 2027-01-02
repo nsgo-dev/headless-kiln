@@ -297,6 +297,14 @@ func (s *Sim) advance(dt float64) {
 	s.Steps++
 }
 
+// The fuel and heat of a turbulent fire are patchy, as what burns is, so that neither the emitter's own shape nor one flat glow shows in the flames: patchCells patches across it, moving by patchRate patches a second, take away up to patchDepth of them.
+const (
+	patchCells = 4
+	patchRate  = 6
+	patchDepth = 0.9
+	patchSeed  = 31
+)
+
 // emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence; an emitter without a velocity leaves the gas to rise through it and stirs it with the turbulence alone, which SolverNSGo, whose look games were tuned to, holds the gas to instead. It writes the grids itself: fluid3d's EmitReplace holds density and heat the same way, but its fuel is a rate it adds (pkg/fluid3d/config.go:192), it has no reaction field, and it injects inside Step after advecting velocity, blending the velocity in at 10 per second with its own seeded jitter (pkg/fluid3d/domain.go:676-684).
 func (s *Sim) emit(dt float64) {
 	dens, heat := s.D.Density(), s.D.Temperature()
@@ -307,6 +315,7 @@ func (s *Sim) emit(dt float64) {
 			continue
 		}
 		cov := s.cover[ei]
+		rough, drift := patchCells*s.DX/max(e.Size[0], e.Size[1], e.Size[2]), s.Time*patchRate
 		s.pool.slices(s.NZ, func(k int) {
 			for c := k * s.NX * s.NY; c < (k+1)*s.NX*s.NY; c++ {
 				a := cov[c]
@@ -315,6 +324,11 @@ func (s *Sim) emit(dt float64) {
 				}
 				if smoke {
 					dens[c] = max(dens[c], float32(a*e.Density))
+				}
+				if fire && s.o.Turbulence > 0 {
+					x, y, z := float64(c%s.NX)*rough, float64(c/s.NX%s.NY)*rough, float64(k)*rough
+					n := 0.65*valueNoise4(x, y, z, drift, s.o.Seed+patchSeed) + 0.35*valueNoise4(2*x, 2*y, 2*z, 2*drift, s.o.Seed+patchSeed+1)
+					a *= 1 - patchDepth*(1-fade(min(max(n+0.5, 0), 1)))
 				}
 				heat[c] = max(heat[c], float32(a*e.Temperature))
 				if fire {

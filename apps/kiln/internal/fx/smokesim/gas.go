@@ -241,11 +241,11 @@ func (g *gas) follow(l lattice, vel [3][]float32, dt float64) {
 	})
 }
 
-// carry writes f moved along trace to out: the value each point's gas departs from, plus half the error that carrying it back again shows, within the values around the departure so nothing overshoots. Gas that an open domain draws in is clean and cold and moves as the gas at the side does.
+// carry writes f moved along trace to out: the value each point's gas departs from, plus half the error that carrying it back again shows, within the values around the departure so nothing overshoots. Gas that an open domain draws in is clean, cold and at rest: were it to come with the speed of the gas at the side, a draught once begun would feed itself until it blew the plume out.
 func (g *gas) carry(l lattice, f, out []float32) {
 	nx, ny, nz := float32(g.s.NX), float32(g.s.NY), float32(g.s.NZ)
 	outside := func(x, y, z float32) bool { return x < 0 || y < 0 || z < 0 || x > nx || y > ny || z > nz }
-	clean := g.s.o.Boundary != BoundaryClosed && len(f) == len(g.cell)
+	open := g.s.o.Boundary != BoundaryClosed
 	tx, ty, tz := g.trace[0], g.trace[1], g.trace[2]
 	src, from := newGrid32(l, f), newGrid32(l, g.from[:len(f)])
 	g.s.pool.slices(l.nz, func(k int) {
@@ -255,7 +255,7 @@ func (g *gas) carry(l lattice, f, out []float32) {
 			y := float32(j) + float32(l.oy)
 			for i := range l.nx {
 				px, py, pz := float32(i)+float32(l.ox)-tx[c], y-ty[c], z-tz[c]
-				if clean && outside(px, py, pz) {
+				if open && outside(px, py, pz) {
 					from.f[c] = 0
 				} else {
 					from.f[c] = src.at(px, py, pz)
