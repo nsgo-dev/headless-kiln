@@ -236,17 +236,19 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 		s := m.sections[0]
 		at(legSection{s.f, s.y + .03, .45 * s.front, .45 * s.back, .5 * s.half, s.out})
 	}
+	// A row at the cut itself is one point, not two.
+	const same = 1e-6
 	rows := smoothSections(m.sections)
 	for i, s := range rows {
 		if i > 0 {
 			// Where the leg is cut, the section between two is their mean by height.
 			for _, y := range []float64{from, to} {
-				if b := rows[i-1]; b.y > y && s.y < y {
+				if b := rows[i-1]; b.y > y+same && s.y < y-same {
 					at(mixSections(b, s, (b.y-y)/(b.y-s.y)))
 				}
 			}
 		}
-		if s.y <= from && s.y >= to {
+		if s.y <= from+same && s.y >= to-same {
 			at(s)
 		}
 	}

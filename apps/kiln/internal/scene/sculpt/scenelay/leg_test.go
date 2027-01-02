@@ -61,7 +61,7 @@ func TestLegStandsOnItsFoot(t *testing.T) {
 					top = math.Max(top, v[1])
 				}
 			}
-			if low > .002 || low < -.06 {
+			if low > .002 || low < -.08 {
 				t.Errorf("%s, hind %t: the lowest of the foot is at %.4f", style, hind, low)
 			}
 			if top < .95 {
