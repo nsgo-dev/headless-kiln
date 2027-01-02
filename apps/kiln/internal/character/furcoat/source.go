@@ -35,6 +35,8 @@ type source struct {
 	face *scenecore7.SurfaceBVH
 	// allTris, bareTris and faceTris are what plant makes those of.
 	allTris, bareTris, faceTris [][3][3]float64
+	// allPlaces are the corners of allTris as indices into places.
+	allPlaces [][3]uint32
 	// normals, covers and weld are per part and vertex: the smooth normals, the fur asked for and a number shared by the vertices at one place.
 	normals [][][3]float64
 	covers  [][]Cover
@@ -100,6 +102,7 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 				}
 				s.allTris = append(s.allTris, tri)
 				w, c := s.weld[pi], s.covers[pi]
+				s.allPlaces = append(s.allPlaces, [3]uint32{w[i], w[j], w[k]})
 				a := cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]))
 				for _, v := range [3]int32{i, j, k} {
 					sums[w[v]] = add(sums[w[v]], a)
@@ -175,6 +178,8 @@ type coarse struct {
 	morphPos [][]math3d.Vec3
 	morphNrm [][]math3d.Vec3
 	idx      []uint32
+	// place is a place of the source beside the vertex, which tells the piece of the mesh it is on.
+	place []uint32
 }
 
 // simplified is the furry surface welded and simplified to about tris triangles, and split again where fur of so much length would not hide how far it left the surface.
@@ -240,7 +245,7 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 		}
 	}
 	n := len(m.Positions)
-	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
+	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), lift: make([]float64, n), idx: m.Indices, place: make([]uint32, n)}
 	skinned := false
 	for pi := range s.d.Parts {
 		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
@@ -256,6 +261,7 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 		c.pos[i] = array(p)
 		tri, bc := l.Tri[i], l.Bary[i]
 		t := s.tris[tri]
+		c.place[i] = s.weld[t.part][t.v[0]]
 		part := &s.d.Parts[t.part]
 		world := node
 		if scenecore5.SkinnedPart(s.d, t.part) {
