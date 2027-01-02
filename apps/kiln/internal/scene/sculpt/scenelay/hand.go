@@ -194,7 +194,7 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 	for i, f := range s.fingers {
 		pad[i] = hv{f.x - .055, f.y - .034, .94 * f.z, .7 * f.radius}
 		// The webs reach past the knuckles, and give way as the fingers close.
-		web[i] = hv{f.x - .01 - .02*curl, f.y - .018 - .01*curl, f.z, .64 * f.radius}
+		web[i] = hv{f.x + .035 - .065*curl, f.y - .018 - .01*curl, f.z, .64 * f.radius}
 	}
 	if !one {
 		l.put(HandPalm, soft, pad...)
