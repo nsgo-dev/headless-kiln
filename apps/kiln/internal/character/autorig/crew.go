@@ -170,6 +170,9 @@ func (d *dressed) gear() []int {
 		default:
 			return 0
 		}
+		if _, ring := d.ringsLimb(i); ring || d.strap(i) {
+			return 0
+		}
 		if p := &d.pieces[i]; d.allow[i] != nil || d.roundNeck(i) || d.legRound[i] || d.roundHips(i, (p.Min[1]+p.Max[1])/2) {
 			return 0
 		}
