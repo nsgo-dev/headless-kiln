@@ -686,7 +686,14 @@ func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 			if template == TemplateBird {
 				toes(m, out.Bones, out.Influences)
 			}
-			pm.stiffen(m, out.Influences)
+			if feathers := pm.vanes(m); feathers != nil {
+				var wings [2][]*Piece
+				if template == TemplateBird {
+					wings = [2][]*Piece{pm.onWing(m, "Left", out.Bones, out.Influences), pm.onWing(m, "Right", out.Bones, out.Influences)}
+				}
+				stiffen(feathers, out.Bones, out.Influences)
+				out.Bones = quills(m, wings, out.Bones, out.Influences)
+			}
 		}
 	}
 	if drs == nil && fig == nil && f.stubs != nil {

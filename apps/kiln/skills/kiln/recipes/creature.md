@@ -38,12 +38,12 @@ kiln review fox-rig.glb -o look.png
 
 **Six or eight legs**: `-template hexapod` or `spider`, then `kiln clip idle,tripod crab-rig.glb -o crab-rig.glb` (eight legs: `tetrapod`; both also `wave`, slower). So does `-template serpent` (`undulate`).
 
-**Bird that flies**: spread the wings and leave out the branch:
+**Bird that flies** and folds its wings to stand: spread them, no branch:
 
 ```sh
 sed '/perch/d; s/fold: 1/fold: 0/' jay.sculpt.yaml > fly.sculpt.yaml
 kiln sculpt fly.sculpt.yaml -o fly.glb && kiln rig fly.glb -template bird -o fly.glb
-for g in flap glide; do kiln clip creature -gait $g fly.glb -o fly.glb; done
+kiln clip idle,take-off,flap,glide,land fly.glb -o fly.glb
 ```
 
 **Drake**, which brings its joints: the quadruped gaits as above on `drake.glb` (the tortoise's `idle` and `walk` too), then the wings, and one clip over another:

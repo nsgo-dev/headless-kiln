@@ -472,9 +472,7 @@ func TestSkillExamplesBuild(t *testing.T) {
 	}
 	runSkill(t, "sculpt", "fly.sculpt.yaml", "-color-texture", "off", "-o", "fly.glb")
 	runSkill(t, "rig", "fly.glb", "-template", "bird", "-o", "fly.glb")
-	for _, g := range []string{"flap", "glide"} {
-		runSkill(t, "clip", "creature", "-gait", g, "fly.glb", "-o", "fly.glb")
-	}
+	runSkill(t, "clip", "idle,take-off,flap,glide,land", "fly.glb", "-o", "fly.glb")
 	runSkill(t, "clip", "quadruped", "-gait", "gallop", "-travel-speed", "4", "drake.glb", "-o", "drake.glb")
 	runSkill(t, "clip", "creature", "-gait", "flap", "drake.glb", "-o", "drake.glb")
 	runSkill(t, "clip", "quadruped", "-gait", "walk", "tortoise.glb", "-o", "tortoise.glb")
