@@ -525,7 +525,8 @@ parts:
 					bevels++
 				}
 			}
-			if flutes < 100 || (bevels > 0) != asm.FinishedEdges {
+			// The disc's only edge is its rim, which the flutes scallop.
+			if flutes < 100 || (bevels > 0) != (asm.FinishedEdges && p.Name == "plate") {
 				t.Errorf("%q: %s has %d faces of flutes and %d of bevels", head, p.Name, flutes, bevels)
 			}
 		}
