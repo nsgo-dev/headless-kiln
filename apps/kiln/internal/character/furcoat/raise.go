@@ -11,7 +11,7 @@ import (
 // raisePasses is how often raise looks again after lifting: a corner moves along its own normal, which at the tip of an ear is far from that of the triangle it has to lift.
 const raisePasses = 8
 
-// raiseLast is how much farther than its limit a corner goes in the later half of the passes, where the skin still shows: a little swelling is seen less than a bald patch.
+// raiseLast is how much farther than its limit a corner goes in the later half of the passes, where the skin still shows: a little swelling is seen less than a bald patch, but at the edge of the fur, where it would stand up as a flap.
 const raiseLast = 2
 
 // raise lifts the corners of c until no furry skin stands out of the coarse mesh, where it would show as a bald patch in the fur. Corner i goes no further than most[i] unless that leaves a patch, and a place farther than limit from the mesh is none of its surface.
@@ -21,6 +21,13 @@ func (s *source) raise(c *coarse, limit float64, most []float64) {
 	}
 	flat, outs := make([][3][3]float64, len(c.idx)/3), make([][3]float64, len(c.idx)/3)
 	stands := make([]stand, len(s.tris))
+	edge := make([]bool, len(c.pos))
+	for t := 0; t < len(c.idx); t += 3 {
+		v := c.idx[t : t+3]
+		if max(c.bare[v[0]], c.bare[v[1]], c.bare[v[2]]) > edgeBare {
+			edge[v[0]], edge[v[1]], edge[v[2]] = true, true, true
+		}
+	}
 	for pass := range raisePasses {
 		for t := range flat {
 			for k, i := range c.idx[3*t : 3*t+3] {
@@ -48,7 +55,7 @@ func (s *source) raise(c *coarse, limit float64, most []float64) {
 		}
 		for i, e := range want {
 			far := most[i]
-			if pass >= raisePasses/2 {
+			if pass >= raisePasses/2 && !edge[i] {
 				far *= raiseLast
 			}
 			if c.bare[i] > 0.1 {
