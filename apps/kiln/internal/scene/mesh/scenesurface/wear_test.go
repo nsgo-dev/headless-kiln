@@ -171,11 +171,13 @@ func TestShapeSparesLettersAndHiddenEdges(t *testing.T) {
 	}
 	const reach = 0.02
 	s := newShape(tris, reach, 0.002)
+	around := &near{s: s}
 	edge := func(piece int32, p vec) float64 {
 		most := 0.0
 		for ti := range tris {
 			if s.piece[ti] == piece && s.normal[ti][1] > 0.9 {
-				most = max(most, s.at(int32(ti), p).edge)
+				around.look(int32(ti), p, p)
+				most = max(most, around.at(p).edge)
 			}
 		}
 		return most

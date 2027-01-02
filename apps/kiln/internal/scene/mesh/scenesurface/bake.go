@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 	"slices"
+	"sync"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -557,70 +558,136 @@ type wornAtlas struct {
 func (w *wornAtlas) draw(ctx context.Context, parts []*baked) ([3]*scenemodel.Texture, error) {
 	var out [3]*scenemodel.Texture
 	n := w.size
-	colour, normal, orm := make([]float32, 3*n*n), make([]float32, 3*n*n), make([]float32, 3*n*n)
-	owner, err := rasterPieces(ctx, n, parts, func(o int, t int32, bw vec, f *frame) {
-		s, n := w.texelAt(t, bw, unit(f.n))
-		tn := f.local(n)
+	maps := []sceneassembly.AtlasMap{sceneassembly.SRGBMap(), sceneassembly.NormalMap(), sceneassembly.LinearMap([3]float64{1, 0.5, 0})}
+	imgs, err := drawAtlas(ctx, n, parts, w.form, w.tris, maps, func(near *near, d *drawn, out []float32) {
+		s, n := w.texelAt(near, d.t, d.bw, unit(d.f.n))
+		tn := d.f.local(n)
 		for a := range 3 {
-			colour[3*o+a], normal[3*o+a] = float32(s.Color[a]), float32(tn[a])
+			out[a], out[3+a] = float32(s.Color[a]), float32(tn[a])
 		}
-		orm[3*o], orm[3*o+1], orm[3*o+2] = float32(1-s.Shade), float32(min(1, max(0.04, s.Rough))), float32(s.Metal)
+		out[6], out[7], out[8] = float32(1-s.Shade), float32(min(1, max(0.04, s.Rough))), float32(s.Metal)
 	})
 	if err != nil {
 		return out, err
 	}
-	pad := scenesculpt.ColorTextureDilation
-	c, _ := sceneassembly.FinishSRGBAtlasPair(n, colour, owner, pad, false)
-	nm, _ := sceneassembly.FinishNormalAtlasPair(n, normal, owner, pad, false)
-	r, _ := sceneassembly.FinishLinearAtlasPair(n, orm, owner, [3]float64{1, 0.5, 0}, pad, false)
-	for i, img := range []*image.NRGBA{c, nm, r} {
+	for i, img := range imgs {
 		out[i] = &scenemodel.Texture{Name: "worn_" + [3]string{"baseColor", "normal", "orm"}[i], Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	}
 	return out, nil
 }
 
-// rasterPieces calls texel for every texel o of an atlas of n a side that the parts cover, with the triangle t it lies on, the barycentric point bw there and the frame its normal map is read in. It returns the triangle that owns each texel, for the maps' borders to be filled by.
-func rasterPieces(ctx context.Context, n int, parts []*baked, texel func(o int, t int32, bw vec, f *frame)) ([]int32, error) {
+// drawnTile is the side in texels of the squares drawAtlas works in, in each of which the texels of one triangle follow one another.
+const drawnTile = 8
+
+// drawn is a texel of an atlas: the triangle t it lies on, the barycentric point bw there and the frame its normal map is read in.
+type drawn struct {
+	x, y int
+	t    int32
+	bw   vec
+	f    frame
+}
+
+// drawAtlas draws maps of n a side over the texels the parts cover. texel draws one, three values for each map into out, and measures the form around it with near, which looks from its triangle, one of tris.
+func drawAtlas(ctx context.Context, n int, parts []*baked, form *shape, tris [][3]vec, maps []sceneassembly.AtlasMap, texel func(near *near, d *drawn, out []float32)) ([]*image.NRGBA, error) {
 	meshes := make([]render3d.Mesh, len(parts))
 	frames := make([][]frame, len(parts))
+	mirrored := make([]bool, len(parts))
 	for i, q := range parts {
 		meshes[i] = q.p.Mesh
 		frames[i] = q.frames()
+		mirrored[i] = q.mirrored()
 	}
-	owner, tris := scenesculpt.RasterizeAtlas(n, meshes)
-	return owner, scenesculpt.ParallelCtx(ctx, n, func(y int) {
-		for x := range n {
-			o := y*n + x
-			own := owner[o]
-			if own == scenesculpt.AtlasUncovered {
-				continue
-			}
-			// A triangle smaller than a texel owns one by its middle.
-			bw, i := vec{1.0 / 3, 1.0 / 3, 1.0 / 3}, own
-			if own < 0 {
-				i = -own - 2
-			}
-			t := tris[i]
-			if own >= 0 {
-				px, py, area := scenesculpt.AtlasTriUV(float64(n), &meshes[t.Mesh], t)
-				bw = sceneassembly.AtlasBaryClamped(px, py, area, float64(x)+0.5, float64(y)+0.5)
-			}
-			q := parts[t.Mesh]
-			var f frame
-			for k, v := range t.Idx {
-				c := &frames[t.Mesh][v]
-				for a := range 3 {
-					f.n[a] += bw[k] * c.n[a]
-					f.t[a] += bw[k] * c.t[a]
-				}
-				f.w += bw[k] * c.w
-			}
-			if q.mirrored() {
-				bw[1], bw[2] = bw[2], bw[1]
-			}
-			texel(o, int32(q.first+t.Tri), bw, &f)
+	owner, cut := scenesculpt.RasterizeAtlas(n, meshes)
+	at := func(x, y int) (d drawn, ok bool) {
+		own := owner[y*n+x]
+		if own == scenesculpt.AtlasUncovered {
+			return d, false
 		}
+		// A triangle smaller than a texel owns one by its middle.
+		bw, i := vec{1.0 / 3, 1.0 / 3, 1.0 / 3}, own
+		if own < 0 {
+			i = -own - 2
+		}
+		t := cut[i]
+		if own >= 0 {
+			px, py, area := scenesculpt.AtlasTriUV(float64(n), &meshes[t.Mesh], t)
+			bw = sceneassembly.AtlasBaryClamped(px, py, area, float64(x)+0.5, float64(y)+0.5)
+		}
+		f := &d.f
+		for k, v := range t.Idx {
+			c := &frames[t.Mesh][v]
+			for a := range 3 {
+				f.n[a] += bw[k] * c.n[a]
+				f.t[a] += bw[k] * c.t[a]
+			}
+			f.w += bw[k] * c.w
+		}
+		if mirrored[t.Mesh] {
+			bw[1], bw[2] = bw[2], bw[1]
+		}
+		d.x, d.y, d.t, d.bw = x, y, int32(parts[t.Mesh].first+t.Tri), bw
+		return d, true
+	}
+	type scratch struct {
+		near near
+		tile []drawn
+		out  []float32
+	}
+	idle := sync.Pool{New: func() any { return &scratch{near: near{s: form}, out: make([]float32, 3*len(maps))} }}
+	return sceneassembly.DrawAtlas(n, owner, scenesculpt.ColorTextureDilation, maps, func(from, end int, rows [][]float32) error {
+		return scenesculpt.ParallelCtx(ctx, (end-from+drawnTile-1)/drawnTile, func(i int) {
+			s := idle.Get().(*scratch)
+			defer idle.Put(s)
+			top := from + i*drawnTile
+			for left := 0; left < n; left += drawnTile {
+				s.tile = s.tile[:0]
+				for y := top; y < min(top+drawnTile, end); y++ {
+					for x := left; x < min(left+drawnTile, n); x++ {
+						if d, ok := at(x, y); ok {
+							s.tile = append(s.tile, d)
+						}
+					}
+				}
+				for rest := s.tile; len(rest) > 0; {
+					// The texels of the first one's triangle come first.
+					t, k := rest[0].t, 0
+					lo, hi := vec{math.Inf(1), math.Inf(1), math.Inf(1)}, vec{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+					for j := range rest {
+						if rest[j].t != t {
+							continue
+						}
+						rest[k], rest[j] = rest[j], rest[k]
+						p := pointOn(&tris[t], rest[k].bw)
+						for a := range 3 {
+							lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
+						}
+						k++
+					}
+					s.near.look(t, lo, hi)
+					for j := range rest[:k] {
+						d := &rest[j]
+						texel(&s.near, d, s.out)
+						o := 3 * ((d.y-from)*n + d.x)
+						for m, row := range rows {
+							copy(row[o:o+3], s.out[3*m:])
+						}
+					}
+					rest = rest[k:]
+				}
+			}
+		})
 	})
+}
+
+// pointOn is the barycentric point bw of the triangle q.
+func pointOn(q *[3]vec, bw vec) vec {
+	var p vec
+	for i := range 3 {
+		for a := range 3 {
+			p[a] += bw[i] * q[i][a]
+		}
+	}
+	return p
 }
 
 // frame is a vertex's normal and tangent in the world, w the side its bitangent lies on.
@@ -671,8 +738,8 @@ func (f *frame) local(d vec) vec {
 	return unit(vec{dot(d, t), side * dot(d, b), max(0.05, dot(d, n))})
 }
 
-// texelAt is the worn surface at the barycentric point bw of the triangle t, whose smooth normal is n, and the normal its relief gives it.
-func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
+// texelAt is the worn surface at the barycentric point bw of the triangle t, whose smooth normal is n, and the normal its relief gives it. near measures the shape around it.
+func (w *wornAtlas) texelAt(near *near, t int32, bw vec, n vec) (scenelook.Sample, vec) {
 	f, q := &w.facets[t], &w.tris[t]
 	k := f.skin
 	if n == (vec{}) {
@@ -689,7 +756,7 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 		uv[1] += bw[i] * f.uv[i][1]
 	}
 	if f.pot != nil {
-		return w.glazedAt(t, p, n, tint)
+		return w.glazedAt(near, t, p, n, tint)
 	}
 	base := scenelook.RGB{k.base[0] * tint[0], k.base[1] * tint[1], k.base[2] * tint[2]}
 	rough, metal, open := k.rough, k.metal, 1.0
@@ -722,7 +789,7 @@ func (w *wornAtlas) texelAt(t int32, bw vec, n vec) (scenelook.Sample, vec) {
 		n[1]*relief[2] + f.u[1]*relief[0] - f.v[1]*relief[1],
 		n[2]*relief[2] + f.u[2]*relief[0] - f.v[2]*relief[1],
 	})
-	use := w.form.at(t, p)
+	use := near.at(p)
 	if w.coats != nil {
 		s, slope := w.coats.lay(k.name, &scenelook.Point{P: p, Up: n[1], Side: n, Open: open * (1 - use.crevice), Curv: use.edge - use.crevice, Along: -1, Low: -1, Base: base, Rough: rough, Metal: metal, Texel: w.texel})
 		s.Shade = 1 - open*(1-s.Shade)

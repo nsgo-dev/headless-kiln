@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	"math"
 	"slices"
 
@@ -205,9 +204,10 @@ func (h *heaped) apart(heats []float64) float64 {
 // draw paints the atlas and returns its base colour, normal, occlusion-roughness-metallic and, for embers, emissive maps.
 func (h *heaped) draw(ctx context.Context, n int, strength float64) ([4]*scenemodel.Texture, error) {
 	var out [4]*scenemodel.Texture
-	colour, normal, orm, glow := make([]float32, 3*n*n), make([]float32, 3*n*n), make([]float32, 3*n*n), make([]float32, 3*n*n)
-	owner, err := rasterPieces(ctx, n, h.parts, func(o int, t int32, bw vec, f *frame) {
-		in := h.at(t, bw, unit(f.n))
+	maps := []sceneassembly.AtlasMap{sceneassembly.SRGBMap(), sceneassembly.NormalMap(), sceneassembly.LinearMap([3]float64{1, 0.5, 0}), sceneassembly.SRGBMap()}
+	imgs, err := drawAtlas(ctx, n, h.parts, h.form, h.tris, maps, func(near *near, d *drawn, out []float32) {
+		t, bw, f := d.t, d.bw, &d.f
+		in := h.at(near, t, bw, unit(f.n))
 		s, g := h.look(&in)
 		// The relief is measured to the sides, along the surface.
 		u, v := scenesculpt.OrthoBasis(h.form.normal[t])
@@ -226,26 +226,21 @@ func (h *heaped) draw(ctx context.Context, n int, strength float64) ([4]*scenemo
 		}
 		tn := f.local(unit(bump))
 		for a := range 3 {
-			colour[3*o+a], normal[3*o+a], glow[3*o+a] = float32(min(1, max(0, s.Color[a]))), float32(tn[a]), float32(g[a])
+			out[a], out[3+a], out[9+a] = float32(min(1, max(0, s.Color[a]))), float32(tn[a]), float32(g[a])
 		}
-		orm[3*o], orm[3*o+1], orm[3*o+2] = float32(1-s.Shade), float32(min(1, max(0.04, s.Rough))), 0
+		out[6], out[7], out[8] = float32(1-s.Shade), float32(min(1, max(0.04, s.Rough))), 0
 	})
 	if err != nil {
 		return out, err
 	}
-	pad := scenesculpt.ColorTextureDilation
-	c, _ := sceneassembly.FinishSRGBAtlasPair(n, colour, owner, pad, false)
-	nm, _ := sceneassembly.FinishNormalAtlasPair(n, normal, owner, pad, false)
-	r, _ := sceneassembly.FinishLinearAtlasPair(n, orm, owner, [3]float64{1, 0.5, 0}, pad, false)
-	e, _ := sceneassembly.FinishSRGBAtlasPair(n, glow, owner, pad, false)
-	for i, img := range []*image.NRGBA{c, nm, r, e} {
+	for i, img := range imgs {
 		out[i] = &scenemodel.Texture{Name: string(h.surface) + "_" + [4]string{"baseColor", "normal", "orm", "emissive"}[i], Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	}
 	return out, nil
 }
 
-// at is the barycentric point bw of the triangle t, whose smooth normal is n.
-func (h *heaped) at(t int32, bw, n vec) scenelook.Piece {
+// at is the barycentric point bw of the triangle t, whose smooth normal is n. near measures the shape around it.
+func (h *heaped) at(near *near, t int32, bw, n vec) scenelook.Piece {
 	if n == (vec{}) {
 		n = h.form.normal[t]
 	}
@@ -257,7 +252,7 @@ func (h *heaped) at(t int32, bw, n vec) scenelook.Piece {
 		}
 		in.Heat += bw[i] * h.heat[t][i]
 	}
-	in.Gap = h.form.creviceAt(t, in.P)
+	in.Gap = near.creviceAt(in.P)
 	i, _ := slices.BinarySearchFunc(h.parts, int(t), func(q *baked, t int) int {
 		if q.first+q.corners/3 <= t {
 			return -1

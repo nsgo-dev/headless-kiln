@@ -146,14 +146,14 @@ func (p *pot) grownInto(o *pot) bool {
 }
 
 // glazedAt is the glazed surface at the point p of the triangle t, whose smooth normal is n and vertex colour tint, and the normal its relief gives it.
-func (w *wornAtlas) glazedAt(t int32, p, n, tint vec) (scenelook.Sample, vec) {
+func (w *wornAtlas) glazedAt(near *near, t int32, p, n, tint vec) (scenelook.Sample, vec) {
 	f := &w.facets[t]
 	k := f.skin
 	var use form
 	if w.worn {
-		use = w.form.at(t, p)
+		use = near.at(p)
 	} else {
-		use.crevice = w.form.creviceAt(t, p)
+		use.crevice = near.creviceAt(p)
 	}
 	in := scenelook.Point{P: p, Side: n, Up: n[1], Open: 1 - use.crevice, Curv: w.pots.bends.at(p, n, f.pot.reach), Along: -1, Low: -1, Foot: f.pot.lo[1], Top: f.pot.hi[1], Rough: k.rough, Metal: k.metal, Texel: w.texel}
 	for a := range 3 {
