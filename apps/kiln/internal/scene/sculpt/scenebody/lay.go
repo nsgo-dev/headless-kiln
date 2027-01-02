@@ -172,12 +172,12 @@ func (b *body) torso(name string, lo float64) {
 	if lo > b.trunk[0][0] {
 		nodes = append(nodes, section3(b, lo))
 	}
-	for _, r := range b.trunk {
+	for _, r := range b.stations() {
 		if r[0] > lo+.01 || lo <= b.trunk[0][0] {
 			nodes = append(nodes, section3(b, r[0]))
 		}
 	}
-	b.put(name, part{nodes: nodes, up: &vec{0, 0, 1}, flat: true, single: true, k: .012}).follow(b.trunkAt)
+	b.put(name, part{nodes: nodes, up: &vec{0, 0, 1}, flat: true, edge: .45, single: true, k: .012}).follow(b.trunkAt)
 }
 
 func section3(b *body, y float64) node {
@@ -267,7 +267,7 @@ func (b *body) skin(whole bool, sleeve, cuff float64) {
 	if whole {
 		b.muscles()
 		b.put("hipsBack", part{pos: vec{.86 * b.hip[0], b.hip[1] - .022*u, b.seat()}, radii: vec{b.glute[0], 1.10 * b.glute[1], b.glute[2]}, k: .050 * u, bone: hips})
-		b.crotch()
+		b.saddle()
 		// The furrow of the spine, which fades toward the seat and the neck. The cut reaches well out of the back, so that no sliver of it stays behind the cut.
 		const reach = .04
 		var back []node
@@ -375,13 +375,13 @@ func (b *body) belly() {
 	b.put("navel", part{pos: vec{0, navel, z + deep + .003*u}, radii: vec{.0065 * u, .0100 * u, .0120 * u}, single: true, cut: true, k: .012 * u})
 }
 
-// crotch fills the crease between the thighs and goes with the hips: where the thighs themselves met, each would pull its own way at every step.
-func (b *body) crotch() {
-	u, low, r := b.u, b.trunk[0][0], .026*b.u
-	_, deep, z := b.trunkRow(low)
-	top, end := b.hip[1]-.01*u, low+.018*u
+// saddle fills the crease between the thighs and goes with the hips: where the thighs themselves met, each would pull its own way at every step.
+func (b *body) saddle() {
+	u, r := b.u, .026*b.u
+	_, deep, z := b.trunkRow(b.trunk[0][0])
+	top, end := b.hip[1]-.01*u, b.crotch+r
 	var nodes []node
-	for _, q := range [][2]float64{{0, 1.05}, {.6, 1}, {1, .85}} {
+	for _, q := range [][2]float64{{0, .78}, {.6, .74}, {1, .62}} {
 		nodes = append(nodes, node{p: vec{0, top + q[0]*(end-top), z}, r: r, wide: max(q[1]*deep-r, 0)})
 	}
 	b.put("crotch", part{nodes: nodes, up: &vec{1, 0, 0}, single: true, k: .024 * u, bone: hips})

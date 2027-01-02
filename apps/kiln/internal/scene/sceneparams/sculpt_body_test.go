@@ -184,8 +184,8 @@ func TestSculptBodyBends(t *testing.T) {
 			}
 		}
 	}
-	for y := .74; y < .84; y += .01 {
-		near(at(-.001, y, .05), at(.001, y, .05), .08, "the crotch", y)
+	for y := .78; y < .84; y += .01 {
+		near(at(-.0002, y, .05), at(.0002, y, .05), .04, "the crotch", y)
 	}
 	// The side of the trunk, whose breadth changes by half a metre for each metre up.
 	for y := .93; y < 1.06; y += .004 {

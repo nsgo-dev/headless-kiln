@@ -36,7 +36,7 @@ func (b *body) trousers(material string, top, cuff float64) {
 	u := b.u
 	b.cloth("trousers", material, 0)
 	var nodes []node
-	for _, r := range b.trunk {
+	for _, r := range b.stations() {
 		if r[0] < top-.02*u {
 			n := section3(b, r[0])
 			n.r += .0022
@@ -52,7 +52,7 @@ func (b *body) trousers(material string, top, cuff float64) {
 	g := b.glute
 	b.put("hipsBack", part{pos: vec{.86 * b.hip[0], b.hip[1] - .018*u, b.seat()}, radii: vec{g[0] + .003, g[1] + .003, g[2] + .003}, k: .03 * u, bone: hips})
 	b.on.grow = .003
-	b.crotch()
+	b.saddle()
 	b.on.grow = 0
 	hy, ky := b.hip[1], b.knee[1]
 	rows := make([]row, 0, len(b.sides))
@@ -140,7 +140,7 @@ func (b *body) shirt(material string, cuff float64) {
 	}
 	// It is cut square at the hem, so its end, which stands square to its leaning middle, goes lower.
 	nodes := []node{at(hem - .035*u), at(hem), at(hem + .015*u), at(hem + .018*u)}
-	for _, r := range b.trunk {
+	for _, r := range b.stations() {
 		if r[0] > hem+.03*u {
 			nodes = append(nodes, at(r[0]))
 		}
