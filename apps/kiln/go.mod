@@ -49,3 +49,5 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da // indirect
 )
+
+replace github.com/nsgo-dev/nsgo => github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102132738-46fe8368d56c

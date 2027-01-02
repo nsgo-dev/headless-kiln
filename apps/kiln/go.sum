@@ -65,6 +65,8 @@ github.com/mrjoshuak/go-openexr v1.4.38 h1:tFC/cMWMpmKW4b+nMroFAwcasVr3bXIzlO7Kq
 github.com/mrjoshuak/go-openexr v1.4.38/go.mod h1:/OABAo/5v+coWJt4icUsUSCpi+qTm1Ns0I5Qmwf/wWc=
 github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102060643-106f45a1e19d h1:1p+cbG53nJUHxcfm+rjv5i+usBzTs20Z3gB7FT7dfPk=
 github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102060643-106f45a1e19d/go.mod h1:URuEZuW1tSqlF75vyVgoYq1UXmc6m5SPR0r7gkmkhwk=
+github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102132738-46fe8368d56c h1:JFQBwyJ+yZeEjAa34xRg7ahIRV5nnj/1NXhg4akEYss=
+github.com/nsgo-dev/nsgo v0.8.1-nightly.20270102.0.20270102132738-46fe8368d56c/go.mod h1:URuEZuW1tSqlF75vyVgoYq1UXmc6m5SPR0r7gkmkhwk=
 github.com/nsgo-dev/nsgo-game v0.7.1-0.20270102104600-82a47345095f h1:LzIYwESEe23r+53ggwWwu+jvoi84cOLJj5Y8BN+8KjM=
 github.com/nsgo-dev/nsgo-game v0.7.1-0.20270102104600-82a47345095f/go.mod h1:eHFgeZAS7x/P0D1L/XhvzgxntJlTkGDP36slJBFZehc=
 github.com/nsgo-dev/nsgo-tsx v0.2.1-0.20261228182024-cefc32f8b32a h1:TByDdmkcXqpYbrIS45WP+6btVoJPhMyBx0IzQTWYDEs=
