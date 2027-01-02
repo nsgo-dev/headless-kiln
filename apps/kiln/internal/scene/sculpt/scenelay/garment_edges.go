@@ -327,3 +327,34 @@ func (g *Garment) turned(q Vec, neck, front, edge, far float64) float64 {
 	notch := math.Abs(rise-.62)*(p.sideAt-p.v) - .3*(edge-.45*wide)
 	return min(o, max(notch, .45*wide-edge))
 }
+
+// Bodice is the garment cut off at its armholes, for a belt at pos to go round, or nil when it has no sleeves or pos lies in one of them.
+func (g *Garment) Bodice(pos Vec) *Garment {
+	if len(g.cuff) == 0 {
+		return nil
+	}
+	arm := func(k int, q Vec) float64 {
+		a := &g.cuff[k]
+		s, d, r := a.along(q)
+		if s < g.plan.cuffs[k].from {
+			return clear
+		}
+		return d - r - 2*(g.plan.ease+g.plan.thick)
+	}
+	for k := range g.cuff {
+		if arm(k, pos) < 0 {
+			return nil
+		}
+	}
+	c := *g
+	c.strip, c.studs = nil, nil
+	c.e = g.lattice.fill(func(i int, q Vec) float64 {
+		e := float64(g.e[i])
+		for k := range g.cuff {
+			e = min(e, arm(k, q))
+		}
+		return e
+	})
+	c.weigh()
+	return &c
+}

@@ -37,7 +37,7 @@ func (p *plan) suit(o *Folds) error {
 		c.Count = 18
 	}
 	if c.Depth == 0 {
-		c.Depth = min(.23*2*math.Pi*p.half/float64(c.Count), .12*p.half)
+		c.Depth = min(.3*2*math.Pi*p.half/float64(c.Count), .14*p.half)
 	}
 	p.pleats = &c
 	return nil
@@ -79,7 +79,7 @@ func (g *Garment) gathered(q Vec, up float64) float64 {
 			lift = 2 * o.Depth * o.Round(a, .35+.65*d/max(p.waist-p.hem, d), o.Count, "") * smooth((d-.3*flat)/flat)
 		} else {
 			// Over a belt the cloth blouses, and lies smooth again on the chest.
-			lift = 1.5 * o.Depth * o.Round(a, .4, o.Count, "/above") * smooth((-d-.3*flat)/flat) * smooth(1+d/(.65*max(p.throat-p.waist, flat)))
+			lift = 1.8 * o.Depth * o.Round(a, .6, o.Count, "/above") * smooth((-d-.3*flat)/flat) * smooth(1+d/(.8*max(p.throat-p.waist, flat)))
 		}
 	default:
 		if free := smooth((up - .04*p.half) / (.5 * p.half)); free > 0 {
@@ -156,7 +156,7 @@ func (g *Garment) sleeve(q Vec, l *Limb, b bend, end float64, tight bool) float6
 	if tight {
 		if d := end - s; d > 0 {
 			n := max(int(math.Round(.45*float64(o.Count))), 6)
-			lift = 2 * min(o.Depth, .15*r) * o.Round(a, .45, n, "/cuff") * smooth((d-.2*r)/(.6*r)) * smooth(1-d/(2.8*r))
+			lift = 2 * min(o.Depth, .22*r) * o.Round(a, .45, n, "/cuff") * smooth((d-.2*r)/(.6*r)) * smooth(1-d/(2.8*r))
 		}
 	}
 	// The creases fan out from the inside of the bend.
@@ -164,7 +164,7 @@ func (g *Garment) sleeve(q Vec, l *Limb, b bend, end float64, tight bool) float6
 	inner := dot(v, b.in)
 	if w := smooth(1.3-math.Abs(x)/2) * smooth(.35+.7*inner); w > 0 {
 		c := .5 + .5*math.Cos(2*math.Pi*x/(.55+.25*(1-inner))+.7*math.Sin(2*a+1.3*float64(o.Seed+1)))
-		lift += .2 * r * min(.35+b.sharp, 1) * w * c * c
+		lift += .34 * r * min(.5+b.sharp, 1) * w * c * c
 	}
 	return lift
 }

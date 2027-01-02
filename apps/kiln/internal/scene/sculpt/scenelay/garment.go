@@ -287,6 +287,11 @@ func (g *Garment) fallAt(q Vec) float64 {
 	if p.drawn {
 		// A belt pulls it in, and below it hangs anew.
 		w := clamp01(1 - math.Abs(y-p.waist)/(.07*p.tall))
+		if p.pleats != nil {
+			// Gathered cloth blouses over it in a round.
+			w = smooth(1.25 - math.Abs(y-p.waist)/(.12*p.tall))
+			return p.flare + (-2.2-p.flare)*w
+		}
 		return p.flare + (-4-p.flare)*w
 	}
 	return p.flare

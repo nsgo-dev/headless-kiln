@@ -215,6 +215,13 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 		}
 		cp.Pos = at(p.Pos)
 		cp.Rotated, cp.Rot = true, rot
+		if under := unsleeved(s.f.Prims, b.on, cp.Pos); under != nil {
+			c, f := *s, *s.f
+			f.Prims, c.f = under, &f
+			c.bound()
+			c.divide(side)
+			s = &c
+		}
 		lay, err = scenelay.NewBand(s.dist, s.lo, s.hi, cp.Pos, rot, p.Width.Num*scale, p.Thickness*scale, p.Roll*scale, p.Around)
 	} else {
 		place := func(key string, pts [][3]float64) ([][3]float64, error) {
@@ -286,8 +293,12 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 	cp.Lay, cp.Under = lay, b.on
 	// A painted band is on its body already.
 	cp.Kept = op == "paint"
+	pos := cp.Pos
 	cp.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer {
 		c, f := *s, *s.f
+		if under := unsleeved(prims, b.on, pos); cp.Shape == "band" && under != nil {
+			prims = under
+		}
 		f.Prims, c.f = prims, &f
 		c.divide(side)
 		over := lay.Over(c.dist)
@@ -295,6 +306,22 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 		return over
 	}
 	return nil
+}
+
+// unsleeved is prims with every garment of on that has sleeves cut off at the armholes, nil when none has or pos lies in one: a belt goes round the trunk of a shirt, not round its sleeves beside that as well.
+func unsleeved(prims []scenesculpt.CompiledPrim, on []int32, pos [3]float64) []scenesculpt.CompiledPrim {
+	var out []scenesculpt.CompiledPrim
+	for _, m := range on {
+		if g, ok := prims[m].Lay.(*scenelay.Garment); ok {
+			if b := g.Bodice(pos); b != nil {
+				if out == nil {
+					out = slices.Clone(prims)
+				}
+				out[m].Lay = b
+			}
+		}
+	}
+	return out
 }
 
 // laidOn tells a band what the solid under it is made of, for the GPU to fold.
