@@ -222,12 +222,12 @@ func mixSections(a, b legSection, t float64) legSection {
 	return legSection{mix(a.f, b.f), mix(a.y, b.y), mix(a.front, b.front), mix(a.back, b.back), mix(a.half, b.half), mix(a.out, b.out)}
 }
 
-// A leg and its foot are two surfaces of different fineness. Over the stretch lap below the split both follow the same sections, so that they are one surface where they cross in its middle; from there each lies deeper than the other, by hair at the stretch's end, where its own end then does not show, and beyond it dives by sunk over the height dip.
+// A leg and its foot are two surfaces of different fineness. Over the stretch lap below the split both follow the same sections, so that they are one surface where they cross in its middle; from there each lies deeper than the other, by sliver at the stretch's end, where its own end then does not show, and beyond it dives by sunk over the height dip.
 const (
-	lap  = .032
-	hair = .0008
-	dip  = .014
-	sunk = .022
+	lap    = .032
+	sliver = .0008
+	dip    = .014
+	sunk   = .022
 )
 
 // dive is how deep the leg, or else its foot, lies under the surface the two share at the height y.
@@ -236,7 +236,7 @@ func (m *legMaker) dive(y float64, foot bool) float64 {
 	if foot {
 		past = -past
 	}
-	return hair*min(max(past, 0)/(lap/2), 1) + sunk*max(past-lap/2, 0)/dip
+	return sliver*min(max(past, 0)/(lap/2), 1) + sunk*max(past-lap/2, 0)/dip
 }
 
 // limb adds the leg's own tube between two heights, as the part of a kind.
