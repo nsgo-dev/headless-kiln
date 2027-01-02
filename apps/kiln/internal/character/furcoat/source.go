@@ -30,8 +30,9 @@ type source struct {
 	tris  []srcTri
 	world [][3][3]float64
 	furry *scenecore7.SurfaceBVH
-	// all holds the furry triangles and the bare ones of the same mesh, which give a part its thickness, and bare everything fur keeps clear of.
+	// all holds the furry triangles and the bare ones of the same mesh, which give a part its thickness, allAt says which they are, and bare holds everything fur keeps clear of.
 	all, bare *scenecore7.SurfaceBVH
+	allAt     []srcTri
 	// face holds the eyes, the nose, the claws and the like, nil without any.
 	face *scenecore7.SurfaceBVH
 	// allTris, bareTris and faceTris are what plant makes those of.
@@ -45,7 +46,11 @@ type source struct {
 	places  [][3]float64
 	floor   float64
 	// gain is how much brighter than the surface black fur's own colours are; paler fur gains less.
-	gain    float64
+	gain float64
+	// bright is how much brighter still dark fur is, 0 for not at all.
+	bright float64
+	// grey is how much less colour such fur has.
+	grey    float64
 	morphs  []string
 	targets [][]scenemodel.MorphTarget
 	colors  []*texsample.Sampler
@@ -101,7 +106,7 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 					s.bareTris = append(s.bareTris, tri)
 					return
 				}
-				s.allTris = append(s.allTris, tri)
+				s.allTris, s.allAt = append(s.allTris, tri), append(s.allAt, srcTri{pi, [3]int32{i, j, k}})
 				w, c := s.weld[pi], s.covers[pi]
 				s.allPlaces = append(s.allPlaces, [3]uint32{w[i], w[j], w[k]})
 				a := cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]))
@@ -247,35 +252,21 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 	}
 	n := len(m.Positions)
 	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), laid: make([]bool, n), lift: make([]float64, n), idx: m.Indices, place: make([]uint32, n)}
-	skinned := false
-	for pi := range s.d.Parts {
-		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
-	}
+	skinned := s.skinned()
 	if skinned {
 		c.joints, c.weights = make([][4]uint16, n), make([]math3d.Vec4, n)
 	}
 	for range s.morphs {
 		c.morphPos, c.morphNrm = append(c.morphPos, make([]math3d.Vec3, n)), append(c.morphNrm, nil)
 	}
-	node := s.d.Node.WorldMatrix()
 	for i, p := range m.Positions {
 		c.pos[i] = array(p)
 		tri, bc := l.Tri[i], l.Bary[i]
 		t := s.tris[tri]
 		c.place[i] = s.weld[t.part][t.v[0]]
-		part := &s.d.Parts[t.part]
-		world := node
-		if scenecore5.SkinnedPart(s.d, t.part) {
-			c.joints[i], c.weights[i] = blendSkin(part.Skin, t.v, bc)
-			world = scenecore2.BlendRestMatrix(c.joints[i], c.weights[i], s.jm)
-		} else if skinned {
-			// A rigid part of a skinned mesh has no joint of its own, and the coat's part has room for no vertex without one.
-			c.weights[i].X = 1
-			world = s.jm[0]
-		}
-		inv, ok := world.Inverse()
-		if !ok {
-			inv = math3d.Mat4Identity()
+		joints, weights, inv := s.rest(t, bc, skinned)
+		if skinned {
+			c.joints[i], c.weights[i] = joints, weights
 		}
 		c.local[i] = array(inv.TransformPoint(p))
 		for k := range 3 {
@@ -326,6 +317,50 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 	return c, nil
 }
 
+// skinned reports whether any part of the drawable has a skeleton.
+func (s *source) skinned() bool {
+	for pi := range s.d.Parts {
+		if scenecore5.SkinnedPart(s.d, pi) {
+			return true
+		}
+	}
+	return false
+}
+
+// rest is the joints and weights of a place between the corners of t, when the drawable is skinned, and the way from the world into the mesh's own space there.
+func (s *source) rest(t srcTri, bc [3]float64, skinned bool) (joints [4]uint16, weights math3d.Vec4, inv math3d.Mat4) {
+	world := s.d.Node.WorldMatrix()
+	if scenecore5.SkinnedPart(s.d, t.part) {
+		joints, weights = blendSkin(s.d.Parts[t.part].Skin, t.v, bc)
+		world = scenecore2.BlendRestMatrix(joints, weights, s.jm)
+	} else if skinned {
+		// A rigid part of a skinned mesh has no joint of its own, and the coat's part has room for no vertex without one.
+		weights.X = 1
+		world = s.jm[0]
+	}
+	return joints, weights, inverse(world)
+}
+
+// local is the way from the world into the mesh's own space at a place with these joints and weights.
+func (s *source) local(joints [4]uint16, weights math3d.Vec4) math3d.Mat4 {
+	return inverse(scenecore2.BlendRestMatrix(joints, weights, s.jm))
+}
+
+func inverse(m math3d.Mat4) math3d.Mat4 {
+	if inv, ok := m.Inverse(); ok {
+		return inv
+	}
+	return math3d.Mat4Identity()
+}
+
+// under is the triangle of the mesh nearest p, furry or bare, with the barycentric coordinates of the place there and how far it is.
+func (s *source) under(p [3]float64) (srcTri, [3]float64, float64) {
+	ti, d := s.all.Closest(p, nil)
+	t := s.all.Tris[ti]
+	_, u, v := scenecore4.ClosestPointOnTri(p, t[0], t[1], t[2])
+	return s.allAt[ti], [3]float64{1 - u - v, u, v}, d
+}
+
 // nearest is the furry triangle nearest p, with the barycentric coordinates and the place there.
 func (s *source) nearest(p [3]float64) (int32, [3]float64, [3]float64) {
 	ti, _ := s.furry.Closest(p, nil)
@@ -369,8 +404,19 @@ func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
 			col[k] *= tex[k]
 		}
 	}
+	most := max(col[0], col[1], col[2])
 	// Dark strands take nearly nothing away from pale fur, which they light in turn.
-	return scale([3]float64{col[0], col[1], col[2]}, 1+(s.gain-1)*max(1-max(col[0], col[1], col[2]), 0))
+	gain := 1 + (s.gain-1)*max(1-most, 0)
+	if s.bright > 1 {
+		// Bright fur keeps its hue rather than turning white.
+		gain = min(gain*(1+(s.bright-1)*(1-pale([3]float64{col[0], col[1], col[2]}))), max(0.95/max(most, 1e-6), gain))
+		// What light reaches the skin under the locks has been from strand to strand, which deepens its colour: that is taken off here, or the short fur would glow between them.
+		grey, share := 0.2126*col[0]+0.7152*col[1]+0.0722*col[2], s.grey*(2+pale([3]float64{col[0], col[1], col[2]}))/3
+		for k := range 3 {
+			col[k] += share * (grey - col[k])
+		}
+	}
+	return scale([3]float64{col[0], col[1], col[2]}, gain)
 }
 
 func blend(vs []math3d.Vec3, v [3]int32, bc [3]float64) math3d.Vec3 {
@@ -424,6 +470,14 @@ func blendSkin(ps *scenemodel.PartSkin, v [3]int32, bc [3]float64) ([4]uint16, m
 		js[k], ws[k] = a.joint, float32(a.weight/sum)
 	}
 	return js, math3d.Vec4{X: ws[0], Y: ws[1], Z: ws[2], W: ws[3]}
+}
+
+// mixSkin is the influences of a vertex the share of whose movement is that of influences b, and the rest that of a.
+func mixSkin(ja [4]uint16, wa math3d.Vec4, jb [4]uint16, wb math3d.Vec4, share float64) ([4]uint16, math3d.Vec4) {
+	if share <= 0 {
+		return ja, wa
+	}
+	return blendSkin(&scenemodel.PartSkin{Joints: [][4]uint16{ja, jb}, Weights: []math3d.Vec4{wa, wb}}, [3]int32{0, 1, 1}, [3]float64{1 - share, share, 0})
 }
 
 func dot(a, b [3]float64) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }

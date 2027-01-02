@@ -180,6 +180,12 @@ func occlusionRays() *[groundTile * groundTile][groundTile * groundTile]math3d.V
 	return room
 }
 
+// solid is whether t, which has holes, has none at p, a point on it: a card of leaves or of hair is there where a leaf or a strand is, and nowhere else.
+func (t *scTri) solid(p math3d.Vec3) bool {
+	u, v := t.barycentric(p)
+	return t.cut.at(1-u-v, u) >= t.cut.cutoff
+}
+
 // barycentric returns the weights of the second and third corner of t at p, a point on it.
 func (t *scTri) barycentric(p math3d.Vec3) (u, v float32) {
 	q := p.Sub(t.v0)

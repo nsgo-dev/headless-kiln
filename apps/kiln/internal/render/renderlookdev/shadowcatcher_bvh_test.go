@@ -45,3 +45,15 @@ func TestShadowCatcherBVHRayOnAParallelFace(t *testing.T) {
 		t.Errorf("a triangle behind the ray let %v of the light through, want all", got)
 	}
 }
+
+// A camera ray and the room's light pass an alpha-masked triangle where its texture is open and stop where it is not, whatever its average.
+func TestShadowCatcherBVHStopsAtTheAlphaOfACut(t *testing.T) {
+	v0, v1, v2 := math3d.Vec3{}, math3d.Vec3{X: 1}, math3d.Vec3{Y: 1}
+	tri := scTri{v0: v0, e1: v1, e2: v2, max: math3d.Vec3{X: 1, Y: 1}, cx: 0.5, cy: 0.5, pass: 0.6, cut: &triCut{alpha: [3]float32{1, 0, 1}, cutoff: 0.5}}
+	b := buildSCBVH([]scTri{tri})
+	for x, want := range map[float32]int32{0.2: 0, 0.8: -1} {
+		if _, id := b.first(math3d.Vec3{X: x, Y: 0.1, Z: 1}, math3d.Vec3{Z: -1}); id != want {
+			t.Errorf("a ray at x %v hits triangle %d, want %d", x, id, want)
+		}
+	}
+}

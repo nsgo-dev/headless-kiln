@@ -105,6 +105,7 @@ type Common struct {
 	T     float64 `json:"-" yaml:"-" xml:"-"`
 	Frame int     `json:"-" yaml:"-" xml:"-"`
 	TSet  bool    // -t was given
+	SsSet bool    // -ss was given
 	// vars are -param, of render and views, and the model seed render's -seed also sets.
 	Vars ModelVars `json:"-" yaml:"-" xml:"-"`
 }
@@ -115,7 +116,7 @@ func AddCommon(fs *flag.FlagSet, pose, renders bool) *Common {
 	fs.StringVar(&c.AssetRoot, "asset-root", "", AssetRootUsage)
 	if renders {
 		fs.Var(&c.Size, "size", "output size `N|WxH`. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute")
-		fs.IntVar(&c.Ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu", MaxSS))
+		fs.IntVar(&c.Ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu. Locks of hair are drawn with 2 on a GPU unless you say 1", MaxSS))
 		fs.IntVar(&c.Msaa, "msaa", 0, "multisample count `N`, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 is 4 for a model file and follows a scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1")
 		fs.StringVar(&c.Fxaa, "fxaa", "auto", "FXAA post-process `mode` (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss")
 		fs.IntVar(&c.FogShadowSamples, "fog-shadow-samples", 4, fmt.Sprintf("directional shadow samples `N` per local fog volume ray (0-%d, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light", render3d.MaxFogVolumeShadowSamples))
@@ -187,6 +188,7 @@ func (c *Common) Validate(fs *flag.FlagSet) error {
 	if w, h := c.Size.W*c.Ss, c.Size.H*c.Ss; w > MaxEdge || h > MaxEdge {
 		return Usagef("-size %s with -ss %d renders at %dx%d, larger than %dx%d", c.Size.String(), c.Ss, w, h, MaxEdge, MaxEdge)
 	}
+	fs.Visit(func(f *flag.Flag) { c.SsSet = c.SsSet || f.Name == "ss" })
 	if !c.pose {
 		return nil
 	}

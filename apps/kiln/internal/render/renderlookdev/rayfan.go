@@ -95,6 +95,8 @@ func (b *scBVH) follow(f *rayFan, leaf func(i int32, rays uint16) uint16) {
 type scFace struct {
 	v0, e1, e2 math3d.Vec3
 	pass       float32
+	// cut is whether it has holes, which the triangle itself tells.
+	cut bool
 }
 
 // meet calls hit with each of the rays that meets t and the distance there, which is over 0.
@@ -136,9 +138,9 @@ func dot(a, b math3d.Vec3) float32 { return products(a.Y, b.Y, a.X, b.X, a.Z, b.
 // nearest finds the first solid surface within limit along each ray, which limit and hit then tell of.
 func (b *scBVH) nearest(f *rayFan) {
 	b.follow(f, func(i int32, rays uint16) uint16 {
-		if t := &b.faces[i]; !(t.pass > 0.5) {
+		if t := &b.faces[i]; t.cut || !(t.pass > 0.5) {
 			f.meet(t, rays, func(r int, at float32) {
-				if at < f.limit[r] {
+				if at < f.limit[r] && (!t.cut || b.tris[i].solid(f.from.Add(f.dir[r].Scale(at)))) {
 					f.limit[r], f.hit[r] = at, i
 				}
 			})

@@ -1,6 +1,6 @@
 # Creature: animals and invented beings
 
-One `*.sculpt.yaml` holds body, markings, hard parts and, for unusual bodies, the joints. About 6 calls.
+One `*.sculpt.yaml` holds body, markings, hard parts and, for unusual bodies, the joints. About 6 calls. **Long hair is one line**, `fur: .32` (m), for the file or for the group of a mane, tail, beard: never locks by hand.
 
 ## Files
 
@@ -61,9 +61,9 @@ Nothing may stretch, feet stay on the ground; end with `kiln check` on the rigge
 
 ## Another creature
 
-- **Silhouette first**: the points and radii of the `trunk` tube, tail to skull. Then head frame, legs, extras, colours. A head 1/4 of the body and short thick legs look young, 1/7 and long thin ones old.
+- **Silhouette first**: points and radii of the `trunk` tube, tail to skull. Then head, legs, extras, colours. A head 1/4 of the body and short thick legs look young, 1/7 and thin ones old.
 - **Head**: a short snout and a small dark nose make a bear or cat, a long one a wolf or horse. Ears: round, an ellipsoid [.048,.052,.025]; pointed, the fox's tube; both `k: .015`. `bone: Head` on every part of the head when the file has joints.
-- **Fur**: a material named `fur` grows short fur; `fur: .04` (metres) is the file's own; a group's (a mane) or material's overrides it (`none`: skin). Eyes, nose, horns stay bare. White plush: `color: '#ffffff'`, `fur: {length: .02, clump: 0, comb: [0,0,0]}`; shaggy: `clump: .9`; sleek: `flat: 1`; tabby, wolf: `ticked: .5`. Slimy: `surface: skin`, `roughness: .3`, no `clearcoat`. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
+- **Fur**: a material named `fur` grows short fur; a group's or material's `fur` overrides the file's (`none`: skin). Eyes, nose, horns stay bare. Plush: `fur: {length: .02, clump: 0, comb: [0,0,0]}`; sleek: `flat: 1`; tabby: `ticked: .5`. Slimy: `surface: skin`, `roughness: .3`, no `clearcoat`. Socks, mask, tail tip: `op: paint` ellipsoids.
 - **Leg of an insect**: the crab's four tubes, each thin where it leaves the one before, knee above the hip, foot at y = 0; `repeat: &fan` copies them.
 - **Another bird**: the `body` tube, head to tail; the legs, toes at y = 0: the joint you see is the heel and bends back, raised too; the wing's `pos`, the shoulder, and `length`. Each separate neck or thigh takes its own `plumage`. `style: plate` with a metal `material`: a robot bird.
 - **Scales of a reptile**: a `plumage` with `style: scale` on each tube, as on the drake, small on face and legs; `count: 1`, `around: [2.15,4.13]`: the plates of a belly. Under them, and on toes, `surface: scaly-hide`; else `hide`, `horn`.

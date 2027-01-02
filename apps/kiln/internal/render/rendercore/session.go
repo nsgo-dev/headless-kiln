@@ -81,6 +81,8 @@ type Options struct {
 	W, H int
 	// SS is the supersampling factor 1..MaxSS: the frame is rendered at W·SS x H·SS and box-averaged down to W x H. Zero means 1.
 	SS int
+	// FineHair raises an SS of 1 to 2 on the hardware GPU for a scene with locks of hair, whose alpha-tested strands multisampling leaves ragged.
+	FineHair bool
 	// MSAA is the multisample count, 1 or 4, the software GPU's only counts. Zero means the scene's environment.antialiasing: 4 for msaa2x and msaa4x (the software GPU has no 2x), otherwise 1; when that 4 meets a scene with local fog volumes, SSR or depth of field, which need a single-sampled renderer, it falls back to 1.
 	MSAA int
 	// FXAA controls the CPU FXAA post pass on the W x H output image: FXAAAuto (default) follows environment.antialiasing, FXAAOn forces it on, FXAAOff forces it off.

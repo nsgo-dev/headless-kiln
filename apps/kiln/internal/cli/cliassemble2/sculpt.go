@@ -285,7 +285,11 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 				if f.Named {
 					why = ", grown for the name of the material; fur: none leaves it out"
 				}
-				fmt.Fprintf(a.Stdout, "  fur on %s: %d shells, %d triangles in one primitive%s\n", strings.Join(f.Materials, ", "), f.Shells, f.Triangles, why)
+				what, in := fmt.Sprintf("%d shells", f.Shells), "one primitive"
+				if f.Locks > 0 {
+					what, in = fmt.Sprintf("%d locks of hair over short fur", f.Locks), "two primitives"
+				}
+				fmt.Fprintf(a.Stdout, "  fur on %s: %s, %d triangles in %s%s\n", strings.Join(f.Materials, ", "), what, f.Triangles, in, why)
 			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.Stdout, doc.Preview)

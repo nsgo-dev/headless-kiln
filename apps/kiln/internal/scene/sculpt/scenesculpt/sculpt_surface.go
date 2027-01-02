@@ -484,16 +484,18 @@ func (c *CompiledDetail) Relief(x, y, z float64) float64 {
 	return ClampF64(0.5+0.5*c.Displace(0, x, y, z, true)/a, 0, 1)
 }
 
-// SculptFur is the fur key of a material or of the document: fur of shells, grown on the finished mesh over everything that wears the material, or for the document over the fused solid except what looks bare. It is written as a length alone, as true for a length that suits the model, as a mapping, or as false for bare skin.
+// SculptFur is the fur key of a material or of the document: fur grown on the finished mesh over everything that wears the material, or for the document over the fused solid except what looks bare. It is written as a length alone, as true for a length that suits the model, as a mapping, or as false for bare skin.
 type SculptFur struct {
-	Length    *float64 `yaml:"length"`    // metres; 3 % of the model's longest side when nil
-	Density   *float64 `yaml:"density"`   // strands per square centimetre; suits the length when nil
-	Clump     *float64 `yaml:"clump"`     // 0 for an even plush to 1 for shaggy tufts
-	Ticked    *float64 `yaml:"ticked"`    // share of dark hairs among the pale ones, as in agouti fur
-	Flat      *float64 `yaml:"flat"`      // 0 as combed to 1 for hair that lies on the skin
-	Colors    []string `yaml:"colors"`    // one sRGB #rrggbb, or the root's and the tip's; the surface's own when empty
-	Comb      *FurComb `yaml:"comb"`      // the direction the fur lies in, as long as its tips lean as a share of the length, or strokes of a comb over the body
-	Triangles *int     `yaml:"triangles"` // the budget of the coat, which picks the number of shells
+	Length    *float64    `yaml:"length"`    // metres; 3 % of the model's longest side when nil
+	Density   *float64    `yaml:"density"`   // strands per square centimetre; suits the length when nil
+	Clump     *float64    `yaml:"clump"`     // 0 for an even plush to 1 for shaggy tufts
+	Ticked    *float64    `yaml:"ticked"`    // share of dark hairs among the pale ones, as in agouti fur
+	Flat      *float64    `yaml:"flat"`      // 0 as combed to 1 for hair that lies on the skin
+	Colors    []string    `yaml:"colors"`    // one sRGB #rrggbb, or the root's and the tip's; the surface's own when empty
+	Comb      *FurComb    `yaml:"comb"`      // the direction the fur lies in, as long as its tips lean as a share of the length, or strokes of a comb over the body
+	Tie       *[3]float64 `yaml:"tie"`       // where the hair is tied: it is drawn there over what it grows on
+	Style     string      `yaml:"style"`     // plush for fur of shells or shag for locks of hair; the length decides when empty
+	Triangles *int        `yaml:"triangles"` // the budget of the coat, which picks the number of shells or locks
 	// Bare is whether the key says there is no fur.
 	Bare bool `yaml:"-"`
 }
@@ -521,8 +523,14 @@ func (c *FurComb) UnmarshalYAML(n *yaml.Node) error {
 	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: comb is a direction such as [0, -0.4, -0.7], or a list of strokes over the body, such as [[[0, 0.5, 0.2], [0.1, 0.4, 0.1]]]", n.Line)}}
 }
 
+// The styles of a fur key.
+const (
+	FurPlush = "plush"
+	FurShag  = "shag"
+)
+
 // SculptFurKeys are the keys a fur mapping takes.
-var SculptFurKeys = []string{"length", "density", "clump", "ticked", "flat", "colors", "comb", "triangles"}
+var SculptFurKeys = []string{"length", "density", "clump", "ticked", "flat", "colors", "comb", "tie", "style", "triangles"}
 
 func (*SculptFur) yamlKeys() []string { return SculptFurKeys }
 
@@ -561,7 +569,11 @@ type FurCoat struct {
 	// Strokes are the comb's strokes in sculpt space, nil for none; coats with the same ones share the pointer.
 	Strokes   *[][][3]float64
 	Root, Tip *[3]float64
+	// Tie is where the hair is tied, in sculpt space, nil for hair that hangs.
+	Tie       *[3]float64
 	Triangles int
+	// Style is FurPlush, FurShag or empty for what suits the length.
+	Style string
 	// Named is whether no key asks for it but the material's name, which gives it the short fur of an animal, and Kin whether only the name of another material does: such fur grows nowhere but on the same piece as that one's.
 	Named, Kin bool
 }
@@ -646,6 +658,24 @@ func CompileFur(field func(key string) string, f *SculptFur, base *FurCoat) (*Fu
 			}
 			out.Strokes = &f.Comb.Strokes
 		}
+	}
+	if f.Tie != nil {
+		if err := CheckFinite(at("tie"), f.Tie[:]...); err != nil {
+			return nil, err
+		}
+		if f.Style == FurPlush {
+			return nil, SculptFieldErrFix(at("style"), "drop style", "cannot be %s with a tie, which draws long hair", FurPlush)
+		}
+		if f.Comb != nil {
+			return nil, SculptFieldErrFix(at("comb"), "drop comb: the hair runs to the tie", "cannot go with tie")
+		}
+		out.Tie = f.Tie
+	}
+	if f.Style != "" {
+		if f.Style != FurPlush && f.Style != FurShag {
+			return nil, SculptFieldErrFix(at("style"), "write style: shag for locks of hair or style: plush for short fur", "must be %s or %s, got %q", FurShag, FurPlush, f.Style)
+		}
+		out.Style = f.Style
 	}
 	if f.Triangles != nil {
 		if *f.Triangles < 1000 || *f.Triangles > 2_000_000 {

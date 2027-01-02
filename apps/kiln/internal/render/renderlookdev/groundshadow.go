@@ -210,15 +210,15 @@ func groundRays(keyDir math3d.Vec3) (lamp, room *[groundTile * groundTile][groun
 	return lamp, room
 }
 
-// triPass returns the share of light that triangle a, b, c of p lets through, by vertex index: glass most of it, and cutouts and blended surfaces what their alpha leaves open on average. It is nil for an opaque part.
-func triPass(p *scenemodel.Part, m *render3d.Mesh, textures map[*scenemodel.Texture]*texsample.Sampler) func(a, b, c int) float32 {
+// triPass returns the share of light that triangle a, b, c of p lets through, by vertex index: glass most of it, and cutouts and blended surfaces what their alpha leaves open on average. It is nil for an opaque part. cut returns the holes of such a triangle and is nil for a part without an alpha mask.
+func triPass(p *scenemodel.Part, m *render3d.Mesh, textures map[*scenemodel.Texture]*texsample.Sampler) (pass func(a, b, c int) float32, cut func(a, b, c int) *triCut) {
 	mat := &p.Material
 	clear := 0.85 * min(max(mat.Transmission, 0), 1)
 	if mat.AlphaMode != render3d.AlphaMask && mat.AlphaMode != render3d.AlphaBlend {
 		if clear == 0 {
-			return nil
+			return nil, nil
 		}
-		return func(int, int, int) float32 { return clear }
+		return func(int, int, int) float32 { return clear }, nil
 	}
 	uv := sceneuvsets.Resolve(mat, sceneuvsets.BaseColor)
 	uvs := m.UVs
@@ -238,22 +238,26 @@ func triPass(p *scenemodel.Part, m *render3d.Mesh, textures map[*scenemodel.Text
 	if len(colors) != len(m.Positions) {
 		colors = nil
 	}
-	return func(a, b, c int) float32 {
+	look := func(a, b, c int) triCut {
+		t := triCut{tex: tex, cutoff: mat.AlphaCutoff, alpha: [3]float32{mat.BaseColor.W, mat.BaseColor.W, mat.BaseColor.W}}
+		for k, v := range [3]int{a, b, c} {
+			if colors != nil {
+				t.alpha[k] *= colors[v].W
+			}
+			if tex != nil {
+				t.uv[k] = uv.Transform.Apply(uvs[v])
+			}
+		}
+		return t
+	}
+	pass = func(a, b, c int) float32 {
 		var solid float32
 		const n = 4
 		taken := 0
+		t := look(a, b, c)
 		for i := range n {
 			for j := range n - i {
-				w0, w1 := (float32(i)+1.0/3)/n, (float32(j)+1.0/3)/n
-				w2 := 1 - w0 - w1
-				alpha := mat.BaseColor.W
-				if colors != nil {
-					alpha *= colors[a].W*w0 + colors[b].W*w1 + colors[c].W*w2
-				}
-				if tex != nil {
-					at := uv.Transform.Apply(math3d.Vec2{X: uvs[a].X*w0 + uvs[b].X*w1 + uvs[c].X*w2, Y: uvs[a].Y*w0 + uvs[b].Y*w1 + uvs[c].Y*w2})
-					alpha *= float32(tex.Sample(float64(at.X), float64(at.Y), true)[3])
-				}
+				alpha := t.at((float32(i)+1.0/3)/n, (float32(j)+1.0/3)/n)
 				if mat.AlphaMode == render3d.AlphaMask {
 					if alpha >= mat.AlphaCutoff {
 						alpha = 1
@@ -268,6 +272,32 @@ func triPass(p *scenemodel.Part, m *render3d.Mesh, textures map[*scenemodel.Text
 		solid /= float32(taken)
 		return 1 - solid*(1-clear)
 	}
+	if mat.AlphaMode != render3d.AlphaMask || clear > 0 {
+		return pass, nil
+	}
+	return pass, func(a, b, c int) *triCut {
+		t := look(a, b, c)
+		return &t
+	}
+}
+
+// triCut is what makes the holes of a triangle of an alpha-masked surface: the texture with its coordinates at the corners, the alpha of the corners and the one below which there is nothing.
+type triCut struct {
+	tex    *texsample.Sampler
+	uv     [3]math3d.Vec2
+	alpha  [3]float32
+	cutoff float32
+}
+
+// at is the alpha at the place with the weights w0 and w1 of the first two corners.
+func (t *triCut) at(w0, w1 float32) float32 {
+	w2 := 1 - w0 - w1
+	alpha := t.alpha[0]*w0 + t.alpha[1]*w1 + t.alpha[2]*w2
+	if t.tex != nil {
+		u, v := t.uv[0].X*w0+t.uv[1].X*w1+t.uv[2].X*w2, t.uv[0].Y*w0+t.uv[1].Y*w1+t.uv[2].Y*w2
+		alpha *= float32(t.tex.Sample(float64(u), float64(v), true)[3])
+	}
+	return alpha
 }
 
 // spreadRows calls row for 0 to n-1, on every core when there are enough of them. Rows must not depend on each other.
