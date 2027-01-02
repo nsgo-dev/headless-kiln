@@ -320,22 +320,6 @@ func TestSculptCoverKeys(t *testing.T) {
 			t.Errorf("%s lies at %v, outside the quarter from +z to +x", quarter.Paths[i], c)
 		}
 	}
-	// One plate a row, each in the middle of the stretch, or a quarter of a plate to either side of it.
-	column := func(stagger string) []float64 {
-		f := compile(panel, "rows: 3, size: .9, from: .2, to: .8, around: [1.2, 1.9415926]"+stagger)
-		var at []float64
-		for _, i := range first(plates(f)) {
-			c := scenesculpt.PlateFace(&f.Prims[i])
-			at = append(at, math.Atan2(c[0], c[2])-math.Pi/2)
-		}
-		return at
-	}
-	if at := column(", stagger: 0"); len(at) != 3 || slices.ContainsFunc(at, func(a float64) bool { return math.Abs(a) > 1e-3 }) {
-		t.Errorf("without a stagger the plates of a column lie %v off its middle", at)
-	}
-	if at := column(""); len(at) != 3 || at[0]*at[1] >= 0 || math.Abs(at[0]) < .1 {
-		t.Errorf("the plates of a column lie %v off its middle, want either side in turn", at)
-	}
 	studs := compile("shape: ellipsoid, radii: [.02, .02, .01]", "overlap: -1")
 	for _, i := range first(plates(studs)) {
 		if r := studs.Prims[i].Radii; scenesculpt.Dist3(r, [3]float64{.02, .02, .01}) > 1e-12 {

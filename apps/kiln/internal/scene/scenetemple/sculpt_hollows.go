@@ -186,7 +186,7 @@ func (h *hollows) keptAs(measured string, usual float64) string {
 		fmt.Fprintf(sum, "%d %d ", len(m.Positions), len(m.Indices))
 		sum.Write(b)
 	}
-	what := "looks"
+	what := "views"
 	if h.grooves {
 		what = "grooves"
 	}
@@ -296,7 +296,12 @@ func (h *hollows) view() hollowView {
 func (v *hollowView) look(i int, t *scenepagoda.BakeTexel, n [3]float64) look {
 	l := look{others: 1, self: 1}
 	if m := v.h.near()[i]; m != nil && !m.Alone(t.Point, t.Tag) {
-		l.others = float32(m.Open(t.Point, scenepagoda.BakeUnit(v.h.at.NormalToSculpt(t.Normal)), t.Tag))
+		// The normal is the surface's. A triangle that lies across a rim has one of its own, and its coat would end at its sides.
+		out := n
+		if v.h.at.On(&v.s, t.Tag); v.s.Own() != nil {
+			out = scenepagoda.BakeUnit(v.h.at.NormalToSculpt(t.Normal))
+		}
+		l.others = float32(m.Open(t.Point, out, t.Tag))
 	}
 	if r := v.h.reaches[i]; r > 0 {
 		v.h.at.On(&v.s, t.Tag)
@@ -330,22 +335,20 @@ func (v *hollowView) grid(i, gx, gy int, own *scenepagoda.BakeTexel, n [3]float6
 	}
 	x, y := gx*h.step, gy*h.step
 	t, _ := h.at.Place(x, y)
-	if h.reaches[i] > 0 {
-		o := y*h.at.Size + x
-		if s, _ := h.gpu.At(o); s != nil {
-			t.Hit, n = double(s.Hit), double(s.Normal)
-			if h.gpu.Coarse(o) {
-				h.at.On(&v.s, t.Tag)
-				n = scenepagoda.BakeUnit(v.s.Shading(t.Hit))
-			}
+	o := y*h.at.Size + x
+	if s, _ := h.gpu.At(o); s != nil {
+		t.Hit, n = double(s.Hit), double(s.Normal)
+		if h.gpu.Coarse(o) {
+			h.at.On(&v.s, t.Tag)
+			n = scenepagoda.BakeUnit(v.s.Shading(t.Hit))
+		}
+	} else {
+		p := &h.found[gy*h.side+gx]
+		if h.at.On(&v.s, t.Tag); p.was && v.s.Own() == nil {
+			t.Hit, n = p.hit, p.normal
 		} else {
-			p := &h.found[gy*h.side+gx]
-			if h.at.On(&v.s, t.Tag); p.was && v.s.Own() == nil {
-				t.Hit, n = p.hit, p.normal
-			} else {
-				h.at.Settle(&v.s, &t)
-				n = scenepagoda.BakeUnit(v.s.Shading(t.Hit))
-			}
+			h.at.Settle(&v.s, &t)
+			n = scenepagoda.BakeUnit(v.s.Shading(t.Hit))
 		}
 	}
 	l := v.look(i, &t, n)
@@ -405,6 +408,10 @@ func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, hn [3]float64, ao fl
 	}
 	if border && v.fine != nil {
 		return v.fine.at(x, y, t, hn, ao, ground)
+	}
+	if border && !h.grooves {
+		// Even the closer looks around lie on other charts in part, so this texel looks for itself.
+		n = 0
 	}
 	var own *scenepagoda.BakeTexel
 	if x%h.step == 0 && y%h.step == 0 {
