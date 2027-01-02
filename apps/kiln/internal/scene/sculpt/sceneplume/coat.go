@@ -236,7 +236,7 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		if _, share := b.Over(q, n); share >= .5 {
 			if high, _ := b.Over(add(q, mul(dir, .7*l)), n); high > 0 {
 				// Over the round edge of a wing neighbours part, and wider ones close the gaps.
-				half *= 1.15
+				half *= 1.35
 			}
 		}
 	}
@@ -348,7 +348,7 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 			rise += lifted.at(k, w, t)
 		} else {
 			// What goes in under a wing is pressed flat by it.
-			rise *= 1 - .8*smooth(0, .1*l, lifted.at(k, w, t))
+			rise *= 1 - .9*smooth(0, .05*l, lifted.at(k, w, t))
 		}
 		drop := lerp(a.drop[e], c.drop[e], t) * y * y
 		return add(add(at, mul(side, y)), mul(up, rise+drop+z))
