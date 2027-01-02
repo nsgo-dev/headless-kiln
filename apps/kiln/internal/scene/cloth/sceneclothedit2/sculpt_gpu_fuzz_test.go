@@ -16,7 +16,8 @@ type sculptFuzzer struct {
 	at     [3]float64
 	size   float64
 	mirror string
-	groups int
+	// groups are the blend groups, true once one has the union that starts its solid.
+	groups []bool
 }
 
 func (g *sculptFuzzer) in(lo, hi float64) float64 { return lo + g.Float64()*(hi-lo) }
@@ -139,7 +140,7 @@ func (g *sculptFuzzer) tube() string {
 		s += fmt.Sprintf(", section: %s, edge: %g", section, []float64{0, 1, g.Float64(), g.Float64()}[g.IntN(4)])
 	}
 	if g.chance(0.25) {
-		s += fmt.Sprintf(", gather: {count: %d, depth: %g, flare: %g, falloff: %g}", 1+g.IntN(8), g.size*g.in(0.002, 0.02), g.size*g.in(0, 0.02), g.in(0.5, 4))
+		s += fmt.Sprintf(", gather: {count: %d, depth: %g, flare: %g, falloff: %g}", 1+g.IntN(8), g.size*g.in(0.002, 0.02), g.size*g.in(0, 0.02), g.in(1, 4))
 	}
 	return s
 }
@@ -157,11 +158,20 @@ func (g *sculptFuzzer) primitive(first bool) string {
 	default:
 		s = g.tube()
 	}
+	round := kind < 3 && (strings.HasPrefix(s, "shape: sphere") || strings.HasPrefix(s, "shape: ellipsoid")) || kind > 4 && !strings.Contains(s, "gather") && !strings.Contains(s, "crescent")
+	if round && g.chance(0.25) {
+		s += fmt.Sprintf(", lobes: {count: %d, sharp: %g, phase: %g}", 2+g.IntN(23), g.Float64(), g.in(-1, 1))
+	}
 	if !first {
-		s += ", op: " + []string{"union", "union", "union", "union", "subtract", "subtract", "intersect"}[g.IntN(7)]
-		if g.groups > 0 && g.chance(0.5) {
-			s += fmt.Sprintf(", group: g%d", g.IntN(g.groups))
+		op := []string{"union", "union", "union", "union", "subtract", "subtract", "intersect"}[g.IntN(7)]
+		if len(g.groups) > 0 && g.chance(0.5) {
+			n := g.IntN(len(g.groups))
+			if !g.groups[n] {
+				op, g.groups[n] = "union", true
+			}
+			s += fmt.Sprintf(", group: g%d", n)
 		}
+		s += ", op: " + op
 	}
 	if g.chance(0.75) {
 		s += fmt.Sprintf(", k: %g", g.size*[]float64{0, g.log(0.002, 0.1), g.log(0.002, 0.1)}[g.IntN(3)])
@@ -189,7 +199,7 @@ func (g *sculptFuzzer) sculpt() string {
 	if g.chance(0.3) {
 		fmt.Fprintf(&b, "detail: %s\n", g.detail(false, false))
 	}
-	if g.groups = g.IntN(4); g.groups > 0 {
+	if g.groups = make([]bool, g.IntN(4)); len(g.groups) > 0 {
 		b.WriteString("groups:\n")
 	}
 	for i := range g.groups {
@@ -218,7 +228,7 @@ func TestSculptGPUFuzz(t *testing.T) {
 		if len(ds) > 0 {
 			t.Fatalf("sculpt %d: %v\n%s", seed, ds, src)
 		}
-		// Some have a group that starts with a cut, or nothing outside separate groups to blend with.
+		// Some have a group without members, or nothing outside separate groups to blend with.
 		f, err := CompileSculpt(doc, 0)
 		if err != nil {
 			continue

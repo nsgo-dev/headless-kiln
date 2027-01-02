@@ -17,7 +17,7 @@ const sculptGPUPointsPerKeep = 64
 
 // sculptGPUPointError evaluates f on the GPU and the CPU around keeps places in its grid, half of them brought to the surface, at random points within two voxels of each, some of them moved onto a plane of a detail layer's lattice or onto the mirror plane. It returns the largest difference in voxels and how many points near the surface it compared.
 //
-// Where the CPU's field jumps or rises steeply, such as where two sub-segments of a tube are equally near its detail's flow, rounding decides which side a point falls on, so the difference counts from the range of the CPU's values within a thousandth of a voxel of the point.
+// Where the CPU's field jumps or rises steeply, such as where two sub-segments of a tube are equally near its detail's flow, rounding decides which side a point falls on, so the difference counts from the range of the CPU's values within a thousandth of a voxel of the point, or a fiftieth where a tube has lobes: they jump where its nearest sub-segment changes, and by the turn between two of them float32 misplaces that by as much.
 func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, seed uint64, keeps int) (worst float64, near int) {
 	t.Helper()
 	pf, ok := packGPUField(f)
@@ -27,6 +27,10 @@ func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, seed uint64
 	rng := rand.New(rand.NewPCG(seed, 2))
 	dims := [3]int{f.Nx, f.Ny, f.Nz}
 	vx := f.InternalVoxel
+	jump := 1e-3
+	if slices.ContainsFunc(f.Prims, func(cp scenesculpt.CompiledPrim) bool { return cp.Tube != nil && cp.Panels() != nil }) {
+		jump = 2e-2
+	}
 	var details []*scenesculpt.CompiledDetail
 	f.eachDetail(func(c *scenesculpt.CompiledDetail) { details = append(details, c) })
 	var kept []*scenesculpt.SculptKeep
@@ -104,7 +108,7 @@ func sculptGPUPointError(t *testing.T, s *SculptGPU, f *SculptField, seed uint64
 		if !(e <= sculptGPUPointTolerance) {
 			lo, hi := want, want
 			for i := range 48 {
-				r := vx * []float64{1e-3, 1e-5, 1e-7, 1e-10}[i%4]
+				r := vx * []float64{jump, 1e-5, 1e-7, 1e-10}[i%4]
 				v := f.SdfOf(keep, p.p[0]+r*(2*rng.Float64()-1), p.p[1]+r*(2*rng.Float64()-1), p.p[2]+r*(2*rng.Float64()-1))
 				lo, hi = min(lo, v), max(hi, v)
 			}
@@ -210,6 +214,17 @@ primitives:
 `
 	docs["thin ellipse"] = `primitives:
   - {shape: tube, section: ellipse, edge: 0, points: [{pos: [-0.4, 0, 0], radius: 0.002, width: 0.15}, {pos: [0, 0.1, 0.1], radius: 0.0001, width: 0.2}, {pos: [0.4, 0, 0], radius: 0, width: 0.1}]}
+`
+	docs["lobes"] = `mirror: x
+primitives:
+  - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.3, 0.35, 0.24], rot: [0.2, 0.4, 0.1], lobes: 14, detail: [{type: fbm, amplitude: 0.004, scale: 0.05}]}
+  - {shape: sphere, pos: [0.35, 0.3, 0.05], radius: 0.12, k: 0.02, lobes: {count: 7, depth: 0.02, sharp: 0.3, phase: 0.3}}
+  - {shape: ellipsoid, pos: [0.4, -0.3, 0], radii: [0.12, 0.2, 0.1], lobes: {count: 20, depth: -0.01, sharp: 1, phase: 0.5}}
+`
+	docs["tube lobes"] = `primitives:
+  - {shape: tube, lobes: {count: 9, sharp: 0.6}, points: [{pos: [-0.4, 0, 0], radius: 0.05}, {pos: [-0.1, 0.1, 0.05], radius: 0.1, width: 0.04}, {pos: [0.2, 0, 0], radius: 0.07}, {pos: [0.4, 0.15, 0.1], radius: 0.03}]}
+  - {shape: tube, closed: true, lobes: {count: 5, depth: -0.01}, points: [{pos: [-0.3, -0.3, 0], radius: 0.06}, {pos: [0, -0.25, 0.25], radius: 0.05, width: 0.03}, {pos: [0.3, -0.3, -0.1], radius: 0.04}]}
+  - {shape: tube, section: ellipse, lobes: 6, points: [{pos: [-0.3, 0.4, 0], radius: 0.05, width: 0.04}, {pos: [0.3, 0.45, 0.1], radius: 0.04, width: 0.06}]}
 `
 	docs["sections"] = `primitives:
   - {shape: tube, section: lens, edge: 0.15, points: [{pos: [-0.4, 0, 0], radius: 0.03, width: 0.02}, {pos: [-0.1, 0.1, 0.05], radius: 0.04, width: 0.1, twist: 0.5}, {pos: [0.2, 0, 0], radius: 0.02, width: 0.05}, {pos: [0.4, 0.15, 0.1], radius: 0.01, width: 0}], detail: [{type: fbm, amplitude: 0.004, scale: 0.05}]}
