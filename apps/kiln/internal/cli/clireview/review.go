@@ -423,7 +423,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			view = ""
 		}
 		phase.Mark("clips")
-		sheet, traced, late, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
+		sheet, traced, late, err := reviewSheet(a, c, b, shown, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
 		if err != nil {
 			return err
 		}
@@ -969,8 +969,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, sh
 			draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(s.img.Bounds().Size())}, s.img, s.img.Bounds().Min, draw.Src)
 			mediacore.DrawLabel(sheet, at.Add(image.Pt(4, 4)), s.text, scale, color.RGBA{R: 245, G: 247, B: 250, A: 255}, color.RGBA{R: 16, G: 18, B: 24, A: 220})
 		}
-		phase.Mark(" view " + text)
-		show(img, col, row, text)
+		phase.Mark(" views")
 		return nil
 	}
 
