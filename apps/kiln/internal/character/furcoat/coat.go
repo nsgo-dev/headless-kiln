@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -53,6 +54,8 @@ type Options struct {
 	Mottle float64
 	// Seed seeds the strands.
 	Seed int64
+	// Kept, when not nil, holds where earlier coats lay, which one that differs in colours only takes up. The coat is the same either way.
+	Kept scenesculpt.SculptKept
 }
 
 // Validate reports the first option out of range.
@@ -135,11 +138,31 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 		budget = DefaultTriangles
 	}
 	shells, each := split(o.Shells, budget, len(s.tris))
-	c, err := s.skin(each, o.Length)
+	l, name := &laid{}, ""
+	if o.Kept != nil {
+		name = s.name(each, o.Length)
+		if was := o.kept(name, len(s.tris)); was != nil {
+			l = was
+		}
+	}
+	known := len(l.Positions) > 0
+	if !known {
+		s.plant()
+	}
+	c, err := s.skin(each, o.Length, l)
 	if err != nil {
 		return Stats{}, err
 	}
-	s.lengths(c, o.Length)
+	near := c.neighbours()
+	c.keepColours(near)
+	if known {
+		c.len, c.lift = l.Len, l.Lift
+	} else {
+		s.lengths(c, near, o.Length)
+		if l.Len, l.Lift = c.len, c.lift; o.Kept != nil {
+			o.keep(name, l)
+		}
+	}
 	if o.From != nil {
 		c.way = c.flow(*o.From)
 	}
@@ -156,6 +179,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	stride := c.comb(o, shells)
 	var colours image.Image
 	if marked {
+		s.plant()
 		if colours = s.colourMap(c, o); colours == nil {
 			c.dropBare(false)
 		}

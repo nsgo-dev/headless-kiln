@@ -86,8 +86,8 @@ func furWearers(field *sceneclothedit2.SculptField) (wearers []furWearer, at fun
 	return wearers, func(m, g int) int { return index[m*wide+slot[g+1]] }
 }
 
-// growSculptFur grows the fur the materials of field ask for on sc, its finished, painted and skinned mesh, whose vertices transform moved out of sculpt space. A format without glTF's alpha masks and vertex alphas draws shells as solid skins, so only a .glb has them.
-func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptField, transform math3d.Mat4, format, inPath, name string) ([]SculptFurInfo, []diag.Diagnostic, error) {
+// growSculptFur grows the fur the materials of field ask for on sc, its finished, painted and skinned mesh, whose vertices transform moved out of sculpt space. Where each coat lies is taken from kept, when that is not nil, if an earlier build laid the same one. A format without glTF's alpha masks and vertex alphas draws shells as solid skins, so only a .glb has them.
+func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptField, transform math3d.Mat4, format, inPath, name string, kept func(kind string) scenesculpt.SculptKept) ([]SculptFurInfo, []diag.Diagnostic, error) {
 	wearers, wearer := furWearers(field)
 	if len(wearers) == 0 {
 		return nil, nil, nil
@@ -263,6 +263,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			seed := o.Seed
 			o = short
 			o.Seed = seed
+		}
+		if kept != nil {
+			o.Kept = kept(fmt.Sprintf("fur %d", at))
 		}
 		st, err := furcoat.Grow(sc.Built, d, cover, o)
 		if errors.Is(err, furcoat.ErrBare) {

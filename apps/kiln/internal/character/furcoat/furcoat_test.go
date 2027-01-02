@@ -241,3 +241,90 @@ func TestNoBaldPatches(t *testing.T) {
 		}
 	}
 }
+
+// shelf is a store in memory that counts what was found in it.
+type shelf struct {
+	data  map[string][]byte
+	found int
+}
+
+func (s *shelf) Kept(name string) ([]byte, bool) {
+	d, ok := s.data[name]
+	if ok {
+		s.found++
+	}
+	return d, ok
+}
+
+func (s *shelf) Keep(name string, data []byte) { s.data[name] = data }
+
+// TestKeptCoat checks that a coat grown where an earlier one lay is the one grown afresh, that an edit of colours takes it up, and that one of the surface, of what is furry or of the length does not.
+func TestKeptCoat(t *testing.T) {
+	kept := &shelf{data: map[string][]byte{}}
+	o := Options{Length: 0.05, Clump: DefaultClump, Variation: DefaultVariation, Comb: [3]float64{0, -0.4, -0.7}, Triangles: 6000}
+	tip := [3]float64{0.2, 0.3, 0.9}
+	for _, c := range []struct {
+		name  string
+		edit  func(b *scenemodel.Built, cover *Cover, o *Options)
+		found int
+	}{
+		{"first", func(*scenemodel.Built, *Cover, *Options) {}, 0},
+		{"again", func(*scenemodel.Built, *Cover, *Options) {}, 1},
+		{"colour", func(b *scenemodel.Built, _ *Cover, _ *Options) {
+			b.Drawables[0].Parts[0].Material.BaseColor = math3d.Vec4{X: 0.5, Y: 0.1, Z: 0.2, W: 1}
+		}, 1},
+		{"tip", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Tip = &tip }, 1},
+		{"strands", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Clump, o.Comb = 0.9, [3]float64{1, 0, 0} }, 1},
+		{"surface", func(b *scenemodel.Built, _ *Cover, _ *Options) {
+			m := &b.Drawables[0].Parts[0].Mesh
+			m.Positions = append([]math3d.Vec3(nil), m.Positions...)
+			for i := range m.Positions {
+				m.Positions[i].X *= 1.01
+			}
+		}, 0},
+		{"share", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Share = 0.8 }, 0},
+		{"length", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Length = 0.04 }, 0},
+		{"triangles", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Triangles = 5000 }, 0},
+		{"line near", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Line = 0.5 }, 0},
+		{"line", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Line = 0.85 }, 0},
+		{"line again", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Line = 0.85 }, 1},
+		{"bare", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Bare = 0.3 }, 0},
+		{"bare again", func(_ *scenemodel.Built, cover *Cover, o *Options) { cover.Bare, o.Comb = 0.3, [3]float64{0, -1, 0} }, 1},
+		// Half a record, which every one is by now, is found and says nothing.
+		{"damaged", func(*scenemodel.Built, *Cover, *Options) {
+			for name, data := range kept.data {
+				kept.data[name] = data[:len(data)/2]
+			}
+		}, 1},
+	} {
+		var coats [2]*scenemodel.Built
+		var stats [2]Stats
+		kept.found = 0
+		for i := range coats {
+			b, cover, opts := pet(t), Cover{Share: 1}, o
+			if c.edit(b, &cover, &opts); i == 1 {
+				opts.Kept = kept
+			}
+			var err error
+			if stats[i], err = Grow(b, b.Drawables[0], func(pi, _ int) Cover {
+				if pi == 0 {
+					return cover
+				}
+				return Cover{}
+			}, opts); err != nil {
+				t.Fatal(err)
+			}
+			coats[i] = b
+		}
+		if stats[0].SkinTriangles >= stats[0].SourceTriangles {
+			t.Fatalf("%s: a skin of %d triangles on %d simplifies nothing", c.name, stats[0].SkinTriangles, stats[0].SourceTriangles)
+		}
+		if kept.found != c.found {
+			t.Errorf("%s: %d kept coats taken up, want %d", c.name, kept.found, c.found)
+		}
+		p, q := &coats[0].Drawables[0].Parts[2], &coats[1].Drawables[0].Parts[2]
+		if stats[0] != stats[1] || !reflect.DeepEqual(p, q) || !reflect.DeepEqual(coats[0].Drawables[0].MorphTargets(2), coats[1].Drawables[0].MorphTargets(2)) {
+			t.Errorf("%s: the coat differs from one grown afresh", c.name)
+		}
+	}
+}
