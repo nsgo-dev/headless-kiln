@@ -90,8 +90,10 @@ type Options struct {
 	Burn, FlameSmoke, IgnitionTemp, MaxTemp float64
 	// Turbulence is the amplitude in m/s of the seeded noise added to the emitter's velocity.
 	Turbulence float64
-	Seed       int64
-	Emitters   []Emitter
+	// Detail is the strength of the eddies finer than the grid that SolverSharp adds to the picture, 1 being about what the flow would have on a finer grid; 0 leaves the picture at the grid's own.
+	Detail   float64
+	Seed     int64
+	Emitters []Emitter
 }
 
 // Validate reports the first option out of range.
@@ -123,6 +125,8 @@ func (o *Options) Validate() error {
 		return fmt.Errorf("flame smoke must be >= 0, got %v", o.FlameSmoke)
 	case o.Turbulence < 0:
 		return fmt.Errorf("turbulence must be >= 0, got %v", o.Turbulence)
+	case o.Detail < 0 || anyNotFinite(o.Detail):
+		return fmt.Errorf("detail must be >= 0, got %v", o.Detail)
 	}
 	if nx, ny, nz, _ := gridSize(*o); nx*ny*nz > fluid3d.MaxCells || max(nx, ny, nz) > MaxRes {
 		return fmt.Errorf("a %dx%dx%d grid exceeds fluid3d's %d cells or %d per side", nx, ny, nz, fluid3d.MaxCells, MaxRes)
@@ -184,7 +188,11 @@ type Sim struct {
 	scratch []float32
 	back    [3][]float64 // cell back-trace positions
 	pool    *pool
-	gas     *gas // nil with SolverNSGo
+	gas     *gas    // nil with SolverNSGo
+	detail  *detail // nil without Options.Detail
+	// push is the stirring of the last step at cell centres, rode how many cells its eddies have risen.
+	push [3][]float32
+	rode float64
 	// cellVel holds the cell-centred velocities a GPU step last read back; the CPU path leaves it nil and reads D's faces.
 	cellVel [3][]float32
 }
@@ -232,6 +240,9 @@ func New(o Options) (*Sim, error) {
 	}
 	if o.Solver != SolverNSGo {
 		s.gas = newGas(s)
+		if o.Detail > 0 {
+			s.detail = newDetail(s)
+		}
 	}
 	return s, nil
 }
@@ -272,6 +283,9 @@ func (s *Sim) advance(dt float64) {
 	fire := s.o.Flow != FlowSmoke
 	if fire {
 		s.burn(dt)
+		if s.detail != nil {
+			s.burnDetail(dt)
+		}
 	}
 	switch {
 	case s.gas != nil:
@@ -279,12 +293,24 @@ func (s *Sim) advance(dt float64) {
 		if fire {
 			fields = append(fields, s.Fuel, s.React)
 		}
+		s.stir(dt)
 		s.gas.step(dt, fields...)
+		if fire {
+			keep, heat := float32(math.Exp(-radiates*dt)), s.D.Temperature()
+			for c := range heat {
+				heat[c] *= keep
+			}
+		}
 		if s.o.Dissipation > 0 {
 			keep := float32(math.Exp(-s.o.Dissipation * dt))
 			dens := s.D.Density()
 			for c := range dens {
 				dens[c] *= keep
+			}
+			if s.detail != nil {
+				for c := range s.detail.dens {
+					s.detail.dens[c] *= keep
+				}
 			}
 		}
 	default:
@@ -297,14 +323,6 @@ func (s *Sim) advance(dt float64) {
 	s.Steps++
 }
 
-// The fuel and heat of a turbulent fire are patchy, as what burns is, so that neither the emitter's own shape nor one flat glow shows in the flames: patchCells patches across it, moving by patchRate patches a second, take away up to patchDepth of them.
-const (
-	patchCells = 4
-	patchRate  = 6
-	patchDepth = 0.9
-	patchSeed  = 31
-)
-
 // emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence; an emitter without a velocity leaves the gas to rise through it and stirs it with the turbulence alone, which SolverNSGo, whose look games were tuned to, holds the gas to instead. It writes the grids itself: fluid3d's EmitReplace holds density and heat the same way, but its fuel is a rate it adds (pkg/fluid3d/config.go:192), it has no reaction field, and it injects inside Step after advecting velocity, blending the velocity in at 10 per second with its own seeded jitter (pkg/fluid3d/domain.go:676-684).
 func (s *Sim) emit(dt float64) {
 	dens, heat := s.D.Density(), s.D.Temperature()
@@ -315,35 +333,49 @@ func (s *Sim) emit(dt float64) {
 			continue
 		}
 		cov := s.cover[ei]
-		rough, drift := patchCells*s.DX/max(e.Size[0], e.Size[1], e.Size[2]), s.Time*patchRate
+		size, follow := s.Size(), s.follow(dt)
 		s.pool.slices(s.NZ, func(k int) {
 			for c := k * s.NX * s.NY; c < (k+1)*s.NX*s.NY; c++ {
 				a := cov[c]
 				if a <= 0 {
 					continue
 				}
-				if smoke {
-					dens[c] = max(dens[c], float32(a*e.Density))
+				share, thick := 1.0, 1.0
+				if s.gas != nil {
+					share = s.bed(&e, (float64(c%s.NX)+0.5)*s.DX-size[0]/2, (float64(c/s.NX%s.NY)+0.5)*s.DX, (float64(k)+0.5)*s.DX-size[2]/2, s.DX)
+					thick = 1 - smokeDepth*(1-share)
+				} else if fire {
+					share = s.patches(&e, c%s.NX, c/s.NX%s.NY, k)
 				}
-				if fire && s.o.Turbulence > 0 {
-					x, y, z := float64(c%s.NX)*rough, float64(c/s.NX%s.NY)*rough, float64(k)*rough
-					n := 0.65*valueNoise4(x, y, z, drift, s.o.Seed+patchSeed) + 0.35*valueNoise4(2*x, 2*y, 2*z, 2*drift, s.o.Seed+patchSeed+1)
-					a *= 1 - patchDepth*(1-fade(min(max(n+0.5, 0), 1)))
+				if smoke {
+					dens[c] = settle(dens[c], a*e.Density*thick, follow)
+				}
+				if fire {
+					a *= share
 				}
 				heat[c] = max(heat[c], float32(a*e.Temperature))
 				if fire {
-					s.Fuel[c] = max(s.Fuel[c], float32(a*e.FuelAmount))
 					if e.FuelAmount > 0 {
-						s.React[c] = max(s.React[c], float32(a))
+						s.Fuel[c] = settle(s.Fuel[c], a*e.FuelAmount, follow)
+						react := a
+						if s.gas != nil {
+							react *= a
+						}
+						s.React[c] = settle(s.React[c], react, follow)
 					}
 				}
 			}
 		})
-		if e.Velocity == [3]float64{} && s.o.Turbulence == 0 {
+		if s.detail != nil {
+			s.emitDetail(ei, dt)
+		}
+		if e.Velocity == [3]float64{} && (s.gas != nil || s.o.Turbulence == 0) {
 			continue
 		}
-		stir := s.gas != nil && e.Velocity == [3]float64{}
-		t, seed, turb, size := s.Time, s.o.Seed, s.o.Turbulence, s.Size()
+		t, seed, turb := s.Time, s.o.Seed, s.o.Turbulence
+		if s.gas != nil {
+			turb = 0
+		}
 		at := func(i, j, k int) float64 {
 			if i < 0 || j < 0 || k < 0 || i >= s.NX || j >= s.NY || k >= s.NZ {
 				return 0
@@ -378,11 +410,7 @@ func (s *Sim) emit(dt float64) {
 							target += turb * valueNoise4(x*freq, y*freq, z*freq, t*3, seed+int64(comp)*7919)
 						}
 						idx := i + l.nx*(j+l.ny*k)
-						if stir {
-							vel[idx] += float32(target * w * turbulenceRate * dt)
-						} else {
-							vel[idx] += float32((target - float64(vel[idx])) * w)
-						}
+						vel[idx] += float32((target - float64(vel[idx])) * w)
 					}
 				}
 			})
@@ -424,12 +452,7 @@ func (s *Sim) burn(dt float64) {
 			s.React[c] *= float32(fuel / orig)
 			flame := math.Sqrt(max(float64(s.React[c]), 0))
 			s.Flame[c] = flame
-			emit := 0.0
-			if orig < 1 {
-				emit = (1 - orig) * 0.5
-			}
-			emit = (emit + 0.5) * (orig - fuel) * 0.1 * s.o.FlameSmoke
-			dens[c] = float32(min(float64(dens[c])+emit, 1))
+			dens[c] = float32(min(float64(dens[c])+burntSmoke(orig, fuel)*s.o.FlameSmoke, 1))
 			if flame > 0 {
 				heat[c] = max(heat[c], float32((1-flame)*s.o.IgnitionTemp+flame*s.o.MaxTemp))
 			}

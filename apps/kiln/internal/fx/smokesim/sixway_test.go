@@ -164,9 +164,15 @@ func TestSixWayEmissionOnlyForFire(t *testing.T) {
 
 // TestSixWayLoopCrossfades checks a loop blends the six-way maps of its extra frames into the first ones as it does the colour.
 func TestSixWayLoopCrossfades(t *testing.T) {
+	for _, flow := range []string{FlowSmoke, FlowBoth} {
+		t.Run(flow, func(t *testing.T) { testSixWayLoop(t, flow) })
+	}
+}
+
+func testSixWayLoop(t *testing.T, flow string) {
 	const frames, extra = 4, 2
 	o := tinyOptions()
-	o.Flow = FlowBoth
+	o.Flow = flow
 	raw, err := Bake(BakeOptions{Sim: o, Render: testRender(), Frames: frames + extra, Substeps: 1, FPS: 24})
 	if err != nil {
 		t.Fatal(err)
@@ -175,17 +181,56 @@ func TestSixWayLoopCrossfades(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// shares are the maps of the gas's share alone in every frame that the loop joins.
+	shares := map[int][2]*image.NRGBA{}
+	o.DT = 1.0 / 24
+	s := newSim(t, o)
+	for i := range frames + extra {
+		s.Frame(o.DT, 1)
+		r := testRender()
+		r.FPS = 24
+		if i < extra {
+			r.share = float64(i+1) / (extra + 1)
+		} else if r.share = 1 - float64(i-frames+1)/(extra+1); i < frames {
+			continue
+		}
+		fr, err := s.Render(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shares[i] = [2]*image.NRGBA{fr.SixWayPositive, fr.SixWayNegative}
+	}
 	for i := range frames {
 		head, got := raw.Frames[i], looped.Frames[i]
-		pos, neg := head.SixWayPositive, head.SixWayNegative
-		if i < extra {
-			tail, w := raw.Frames[frames+i], float64(i+1)/float64(extra+1)
-			pos, neg = image.NewNRGBA(pos.Rect), image.NewNRGBA(neg.Rect)
-			crossfadePix(pos.Pix, tail.SixWayPositive.Pix, head.SixWayPositive.Pix, w)
-			crossfadePix(neg.Pix, tail.SixWayNegative.Pix, head.SixWayNegative.Pix, w)
-		}
-		if !bytes.Equal(got.SixWayPositive.Pix, pos.Pix) || !bytes.Equal(got.SixWayNegative.Pix, neg.Pix) {
-			t.Fatalf("frame %d: six-way maps are not the crossfade of the loop", i)
+		for m, maps := range [][3]*image.NRGBA{{head.SixWayPositive, raw.Frames[frames+i%extra].SixWayPositive, got.SixWayPositive}, {head.SixWayNegative, raw.Frames[frames+i%extra].SixWayNegative, got.SixWayNegative}} {
+			if i >= extra {
+				if !bytes.Equal(maps[2].Pix, maps[0].Pix) {
+					t.Fatalf("frame %d, map %d: changed outside the crossfade", i, m)
+				}
+				continue
+			}
+			// What shows covers and glows at least as much as either gas's share alone.
+			for p := 3; p < len(maps[2].Pix); p += 4 {
+				if g, a, b := maps[2].Pix[p], shares[i][m].Pix[p], shares[frames+i][m].Pix[p]; g < max(a, b) {
+					t.Fatalf("frame %d, map %d, byte %d: alpha %d, below the %d and %d of its shares", i, m, p, g, a, b)
+				}
+			}
+			if flow == FlowBoth {
+				// Thinner flames burn less of their soot, whose light then shows.
+				continue
+			}
+			// The light is that of both gases, neither brighter than the brighter nor darker than the darker, give or take what a thinner gas shows of its far side.
+			for p := 0; p < len(maps[2].Pix); p += 4 {
+				if maps[0].Pix[p+3] < 32 || maps[1].Pix[p+3] < 32 || maps[2].Pix[p+3] < 32 {
+					continue
+				}
+				for c := range 3 {
+					h, l, g := int(maps[0].Pix[p+c]), int(maps[1].Pix[p+c]), int(maps[2].Pix[p+c])
+					if g > max(h, l)+24 || g < min(h, l)-24 {
+						t.Fatalf("frame %d, map %d, byte %d: %d, from %d and %d", i, m, p+c, g, h, l)
+					}
+				}
+			}
 		}
 	}
 	if bytes.Equal(looped.Frames[0].SixWayPositive.Pix, raw.Frames[0].SixWayPositive.Pix) {

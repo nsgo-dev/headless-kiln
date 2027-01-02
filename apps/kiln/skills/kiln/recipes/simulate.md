@@ -10,13 +10,15 @@ A simulation from a few flags or a small scene, 3 to 5 calls. Each takes about a
 kiln skill simulate/fire.scene.yaml > fire.scene.yaml
 kiln gen mesh campfire -radius 0.4 -hd -textured -o logs.glb
 kiln gen mesh grid -width 12 -depth 12 -o ground.glb
-kiln smokesim -type fire -loop -frames 48 -cell-size 256 -domain 1.2,1.5,1.2 -emitter box -emitter-size .46,.08,.46 -emitter-pos 0,.1,0 -burn 3 -turbulence .8 -flame-smoke 0 -o fire.png
+kiln smokesim -type fire -loop -frames 48 -cell-size 384 -domain 1.1,2,1.1 -emitter box -emitter-size .56,.08,.56 -emitter-pos 0,.1,0 -turbulence .8 -flame-smoke 0 -flame-intensity 50 -o fire.png
 kiln render fire.scene.yaml -size 800x800 -o look.png
 ```
 
-- **Size**: the flames are as wide as the emitter. Make the domain twice as wide and high enough that they end below its top, where the picture stops.
-- **Height**: `-burn` is how fast the fuel goes. 0.75, the default, gives a tall torch, 3 a low campfire.
-- **Life**: `-turbulence` 0.3 is calm, 0.8 flickers.
+- **Size**: the flames are as wide as the emitter at the foot, two to three times as high, and narrow upwards. Make it as wide as the wood, and the domain twice as wide and high enough that the flames end below its top, where the picture stops.
+- **Height**: `-burn` is how fast the fuel goes. Without it the flames stand tall, at 2 they stay low.
+- **Life**: `-turbulence` 0.3 is a calm torch, 0.8 a campfire, 1 and above a fire in the wind. Another `-seed` is another fire.
+- **Glow**: `-flame-intensity` 50 is near white at the foot and orange above, 15 a low red fire. Keep the scene's `tonemapping: neutral`: `aces` turns the white heart yellow.
+- **Detail**: licks and wisps finer than the grid come by themselves. For a close view raise `-cell-size` to 768, and `-resolution` to 96 (4 times slower) for smaller tongues.
 - **Smoke**: `-type smoke` is smoke alone, `-type both` a smoking fire, `-burst 0.3` one puff or blast. Leave `-loop` out of a burst. `-smoke-color '#3a3632'` is soot.
 - **In the scene**: `frames` is the sheet's columns and rows, `pixelSize` the domain's height in metres / the height of a frame in pixels, `y` half the domain's height above the gas's floor. Give the fire a warm point light with shadows in its middle: the light on what stands around it is what makes it real.
 - For a game, `fire.json` beside the sheet is its atlas. `-normals`, `-motion-vectors` and `-sixway` bake the maps engines light and blend it with, and `-volume dir` writes the gas itself.
