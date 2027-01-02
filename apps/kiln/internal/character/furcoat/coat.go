@@ -53,6 +53,10 @@ type Options struct {
 	Triangles int
 	// Mottle, from 0 to 1, is how much the strands differ in brightness, which is what tells them apart from far away; 0 is an even coat. The fur is as much brighter as its dark strands take away.
 	Mottle float64
+	// Ticked, from 0 to 1, is the share of dark hairs among the pale ones, which have the coat's colour, as in the agouti fur of a tabby cat, a wolf or a deer; 0 is fur of one colour. Hairs as short as a face's differ less.
+	Ticked float64
+	// Flat, from 0 to 1, is how close to the skin the fur lies beyond what Comb says: at 1 each hair shows as a stroke, as in a short sleek coat.
+	Flat float64
 	// Seed seeds the strands.
 	Seed int64
 	// Kept, when not nil, holds where earlier coats lay, which one that differs in colours only takes up. The coat is the same either way.
@@ -71,6 +75,10 @@ func (o Options) Validate() error {
 		return fmt.Errorf("clump must be from 0 to 1, got %v", o.Clump)
 	case !finite(o.Variation) || o.Variation < 0 || o.Variation > 1:
 		return fmt.Errorf("length variation must be from 0 to 1, got %v", o.Variation)
+	case !finite(o.Ticked) || o.Ticked < 0 || o.Ticked > 1:
+		return fmt.Errorf("ticked must be from 0 to 1, got %v", o.Ticked)
+	case !finite(o.Flat) || o.Flat < 0 || o.Flat > 1:
+		return fmt.Errorf("flat must be from 0 to 1, got %v", o.Flat)
 	case !finite(scenecore3.Dot3(o.Comb, o.Comb)) || norm(o.Comb) > MaxComb:
 		return fmt.Errorf("comb must be a direction no longer than %d, got %v", MaxComb, o.Comb)
 	case o.Shells != 0 && (o.Shells < MinShells || o.Shells > MaxShells):
@@ -145,7 +153,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	shells, each := split(o.Shells, budget, len(s.tris))
 	l, name := &laid{}, ""
 	if o.Kept != nil {
-		name = s.name(each, o.Length)
+		name = s.name(each, o)
 		if was := o.kept(name, len(s.tris)); was != nil {
 			l = was
 		}
@@ -166,7 +174,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if known {
 		c.len, c.lift = l.Len, l.Lift
 	} else {
-		s.lengths(c, near, o.Length)
+		s.lengths(c, near, o)
 		if l.Len, l.Lift = c.len, c.lift; o.Kept != nil {
 			o.keep(name, l)
 		}
@@ -275,6 +283,9 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 					col[k] /= own[k]
 				}
 			}
+			if o.Ticked > 0 {
+				col = scale(col, banded(o.Ticked, reach))
+			}
 			colors = append(colors, math3d.Vec4{X: float32(col[0]), Y: float32(col[1]), Z: float32(col[2]), W: float32(patternCutoff / (patternCutoff + (1-patternCutoff)*reach))})
 		}
 		if skin != nil {
@@ -346,18 +357,23 @@ func lit(open, albedo float64) float64 {
 }
 
 // lie is how the tip of the fur at vertex i moves along the surface, as a share of its length: along the comb, and a little to a side that changes over about three lengths, so the coat is not laid by a machine.
-func (c *coarse) lie(i int, o Options) [3]float64 {
-	n := c.nrm[i]
+func (c *coarse) lie(i int, o Options) [3]float64 { return c.lieOn(c.nrm[i], i, o) }
+
+// lieOn is the same on a surface that faces along n there.
+func (c *coarse) lieOn(n [3]float64, i int, o Options) [3]float64 {
 	rest := o.Comb
 	if c.way != nil {
 		rest = add(scale(c.way[i], shortLean), [3]float64{0, -sag, 0})
 	}
-	v := o.CombAt(c.pos[i], rest)
+	v := scale(o.CombAt(c.pos[i], rest), 1+flatLean*o.Flat)
 	size := 3 * o.Length
 	p := scale(c.pos[i], 1/size)
 	v = add(v, scale([3]float64{noise(p, o.Seed, 1), noise(p, o.Seed, 2), noise(p, o.Seed, 3)}, 0.6*(0.4+0.6*o.Clump)))
 	return sub(v, scale(n, scenecore3.Dot3(v, n)))
 }
+
+// flatLean is how much farther than combed the tips of flat fur lean.
+const flatLean = 1.5
 
 // CombAt is the direction the fur is combed in at p: along the strokes near it, by how near they are, and otherwise rest.
 func (o *Options) CombAt(p, rest [3]float64) [3]float64 {

@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportstep"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
@@ -112,11 +113,12 @@ func BuildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*sceneclothedit1.Scen
 	surfaces := map[*scenemodel.Drawable]scenecore.DrawableSurfaces{}
 
 	for _, cp := range asm.Parts {
-		tris := cp.Mesh.Triangulate(cp.Material)
+		tris := cp.Triangulate()
 		if len(tris) == 0 {
 			continue
 		}
 		n := scene3d.NewNode(cp.Name)
+		scenesurface.MarkWarp(n, cp.Warp)
 		_ = root.AddChild(n)
 		b.Objects[cp.Name] = n
 

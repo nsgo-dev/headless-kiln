@@ -361,6 +361,10 @@ type PartDecl struct {
 	// Pivot is the origin of the part's node, in the part's own coordinates.
 	Pivot Vec3Expr
 
+	// Warp bends the part, and a group as one, before it is moved into place; a Rigid part keeps its shape in the warps of the groups it is in.
+	Warp  []WarpDecl
+	Rigid bool
+
 	// Transforms.
 	Move   Vec3Expr
 	Rot    Vec3Expr
@@ -531,6 +535,18 @@ type OpDecl struct {
 	Clearance Expr
 }
 
+// WarpDecl is an entry of a warp: one of cadwarp's kinds of steps and by how much.
+type WarpDecl struct {
+	Kind   string
+	Amount Expr
+	// Line is the centre line of a bend, in place of an amount.
+	Line []Vec3Expr
+	// Axis is the line the step works along, or the span that hangs, and Dir where a bend leans to, with a minus for the other way.
+	Axis, Dir string
+	Whole     bool
+	Span      Span
+}
+
 // Doc is a parsed *.cad.yaml document.
 type Doc struct {
 	File    string
@@ -553,6 +569,8 @@ type Doc struct {
 	Materials []MaterialDecl
 	Templates []TemplateDecl
 	Parts     []PartDecl
+	// Warp bends the whole model as one.
+	Warp []WarpDecl
 	// Motions are the clips of the model.
 	Motions []MotionDecl
 }
@@ -704,7 +722,7 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 		kNode, vNode := top.Content[i], top.Content[i+1]
 		key := kNode.Value
 		if !cadDocObj.Has(key) {
-			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, edges, palette, params, materials, templates, parts, motion")
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, edges, palette, params, materials, templates, parts, warp, motion")
 			continue
 		}
 		if cadDocObj.Off(key, vNode) {
@@ -756,6 +774,8 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			doc.Templates = p.parseTemplates(vNode, "templates")
 		case "parts":
 			doc.Parts = p.parseParts(vNode, "parts")
+		case "warp":
+			doc.Warp = p.parseWarp(vNode, "warp")
 		case "motion":
 			doc.Motions = p.parseMotions(vNode, "motion")
 		}
@@ -1820,6 +1840,10 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Repair, _ = p.parseBool(vn, kf)
 		case "pivot":
 			part.Pivot, _ = p.parseVec3Expr(vn, kf)
+		case "warp":
+			part.Warp = p.parseWarp(vn, kf)
+		case "rigid":
+			part.Rigid, _ = p.parseBool(vn, kf)
 		case "move":
 			hasMove = true
 			part.Move, _ = p.parseVec3Expr(vn, kf)
@@ -2192,6 +2216,77 @@ func (p *yamlParser) parseJitter(n *yaml.Node, field string) JitterSpec {
 		p.schemaErr(n, field, "cannot set both rot and rotDeg in jitter", "use rot (radians) or rotDeg (degrees)")
 	}
 	return spec
+}
+
+func (p *yamlParser) parseWarp(n *yaml.Node, field string) []WarpDecl {
+	const how = "as in warp: [{taper: 1.2}, {sag: .3, axis: x}, {bend: 8, dir: x}]"
+	if n.Kind != yaml.SequenceNode {
+		p.schemaErr(n, field, "warp must be a list, whose steps are taken in order", how)
+		return nil
+	}
+	var out []WarpDecl
+	for i, en := range n.Content {
+		ef := loaderr.Join(field, i)
+		if en.Kind != yaml.MappingNode {
+			p.schemaErr(en, ef, "a step of a warp must be a YAML mapping", how)
+			continue
+		}
+		w := WarpDecl{Span: Span{Line: en.Line, Col: en.Column}}
+		for k := 0; k+1 < len(en.Content); k += 2 {
+			kn, vn := en.Content[k], en.Content[k+1]
+			key := kn.Value
+			kf := loaderr.Join(ef, key)
+			if !cadWarpObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown warp key %q", key), formspec.UnknownKeyFix(key, cadWarpObj.Keys(), "cad"))
+				continue
+			}
+			if cadWarpObj.Off(key, vn) {
+				continue
+			}
+			switch key {
+			case "axis":
+				w.Axis, _ = p.parseString(vn, kf)
+				if !slices.Contains(axisNames, w.Axis) {
+					p.schemaErr(vn, kf, fmt.Sprintf("axis must be x, y or z, got %q", w.Axis), "")
+				}
+			case "dir":
+				w.Dir, _ = p.parseString(vn, kf)
+				if !slices.Contains(axisNames, strings.TrimLeft(w.Dir, "+-")) {
+					p.schemaErr(vn, kf, fmt.Sprintf("dir must be x, y or z, or -x, -y or -z for the other way, got %q", w.Dir), "")
+				}
+			case "whole":
+				w.Whole, _ = p.parseBool(vn, kf)
+			default:
+				if w.Kind != "" {
+					p.schemaErr(kn, kf, fmt.Sprintf("a step of a warp is one thing, not %s and %s", w.Kind, key), "give each an entry of its own, "+how)
+					continue
+				}
+				if w.Kind = key; key == "bend" && vn.Kind == yaml.SequenceNode {
+					for j, pn := range vn.Content {
+						v, _ := p.parseVec3Expr(pn, loaderr.Join(kf, j))
+						w.Line = append(w.Line, v)
+					}
+					if len(w.Line) < 2 {
+						p.schemaErr(vn, kf, "a centre line needs at least two points", "")
+					}
+				} else {
+					w.Amount = p.parseExpr(vn, kf)
+				}
+			}
+		}
+		if w.Kind == "" {
+			p.schemaErr(en, ef, "a step of a warp needs bend, taper, swell, sag or twist", how)
+			continue
+		}
+		if w.Dir != "" && (w.Kind != "bend" || w.Line != nil) {
+			p.schemaErr(en, ef, "dir is for a bend by an angle", "")
+		}
+		if w.Whole && w.Kind != "sag" {
+			p.schemaErr(en, ef, "whole is for a sag", "")
+		}
+		out = append(out, w)
+	}
+	return out
 }
 
 func (p *yamlParser) parseHeap(n *yaml.Node, field string) HeapSpec {

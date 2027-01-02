@@ -39,8 +39,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 var CadCommand = &Command{
@@ -247,6 +249,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc.UVCharts = rep.UVCharts
 			doc.UVCoverage = rep.UVCoverage
 			sceneexportstep.TransformSurfaces(surfaces, rep.Transform)
+			scenesurface.ShiftWarps(sc.Built, math3d.Vec3{X: rep.Transform[12], Y: rep.Transform[13], Z: rep.Transform[14]})
 			asm.Nodes.Shift([3]float64{float64(rep.Transform[12]), float64(rep.Transform[13]), float64(rep.Transform[14])})
 			if err := scenemeshops.EnsureNormalTangents(sc.Built); err != nil {
 				return err
