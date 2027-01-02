@@ -15,7 +15,7 @@ func TestFineColors(t *testing.T) {
 resolution: 40
 materials: [{name: shirt, color: '#406080', roughness: 0.8, aoDarken: 0.4}]
 primitives:
-  - {shape: panel, material: shirt, thickness: .03, wrap: [[.3, 1.2], [.3, .9], [.32, .6]], trim: {width: .012, color: '#d9a441'}}
+  - {shape: panel, material: shirt, thickness: .03, wrap: [[.3, 1.2], [.3, .9]], outline: [[-.5,0],[.5,0],[.5,.25],[-.5,.25]], trim: {width: .03, color: '#d9a441'}}
   - {shape: sphere, pos: [0, .9, 0], radius: .2, color: '#c02020'}
 `
 	for _, c := range []struct{ name, src string }{{"a hem", striped}, {"coats that look round", reachSrc}} {

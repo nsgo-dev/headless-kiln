@@ -108,7 +108,10 @@ func (s *oneSlot) Keep(name string, data []byte)   { s.name, s.data = name, data
 
 // TestSculptDraftMapsStayDrafts checks that a draft whose narrow hem needs the larger colour map measures its other maps at half that, and that a full build after it, which finds what it kept, is one from an empty store.
 func TestSculptDraftMapsStayDrafts(t *testing.T) {
-	const src = "version: 1\nname: shelf\nresolution: 48\nsmoothness: 0.005\nmaterials: [{name: shirt, surface: cloth, color: '#406080'}]\nprimitives:\n- {shape: panel, material: shirt, thickness: .03, wrap: [[.3, 1.2], [.3, .9], [.32, .6]], trim: {width: 0.006, color: '#d9a441'}}\n"
+	src := "version: 1\nname: shelf\nresolution: 48\nsmoothness: 0.005\nmaterials: [{name: shirt, surface: cloth, color: '#406080'}]\nprimitives:\n- {shape: panel, material: shirt, thickness: .03, wrap: [[.3, 1.2], [.3, .9]], outline: [[-.5,0],[.5,0],[.5,.25],[-.5,.25]], trim: {width: 0.006, color: '#d9a441'}}\n"
+	for i := range 6 {
+		src += fmt.Sprintf("- {shape: box, material: shirt, pos: [0, %.2f, 0], size: [1, 0.05, 1]}\n", 0.12*float64(i))
+	}
 	build := func(draft bool, kept map[string]*oneSlot) []*image.NRGBA {
 		o := DefaultSculptOptions()
 		o.Draft, o.ColorTexture, o.NormalMap = draft, "1024", "1024"
