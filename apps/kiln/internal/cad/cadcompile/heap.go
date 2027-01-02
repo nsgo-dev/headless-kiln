@@ -64,14 +64,14 @@ func (c *compiler) buildHeap(pd cadcore.PartDecl, vars map[string]float64, scope
 	out := make([]CompiledPart, 0, len(lumps)+1)
 	n := len(hp.Materials)
 	if core != nil {
-		cp := CompiledPart{Name: obj + "_core", Material: mat, Mesh: core, Span: pd.Span, asIs: true}
+		cp := CompiledPart{Name: obj + "_core", Material: mat, Mesh: core, Span: pd.Span, asIs: true, lapped: true}
 		if n > 0 {
 			cp.Material = hp.Materials[n-1]
 		}
 		out = append(out, cp)
 	}
 	for i, l := range lumps {
-		cp := CompiledPart{Name: fmt.Sprintf("%s_%d", obj, i), Material: mat, Mesh: l.Mesh, Span: pd.Span, asIs: true}
+		cp := CompiledPart{Name: fmt.Sprintf("%s_%d", obj, i), Material: mat, Mesh: l.Mesh, Span: pd.Span, asIs: true, lapped: true}
 		if n > 0 {
 			u := expr.Unit(obj+"/material", sp.Seed, uint64(i))
 			if hp.Order == "middle" {

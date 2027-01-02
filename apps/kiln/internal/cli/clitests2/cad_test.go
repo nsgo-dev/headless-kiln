@@ -277,6 +277,7 @@ func TestCADHardSurfaceOperatorsEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	src := `version: 1
 name: bolted_enclosure
+joints: false
 units: mm
 params:
   w: 80

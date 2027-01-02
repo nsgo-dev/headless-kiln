@@ -85,3 +85,20 @@ func TestReviewSaysWhatADraftLacks(t *testing.T) {
 		t.Error("the review of a full build speaks of a draft")
 	}
 }
+
+func TestReviewAtPlaceWithACamera(t *testing.T) {
+	var l reviewAts
+	for _, s := range []string{"orbit=70,15 on=0.1,0.2,-0.3,0.05", "orbit=70,15 look=0.1,0.2,-0.3,0.05", "orbit=70,15 on=lid,left"} {
+		if err := l.Set(s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	for _, a := range l[:2] {
+		if a.at == nil || a.at.Z != -0.3 || a.radius != 0.05 || a.name != "" {
+			t.Errorf("-at %q shows %q at %v, %g round it", a.said, a.name, a.at, a.radius)
+		}
+	}
+	if a := l[2]; a.name != "lid,left" || a.at != nil {
+		t.Errorf("-at %q shows %q at %v", a.said, a.name, a.at)
+	}
+}

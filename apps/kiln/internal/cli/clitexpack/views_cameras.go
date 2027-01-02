@@ -271,6 +271,9 @@ func parseTileView(item string) (string, tileView, error) {
 			continue
 		}
 		last = strings.ToLower(key)
+		if last == "on" && isPlace(value) {
+			last = "look"
+		}
 		var err error
 		switch last {
 		case "orbit":
@@ -317,6 +320,17 @@ func parseTileView(item string) (string, tileView, error) {
 		return "close", v, nil
 	}
 	return fmt.Sprintf("%g,%g", v.az, v.el), v, nil
+}
+
+// isPlace reports whether s is a place x,y,z or x,y,z,radius and no name.
+func isPlace(s string) bool {
+	fields := strings.Split(s, ",")
+	for _, f := range fields {
+		if _, err := strconv.ParseFloat(strings.TrimSpace(f), 64); err != nil {
+			return false
+		}
+	}
+	return len(fields) == 3 || len(fields) == 4
 }
 
 func positiveField(key, value string) (float32, error) {

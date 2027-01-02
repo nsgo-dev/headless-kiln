@@ -237,6 +237,20 @@ type EdgesDecl struct {
 	Span     Span
 }
 
+// FastenDecl is a fasten entry: what holds a part on the ones it bears on (package cadjoin).
+type FastenDecl struct {
+	Set, Off bool
+	// Kind is one of JoinKinds, empty for the one that suits the materials, and To the parts it is joined to, none for all it bears on.
+	Kind        string
+	To          []string
+	Size, Count Expr
+	Material    string
+	// Along is one of coverFaces when a row of heads goes along the edges of that face, Gap apart.
+	Along string
+	Gap   Expr
+	Span  Span
+}
+
 // PartDecl is one solid primitive, template instantiation, or nested group.
 type PartDecl struct {
 	Name     string
@@ -338,6 +352,8 @@ type PartDecl struct {
 
 	// Edges overrides the file's edges for this part and those below it.
 	Edges EdgesDecl
+	// Fasten says what holds the part, or each of those below it.
+	Fasten FastenDecl
 }
 
 // ProfileDecl is a 2D profile: a list of points, arcs, fillets and smooth stretches, or one shape.
@@ -498,10 +514,12 @@ type Doc struct {
 	Edges EdgesDecl
 	// BareEdges leaves every edge sharp whatever Edges and the parts' own entries say, for a drawing, whose sizes are those of the part before its edges are broken.
 	BareEdges bool
-	Params    []ParamDecl
-	Materials []MaterialDecl
-	Templates []TemplateDecl
-	Parts     []PartDecl
+	// Joints holds together all parts that bear on each other, and JointsSet says the file has an opinion on it.
+	Joints, JointsSet bool
+	Params            []ParamDecl
+	Materials         []MaterialDecl
+	Templates         []TemplateDecl
+	Parts             []PartDecl
 	// Motions are the clips of the model.
 	Motions []MotionDecl
 }
@@ -691,6 +709,8 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			}
 		case "edges":
 			doc.Edges = p.parseEdges(vNode, "edges")
+		case "joints":
+			doc.Joints, doc.JointsSet = p.parseBool(vNode, "joints")
 		case "palette":
 			doc.Palette, _ = p.parseString(vNode, "palette")
 		case "params":
@@ -1694,6 +1714,8 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.FlankSegments = p.parseExpr(vn, kf)
 		case "edges":
 			part.Edges = p.parseEdges(vn, kf)
+		case "fasten":
+			part.Fasten = p.parseFasten(vn, kf)
 		case "pitch":
 			part.Pitch = p.parseExpr(vn, kf)
 		case "turns":
@@ -2989,6 +3011,76 @@ func (p *yamlParser) parseEdges(n *yaml.Node, field string) EdgesDecl {
 	}
 	if e.Share.Set && e.Width.Set {
 		p.schemaErr(n, field, "edges takes a share of the part's size or a width, not both", "")
+	}
+	return e
+}
+
+// parseFasten reads a fasten entry: true, false, a kind, or a mapping.
+func (p *yamlParser) parseFasten(n *yaml.Node, field string) FastenDecl {
+	e := FastenDecl{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	kind := func(n *yaml.Node, field string) {
+		if k, ok := p.parseString(n, field); ok {
+			if e.Kind = k; !slices.Contains(JoinKinds, k) {
+				p.schemaErr(n, field, fmt.Sprintf("nothing called %q holds parts together", k), "use "+strings.Join(JoinKinds, ", ")+", or fasten: {to: "+k+"} for the part it is fastened to")
+			}
+		}
+	}
+	if n.Kind == yaml.ScalarNode {
+		if n.Tag == "!!bool" {
+			on, _ := p.parseBool(n, field)
+			e.Off = !on
+		} else {
+			kind(n, field)
+		}
+		return e
+	}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "expected true, false, a kind such as screw, or a mapping", "as in fasten: {to: case, with: screw}")
+		return FastenDecl{}
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadFastenObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown fasten key %q", key), formspec.UnknownKeyFix(key, cadFastenObj.Keys(), "cad"))
+			continue
+		}
+		if cadFastenObj.Off(key, vn) {
+			continue
+		}
+		switch key {
+		case "to":
+			if vn.Kind == yaml.SequenceNode {
+				e.To = p.stringList(vn, kf)
+			} else if s, ok := p.parseString(vn, kf); ok {
+				e.To = []string{s}
+			}
+		case "with":
+			kind(vn, kf)
+		case "size":
+			e.Size = p.parseExpr(vn, kf)
+		case "count":
+			e.Count = p.parseExpr(vn, kf)
+		case "material":
+			e.Material, _ = p.parseString(vn, kf)
+		case "along":
+			if a, ok := p.parseString(vn, kf); ok {
+				if e.Along = a; !slices.Contains(coverFaces, a) {
+					p.schemaErr(vn, kf, fmt.Sprintf("along takes a face whose edges the heads follow, got %q", a), "use "+strings.Join(coverFaces, ", "))
+				}
+			}
+		case "gap":
+			e.Gap = p.parseExpr(vn, kf)
+		}
+	}
+	switch {
+	case e.Along != "" && (len(e.To) > 0 || e.Count.Set):
+		p.schemaErr(n, loaderr.Join(field, "along"), "a row along an edge has no to and no count", "give gap, how far the heads stand apart")
+	case e.Gap.Set && e.Along == "":
+		p.schemaErr(n, loaderr.Join(field, "gap"), "gap is the space between the heads of a row along an edge", "give along, such as along: top, or count for the heads on a face")
+	case e.Along != "" && (e.Kind == "collar" || e.Kind == "weld"):
+		p.schemaErr(n, loaderr.Join(field, "with"), "a "+e.Kind+" goes round a rod, not along an edge", "use nail or rivet")
 	}
 	return e
 }

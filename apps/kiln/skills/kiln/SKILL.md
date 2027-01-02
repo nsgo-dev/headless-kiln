@@ -39,10 +39,10 @@ It builds, textures and joins the files and draws one sheet: large, four sides, 
 
 4. **Repair**: list everything that is wrong, in the picture and in the text, change all of it in one edit, and review again with `-at` on what you changed.
 5. **Judge it**, once a review shows no fault: two minutes that decide the result.
-   - Review with `-at` on the face or main feature and on every place where two things join; follow the outline in the four sides.
+   - Review with `-at` on the face or main feature and on every place where two things join, which the `joints` key of a CAD file fastens; follow the outline in the four sides.
    - Write down the three things a strict judge would mark down: sleepy eyes, a head like a plain ball, growth in lumps, a part in the air, a bare side, what `plainest` in the text names.
    - Fix all three in one edit, review the same places again, repair what that broke.
-6. **Hand in**: the same call with `-glb thing.glb` builds in full and checks the mesh; read its text, its picture only if the text names something new. After an error `thing.glb` is the older one. Rig and clips come after the shape, by the recipe; `kiln review rigged.glb -o look.png` then shows every clip and says whether it loops, `-at 'clip=walk t=0.3 on=knee'` one moment from close by.
+6. **Hand in**: the same call with `-glb thing.glb` builds in full and checks the mesh; read its text, its picture only if the text names something new. After an error `thing.glb` is the older one. Rig and clips come after the shape; `kiln review rigged.glb -o look.png` then shows every clip and says whether it loops, `-at 'clip=walk t=0.3 on=knee'` one moment from close by.
 
 The recipes are `recipes/<recipe>.md` beside this file, in MCP `kiln://skill/recipes/<recipe>.md`.
 
@@ -53,8 +53,8 @@ No recipe fits (smoke, fire `smokesim`, water `liquidsim`, sound, UI, film)? `ki
 - **Axes**: metres, +Y up, the front faces +Z, +X is the subject's own left and on the right of a front view; a model stands on y = 0.
 - **Camera**: `-orbit azimuth,elevation,metres`: 0 is the front, 90 the +X side, 180 the back; without the metres it fits the model. `-look-at x,y,z` aims it.
 - **Clips**: `kiln frames` writes `contact.png`, all frames on one sheet; read only that.
-- **Flags and keys**: never guess them. Help is long: `kiln render -h 2>&1 | grep -A2 -- '-orbit'`. Keys of a scene: `kiln spec scene | grep -A3 <word>`.
-- Give `-o` on every command; work in the project, not in `/tmp`.
+- **Flags and keys**: never guess them: `kiln render -h 2>&1 | grep -A2 -- '-orbit'`. Keys of a scene: `kiln spec scene | grep -A3 <word>`.
+- Give `-o` on every command; work in the project.
 - **Ignore** when the picture is fine: sliver triangles, coplanar overlaps of a few mm².
 
 ## Sculpts (`*.sculpt.yaml`)
