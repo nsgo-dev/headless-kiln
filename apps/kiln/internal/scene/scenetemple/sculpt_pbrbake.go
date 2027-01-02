@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -271,7 +272,11 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				if cKeep == nil || cKey != lastColorKey {
 					cKeep, lastColorKey = colorKeepAt(cKey), cKey
 				}
-				sf.BlendOf(cKeep, sp[0], sp[1], sp[2], edges[t.Tri.Mesh][t.Tri.Tri], w, nil, scenesculpt.BlendTexel)
+				if shader != nil {
+					sf.BlendLook(cKeep, sp, faceIn(&meshes[t.Tri.Mesh], t.Tri.Idx, inv), edges[t.Tri.Mesh][t.Tri.Tri], w)
+				} else {
+					sf.BlendOf(cKeep, sp[0], sp[1], sp[2], edges[t.Tri.Mesh][t.Tri.Tri], w, nil, scenesculpt.BlendTexel)
+				}
 				rough, metal, aoDark, curvRough = f.BlendPBR(w)
 			}
 
@@ -554,4 +559,18 @@ func evalSculptCurvature(s *scenepagoda.Sampler, hit [3]float64, finestDetail fl
 		c = 0.5 * (c + lapAt(hFine))
 	}
 	return scenesculpt.ClampF64(c, -1, 1)
+}
+
+// faceIn is the unit normal of the triangle idx of m, taken to sculpt space by inv, or zero for one without an area.
+func faceIn(m *render3d.Mesh, idx [3]int, inv math3d.Mat4) [3]float64 {
+	var p [3][3]float64
+	for k, i := range idx {
+		v := inv.TransformPoint(m.Positions[i])
+		p[k] = [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
+	}
+	n := scenecore3.Cross3(scenecore3.Sub3(p[1], p[0]), scenecore3.Sub3(p[2], p[0]))
+	if l := scenesculpt.Norm3(n); l > 0 {
+		return scenesculpt.Scale3(n, 1/l)
+	}
+	return n
 }

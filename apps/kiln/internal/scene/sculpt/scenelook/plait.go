@@ -74,8 +74,23 @@ func (l *Look) laid(in *Point, q [3]float64, apart float64) plaited {
 	return plaited{f: f, u: (math.Atan2(y, x)/(2*math.Pi) + 0.5) * count, n: count}
 }
 
+// stalk draws a part too thin to be plaited, a loose end or a handle's rod, as the one stalk it is.
+func (l *Look) stalk(s *Sample, in *Point, q [3]float64) bool {
+	if in.Shape.Form == Flat || in.Shape.Half[0]+in.Shape.Half[1] > 1.1*l.Scale {
+		return false
+	}
+	if !s.heightOnly {
+		tone := noise([3]float64{q[0] * 2, q[1] * 2, q[2] * 0.3}, l.Seed+531)
+		s.Color = s.Color.times(0.92 + 0.12*tone)
+	}
+	return true
+}
+
 // drawStraw is flat straw plaited into a narrow braid and sewn into a hat or a mat: row beside row round the brim and up the crown, each of them two slanting lines of overlapping straws, with a dark seam between one row and the next.
 func drawStraw(s *Sample, in *Point, q [3]float64, l *Look) {
+	if l.stalk(s, in, q) {
+		return
+	}
 	p := l.laid(in, q, 0.62)
 	// A hand sewed it, so the rows are not quite true.
 	p.f += 0.10 * noise(scaled(q, 0.35), l.Seed+501)
@@ -108,6 +123,9 @@ func drawStraw(s *Sample, in *Point, q [3]float64, l *Look) {
 
 // drawWicker is a basket: round rods woven over one upright stake and under the next, every row the other way from the one below.
 func drawWicker(s *Sample, in *Point, q [3]float64, l *Look) {
+	if l.stalk(s, in, q) {
+		return
+	}
 	p := l.laid(in, q, 1.9)
 	p.f += 0.07 * noise(scaled(q, 0.4), l.Seed+521)
 	row, y := p.row()

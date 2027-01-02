@@ -199,3 +199,28 @@ func TestBakeSculptSurfaces(t *testing.T) {
 		t.Errorf("the colour map holds %d shades", len(shades))
 	}
 }
+
+// TestCutColourStaysInside checks that the colour of a hollow starts behind the edge of what it is cut from, where the mesh cuts the corner, and holds further in.
+func TestCutColourStaysInside(t *testing.T) {
+	f := compilePBRSculpt(t, "version: 1\nresolution: 50\nsmoothness: 0\nprimitives:\n- {shape: box, size: [1, 1, 1], color: '#ffffff'}\n- {op: subtract, shape: box, pos: [0, .5, 0], size: [.5, .8, .5], color: '#000000'}\n")
+	voxel, w := f.Voxel(), make([]float64, 2)
+	for _, c := range []struct {
+		deep float64
+		mode scenesculpt.BlendMode
+		cut  float64
+	}{{0.4, scenesculpt.BlendTexel, 1}, {0.4, scenesculpt.BlendLook, 0}, {1.5, scenesculpt.BlendLook, 1}} {
+		// On the wall of the hollow, so many voxels below its edge.
+		f.BlendOf(nil, 0.25, 0.5-c.deep*voxel, 0, 0, w, nil, c.mode)
+		if w[1] != c.cut {
+			t.Errorf("%g voxels below the edge the hollow has %g of the colour by mode %d, want %g", c.deep, w[1], c.mode, c.cut)
+		}
+	}
+	for _, c := range []struct {
+		faces [3]float64
+		cut   float64
+	}{{[3]float64{-1, 0, 0}, 1}, {[3]float64{0, 1, 0}, 0}, {[3]float64{1, 0, 0}, 0}} {
+		if f.BlendLook(nil, [3]float64{0.25, 0.5 - 1.5*voxel, 0}, c.faces, 0, w); w[1] != c.cut {
+			t.Errorf("a triangle on the wall of the hollow that faces %v has %g of its colour, want %g", c.faces, w[1], c.cut)
+		}
+	}
+}

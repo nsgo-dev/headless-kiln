@@ -1460,7 +1460,31 @@ func (f *SculptField) ShapeBlend(x, y, z float64, w []float64) {
 
 // blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
 func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, mode scenesculpt.BlendMode) {
+	f.blendFacing(keep, x, y, z, minK, w, mirrored, mode, nil)
+}
+
+// BlendLook is BlendOf with the colour weights of a texel that is drawn, on a triangle of the mesh that faces n: as scenesculpt.BlendLook, and a cut colours only triangles that face into it, since the mesh runs across the edge of a thin wall in triangles that lie on neither side.
+func (f *SculptField) BlendLook(keep *scenesculpt.SculptKeep, p, n [3]float64, minK float64, w []float64) {
+	f.blendFacing(keep, p[0], p[1], p[2], minK, w, nil, scenesculpt.BlendLook, &n)
+}
+
+// facesCut reports whether a surface at (x, y, z) that faces n bounds the cut i, whose distance there is d: whether a step along n leads into it.
+func (f *SculptField) facesCut(i int, segs []int32, d, x, y, z float64, n *[3]float64) bool {
+	e := 0.05 * f.InternalVoxel
+	x, y, z = x+e*n[0], y+e*n[1], z+e*n[2]
+	if f.deform != nil {
+		x, y, z = f.deform.Inv(x, y, z)
+	}
+	if g := f.Prims[i].Group; g >= 0 && f.Groups[g].Deform != nil {
+		x, y, z = f.Groups[g].Deform.Inv(x, y, z)
+	}
+	to, _ := f.primDistanceSegs(i, segs, math.Inf(1), x, y, z, true)
+	return d-to > 0.3*e
+}
+
+func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, mode scenesculpt.BlendMode, facing *[3]float64) {
 	clear(w)
+	sx, sy, sz := x, y, z
 	if f.deform != nil {
 		x, y, z = f.deform.Inv(x, y, z)
 	}
@@ -1470,8 +1494,13 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 	top := -1
 	contributes := mode.Contributes
 	paintK := minK
-	if mode == scenesculpt.BlendTexel || mode == scenesculpt.BlendLight {
+	if mode == scenesculpt.BlendTexel || mode == scenesculpt.BlendLook || mode == scenesculpt.BlendLight {
 		minK = 0
+	}
+	// lip is how far a cut's colour keeps behind its edge.
+	lip := 0.0
+	if mode == scenesculpt.BlendLook {
+		lip = scenesculpt.CutLip * f.InternalVoxel
 	}
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
@@ -1517,7 +1546,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 			} else {
 				a, b := gd, dp
 				if cp.Op == "subtract" {
-					b = -dp
+					b = -dp - lip
 				}
 				k := f.joinK(cp, gd, px, py, pz)
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
@@ -1526,7 +1555,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 					if !mode.Colour() {
 						band = k
 					}
-					if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), cp.Op != "union"); own != 0 {
+					if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), cp.Op != "union"); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
 						for _, m := range g.Members {
 							if int(m) == i {
 								break
@@ -1564,7 +1593,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 		a, b := d, dp
 		isMax := cp.Op != "union"
 		if cp.Op == "subtract" {
-			b = -dp
+			b = -dp - lip
 		}
 		k := f.joinK(cp, d, x, y, z)
 		if contributes(cp) {
@@ -1572,7 +1601,7 @@ func (f *SculptField) BlendOf(keep *scenesculpt.SculptKeep, x, y, z, minK float6
 			if !mode.Colour() {
 				band = k
 			}
-			if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), isMax); own != 0 {
+			if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), isMax); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
 				// Without groups top is i-1; a group's later members can lie beyond i.
 				for j := 0; j <= top; j++ {
 					w[j] *= 1 - own
