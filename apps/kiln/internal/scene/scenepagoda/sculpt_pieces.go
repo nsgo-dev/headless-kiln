@@ -20,13 +20,19 @@ func (at *AtlasBake) Pieces() []scenehollow.Tri {
 		for i := 0; i+2 < len(m.Indices); i += 3 {
 			a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
 			t := scenehollow.Tri{V: [3][3]float64{pos[a], pos[b], pos[c]}}
-			if at.tags != nil {
-				t.Piece = at.tags[mi][a]
-			}
+			t.Piece = at.Tag(mi, int(a))
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// Tag is the surface that vertex i of mesh mi lies on.
+func (at *AtlasBake) Tag(mi, i int) int32 {
+	if at.tags == nil {
+		return 0
+	}
+	return at.tags[mi][i]
 }
 
 // TexelSize is the side in metres of what one texel covers, on average.

@@ -70,7 +70,7 @@ type SculptOptions struct {
 	Draft bool
 	// Device is where the field is meshed, as kiln sculpt's -device takes it: cpu (or empty), bit-exact per GOARCH; gpu, sampling the field and placing the vertices with compute shaders on the hardware GPU (sceneclothedit2.SculptGPU); or auto, the GPU when there is one.
 	Device string
-	// Kept, when not nil, is where a build leaves its surfaces and what its bake measured on them ("surfaces", and "texels" with the size of its maps) to the next one, which takes them up when only colours, materials or paints differ and comes out the same as without.
+	// Kept, when not nil, is where a build leaves its surfaces and what its bake measured on them ("surfaces", "texels" with the size of its maps, and "fur" with the number of a coat) to the next one, which takes them up when only colours, materials or paints differ and comes out the same as without.
 	Kept func(kind string) scenesculpt.SculptKept
 }
 
@@ -532,9 +532,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	var nm scenesculpt.SculptNormalMap
 	if bakeAO || bakeORM || bakeNormals || modulateBase {
-		var keptTexels scenesculpt.SculptKept
+		var keptTexels, keptLooks scenesculpt.SculptKept
 		if surf.name != "" {
-			keptTexels = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize))
+			keptTexels, keptLooks = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize)), o.Kept(fmt.Sprintf("looks %d", rep.UVAtlasSize))
 		}
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
@@ -547,6 +547,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			SetAOStrength:     o.AOStrength >= 0,
 			Kept:              keptTexels,
 			Surfaces:          surf.name,
+			Looks:             keptLooks,
 		})
 		if err != nil {
 			return nil, err
@@ -648,7 +649,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.UVCharts = rep.UVCharts
 	// The fur comes last: the counts and the owners above are the surface's own.
 	var fds []diag.Diagnostic
-	if doc.Fur, fds, err = growSculptFur(ctx, sc, field, rep.Transform, format, inPath, sdoc.Name); err != nil {
+	if doc.Fur, fds, err = growSculptFur(ctx, sc, field, rep.Transform, format, inPath, sdoc.Name, o.Kept); err != nil {
 		return nil, err
 	}
 	doc.Diagnostics = append(doc.Diagnostics, fds...)
