@@ -887,9 +887,15 @@ primitives:
 				mid, face := a.Add(b).Add(c).Scale(1.0/3), b.Sub(a).Cross(c.Sub(a))
 				w, d := float64(face.Len()), math.Abs(at(mid))
 				mean, area, worst = mean+w*d, area+w, max(worst, d)
-				if step := face.Norm().Scale(2e-4); at(mid.Add(step)) < at(mid.Sub(step)) {
+				// Its middle may lie deep in a thin rim, where the nearest surface is another one, so all its corners have to say so.
+				step, back := face.Norm().Scale(2e-4), 0
+				for _, p := range []math3d.Vec3{a, b, c} {
+					if at(p.Add(step)) < at(p.Sub(step)) {
+						back++
+					}
+				}
+				if back == 3 {
 					turned++
-					t.Logf("turned %v %v %v, area %.3g, at %.3g", a, b, c, w/2, at(mid))
 				}
 			}
 			return mean / area, worst, turned
