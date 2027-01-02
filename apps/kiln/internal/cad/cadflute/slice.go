@@ -161,7 +161,14 @@ func slice(m *cadcore.PolyMesh, corners [][]corner, value func(p, beside cadcore
 					slab = append(slab, c)
 				}
 			}
-			if len(slab) >= 3 {
+			// Places that all lie on one level are a side of the face next to it.
+			from, to := math.Inf(1), math.Inf(-1)
+			for _, c := range slab {
+				if !math.IsNaN(c.f) {
+					from, to = min(from, c.f), max(to, c.f)
+				}
+			}
+			if len(slab) >= 3 && from < to {
 				add(slab)
 			}
 		}

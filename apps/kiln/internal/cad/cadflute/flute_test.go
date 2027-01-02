@@ -173,6 +173,23 @@ func TestEnds(t *testing.T) {
 	}
 }
 
+// TestBall works rays into a ball, whose sides run back to the axis at both ends.
+func TestBall(t *testing.T) {
+	m, err := cadcore.Sphere(1, 12, 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range []Options{{Count: 12, Depth: .1, Axis: 2, Radial: true, From: .3, To: .96, Fan: 1}, {Count: 7, Depth: .08, Axis: 1, From: .1, To: .9, Fan: 1}} {
+		out, err := Work(m, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep := out.CheckTopology(); !rep.Watertight || rep.Volume <= 0 {
+			t.Errorf("%+v leaves it open: %+v", o, rep)
+		}
+	}
+}
+
 func TestRefuses(t *testing.T) {
 	good := Options{Count: 5, Depth: .01, Axis: 1, From: .1, To: .9, Fan: 1}
 	for name, change := range map[string]func(o *Options){
