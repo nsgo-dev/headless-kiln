@@ -2593,6 +2593,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				TransmissiveShadows: o.TransmissiveShadows,
 				Sampler:             lightbake.CameraSamplerSobol,
 				EnvironmentSampling: true,
+				AnyMaterial:         o.stage.gpuOnly,
 			}
 			if o.Caustics {
 				// NSGo Game's default photon budget, gather radius and bounce cap.
@@ -2640,12 +2641,18 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 						o.stage.traced = gap == ""
 					}
 					if gap != "" {
+						if o.stage.gpuOnly {
+							return nil, nil, nil, renderlookdev.Stats{}, notOnGPU(gap)
+						}
 						c.PathFallback(gap)
 						ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
 					}
 				}
 				ci, mask, err = rendercore.TraceStudio(c.Tracer, studio, ptCam, ptOpts, in, finish)
 				if err == nil && ptOpts.Hardware != nil && ci.FallbackReason != "" {
+					if o.stage.gpuOnly {
+						return nil, nil, nil, renderlookdev.Stats{}, notOnGPU(ci.FallbackReason)
+					}
 					// Something came into view that the first frame did not have: the CPU draws this frame its own way too.
 					c.PathFallback(ci.FallbackReason)
 					o.stage.traced = false

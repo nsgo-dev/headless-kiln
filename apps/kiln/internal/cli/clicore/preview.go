@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/beside"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
 )
 
@@ -90,7 +91,7 @@ func LaunchPreview(bin, dir, path, anim, device string, newWindow bool) (int, st
 	cmd.Stderr = logFile
 	// The window must use the endpoint kiln looked at, whatever chose it.
 	cmd.Env = append(os.Environ(), previewipc.DirEnv+"="+dir)
-	cmd.SysProcAttr = detachedProcAttr()
+	cmd.SysProcAttr = beside.Detached()
 	if err := cmd.Start(); err != nil {
 		return 0, logPath, fmt.Errorf("starting %s: %w", bin, err)
 	}
