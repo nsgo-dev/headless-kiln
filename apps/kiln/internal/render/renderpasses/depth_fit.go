@@ -27,7 +27,7 @@ func (f *DepthFit) Add(b *scenemodel.Built, cam *scene3d.Camera, aspect float32)
 		return
 	}
 	h := max(1, int(math.Round(float64(depthFitWidth/aspect))))
-	gb := RenderGBuffer(b, cam, depthFitWidth, h, image.Rectangle{})
+	gb := renderShape(b, cam, depthFitWidth, h, image.Rectangle{})
 	lo, hi := float32(math.Inf(1)), float32(0)
 	for i, hit := range gb.Hit {
 		if hit {
