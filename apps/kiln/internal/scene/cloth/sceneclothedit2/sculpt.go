@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneleg"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -113,7 +114,7 @@ func CompileSculpt(doc *scenesculpt.SculptDoc, resOverride int) (*SculptField, e
 
 // CompleteSculpt is doc with what its author left unsaid about its eyes, its clothes and its glass, for the field CompileSculpt compiles at resOverride.
 func CompleteSculpt(doc *scenesculpt.SculptDoc, resOverride int) *scenesculpt.SculptDoc {
-	doc, _ = completeGlass(context.Background(), scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc))), resOverride)
+	doc, _ = completeGlass(context.Background(), sceneleg.Complete(scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc)))), resOverride)
 	return doc
 }
 
@@ -240,7 +241,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc, done := completeGlass(ctx, scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc))), resOverride)
+	doc, done := completeGlass(ctx, sceneleg.Complete(scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc)))), resOverride)
 	if done != nil {
 		return done, nil
 	}
@@ -350,6 +351,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	}
 
 	if expanded, err = scenehand.Expand(expanded); err != nil {
+		return nil, err
+	}
+	if expanded, err = sceneleg.Expand(doc, expanded); err != nil {
 		return nil, err
 	}
 	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, expanded))
@@ -807,6 +811,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		case "hand":
 			return nil, scenesculpt.SculptFieldErr(field("shape"), "a hand cannot stand here")
+		case "leg":
+			return nil, scenesculpt.SculptFieldErr(field("shape"), "a leg cannot stand here")
 		default:
 			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)

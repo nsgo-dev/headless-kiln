@@ -15,7 +15,7 @@ import (
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
 var (
-	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage", "hand"}
+	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage", "hand", "leg"}
 	SculptPrimOps          = []string{"union", "subtract", "intersect", "paint"}
 	sculptGroupOps         = []string{"union", "subtract", "intersect"}
 	SculptAxes             = []string{"x", "y", "z"}
@@ -348,12 +348,16 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptMaterial.emissiveStrength": {Default: "1"},
 	"SculptPrimitive.thickness":       {Unit: "m"},
 	"SculptPrimitive.on":              {Doc: "band, beard, eye: earlier part or group; garment: what wears it"},
-	"SculptPrimitive.style":           {Enum: slices.Concat(scenelay.EyeStyleNames, scenelay.GarmentStyles, scenelay.HandStyles)},
+	"SculptPrimitive.style":           {Enum: slices.Concat(scenelay.EyeStyleNames, scenelay.GarmentStyles, scenelay.HandStyles, scenelay.LegStyles)},
 	"SculptPrimitive.cut":             {Doc: "garment: changes to the style"},
 	"HandSpec.curl":                   {Doc: "1: fist"},
 	"HandSpec.spread":                 {Default: "1"},
 	"HandSpec.broad":                  {Default: "1"},
 	"HandSpec.side":                   {Enum: scenelay.HandSides},
+	"LegSpec.hind":                    {Doc: "the one further back when unset"},
+	"LegSpec.broad":                   {Default: "1"},
+	"LegSpec.foot":                    {Doc: "size", Default: "1"},
+	"LegSpec.claw":                    {Doc: "material", Default: "dark horn"},
 	"CutSpec":                         {Doc: "hem, top, waist: heights."},
 	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},
 	"CutSpec.collar":                  {Enum: scenelay.CutWords["collar"]},

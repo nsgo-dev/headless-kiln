@@ -140,15 +140,17 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				q := inv.TransformPoint(p.Mesh.Positions[v])
 				x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
 				tag := sc.ShellTag(pi, v)
+				// A foot kiln makes (shape: leg) is a surface of its own that wears the coat of its leg.
+				body := tag == 0 || field.Groups[field.Shells[tag-1].Group].Foot
 				sf, keep := near.At(tag, x, y, z)
 				sf.BlendOf(keep, x, y, z, 0, w, nil, mode)
 				wear := func(m, g int, share float64) {
 					// Fur would close the gaps between the fingers of a hand, so only a key grows it there.
-					if i := wearer(m, g); i >= 0 && g >= 0 && field.Groups[g].Hand != nil && wearers[i].fur.Named {
+					if i := wearer(m, g); i >= 0 && g >= 0 && field.Groups[g].Hand != nil && !field.Groups[g].Foot && wearers[i].fur.Named {
 						return
 					}
 					// The document's fur covers the fused solid; a separate group, such as an eye, a hat or a collar, has fur only where it or a material of its own says so.
-					if i := wearer(m, g); i >= 0 && (tag == 0 || !wearers[i].main && (!wearers[i].fur.Kin || g >= 0 && look.furry[g])) {
+					if i := wearer(m, g); i >= 0 && (body || !wearers[i].main && (!wearers[i].fur.Kin || g >= 0 && look.furry[g])) {
 						shares[pi][v*n+i] += float32(share)
 					}
 				}
