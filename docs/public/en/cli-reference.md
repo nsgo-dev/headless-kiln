@@ -54,7 +54,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | --- | --- | --- |
 | `-adaptive float` |  | relative RGB standard error target (0 disables, up to 1, earliest stop at 24 samples, -spp sets the cap, needs -renderer pathtrace) |
 | `-all-cameras` |  | render every camera in the scene in one pass into directory -o (default out/\<scene name>-cameras); excludes -camera and -view |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bg-color #rrggbb` |  | composite the render (with sky IBL preserved) over a solid #rrggbb backdrop colour; excludes -transparent and -bg-image |
 | `-bg-image file` |  | composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate file; excludes -transparent and -bg-color |
@@ -193,7 +193,7 @@ kiln frames [flags] <scene.yaml|model>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-adaptive float` |  | relative RGB standard error target (0 disables, up to 1, earliest stop at 24 samples, -spp sets the cap, needs -renderer pathtrace) |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bg-color #rrggbb` |  | composite the render (with sky IBL preserved) over a solid #rrggbb backdrop colour; excludes -transparent and -bg-image |
 | `-bg-image file` |  | composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate file; excludes -transparent and -bg-color |
@@ -333,7 +333,7 @@ kiln storyboard [flags] <scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-animatic file` |  | also write a GIF animatic to file, holding each panel for its shot's length |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-beats N` | `6` | when one camera holds the whole cutscene, split it into N even panels |
@@ -362,7 +362,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-cavity` | `true` | with -shading lit or clay, brighten edges and darken creases a little so that flat faces of one colour stay apart |
@@ -409,7 +409,7 @@ kiln review [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-as material=surface` |  | comma-separated material=surface pairs for materials whose name does not say what they are, as in kiln texture -auto -as; one list serves all files |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-at name` |  | show this from close by, up to 8 times: the name of a part, node, material or file, or of a group or primitive in a sculpt file, a place x,y,z,radius in metres, or a camera such as 'orbit=180,10 on=shade zoom=2'; without orbit it is seen from the side that shows most of it. With clip=walk t=0.3 before any of these it is seen at that moment of a clip, in seconds or as t=30%, and a bone or a word such as knee or left hand names a place too |
@@ -502,7 +502,7 @@ kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.asse
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bg-color #rrggbb` | `#1c2028` | hex #rrggbb studio backdrop colour for the hero and studio panels |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
@@ -3409,7 +3409,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
@@ -3468,7 +3468,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument. For a model also the name of one of its clips |
 | `-anim-contacts` |  | with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself, and on cloth3d folds that cross themselves at simulation ticks between or on output frames |
 | `-anim-ground string` |  | with -anim-contacts, measure foot sliding and penetration against the upper surface of a static scene mesh by object ID |
 | `-anim-penetration` |  | on a rigged .glb, sample every clip at 30 fps and warn where a forearm, hand or shin comes within -margin of capsules fitted around the rest skin of the hips, spine, chest, neck, head and thighs |

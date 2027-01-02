@@ -20,12 +20,19 @@ const (
 // waveSwings is how many times the hand goes over and back.
 const waveSwings = 3
 
-// How raised arms move, in degrees: the hand of a wave swings up to waveFlick past its forearm, waveLag of a full swing's 360 behind it, the collar bone lifts the shoulder by raiseCollar, and the arm leans raiseAhead forward.
+// How raised arms move, in degrees: the hand of a wave swings up to waveFlick past its forearm, waveLag of a full swing's 360 behind it, the collar bone lifts the shoulder by raiseCollar, or waveCollar for a wave, and the arm leans raiseAhead forward unless it has to go round the head.
 const (
-	waveFlick   = 28.0
+	waveFlick   = 14.0
 	waveLag     = 45.0
 	raiseCollar = 16.0
+	waveCollar  = 26.0
 	raiseAhead  = 4.0
+)
+
+// waveTilt and wideTilt are how far in degrees the head tips away from a waving hand, a slim head and one as wide as the arm is long or wider.
+const (
+	waveTilt = 6.0
+	wideTilt = 12.0
 )
 
 // gesture is a clip whose hands go up beside the head, or to it in a salute, planned for the figure: as clear of the head, and what it wears, as the arms reach.
@@ -35,11 +42,11 @@ type gesture struct {
 	arms     []*gestureArm
 }
 
-// gestureArm is how one arm of a gesture is raised, in the frame of an upright trunk: its upper arm raised out degrees from straight down and its forearm leaning lean degrees out from straight up midway through its swing, which takes them swingOut and swingLean further out and back. A salute instead holds the upper arm along up and the forearm along fore.
+// gestureArm is how one arm of a gesture is raised, in the frame of an upright trunk: its upper arm raised out degrees from straight down and its forearm leaning lean degrees out from straight up midway through its swing, which takes them swingOut and swingLean further out and back, and both ahead degrees forward. The hand bends cant degrees from the forearm toward the head. A salute instead holds the upper arm along up and the forearm along fore.
 type gestureArm struct {
 	arm                            animcore.GaitArm
 	out, lean, swingOut, swingLean float64
-	flick                          float64
+	flick, ahead, cant, collar     float64
 	up, fore                       math3d.Vec3
 	// palm is the way the palm faces at rest, and face the way it is turned in the gesture.
 	palm, face math3d.Vec3
@@ -54,7 +61,7 @@ func planGesture(doc *gltf.Document, g *gaitPose, a *action, held [2]*heldWeapon
 		if !a.both && arm.Side != a.side {
 			continue
 		}
-		w := &gestureArm{arm: arm, weapon: held[animcore.HandIndex(arm)], face: math3d.Vec3{Z: 1}}
+		w := &gestureArm{arm: arm, weapon: held[animcore.HandIndex(arm)], face: math3d.Vec3{Z: 1}, ahead: raiseAhead, collar: raiseCollar}
 		// An arm brought down to hang from the pose it was modelled in has its palm to the thigh.
 		w.palm = arm.Hang.Inverse().RotateVec3(math3d.Vec3{X: float32(-arm.Side)})
 		if hr := g.det.Hands[animcore.HandIndex(arm)]; hr.Palm.LenSq() > 0.5 {
@@ -62,7 +69,8 @@ func planGesture(doc *gltf.Document, g *gaitPose, a *action, held [2]*heldWeapon
 		}
 		switch a.kind {
 		case GaitWave:
-			w.out, w.lean, w.swingOut, w.swingLean, w.flick = 105, 20, -8, 34, waveFlick
+			// The forearm stands beside the head and swings some 50 degrees from side to side, the upper arm a little with it.
+			w.out, w.lean, w.swingOut, w.swingLean, w.flick, w.collar = 122, 14, 3, 25, waveFlick, waveCollar
 		case GaitCheer:
 			w.out, w.lean, w.swingOut, w.swingLean = 128, 24, 16, 6
 		case GaitGuardSalute:
@@ -75,12 +83,18 @@ func planGesture(doc *gltf.Document, g *gaitPose, a *action, held [2]*heldWeapon
 			w.out, w.lean, w.swingOut = 140, 40, 24*math.Copysign(1, w.swingOut)
 			continue
 		}
-		if f := newGestureField(g, arm, body, points[i]); f != nil {
+		if f := newGestureField(g, w, body, points[i], a.kind == GaitWave); f != nil {
 			switch a.kind {
 			case GaitGuardSalute:
 				f.planSalute(g.rp, w)
 			default:
 				f.planRaise(g.rp, w, a)
+			}
+			if a.kind == GaitWave {
+				for k := range a.keys {
+					// The keys tip the head by waveTilt, for a figure with a wide head too little.
+					a.keys[k].headRoll *= f.tilt / waveTilt
+				}
 			}
 		}
 	}
@@ -101,10 +115,10 @@ func (w *gestureArm) at(swing float64) (up, fore math3d.Vec3) {
 	}
 	deg := math.Pi / 180
 	sin, cos := math.Sincos((w.lean + w.swingLean*swing) * deg)
-	return w.along(w.out+w.swingOut*swing, raiseAhead), tvec(w.arm.Side*sin, cos, math.Sin(raiseAhead*deg)).Norm()
+	return w.along(w.out+w.swingOut*swing, w.ahead), tvec(w.arm.Side*sin, cos, math.Sin(w.ahead*deg)).Norm()
 }
 
-// turns are the turns from rest, the trunk upright, of the upper arm pointing along up, the elbow bent as an elbow bends, and of the forearm and the hand pointing along fore with the palm turned to face, which the elbow and the wrist share, the hand swung flick degrees out.
+// turns are the turns from rest, the trunk upright, of the upper arm pointing along up, the elbow bent as an elbow bends, and of the forearm and the hand pointing along fore with the palm turned to face, which the elbow and the wrist share, the hand swung flick degrees out from its cant.
 func (w *gestureArm) turns(rp *animclipedit.RigPose, up, fore math3d.Vec3, flick float64) (upper, lower, hand math3d.Quat) {
 	deg := math.Pi / 180
 	arm := w.arm
@@ -133,7 +147,7 @@ func (w *gestureArm) turns(rp *animclipedit.RigPose, up, fore math3d.Vec3, flick
 	about := func(share float64) math3d.Quat {
 		return math3d.QuatFromAxisAngle(fore, float32(share*twist)).Mul(straight)
 	}
-	return upper, about(0.6).Norm(), animcore.RotZ(-arm.Side * flick * deg).Mul(about(1)).Norm()
+	return upper, about(0.6).Norm(), animcore.RotZ(-arm.Side * (flick - w.cant) * deg).Mul(about(1)).Norm()
 }
 
 // solve raises the arms of local, the rest of the pose at t already set, as far as the gesture has them then, and swings them.
@@ -178,7 +192,7 @@ func (w *gestureArm) solve(g *gaitPose, local []math3d.Transform, swing, flick f
 	}
 	was := trunk.Inverse().Mul(gl[arm.Upper].Rot)
 	if arm.Shoulder >= 0 {
-		lift := trunk.Mul(animcore.RotZ(arm.Side * raiseCollar * math.Pi / 180 * float64(rise))).Mul(trunk.Inverse())
+		lift := trunk.Mul(animcore.RotZ(arm.Side * w.collar * math.Pi / 180 * float64(rise))).Mul(trunk.Inverse())
 		local[arm.Shoulder].Rot = rp.ParentG(gl, arm.Shoulder).Rot.Inverse().Mul(lift).Mul(gl[arm.Shoulder].Rot).Norm()
 		gl = rp.Globals(local)
 	}
@@ -225,11 +239,13 @@ type gestureField struct {
 	// headFrom and headTo are the lowest and the highest point of the head, headWide how wide it is with what it wears and headMid the middle of it.
 	headFrom, headTo, headWide float64
 	headMid                    math3d.Vec3
-	outlines                   [3]*outline
-	origin                     math3d.Vec3
-	cell                       float64
-	n                          int
-	dist                       []float32
+	// tilt is how far in degrees the head tips away from the arm.
+	tilt     float64
+	outlines [3]*outline
+	origin   math3d.Vec3
+	cell     float64
+	n        int
+	dist     []float32
 }
 
 // gestureViews are the turns in degrees toward the gesturing arm of the views a gesture is planned for.
@@ -252,14 +268,14 @@ func (o *outline) gap(p math3d.Vec3, most float64) float64 {
 	return gap
 }
 
-// newGestureField measures body, its triangles at rest, for the gestures of arm, whose skin has points. It is nil when there is nothing to measure.
-func newGestureField(g *gaitPose, arm animcore.GaitArm, body [][3]math3d.Vec3, points []armPoint) *gestureField {
-	rp := g.rp
+// newGestureField measures body, its triangles at rest, for the gestures of the arm of w, whose skin has points, with the head tipped away from the arm when tip is set. It is nil when there is nothing to measure.
+func newGestureField(g *gaitPose, w *gestureArm, body [][3]math3d.Vec3, points []armPoint, tip bool) *gestureField {
+	rp, arm := g.rp, w.arm
 	f := &gestureField{arm: arm, S: g.S, from: rp.RestG[arm.Upper].Pos, elbow: rp.RestG[arm.Lower].Pos, wrist: rp.RestG[arm.Hand].Pos}
 	f.shoulder = f.from
 	if arm.Shoulder >= 0 {
 		collar := rp.RestG[arm.Shoulder].Pos
-		f.shoulder = collar.Add(animcore.RotZ(arm.Side * raiseCollar * math.Pi / 180).RotateVec3(f.from.Sub(collar)))
+		f.shoulder = collar.Add(animcore.RotZ(arm.Side * w.collar * math.Pi / 180).RotateVec3(f.from.Sub(collar)))
 	}
 	for _, p := range points {
 		if p.hand {
@@ -297,6 +313,9 @@ func newGestureField(g *gaitPose, arm animcore.GaitArm, body [][3]math3d.Vec3, p
 		return nil
 	}
 	f.headFrom, f.headTo, f.headWide, f.headMid = head, float64(hi.Y), float64(hi.X-lo.X), lo.Add(hi).Scale(0.5)
+	if tip {
+		body = f.tipHead(body, math3d.Vec3{X: f.headMid.X, Y: float32(head), Z: f.headMid.Z})
+	}
 	cell := 0.015 * g.S
 	for i, view := range gestureViews {
 		o := &outline{side: arm.Side, cell: cell}
@@ -317,6 +336,24 @@ func newGestureField(g *gaitPose, arm animcore.GaitArm, body [][3]math3d.Vec3, p
 	}
 	f.measure(body)
 	return f
+}
+
+// tipHead is body with what is above at, where the head turns, tipped away from the arm: the further the wider the head is for the arm.
+func (f *gestureField) tipHead(body [][3]math3d.Vec3, at math3d.Vec3) [][3]math3d.Vec3 {
+	f.tilt = waveTilt + (wideTilt-waveTilt)*animcore.Smoothstep(0.4, 1, f.headWide/f.reach)
+	turn := animcore.RotZ(f.arm.Side * f.tilt * math.Pi / 180)
+	f.headTo = f.headFrom
+	out := make([][3]math3d.Vec3, len(body))
+	for i, t := range body {
+		for k, p := range t {
+			if p.Y > at.Y {
+				p = turn.RotateVec3(p.Sub(at)).Add(at)
+				f.headTo = max(f.headTo, float64(p.Y))
+			}
+			out[i][k] = p
+		}
+	}
+	return out
 }
 
 // thin keeps at most n of points, spread evenly over them.
@@ -438,11 +475,11 @@ func (f *gestureField) gap(p math3d.Vec3) float64 {
 	return float64(sum)
 }
 
-// gestureGaps are how near the hand and the forearm of a pose come to the body, and how far outside its outline in each view the hand is, all at most a hand's length, and where the tip of the fingers is.
+// gestureGaps are how near the hand and the forearm of a pose come to the body, and how far outside its outline in each view the hand is, all at most a hand's length, and where the tip of the fingers and the middle of the hand are.
 type gestureGaps struct {
 	hand, fore float64
 	outline    [3]float64
-	tip        math3d.Vec3
+	tip, mid   math3d.Vec3
 }
 
 // try measures the pose of w pointing along up and fore with the hand swung flick degrees out.
@@ -453,6 +490,7 @@ func (f *gestureField) try(rp *animclipedit.RigPose, w *gestureArm, up, fore mat
 	s := gestureGaps{hand: f.long, fore: f.long, outline: [3]float64{f.long, f.long, f.long}, tip: wrist.Add(hand.RotateVec3(f.tip.Sub(f.wrist)))}
 	for _, p := range f.hand {
 		q := wrist.Add(hand.RotateVec3(p.Sub(f.wrist)))
+		s.mid = s.mid.Add(q.Scale(1 / float32(len(f.hand))))
 		s.hand = min(s.hand, f.gap(q))
 		for i, o := range f.outlines {
 			s.outline[i] = min(s.outline[i], o.gap(q, f.long))
@@ -464,69 +502,68 @@ func (f *gestureField) try(rp *animclipedit.RigPose, w *gestureArm, up, fore mat
 	return s
 }
 
-// planRaise finds how far out w is raised and swings: the hand half its length clear of the head and outside its outline, its path as wide as the head, near the way w has it.
+// planRaise finds how far out w is raised: the hand clear of the head and outside its outline, near the way w has it. A wave goes as high beside the head as the arm reaches.
 func (f *gestureField) planRaise(rp *animclipedit.RigPose, w *gestureArm, a *action) {
 	deg := math.Pi / 180
 	square := func(x float64) float64 { return x * x }
 	short := func(gap, want float64) float64 { return max(0, 1-gap/want) }
 	like := *w
-	size := min(1.4, max(0.4, a.intensity))
-	swings, shares := []float64{like.swingLean}, []float64{-like.swingOut / like.swingLean}
-	if a.kind == GaitWave {
-		swings, shares = nil, []float64{0.2, 0.45, 0.7}
-		for s := 22.0; s <= 52; s += 5 {
-			swings = append(swings, s*size)
-		}
+	wave := a.kind == GaitWave
+	aheads, cants := []float64{like.ahead}, []float64{0}
+	// A hand that waves goes above the head, or as near to that as the arm gets when it is not quite straight.
+	high := float64(f.shoulder.Y) + 0.3*f.reach
+	if wave {
+		like.swingLean *= min(1.4, max(0.4, a.intensity))
+		aheads, cants = []float64{like.ahead, like.ahead + 14, like.ahead + 28}, []float64{0, 12, 24}
+		high = min(f.headTo, float64(f.shoulder.Y)+0.8*f.reach)
 	}
 	best := math.Inf(1)
 	found := like
 	// A glove as long as the forearm needs no more room than a hand does, which is some third of its arm: kept as clear as it is long, it would be held out below the head.
 	room := min(f.long, 0.3*f.arm.Length)
-	half := 0.55 * room
-	for _, swing := range swings {
-		for _, share := range shares {
-			for out := 75.0; out <= 155; out += 8 {
-				for lean := -10.0; lean <= 80; lean += 6 {
-					try := like
-					try.out, try.lean, try.swingLean, try.swingOut = out, lean, swing, -share*swing
-					// The elbow stays a little bent.
-					if max(out+try.swingOut+lean+swing, out-try.swingOut+lean-swing) > 172 {
-						continue
+	apart, outside, weight := 0.55*room, 0.55*room, 2.5
+	highest, straight, step := 155.0, 172.0, 8.0
+	if wave {
+		// A short arm gets its hand up beside a big head only close to it, or a little in front.
+		apart, outside, weight = 0.4*room, 0.2*room, 0.8
+		highest, straight, step = 165, 176, 6
+	}
+	for turned := range len(aheads) * len(cants) {
+		ahead, cant := aheads[turned/len(cants)], cants[turned%len(cants)]
+		for out := 75.0; out <= highest; out += step {
+			for lean := -10.0; lean <= 80; lean += 6 {
+				try := like
+				try.out, try.lean, try.ahead, try.cant = out, lean, ahead, cant
+				// The elbow stays a little bent.
+				if max(out+try.swingOut+lean+try.swingLean, out-try.swingOut+lean-try.swingLean) > straight {
+					continue
+				}
+				cost := 0.3*square((out-like.out)/30) + 0.4*square((lean-like.lean)/30) + 0.4*square((ahead-like.ahead)/20) + 0.3*square(cant/20)
+				if cost >= best {
+					continue
+				}
+				worst := gestureGaps{hand: f.long, fore: f.long, outline: [3]float64{f.long, f.long, f.long}}
+				low := math.Inf(1)
+				for _, s := range [4]float64{-1, 1, -0.5, 0.3} {
+					up, fore := try.at(s)
+					got := f.try(rp, &try, up, fore, s*try.flick*math.Cos(waveLag*deg))
+					worst.hand, worst.fore = min(worst.hand, got.hand), min(worst.fore, got.fore)
+					for i := range worst.outline {
+						worst.outline[i] = min(worst.outline[i], got.outline[i])
 					}
-					cost := 0.3*square((out-like.out)/30) + 0.4*square((lean-like.lean)/30)
-					if a.kind == GaitWave {
-						cost += 0.3*square((swing-34*size)/15) + 0.3*square((share-0.2)/0.5)
-					}
-					if cost >= best {
-						continue
-					}
-					worst := gestureGaps{hand: f.long, fore: f.long, outline: [3]float64{f.long, f.long, f.long}}
-					low := math.Inf(1)
-					var ends [2]math3d.Vec3
-					for k, s := range [4]float64{-1, 1, -0.5, 0.3} {
-						up, fore := try.at(s)
-						got := f.try(rp, &try, up, fore, s*try.flick*math.Cos(waveLag*deg))
-						worst.hand, worst.fore = min(worst.hand, got.hand), min(worst.fore, got.fore)
-						for i := range worst.outline {
-							worst.outline[i] = min(worst.outline[i], got.outline[i])
-						}
-						if k < 2 {
-							ends[k] = got.tip
-						}
+					if wave {
+						low = min(low, float64(got.mid.Y))
+					} else {
 						low = min(low, float64(got.tip.Y))
 					}
-					// What counts most is the gap, then the height of the hand, which seen from the front says wave rather than stop, then the width of its path.
-					cost += 6*short(worst.hand, half) + 3*short(worst.fore, 0.04*f.S)
-					cost += 2.5 * min(3, short(worst.outline[0], half))
-					cost += 0.5*min(3, short(worst.outline[1], 0.3*room)) + 0.2*min(3, short(worst.outline[2], 0.3*room))
-					cost += 10 * max(0, (float64(f.shoulder.Y)+0.3*f.reach-low)/f.reach)
-					wide := float64(ends[1].Sub(ends[0]).Len()) / f.headWide
-					if a.kind == GaitWave {
-						cost += 3 * max(0, 1.08*size-wide)
-					}
-					if cost < best {
-						best, found = cost, try
-					}
+				}
+				// What counts most is the gap, then the height of the hand, which seen from the front says wave rather than stop.
+				cost += 6*short(worst.hand, apart) + 3*short(worst.fore, 0.04*f.S)
+				cost += weight * min(3, short(worst.outline[0], outside))
+				cost += 0.5*min(3, short(worst.outline[1], 0.3*room)) + 0.2*min(3, short(worst.outline[2], 0.3*room))
+				cost += 10 * max(0, (high-low)/f.reach)
+				if cost < best {
+					best, found = cost, try
 				}
 			}
 		}

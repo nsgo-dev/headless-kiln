@@ -1,6 +1,7 @@
 package clitests15
 
 import (
+	"image"
 	"os"
 	"strings"
 	"testing"
@@ -118,19 +119,41 @@ func TestEmptyEditIsUsage(t *testing.T) {
 	})
 }
 
-// TestModelClipHints asks for a moment of a model without a cutscene, and for one of its clips as if it were one: the error names the model's clips and the commands that show them.
+// TestModelClipHints asks for a moment of a model without naming a clip, and for a clip it does not have: the error names the model's clips and how to show them.
 func TestModelClipHints(t *testing.T) {
 	wrongCallInputs(t)
-	const frames, pose = "kiln frames -clip walk walk.glb", "kiln pose bake -clip walk -t <seconds> -o pose.glb walk.glb"
+	const moment, frames = "-anim walk -t <seconds>", "kiln frames -clip walk walk.glb"
 	var calls [][2]string
 	for _, call := range []string{"render", "views", "showcase"} {
-		for _, want := range []string{"-t needs -anim", "clips walk", frames, pose} {
+		for _, want := range []string{"-t needs -anim", "clips walk", moment, frames} {
 			calls = append(calls, [2]string{call + " walk.glb -t 0.5 -o out.png", want})
 		}
-		for _, want := range []string{"there is no walk", frames, pose} {
-			calls = append(calls, [2]string{call + " walk.glb -anim walk -t 0.5 -o out.png", want})
+		for _, want := range []string{"there is no run", moment, frames} {
+			calls = append(calls, [2]string{call + " walk.glb -anim run -t 0.5 -o out.png", want})
 		}
 		calls = append(calls, [2]string{call + " cube.glb -t 0.5 -o out.png", "-t needs -anim: without an animation nothing moves"})
 	}
+	calls = append(calls, [2]string{"render walk.glb -anim walk -t 100 -o out.png", "past the end of walk"})
 	refused(t, calls)
+}
+
+// TestModelClipAsAnim renders two moments of a model's own clip by the clip's name, seen from the side: with the feet apart and with the legs passing each other.
+func TestModelClipAsAnim(t *testing.T) {
+	walk := walkingBody(t)
+	at := func(seconds string) *image.NRGBA {
+		t.Helper()
+		out := "walk-" + seconds + ".png"
+		runOK(t, "render", walk, "-view", "left", "-size", "96", "-device", "cpu", "-anim", "walk", "-t", seconds, "-o", out)
+		return clikittest.ReadNRGBA(t, out)
+	}
+	apart, passing := at("0"), at("0.25")
+	moved := 0
+	for i := 0; i < len(apart.Pix); i += 4 {
+		if d := int(apart.Pix[i]) - int(passing.Pix[i]); d > 16 || d < -16 {
+			moved++
+		}
+	}
+	if least := len(apart.Pix) / 4 / 100; moved < least {
+		t.Errorf("the walk moves %d pixels of the model, want at least %d", moved, least)
+	}
 }
