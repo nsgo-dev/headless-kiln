@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// sculptSampleWGSL evaluates SdfOf, folding the primitives a brick's keep lists, at the corners of the grid's pages (sample), at any points (points) and to place the vertices of the cells that change sign (place). A primitive record is sculptGPUPrimVec4 vec4s: kind, op, mirror axis and group; pos and k; the rotation's three rows with rotated, r1 and r2; radii and round; a and the primitive's detail record; b and its panel record; half size and the gather's distance scale. recs holds the records of other lengths, floats and integers mixed: first a vec4 for each group, its op, k and detail record, then the detail and panel records of sculpt_gpu_wgsl.go, which a record number of 0 leaves out. segs holds the tubes' sub-segments, SV vec4s each (compiledTube.PackGPU). A keep entry is the primitive, its sub-segments' offset and count in ksegs (or, with sculptKeepAllSegs, in segs itself) and flags.
+// sculptSampleWGSL evaluates SdfOf, folding the primitives a brick's keep lists, at the corners of the grid's pages (sample), at any points (points) and to place the vertices of the cells that change sign (place). A primitive record is sculptGPUPrimVec4 vec4s: kind, op, mirror axis and group; pos and k; the rotation's three rows with rotated, r1 and r2; radii and round; a and the primitive's detail record; b and its panel record; half size and the gather's distance scale. A sphere, an ellipsoid or a tube with lobes keeps them where a shape of two points has b and a box its half size: the panels to a radian, 0 for none, the phase and the sharpness; the depth, the factor on the distance and a tube's largest radius. recs holds the records of other lengths, floats and integers mixed: first a vec4 for each group, its op, k and detail record, then the detail and panel records of sculpt_gpu_wgsl.go, which a record number of 0 leaves out. segs holds the tubes' sub-segments, SV vec4s each (compiledTube.PackGPU). A keep entry is the primitive, its sub-segments' offset and count in ksegs (or, with sculptKeepAllSegs, in segs itself) and flags.
 const sculptSampleWGSL = `
 struct Params {
  minB: vec3<f32>,
@@ -191,15 +191,65 @@ fn rigidDist(base: u32, p: vec3<f32>) -> f32 {
  return length(vec2<f32>(qx, q.y)) - prims[base + 4u].w;
 }
 
+// grooves is the distance d of the plain body of the record at base with its lobes, as Lobes.At and Lobes.Inv give it. uv is the point's place across the body's axis, each way as a fraction of its half-width, towards a quarter turn and towards angle 0, and narrow how wide the body is there as a fraction of its widest.
+fn grooves(base: u32, d: f32, uv: vec2<f32>, narrow: f32) -> f32 {
+ let l = prims[base + 7u].xyz;
+ let s = prims[base + 8u].xyz;
+ let wide = length(uv);
+ var g = 0.0;
+ if (wide > 0.0) {
+  let t = atan2(uv.x, uv.y)*l.x - l.y;
+  let u = 2.0*abs(t - floor(t + 0.5));
+  g = (1.0 - l.z)*(0.5 - 0.5*cos(3.141592653589793*u)) + l.z*u*u;
+  if (s.x < 0.0) { g = g - 1.0; }
+ }
+ return (d + s.x*g*min(wide, 1.0)*narrow)*s.y;
+}
+
+// tubeGrooves is grooves for a tube whose sub-segment j is the nearest, its angle taken as compiledTube.around does.
+fn tubeGrooves(base: u32, d: f32, j: u32, p: vec3<f32>) -> f32 {
+ let v0 = segs[j*SV];
+ let v4 = segs[j*SV + 4u];
+ let ba = segs[j*SV + 1u].xyz;
+ let pa = p - v0.xyz;
+ var h = 0.0;
+ var t = vec3<f32>(0.0);
+ if (v0.w > 1e-12) { h = clamp(dot(pa, ba)/v0.w, 0.0, 1.0); }
+ if (v0.w > 0.0) { t = ba/sqrt(v0.w); }
+ var side = segs[j*SV + 2u].xyz + segs[j*SV + 3u].xyz*h;
+ side = side - t*dot(side, t);
+ let n = length(side);
+ if (n > 0.0) { side = side/n; }
+ let r = v4.x + (v4.y - v4.x)*h;
+ let w = v4.z + (v4.w - v4.z)*h;
+ if (r <= 1e-9) { return grooves(base, d, vec2<f32>(0.0, 1.0), 0.0); }
+ return grooves(base, d, vec2<f32>(dot(pa, side)/(r + w), dot(pa, cross(side, t))/r), r/prims[base + 8u].z);
+}
+
 fn shapeDist(base: u32, e: vec4<u32>, p: vec3<f32>) -> f32 {
  let kind = prims[base].x;
- if (kind < 6.0) { return rigidDist(base, p); }
+ let lobed = prims[base + 7u].x != 0.0;
+ if (kind < 6.0) {
+  let d = rigidDist(base, p);
+  if (kind > 2.0 || !lobed) { return d; }
+  let q = local(base, p);
+  var r = prims[base + 3u].ww;
+  if (kind == 2.0) { r = prims[base + 5u].xz; }
+  return grooves(base, d, q.xz/r, 1.0);
+ }
  if (kind == 7.0) { return panelDist(base, p); }
  var d = FAR;
+ var near = 0u;
  for (var n = e.y; n < e.y + e.z; n = n + 1u) {
   var j = n;
   if ((e.w & ALL_SEGS) == 0u) { j = ksegs[n]; }
-  d = min(d, segDist(j, p));
+  let s = segDist(j, p);
+  if (s < d) { near = j; }
+  d = min(d, s);
+ }
+ if (lobed) {
+  if (e.z == 0u) { return d; }
+  return tubeGrooves(base, d, near, p);
  }
  return d*prims[base + 8u].w;
 }
@@ -375,7 +425,7 @@ const sculptGPUMaxVoxels = 1 << 13
 // sculptGPUStride is the workgroups a dispatch spans along x before it wraps to the next row.
 const sculptGPUStride = 4096
 
-// SculptGPU evaluates a sculpt's signed distance field on a hardware GPU in float32 for Polygonize: it samples the corners of the voxel grid's pages, and places the vertex of each cell that changes sign by the two Newton steps PlaceCellVertex takes when no sharp primitive gates the cell. It evaluates every shape, mirrored, folded in blend groups and cut to a blend shell's group, with the surface detail of primitives, groups and the document. A brick stays on the CPU when it folds a panel that conforms to the solid, a primitive with a sharpWith seam or an outside field, a member of a group with a deform, or noise too fine for float32 (sculptGPUMaxCells), as do every brick of a field whose document has a deform or such noise or whose grid lies too far from the origin for float32 (sculptGPUMaxVoxels), and every vertex of a draft or of a cell a sharp primitive gates.
+// SculptGPU evaluates a sculpt's signed distance field on a hardware GPU in float32 for Polygonize: it samples the corners of the voxel grid's pages, and places the vertex of each cell that changes sign by the two Newton steps PlaceCellVertex takes when no sharp primitive gates the cell. It evaluates every shape but the parts laid over a solid, with its lobes, mirrored, folded in blend groups and cut to a blend shell's group, with the surface detail of primitives, groups and the document. A brick stays on the CPU when it folds a panel that conforms to the solid, a primitive with a sharpWith seam or an outside field, a member of a group with a deform, or noise too fine for float32 (sculptGPUMaxCells), as do every brick of a field whose document has a deform or such noise or whose grid lies too far from the origin for float32 (sculptGPUMaxVoxels), and every vertex of a draft or of a cell a sharp primitive gates.
 //
 // Its values differ from the CPU's float64 ones by float32 rounding, detail included, since its lattice hashes are the CPU's 64-bit ones: a corner within about 1e-7 of the surface can change sign, and a vertex move off the surface by about 1e-6 of the sculpt's size, though in a cell where the field's gradient is small, so that the first Newton step overshoots and the cell's box clamps it, the vertex can also slide along the surface by a few hundredths of a voxel. Where the CPU's own field jumps or rises steeply, as where the planes between the sub-segments of a tightly turning lens or ellipse tube meet, a point can read the value of one a rounding away. Everywhere on the outside of a turn of a tube its detail flows along, two sub-segments are equally near and turn the pattern differently: the GPU takes the first, as the CPU does but for the points where float64 rounding puts the second nearer.
 type SculptGPU struct {
@@ -521,6 +571,21 @@ func sculptGPUPrim(cp *scenesculpt.CompiledPrim, kind, op float32, detail, panel
 	}
 }
 
+// packGPULobes writes the lobes of cp, a sphere, an ellipsoid or a tube, into its record rec, whose b and half size it does not use.
+func packGPULobes(rec []float32, cp *scenesculpt.CompiledPrim) {
+	clear(rec[28:31])
+	clear(rec[32:35])
+	l := cp.Panels()
+	if l == nil {
+		return
+	}
+	rec[28], rec[29], rec[30] = float32(float64(l.Count)/(2*math.Pi)), float32(l.Phase), float32(l.Sharp)
+	rec[32], rec[33] = float32(l.Depth), float32(l.Inv())
+	if cp.Tube != nil {
+		rec[34] = float32(cp.Tube.Rmax)
+	}
+}
+
 // packGPUField packs f for its grid, or reports false when no brick of it can go to the GPU.
 func packGPUField(f *SculptField) (*sculptGPUField, bool) {
 	var lo, hi [3]float64
@@ -580,9 +645,14 @@ func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
 		}
 		op, opOK := sculptGPUOps[cp.Op]
 		at, detailOK := detail(cp.Detail, p.segBase[i], p.segCount[i])
-		p.shape[i] = ok && cp.Panels() == nil && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.shape[i] = ok && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
 		p.ok[i] = p.shape[i] && opOK
-		p.prims = append(p.prims, sculptGPUPrim(cp, kind, op, at, panel, scale)...)
+		rec := sculptGPUPrim(cp, kind, op, at, panel, scale)
+		switch kind {
+		case 1, 2, 6:
+			packGPULobes(rec, cp)
+		}
+		p.prims = append(p.prims, rec...)
 		anyOK = anyOK || p.ok[i]
 	}
 	var ok bool
