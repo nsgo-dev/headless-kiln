@@ -25,8 +25,6 @@ const (
 	// liftMost is how far the lowest shell may stand off the skin to cover what the coarse mesh cuts off, as a share of the length, and liftThin the same as a share of the thickness of a thin part, which the shells would swell.
 	liftMost = 0.36
 	liftThin = 0.25
-	// liftHair is the same as a share of the length the fur has at the place.
-	liftHair = 1.5
 )
 
 // lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place. near is c.neighbours().
@@ -114,8 +112,6 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		if t > 0 {
 			most[i] = min(most[i], liftThin*t)
 		}
-		// Next to no fur hides no lift: on a wall as thin as an ear's it would crumple the small triangles there.
-		most[i] = min(most[i], liftHair*c.len[i])
 	}
 	s.raise(c, liftMost*full, most)
 	for i := range c.lift {
@@ -202,7 +198,11 @@ func (c *coarse) dropBare(cut bool) {
 		longest = max(longest, l)
 	}
 	var idx []uint32
+	crumpled := c.crumpled(0.1 * longest)
 	for t := 0; t < len(c.idx); t += 3 {
+		if crumpled[t/3] {
+			continue
+		}
 		i, j, k := c.idx[t], c.idx[t+1], c.idx[t+2]
 		furry := max(c.bare[i], c.bare[j], c.bare[k]) < edgeBare
 		if cut {
@@ -224,6 +224,39 @@ func (c *coarse) dropBare(cut bool) {
 	}
 	c.idx = idx
 	c.pick(from)
+}
+
+// crumpled says which triangles stand more than square to one beside them, close to bare skin and under fur shorter than short: where the wall at the end of an ear's hollow is thinner than the grid the skin is creased, and its shells would stand there as dark flaps with next to no hair to hide them.
+func (c *coarse) crumpled(short float64) []bool {
+	edge, near := make([]bool, len(c.pos)), c.neighbours()
+	for i, b := range c.bare {
+		edge[i] = b > 0
+	}
+	for range 2 {
+		next := slices.Clone(edge)
+		for i := range edge {
+			next[i] = edge[i] || slices.ContainsFunc(near[i], func(j uint32) bool { return edge[j] })
+		}
+		edge = next
+	}
+	out := make([]bool, len(c.idx)/3)
+	face := func(t int) [3]float64 {
+		v := c.idx[3*t : 3*t+3]
+		return cross(sub(c.pos[v[1]], c.pos[v[0]]), sub(c.pos[v[2]], c.pos[v[0]]))
+	}
+	scanty := func(t int) bool {
+		v := c.idx[3*t : 3*t+3]
+		return max(c.len[v[0]], c.len[v[1]], c.len[v[2]]) < short && (edge[v[0]] || edge[v[1]] || edge[v[2]])
+	}
+	at, _ := edgeTris(c.idx)
+	for _, ts := range at {
+		if len(ts) == 2 && dot(face(ts[0]), face(ts[1])) < 0 {
+			for _, t := range ts {
+				out[t] = scanty(t)
+			}
+		}
+	}
+	return out
 }
 
 // pick makes the vertices from, in order, the vertices of c.
