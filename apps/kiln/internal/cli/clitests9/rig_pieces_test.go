@@ -444,10 +444,10 @@ parts:
   - {name: sabaton, primitive: box, size: [.1, .07, .24], move: [.03, .035, .04]}
 `
 
-// TestRigCADPlates rigs a figure of a CAD file whose plates are parts of a group a limb: the .glb keeps the parts' own names, so each plate turns with its one bone while the mail bends.
+// TestRigCADPlates rigs a figure of a CAD file whose plates are parts of a group a limb: the .glb keeps the parts' own names, so each plate turns with its one bone while the mail bends, also after kiln texture gave the model its surfaces.
 func TestRigCADPlates(t *testing.T) {
 	dir := t.TempDir()
-	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
+	src, model, textured := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "textured.glb")
 	if err := os.WriteFile(src, []byte(guardCAD), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -460,40 +460,46 @@ func TestRigCADPlates(t *testing.T) {
 		return stdout
 	}
 	run("cad", src, "-o", model)
-	var rep sceneautorig.AutoRigReport
-	if err := json.Unmarshal([]byte(run("rig", model, "-o", rigged, "-json")), &rep); err != nil {
-		t.Fatal(err)
-	}
-	if rep.Jointed {
-		t.Error("taken for a jointed figure")
-	}
-	bones := map[string]string{"head": "Head", "cuirass": "Chest", "rerebrace": "UpperArm", "vambrace": "LowerArm", "gauntlet": "Hand", "cuisse": "UpperLeg", "greave": "LowerLeg", "sabaton": "Foot"}
-	found := 0
-	for _, p := range rep.Pieces {
-		name, _, two := strings.Cut(p.Name, "_")
-		want := bones[name]
-		if two {
-			side := "Left"
-			if p.Min[0]+p.Max[0] < 0 {
-				side = "Right"
+	run("texture", "-auto", model, "-size", "128", "-o", textured)
+	for _, in := range []string{model, textured} {
+		t.Run(filepath.Base(in), func(t *testing.T) {
+			rigged := filepath.Join(dir, "rigged-"+filepath.Base(in))
+			var rep sceneautorig.AutoRigReport
+			if err := json.Unmarshal([]byte(run("rig", in, "-o", rigged, "-json")), &rep); err != nil {
+				t.Fatal(err)
 			}
-			want = side + want
-		}
-		switch {
-		case name == "body" && len(p.Bones) == 1:
-			t.Errorf("the mail is stiff on %v", p.Bones)
-		case bones[name] != "":
-			found++
-			if !slices.Equal(p.Bones, []string{want}) {
-				t.Errorf("%s follows %v, want %s", p.Name, p.Bones, want)
+			if rep.Jointed {
+				t.Error("taken for a jointed figure")
 			}
-		}
-	}
-	if found != 14 {
-		t.Errorf("%d plates are known by name: %+v", found, rep.Pieces)
-	}
-	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
-		t.Errorf("rigcheck: errors %v", codes)
+			bones := map[string]string{"head": "Head", "cuirass": "Chest", "rerebrace": "UpperArm", "vambrace": "LowerArm", "gauntlet": "Hand", "cuisse": "UpperLeg", "greave": "LowerLeg", "sabaton": "Foot"}
+			found := 0
+			for _, p := range rep.Pieces {
+				name, _, two := strings.Cut(p.Name, "_")
+				want := bones[name]
+				if two {
+					side := "Left"
+					if p.Min[0]+p.Max[0] < 0 {
+						side = "Right"
+					}
+					want = side + want
+				}
+				switch {
+				case name == "body" && len(p.Bones) == 1:
+					t.Errorf("the mail is stiff on %v", p.Bones)
+				case bones[name] != "":
+					found++
+					if !slices.Equal(p.Bones, []string{want}) {
+						t.Errorf("%s follows %v, want %s", p.Name, p.Bones, want)
+					}
+				}
+			}
+			if found != 14 {
+				t.Errorf("%d plates are known by name: %+v", found, rep.Pieces)
+			}
+			if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+				t.Errorf("rigcheck: errors %v", codes)
+			}
+		})
 	}
 }
 
