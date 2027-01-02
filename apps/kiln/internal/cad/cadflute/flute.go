@@ -96,7 +96,7 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 
 	// The rows across come first, so that every edge lies inside the flutes or outside.
 	var ends []float64
-	for _, t := range [3]float64{0, .3, 1} {
+	for _, t := range [4]float64{0, .25, .6, 1} {
 		if r.From > 0 {
 			ends = append(ends, t*r.out)
 		}
@@ -230,12 +230,18 @@ func (r *row) depth(v cadcore.Vec3) float64 {
 	}
 	d := r.Depth * math.Abs(math.Sin(math.Pi*x))
 	if r.From > 0 {
-		d *= math.Sin(math.Pi / 2 * min(max(t/r.out, 0), 1))
+		d *= ease(t / r.out)
 	}
 	if r.To < 1 {
-		d *= math.Sin(math.Pi / 2 * min(max((1-t)/r.out, 0), 1))
+		d *= ease((1 - t) / r.out)
 	}
 	return d
+}
+
+// ease goes from 0 at 0 to 1 at 1 and is level at both, so that no edge shows where a flute runs out.
+func ease(t float64) float64 {
+	t = min(max(t, 0), 1)
+	return t * t * (3 - 2*t)
 }
 
 // way is out of the part at v.
