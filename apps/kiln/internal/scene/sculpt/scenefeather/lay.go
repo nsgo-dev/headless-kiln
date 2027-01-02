@@ -317,7 +317,7 @@ func (l *placer) wing(bodies []Body) (*sceneplume.Plumage, error) {
 	}
 	at.Face = side
 	if at.Body != nil {
-		// The folded wing looks the way the body's side does under it.
+		// The folded wing looks the way the body's side does under it, and a little upwards, for behind the shoulders its upper edge lies on the back beside that of the other.
 		sum := scale(side, .35)
 		for _, t := range []float64{.06, .2, .34} {
 			q := add(add(at.Shoulder, scale(at.Back, t*at.Length)), vec{0, -.05 * at.Length, 0})
@@ -326,7 +326,7 @@ func (l *placer) wing(bodies []Body) (*sceneplume.Plumage, error) {
 				sum = add(sum, n)
 			}
 		}
-		at.Face = off(sum, at.Back, side)
+		at.Face = off(add(scenesculpt.Unit3(sum), scale(off(vec{0, 1, 0}, at.Back, side), .5)), at.Back, side)
 	}
 	if p.Rot != (vec{}) {
 		r := scenesculpt.SculptRotation(p.Rot)

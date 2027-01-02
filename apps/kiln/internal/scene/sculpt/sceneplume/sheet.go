@@ -73,7 +73,7 @@ func (s *sheet) lay(body Solid, lo, hi [2]float64, reach, clear float64) {
 				continue
 			}
 			p := add(from, mul(s.n, -t))
-			if dot(unit(body.slope(p), s.n), s.n) < .45 {
+			if dot(unit(body.slope(p), s.n), s.n) < .3 {
 				continue
 			}
 			on[k], floor[k], s.h[k] = true, reach-t+clear, reach-t+clear
