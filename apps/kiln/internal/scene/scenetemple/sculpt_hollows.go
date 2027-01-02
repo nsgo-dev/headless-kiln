@@ -406,6 +406,7 @@ func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, hn [3]float64, ao fl
 		sum += c
 		n++
 	}
+	border = false
 	if border && v.fine != nil {
 		return v.fine.at(x, y, t, hn, ao, ground)
 	}
