@@ -150,6 +150,15 @@ func covers(t [3][3]float64, p, n [3]float64) bool {
 	return dot(unit(cross(sub(t[1], t[0]), sub(t[2], t[0]))), way) > 0.5*d && dot(way, n) > 0.3*d
 }
 
+// sink lets fur of length full dive into the skin where it ends, which cuts it along a clean line rather than at the edges of its triangles.
+func (c *coarse) sink(full float64) {
+	for i, l := range c.len {
+		if l < 0.03*full && c.bare[i] > 0.1 {
+			c.lift[i] = -0.15 * full
+		}
+	}
+}
+
 // keepColours gives the vertices at the edge of the fur, whose own colour is half an eye's or a collar's, that of the furry ones beside them.
 func (c *coarse) keepColours(near [][]uint32) {
 	known := make([]bool, len(c.pos))

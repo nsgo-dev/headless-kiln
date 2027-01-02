@@ -15,7 +15,7 @@ import (
 // PartName is the name of the material of a coat's part: with the alphas of its shells, the one thing a file keeps that says what the part is.
 const PartName = "fur_shells"
 
-// Shells is how many shells part p is a coat of, 0 when it is none: a part whose material has that name in its own and whose vertices and triangles are equal layers.
+// Shells is how many shells part p is a coat of, 0 when it is none: a part whose material has that name in its own and whose vertices and triangles are equal layers. A coat of cards counts its layers, each of which is locks spread over all of it.
 func Shells(p *scenemodel.Part) int {
 	if !named(p) {
 		return 0
@@ -23,6 +23,9 @@ func Shells(p *scenemodel.Part) int {
 	vc := vertexColors(p)
 	if vc == nil || len(p.Mesh.Indices) == 0 {
 		return 0
+	}
+	if Cards(p) {
+		return cardLayersOf(p, vc)
 	}
 	if l := layersOf(p); l > 1 {
 		return l
@@ -40,7 +43,12 @@ func Shells(p *scenemodel.Part) int {
 
 // named reports whether p's material is a coat's.
 func named(p *scenemodel.Part) bool {
-	return p.Material.AlphaMode == render3d.AlphaMask && (strings.Contains(p.SourceMaterialName(), PartName) || strings.Contains(p.Material.Name, PartName))
+	return masked(p, PartName) || masked(p, CardsName)
+}
+
+// masked reports whether p's material is an alpha mask with name in its own.
+func masked(p *scenemodel.Part, name string) bool {
+	return p.Material.AlphaMode == render3d.AlphaMask && (strings.Contains(p.SourceMaterialName(), name) || strings.Contains(p.Material.Name, name))
 }
 
 // vertexColors are the linear vertex colours of p, or nil without one for every vertex.
@@ -103,14 +111,37 @@ func Follow(p *scenemodel.Part, draws []*scenemodel.Drawable) bool {
 		return false
 	}
 	bvh := scenecore8.NewSurfaceBVH(tris)
-	n := len(p.Mesh.Positions) / shells
-	ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
-	for i := range n {
-		pos := array(p.Mesh.Positions[i])
-		ti, _ := bvh.Closest(pos, nil)
+	n, whole := len(p.Mesh.Positions)/shells, 1
+	cards := Cards(p)
+	row := 1
+	if cards {
+		n, whole, row, shells = len(p.Mesh.Positions), lockSize(p), lockRow(p), 1
+	}
+	skinAt := func(pos [3]float64) ([4]uint16, math3d.Vec4, float64) {
+		ti, d := bvh.Closest(pos, nil)
 		tri := tris[ti]
 		_, u, v := scenecore4.ClosestPointOnTri(pos, tri[0], tri[1], tri[2])
 		js, ws := blendSkin(at[ti].skin, at[ti].v, [3]float64{1 - u - v, u, v})
+		return js, ws, d
+	}
+	ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
+	for i := range n {
+		if first := i - i%row; first != i {
+			ps.Joints[i], ps.Weights[i] = ps.Joints[first], ps.Weights[first]
+			continue
+		}
+		pos := array(p.Mesh.Positions[i])
+		if cards {
+			pos = rowMiddle(p, i)
+		}
+		js, ws, d := skinAt(pos)
+		if root := i - i%whole; root != i {
+			long := 0.0
+			for v := root; v+row < root+whole; v += row {
+				long += norm(sub(rowMiddle(p, v+row), rowMiddle(p, v)))
+			}
+			js, ws = mixSkin(ps.Joints[root], ps.Weights[root], js, ws, held(float64(i-root)/float64(whole-row), d, long))
+		}
 		for k := range shells {
 			ps.Joints[k*n+i], ps.Weights[k*n+i] = js, ws
 		}
@@ -123,7 +154,8 @@ func Follow(p *scenemodel.Part, draws []*scenemodel.Drawable) bool {
 func Thin(d *scenemodel.Drawable, pi int, share float64, id uint32) error {
 	p := &d.Parts[pi]
 	shells := Shells(p)
-	keep := kept(shells, share)
+	cards := Cards(p)
+	keep := kept(shells, share, cards)
 	if keep >= shells {
 		return nil
 	}
@@ -148,6 +180,9 @@ func Thin(d *scenemodel.Drawable, pi int, share float64, id uint32) error {
 		p.Skin = &scenemodel.PartSkin{Joints: layers(p.Skin.Joints, n, at), Weights: layers(p.Skin.Weights, n, at)}
 	}
 	p.Mesh, p.MeshID = m, id
+	if cards && keep > 0 {
+		widen(p, math.Sqrt(float64(shells)/float64(keep)))
+	}
 	if len(targets) == 0 {
 		return nil
 	}
@@ -164,10 +199,10 @@ func Thin(d *scenemodel.Drawable, pi int, share float64, id uint32) error {
 	return d.SetMorphWeights(weights)
 }
 
-// kept is how many of its shells a coat keeps of a share of them, none when they are too few to look like fur.
-func kept(shells int, share float64) int {
+// kept is how many of its shells a coat keeps of a share of them, none when they are too few to look like fur. Cards grow wider as they get fewer, so one layer of them still does.
+func kept(shells int, share float64, cards bool) int {
 	keep := int(math.Round(float64(shells) * share))
-	if keep < min(MinShells, shells) {
+	if keep < min(MinShells, shells) && !cards {
 		return 0
 	}
 	return min(keep, shells)
@@ -185,10 +220,10 @@ func layers[T any](s []T, n int, at []int) []T {
 	return out
 }
 
-// Middle is the range of p's triangles, first to last, that stands for a coat where only whole triangles count, as in a traced shadow: the shell halfway up, which the eye takes for the surface of the fur. A part that is no coat counts with all its n triangles.
+// Middle is the range of p's triangles, first to last, that stands for a coat where only whole triangles count, as in a traced shadow: the shell halfway up, which the eye takes for the surface of the fur. A part that is no coat, or one of cards, counts with all its n triangles.
 func Middle(p *scenemodel.Part, n int) (first, last int, coat bool) {
 	shells := Shells(p)
-	if shells == 0 {
+	if shells == 0 || Cards(p) {
 		return 0, n, false
 	}
 	each := n / shells

@@ -275,6 +275,8 @@ type scTri struct {
 	// n holds the normals of the corners when the surface is smooth, and glow is whether it gives light all over.
 	n            [3]math3d.Vec3
 	smooth, glow bool
+	// cut is where the triangle has holes, nil when it is whole.
+	cut *triCut
 }
 
 type scBVHNode struct {
@@ -314,7 +316,7 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 			if len(m.Positions) < 3 {
 				continue
 			}
-			pass := triPass(&d.Parts[pi], &m, textures)
+			pass, cut := triPass(&d.Parts[pi], &m, textures)
 			mat := &d.Parts[pi].Material
 			glow := mat.Unlit || mat.Emissive != (math3d.Vec3{}) && mat.EmissiveTexture == nil
 			smooth := len(m.Normals) == len(m.Positions)
@@ -329,7 +331,7 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 			}
 			first, last, coat := furcoat.Middle(&d.Parts[pi], triCount)
 			if coat {
-				pass = nil
+				pass, cut = nil, nil
 			}
 			for ti := first; ti < last; ti++ {
 				var idx [3]int
@@ -381,6 +383,9 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 						t.n[k] = turn.TransformDir(m.Normals[i]).Norm()
 					}
 				}
+				if cut != nil && open > 0 {
+					t.cut = cut(idx[0], idx[1], idx[2])
+				}
 				tris = append(tris, t)
 			}
 		}
@@ -408,7 +413,7 @@ func buildSCBVH(tris []scTri) *scBVH {
 	eachPart(len(tris), func(from, to int) {
 		for i := from; i < to; i++ {
 			t := &tris[keys[i].id]
-			b.tris[i], b.faces[i] = *t, scFace{v0: t.v0, e1: t.e1, e2: t.e2, pass: t.pass}
+			b.tris[i], b.faces[i] = *t, scFace{v0: t.v0, e1: t.e1, e2: t.e2, pass: t.pass, cut: t.cut != nil}
 		}
 	})
 	return b

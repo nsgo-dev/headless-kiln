@@ -66,12 +66,12 @@ func TestToonLookOfAndMToonExtension(t *testing.T) {
 }
 
 func TestGlassAndSubsurfaceVolumesAreHandled(t *testing.T) {
-	doc := &gltf.Document{ExtensionsUsed: []string{"KHR_materials_diffuse_transmission", "KHR_materials_transmission", extVolume, "KHR_materials_specular"}, Materials: []gltf.Material{
+	doc := &gltf.Document{ExtensionsUsed: []string{"KHR_materials_diffuse_transmission", "KHR_materials_transmission", extVolume, "KHR_materials_specular", "KHR_materials_dispersion"}, Materials: []gltf.Material{
 		{Name: "wax", DiffuseTransmission: &gltf.DiffuseTransmission{Factor: .5}, Volume: &gltf.Volume{ThicknessFactor: .1}},
 		{Name: "glass", Transmission: &gltf.Transmission{Factor: 1}, Volume: &gltf.Volume{ThicknessFactor: .3}},
 	}}
-	if exts := UnhandledModelExtensions(doc); len(exts) != 1 || exts[0] != "KHR_materials_specular" {
-		t.Errorf("unhandled extensions = %v, want only specular", exts)
+	if exts := UnhandledModelExtensions(doc); len(exts) != 1 || exts[0] != "KHR_materials_dispersion" {
+		t.Errorf("unhandled extensions = %v, want only dispersion", exts)
 	}
 }
 

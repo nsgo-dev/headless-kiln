@@ -97,6 +97,24 @@ func TestSculptFur(t *testing.T) {
 		t.Errorf("two coats of the usual length: %+v", rep.Fur)
 	}
 
+	// Long fur grows as locks of hair by itself and short fur when it is asked to, their locks in one part over the short fur of each.
+	b, rep = buildPlush(t, "fur: .12", "fur: {length: .04, style: shag}", "glb")
+	locks, under := 0, 0
+	for i := range b.Scene.Built.Drawables[0].Parts {
+		switch p := &b.Scene.Built.Drawables[0].Parts[i]; {
+		case furcoat.Cards(p):
+			locks++
+		case furcoat.Shells(p) > 0:
+			under++
+		}
+	}
+	if len(rep.Fur) != 1 || rep.Fur[0].Locks == 0 || rep.Fur[0].Undercoat == 0 || rep.Fur[0].Triangles > furcoat.CardTriangles+furcoat.UnderTriangles || locks != 1 || under != 1 {
+		t.Errorf("long fur: %+v", rep.Fur)
+	}
+	if _, rep = buildPlush(t, "fur: {length: .12, style: plush}", "roughness: .8", "glb"); len(rep.Fur) != 1 || rep.Fur[0].Locks > 0 {
+		t.Errorf("long plush: %+v", rep.Fur)
+	}
+
 	_, rep = buildPlush(t, "fur: .03", "roughness: .8", "fbx")
 	if len(rep.Fur) != 0 || !slices.ContainsFunc(rep.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeSculptFurDropped }) {
 		t.Errorf("an .fbx says nothing of the fur it leaves out: %+v", rep.Diagnostics)
@@ -112,6 +130,7 @@ func TestSculptFurErrors(t *testing.T) {
 		"fur: {colors: [red]}":           "fur.colors[0]",
 		"fur: {comb: [[[0,0,0]]]}":       "fur.comb[0]",
 		"fur: {triangles: 3}":            "fur.triangles",
+		"fur: {style: long}":             "fur.style",
 		"fur: {lenght: .1}":              "fur.lenght",
 		"fur: {colors: ['#fff','#000']}": "fur.colors[0]",
 	} {
@@ -280,7 +299,7 @@ primitives:
 		}
 		return &rep
 	}
-	if rep := build("fur: .02", "{length: .12}"); len(rep.Fur) != 1 || rep.Fur[0].Length != .12 || !slices.Equal(rep.Fur[0].Groups, []string{"mane"}) || rep.Fur[0].MeanLength > .08 {
+	if rep := build("fur: .02", "{length: .12}"); len(rep.Fur) != 2 || rep.Fur[0].Locks > 0 || rep.Fur[1].Locks == 0 || rep.Fur[1].Length != .12 || !slices.Equal(rep.Fur[1].Groups, []string{"mane"}) {
 		t.Errorf("a mane on a furry body: %+v %v", rep.Fur, rep.Diagnostics)
 	}
 	alone, both := build("", ".05"), build("fur: .05", ".05")

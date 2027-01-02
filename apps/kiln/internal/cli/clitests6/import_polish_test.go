@@ -198,8 +198,8 @@ func TestModelExtensionWarning(t *testing.T) {
 		}
 		return out
 	}
-	ds := warned(addExtensions("specular.glb", "KHR_texture_transform", "KHR_materials_specular", "VRMC_materials_mtoon"))
-	if len(ds) != 1 || ds[0].Severity != diag.Warning || !strings.Contains(ds[0].Message, "KHR_materials_specular and VRMC_materials_mtoon") || strings.Contains(ds[0].Message, "KHR_texture_transform") {
+	ds := warned(addExtensions("dispersion.glb", "KHR_texture_transform", "KHR_materials_dispersion", "VRMC_materials_mtoon"))
+	if len(ds) != 1 || ds[0].Severity != diag.Warning || !strings.Contains(ds[0].Message, "KHR_materials_dispersion and VRMC_materials_mtoon") || strings.Contains(ds[0].Message, "KHR_texture_transform") {
 		t.Errorf("diagnostics = %+v, want one warning naming the two ignored extensions only", ds)
 	}
 	if ds := warned(addExtensions("handled.glb", "KHR_texture_transform", "KHR_materials_emissive_strength")); len(ds) != 0 {

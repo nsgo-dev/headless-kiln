@@ -42,7 +42,7 @@ func (l *Levels) Left(share float64) (tris, shells int) {
 	for _, parts := range l.dressed {
 		for i := range parts {
 			if n := Shells(&parts[i]); n > 0 {
-				k := kept(n, share)
+				k := kept(n, share, Cards(&parts[i]))
 				tris, shells = tris+k*(len(parts[i].Mesh.Indices)/3/n), shells+k
 			}
 		}
@@ -55,7 +55,11 @@ func (l *Levels) Least() float64 {
 	least := 0.0
 	for _, parts := range l.dressed {
 		for i := range parts {
-			if n := Shells(&parts[i]); n > 0 {
+			switch n := Shells(&parts[i]); {
+			case n == 0:
+			case Cards(&parts[i]):
+				least = max(least, 1/float64(n))
+			default:
 				least = max(least, float64(min(MinShells, n))/float64(n))
 			}
 		}

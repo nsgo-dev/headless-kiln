@@ -44,6 +44,8 @@ type Options struct {
 	Comb [3]float64
 	// Strokes are strokes of a comb over the body in world space, each through two or more points: fur near one lies along it, and Comb holds away from them.
 	Strokes [][][3]float64
+	// Ties are the places the hair is tied at, in world space: cards run from where they grow to the nearest, flat on what they grow on, and Length is then as far as that.
+	Ties [][3]float64
 	// From is an animal's nose in world space: its fur flows away from there over the whole body instead of along Comb. Nil uses Comb.
 	From *[3]float64
 	// Shells is the number of layers, 0 to let Triangles choose it.
@@ -60,6 +62,8 @@ type Options struct {
 	Seed int64
 	// Kept, when not nil, holds where earlier coats lay, which one that differs in colours only takes up. The coat is the same either way.
 	Kept scenesculpt.SculptKept
+	// bright is how much brighter than the surface dark fur is that lies in the shade of longer hair, 0 for as bright.
+	bright float64
 }
 
 // Validate reports the first option out of range.
@@ -98,9 +102,13 @@ func (o Options) cell() float64 {
 
 // Stats summarises a coat.
 type Stats struct {
-	Shells    int `json:"shells"`
+	Shells int `json:"shells"`
+	// Locks is how many locks of hair a coat of cards has; its Shells are then the layers they are shared over.
+	Locks     int `json:"locks,omitempty"`
 	Triangles int `json:"triangles"`
 	Vertices  int `json:"vertices"`
+	// Undercoat is how many of the triangles of a coat of cards are those of the short fur under them.
+	Undercoat int `json:"undercoat,omitempty"`
 	// SkinTriangles is how many triangles each shell has, and SourceTriangles how many the surface it grows on has.
 	SkinTriangles   int `json:"skinTriangles"`
 	SourceTriangles int `json:"sourceTriangles"`
@@ -142,7 +150,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if err != nil {
 		return Stats{}, err
 	}
-	s.gain = 1 + o.Mottle
+	s.gain, s.bright = 1+o.Mottle, o.bright
 	budget := o.Triangles
 	if budget == 0 {
 		budget = DefaultTriangles
@@ -173,6 +181,9 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 		if l.Len, l.Lift = c.len, c.lift; o.Kept != nil {
 			o.keep(name, l)
 		}
+	}
+	if o.bright > 0 {
+		c.sink(o.Length)
 	}
 	if o.From != nil {
 		c.way = c.flow(*o.From)
@@ -364,8 +375,42 @@ func (c *coarse) lieOn(n [3]float64, i int, o Options) [3]float64 {
 // flatLean is how much farther than combed the tips of flat fur lean.
 const flatLean = 1.5
 
+// tie is the nearest of the ties to p and how far it is, 0 without any.
+func (o *Options) tie(p [3]float64) (at [3]float64, far float64) {
+	for i, t := range o.Ties {
+		if d := norm(sub(t, p)); i == 0 || d < far {
+			at, far = t, d
+		}
+	}
+	return at, far
+}
+
+// onStroke is how far along the stroke nearest to p the place nearest to it lies, from 0 to 1, and 1 without strokes.
+func (o *Options) onStroke(p [3]float64) float64 {
+	near, on := math.Inf(1), 1.0
+	for _, s := range o.Strokes {
+		long, at, mine := 0.0, 0.0, false
+		for i := range len(s) - 1 {
+			d := sub(s[i+1], s[i])
+			l := norm(d)
+			t := min(max(dot(sub(p, s[i]), d)/max(l*l, 1e-30), 0), 1)
+			if far := norm(sub(p, add(s[i], scale(d, t)))); far < near {
+				near, at, mine = far, long+t*l, true
+			}
+			long += l
+		}
+		if mine {
+			on = at / max(long, 1e-30)
+		}
+	}
+	return on
+}
+
 // CombAt is the direction the fur is combed in at p: along the strokes near it, by how near they are, and otherwise rest.
 func (o *Options) CombAt(p, rest [3]float64) [3]float64 {
+	if tie, d := o.tie(p); d > 0 {
+		return scale(sub(tie, p), 1/d)
+	}
 	if len(o.Strokes) == 0 {
 		return rest
 	}

@@ -53,7 +53,7 @@ func SceneBase(path string) string {
 
 // renderOptions returns the render.Options the shared flags ask for.
 func (c *Common) RenderOptions() rendercore.Options {
-	return rendercore.Options{W: c.Size.W, H: c.Size.H, SS: c.Ss, MSAA: c.Msaa, FXAA: c.FxaaMode, ShadowRes: c.Shadow, FogShadowSamples: c.FogShadowSamples, Device: c.SessionDevice()}
+	return rendercore.Options{W: c.Size.W, H: c.Size.H, SS: c.Ss, FineHair: !c.SsSet, MSAA: c.Msaa, FXAA: c.FxaaMode, ShadowRes: c.Shadow, FogShadowSamples: c.FogShadowSamples, Device: c.SessionDevice()}
 }
 
 func SanitizeFilePart(name string) string {

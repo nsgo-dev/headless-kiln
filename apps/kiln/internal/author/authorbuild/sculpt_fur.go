@@ -32,8 +32,12 @@ type furKind struct {
 	ticked, flat   float64
 	comb           [3]float64
 	strokes        *[][][3]float64
+	tie            *[3]float64
 	triangles      int
 	named          bool
+	// cards is whether it is long hair, and group the group whose own it is, -1 for none: how thin a mane is for its length says nothing about the body's.
+	cards bool
+	group int
 }
 
 // furWearer is a material in a group with fur of its own, or anywhere else for group -1, and the fur it wears there, never nil. main is whether that is the document's, which only the fused solid wears.
@@ -217,7 +221,10 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	kindOf := make([]int, n)
 	for m := range wearers {
 		f := wearers[m].fur
-		k := furKind{f.Density, f.Clump, f.Ticked, f.Flat, f.Comb, f.Strokes, f.Triangles, f.Named}
+		k := furKind{f.Density, f.Clump, f.Ticked, f.Flat, f.Comb, f.Strokes, f.Tie, f.Triangles, f.Named, f.Style == scenesculpt.FurShag || f.Tie != nil || f.Style == "" && !f.Named && lengthOf(f) >= furcoat.LongFrom*auto, -1}
+		if k.cards {
+			k.group = wearers[m].group
+		}
 		at := 0
 		for at < len(kinds) && kinds[at] != k {
 			at++
@@ -228,9 +235,12 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 		kindOf[m] = at
 		longest[at] = max(longest[at], lengthOf(f))
 	}
-	var out []SculptFurInfo
+	stats, worns := make([]furcoat.Stats, len(kinds)), make([][]bool, len(kinds))
+	var long []furcoat.CardCoat
+	var longAt []int
 	for at, k := range kinds {
 		worn := make([]bool, n)
+		worns[at] = worn
 		cover := func(pi, v int) furcoat.Cover {
 			var c furcoat.Cover
 			var most, other, sum float32
@@ -249,7 +259,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				}
 			}
 			c.Bare = float64(min(max(1-sum, 0), 1))
-			c.Face = k.named && features[pi][v][0] > 0.5
+			c.Face = (k.named || k.cards) && features[pi][v][0] > 0.5
 			if !coloured {
 				c.Line = lines.near(pi, v, longest[at])
 			}
@@ -269,6 +279,14 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			return c
 		}
 		o := furcoat.Options{Length: longest[at], Density: k.density, Clump: k.clump, Variation: furcoat.DefaultVariation, Mottle: furcoat.TuftMottle * k.clump, Ticked: k.ticked, Flat: k.flat, Comb: k.comb, Strokes: strokesIn(k.strokes, field.MirAx, transform), Triangles: k.triangles, Seed: int64(at + 1)}
+		if k.tie != nil {
+			// A tie beside the mirror plane is one of two, as of pigtails.
+			for _, s := range strokesIn(&[][][3]float64{{*k.tie}}, field.MirAx, transform) {
+				if len(o.Ties) == 0 || s[0] != o.Ties[0] {
+					o.Ties = append(o.Ties, s[0])
+				}
+			}
+		}
 		if k.named {
 			seed := o.Seed
 			o = short
@@ -277,6 +295,10 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 		if kept != nil {
 			o.Kept = kept(fmt.Sprintf("fur %d", at))
 		}
+		if k.cards {
+			long, longAt = append(long, furcoat.CardCoat{Cover: cover, Options: o, Body: k.group < 0}), append(longAt, at)
+			continue
+		}
 		st, err := furcoat.Grow(sc.Built, d, cover, o)
 		if errors.Is(err, furcoat.ErrBare) {
 			continue
@@ -284,8 +306,24 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 		if err != nil {
 			return nil, nil, fmt.Errorf("sculpt fur: %w", err)
 		}
-		info := SculptFurInfo{Named: k.named, Length: longest[at], Stats: st}
-		for m, yes := range worn {
+		stats[at] = st
+	}
+	if len(long) > 0 {
+		got, err := furcoat.GrowCards(sc.Built, d, long)
+		if err != nil {
+			return nil, nil, fmt.Errorf("sculpt fur: %w", err)
+		}
+		for i, st := range got {
+			stats[longAt[i]] = st
+		}
+	}
+	var out []SculptFurInfo
+	for at, k := range kinds {
+		if stats[at].Triangles == 0 {
+			continue
+		}
+		info := SculptFurInfo{Named: k.named, Length: longest[at], Stats: stats[at]}
+		for m, yes := range worns[at] {
 			if !yes {
 				continue
 			}

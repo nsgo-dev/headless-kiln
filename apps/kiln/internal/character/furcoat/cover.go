@@ -14,6 +14,9 @@ import (
 // autoLength is the fur's length for the longest side of a model that names none.
 const autoLength = 0.03
 
+// LongFrom is how many times AutoLength fur is at which it grows as locks of hair unless it says otherwise: shells part into steps where the eye can follow a single strand that far.
+const LongFrom = 2
+
 // AutoLength is a length, in world metres, that suits b.
 func AutoLength(b *scenemodel.Built) float64 {
 	box, ok, _ := scenecore8.TargetBounds(b, "")

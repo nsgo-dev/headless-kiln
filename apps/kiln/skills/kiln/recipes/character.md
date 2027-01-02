@@ -47,7 +47,7 @@ Clip flags, one call for clips that share them: `-cadence 115` steps a minute, `
 - **Belt, strap, cuff, hem, sole**: one line each, `shape: band, on: <body>, pos: <a point of its plane>, rot, width, thickness, trim: {stitch: {}}`. `ornament: wave` (fret, scroll, cloud, petals...) gilds it. After its body, in its group with `k: 0`, it bends with it in every clip, without a `bone`. Stripes and bellows on a limb are bands too: paint smears at folds. Spots, buttons, studs: one line with `snap: {to: <body>, align: true}` and `repeat: {at: [[x, y, z, scale], ...]}`.
 - **Gear in groups of its own** (`surface: separate`) moves by its name and shape, so call it `boots`, `gloves`, `belt`, `bag`, `cape`, `backpack`, `staff`, `plate`, sleeves in their shirt's group.
 - **Coat, robe**: in the hero one line instead of `skirt`, `style: jacket, cut: {hem: .48, waist: .93, flare: .12}` or `style: robe, cut: {waist: .93}`; the belt goes over it. Rig with `-chains hair,skirt`, which swings it clear of the legs; for a run drop `thigh` and `bootTop`.
-- **Beard**: the dwarf's `beard` line; with it drop `blush`. A solid one of locks that ends in a point is `shape: beard, on: head, line: <from the ear to under the nose>, tips: [[0, y, z]]`, as in the gnome. Thick brows or moustache: a tube in `group: hair` without `op: paint`.
+- **Beard**: the dwarf's `beard` line; with it drop `blush`. A solid pointed one is `shape: beard, on: head, line: <from the ear to under the nose>, tips: [[0, y, z]]`, as in the gnome. Soft long hairs: `fur: .2` on its group. Brows, moustache: a tube, no `op: paint`.
 
 ## Knight, armed and walking
 

@@ -86,6 +86,9 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 		}
 		defer s.liftBackdrop()()
 	}
+	if o.FineHair && o.SS == 1 && s.info.Device == rendercore.DeviceGPU && !rendercore.BareShading(o.Shading) && 2*max(o.W, o.H) <= rendercore.MaxInternalEdge && furcoat.Locked(b) {
+		s.opts.SS = 2
+	}
 	msaa, fromScene := o.MSAA, o.MSAA == 0
 	if fromScene {
 		msaa = 1
@@ -115,6 +118,7 @@ func NewSession(b *scenemodel.Built, o rendercore.Options) (*Session, error) {
 			s.info = rendercore.CPUDeviceInfo(o.Device, "the hardware renderer cannot draw this configuration: "+err.Error())
 		}
 		if s.info.Device == rendercore.DeviceCPU {
+			s.opts.SS = o.SS
 			fallbackMSAA := firstMSAA
 			if o.Device == rendercore.DeviceAuto && fromScene && !ofModelFile(b) {
 				fallbackMSAA = 1
