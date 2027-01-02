@@ -14,15 +14,19 @@ type Folds struct {
 	Name  string
 }
 
-// Cloth is what a garment is made of: how thick it is, 0 for what suits the body, the radius of the bead along its edges, and how it is folded and hemmed, nil for not at all.
+// Cloth is what a garment is made of: how thick it is, 0 for what suits the body, the radius of the bead along its edges, how it is folded and hemmed, nil for not at all, and the belt that gathers the folds, nil for none.
 type Cloth struct {
 	Thickness, Roll float64
 	Folds           *Folds
 	Hem             *Hem
+	Belt            *Belt
 }
 
-// suit gives the folds the count and the depth that suit the body, when they have none.
-func (p *plan) suit(o *Folds) error {
+// Belt is a level band worn over a garment: the height of its middle and half its width.
+type Belt struct{ At, Half float64 }
+
+// suit gives the folds the count and the depth that suit the body, when they have none, and gathers them under the belt w.
+func (p *plan) suit(o *Folds, w *Belt) error {
 	if o == nil {
 		return nil
 	}
@@ -40,6 +44,11 @@ func (p *plan) suit(o *Folds) error {
 		c.Depth = min(.3*2*math.Pi*p.half/float64(c.Count), .14*p.half)
 	}
 	p.pleats = &c
+	p.held = .012 * p.tall
+	if w != nil && !p.style.low && p.name != "cape" && w.At > p.hem && w.At < p.throat {
+		p.waist, p.drawn = w.At, true
+		p.held = max(p.held, w.Half)
+	}
 	return nil
 }
 
@@ -76,10 +85,10 @@ func (g *Garment) gathered(q Vec, up float64) float64 {
 		}
 	case p.drawn:
 		if d := p.waist - q[1]; d > 0 {
-			lift = 2 * o.Depth * o.Round(a, .35+.65*d/max(p.waist-p.hem, d), o.Count, "") * smooth((d-.3*flat)/flat)
+			lift = 2 * o.Depth * o.Round(a, .35+.65*d/max(p.waist-p.hem, d), o.Count, "") * smooth((d-p.held)/flat)
 		} else {
 			// Over a belt the cloth blouses, and lies smooth again on the chest.
-			lift = 1.8 * o.Depth * o.Round(a, .6, o.Count, "/above") * smooth((-d-.3*flat)/flat) * smooth(1+d/(.8*max(p.throat-p.waist, flat)))
+			lift = 1.8 * o.Depth * o.Round(a, .6, o.Count, "/above") * smooth((-d-p.held)/flat) * smooth(1+(d+p.held)/(.8*max(p.throat-p.waist, flat)))
 		}
 	default:
 		if free := smooth((up - .04*p.half) / (.5 * p.half)); free > 0 {

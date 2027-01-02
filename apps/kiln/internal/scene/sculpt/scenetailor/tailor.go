@@ -342,7 +342,9 @@ func Fit(b *Body, p *scenesculpt.SculptPrimitive) (*scenelay.Garment, []int32, [
 	for _, l := range f.Legs {
 		f.Floor = min(f.Floor, l.Lo[1])
 	}
-	g, err := scenelay.NewGarment(f, p.Style, p.Cut, p.Cloth())
+	cloth := p.Cloth()
+	cloth.Belt = belt(b.Doc, p)
+	g, err := scenelay.NewGarment(f, p.Style, p.Cut, cloth)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -353,6 +355,21 @@ func Fit(b *Body, p *scenesculpt.SculptPrimitive) (*scenelay.Garment, []int32, [
 	under := slices.Concat(parts[Trunk], parts[Arm], parts[Leg])
 	slices.Sort(under)
 	return g, under, notes, nil
+}
+
+// belt is the first level band round the garment p of doc, nil for none: what gathers its folds.
+func belt(doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive) *scenelay.Belt {
+	if p.Name == "" {
+		return nil
+	}
+	for i := range doc.Primitives {
+		b := &doc.Primitives[i]
+		if strings.ToLower(strings.TrimSpace(b.Shape)) != "band" || strings.TrimSpace(b.On) != p.Name || b.Around != nil || b.Frame != "" || b.Width.Keys != nil || max(math.Abs(b.Rot[0]), math.Abs(b.Rot[2])) > .3 {
+			continue
+		}
+		return &scenelay.Belt{At: b.Pos[1], Half: b.Width.Num / 2}
+	}
+	return nil
 }
 
 // names are those s lists: s itself when something is called that, else its words.

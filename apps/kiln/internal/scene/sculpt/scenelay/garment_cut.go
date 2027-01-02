@@ -122,8 +122,9 @@ type plan struct {
 	hemStart         float64
 	cuffs            []cuff
 	frontAt, strapAt float64
-	// pleats are the folds the cloth is laid in, nil for the few it hangs in by itself (folds), and hemWide how wide its hem is, 0 without one.
+	// pleats are the folds the cloth is laid in, nil for the few it hangs in by itself (folds), held how far over and under the waist the belt holds them flat, and hemWide how wide the hem is, 0 without one.
 	pleats  *Folds
+	held    float64
 	hemWide float64
 }
 

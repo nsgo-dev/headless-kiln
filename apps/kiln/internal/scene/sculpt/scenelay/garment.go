@@ -38,7 +38,7 @@ func NewGarment(f *Figure, name string, c *CutSpec, cloth Cloth) (*Garment, erro
 			return nil, &Error{Key: "folds", Index: -1, Msg: "cut.folds and folds both say how the cloth gathers", Fix: "drop cut.folds: folds lays them where a belt, a cuff or a bent arm holds the cloth"}
 		}
 		p.folds = 0
-		if err := p.suit(cloth.Folds); err != nil {
+		if err := p.suit(cloth.Folds, cloth.Belt); err != nil {
 			return nil, err
 		}
 	}
@@ -288,9 +288,11 @@ func (g *Garment) fallAt(q Vec) float64 {
 		// A belt pulls it in, and below it hangs anew.
 		w := clamp01(1 - math.Abs(y-p.waist)/(.07*p.tall))
 		if p.pleats != nil {
-			// Gathered cloth blouses over it in a round.
-			w = smooth(1.25 - math.Abs(y-p.waist)/(.12*p.tall))
-			return p.flare + (-2.2-p.flare)*w
+			// Gathered cloth hangs straight down to it and blouses over it in a round, and flares anew below.
+			if over := y - p.waist - p.held; over > 0 {
+				return min(p.flare, 0) - 1.1*smooth(1.2-over/(.2*p.tall))
+			}
+			return p.flare - (2.2+p.flare)*smooth((y-p.waist+p.held)/(.02*p.tall)+1)
 		}
 		return p.flare + (-4-p.flare)*w
 	}
