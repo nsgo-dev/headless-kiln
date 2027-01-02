@@ -13,7 +13,7 @@ type mark struct {
 	f float64
 }
 
-// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle in takes. value gets a point and one beside it on the same face. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp.
+// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle in takes. value gets a point and one beside it on the same face, and gives no number for one that lies on all the lines. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp.
 func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, levels []float64, in func(cadcore.Vec3) bool, sharp func(level float64) bool) *cadcore.PolyMesh {
 	if len(levels) == 0 {
 		return m.Clone()
@@ -22,6 +22,9 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 	out.Faces = nil
 	const near = 1e-6
 	snap := func(f float64) float64 {
+		if math.IsNaN(f) {
+			return f
+		}
 		k, _ := slices.BinarySearch(levels, f)
 		for _, i := range [2]int{k - 1, k} {
 			if i >= 0 && i < len(levels) && math.Abs(levels[i]-f) < near {
@@ -40,6 +43,10 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		var at []int
 		if mid := p.Lerp(q, .5); in(mid) {
 			fp, fq := snap(value(p, mid)), snap(value(q, mid))
+			if math.IsNaN(fp) || math.IsNaN(fq) {
+				cuts[e] = nil
+				return nil
+			}
 			lo, hi := min(fp, fq), max(fp, fq)
 			from, _ := slices.BinarySearchFunc(levels, lo, func(l, f float64) int {
 				if l <= f {
@@ -109,14 +116,19 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		// Each level has to cross the ring where it comes up and where it goes down again, and nowhere else.
 		lo, hi := math.Inf(1), math.Inf(-1)
 		turns := 0
+		pole := false
 		for i, c := range ring {
+			if math.IsNaN(c.f) {
+				pole = true
+				continue
+			}
 			lo, hi = min(lo, c.f), max(hi, c.f)
 			a, b := ring[(i+len(ring)-1)%len(ring)].f, ring[(i+1)%len(ring)].f
 			if c.f > a && c.f >= b || c.f < a && c.f <= b {
 				turns++
 			}
 		}
-		if turns > 2 && len(vs) > 3 {
+		if (turns > 2 || pole) && len(vs) > 3 {
 			return false
 		}
 		bounds := []float64{math.Inf(-1)}
@@ -129,7 +141,7 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 		for i := range len(bounds) - 1 {
 			var slab []int
 			for _, c := range ring {
-				if c.f >= bounds[i] && c.f <= bounds[i+1] {
+				if math.IsNaN(c.f) || c.f >= bounds[i] && c.f <= bounds[i+1] {
 					slab = append(slab, c.v)
 				}
 			}
@@ -141,11 +153,11 @@ func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, leve
 			return true
 		}
 		for i, c := range ring {
-			if k, ok := slices.BinarySearch(levels, c.f); !ok || !sharp(levels[k]) {
+			if k, ok := slices.BinarySearch(levels, c.f); math.IsNaN(c.f) || !ok || !sharp(levels[k]) {
 				continue
 			}
-			for _, d := range ring[i+1:] {
-				if d.f == c.f {
+			for j, d := range ring {
+				if j > i && d.f == c.f || math.IsNaN(d.f) {
 					out.SetEdgeSharp(c.v, d.v, 1)
 				}
 			}

@@ -37,6 +37,8 @@ type row struct {
 	out float64
 	// closed is set when the last flute meets the first.
 	closed bool
+	// wide is how far the part goes out from the axis.
+	wide float64
 }
 
 // Work sinks the flutes into m. Both sides of a shell move alike, so that it keeps its thickness.
@@ -54,12 +56,19 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 		return nil, errors.New("the row takes at most 360 degrees")
 	}
 	r := &row{Options: o, low: math.Inf(1), high: math.Inf(-1)}
-	wide := 0.0
 	for _, v := range m.Verts {
 		r.low, r.high = min(r.low, r.along(v)), max(r.high, r.along(v))
-		wide = max(wide, r.radius(v))
+		r.wide = max(r.wide, r.radius(v))
 	}
-	if !(r.high > r.low) || wide == 0 {
+	wide := r.wide
+	if o.Radial || o.From == 0 || o.To == 1 {
+		// The flutes come over an end, which the axis goes through: its face gets a corner there for them to start from.
+		n := len(m.Verts)
+		if m = pierce(m, r, wide); o.Radial && len(m.Verts) > n {
+			r.low = 0
+		}
+	}
+	if !(r.high-r.low > 1e-6*wide) {
 		return nil, errors.New("the part has no length the flutes could run along")
 	}
 	if r.Arc == 0 {
@@ -132,6 +141,37 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	return out, nil
 }
 
+// pierce parts each face of m that the axis goes through into triangles round the place where it does.
+func pierce(m *cadcore.PolyMesh, r *row, wide float64) *cadcore.PolyMesh {
+	out := m.Clone()
+	out.Faces = nil
+	for _, f := range m.Faces {
+		// The axis is inside where the corners go round it once, and no side comes close.
+		round, near := 0.0, math.Inf(1)
+		for k, a := range f.Verts {
+			_, x, y := r.parts(m.Verts[a])
+			_, u, v := r.parts(m.Verts[f.Verts[(k+1)%len(f.Verts)]])
+			cross := x*v - y*u
+			round += math.Atan2(cross, x*u+y*v)
+			near = min(near, math.Abs(cross)/max(math.Hypot(u-x, v-y), 1e-12*wide))
+		}
+		n := m.FaceNormalArea(f.Verts).Norm()
+		lean, _, _ := r.parts(n)
+		if math.Abs(round) < math.Pi || near < 1e-6*wide || math.Abs(lean) < 1e-3 {
+			out.Faces = append(out.Faces, f)
+			continue
+		}
+		at := [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}[r.Axis].Scale(n.Dot(m.Verts[f.Verts[0]]) / lean)
+		c := out.AddVert(at)
+		for k, a := range f.Verts {
+			t := f
+			t.Verts = []int{a, f.Verts[(k+1)%len(f.Verts)], c}
+			out.Faces = append(out.Faces, t)
+		}
+	}
+	return out
+}
+
 // parts are the coordinates of v along the axis and across it, the first of these the way turn counts from.
 func (r *row) parts(v cadcore.Vec3) (h, x, y float64) {
 	switch r.Axis {
@@ -168,8 +208,11 @@ func (r *row) turn(v cadcore.Vec3, near float64) float64 {
 	return a + 2*math.Pi*math.Round((near-a)/(2*math.Pi))
 }
 
-// phase is how many flutes of the row lie before p, seen from a place beside it on the same face.
+// phase is how many flutes of the row lie before p, seen from a place beside it on the same face, and no number on the axis, where all of them meet.
 func (r *row) phase(p, beside cadcore.Vec3) float64 {
+	if r.radius(p) < 1e-9*r.wide {
+		return math.NaN()
+	}
 	a := r.turn(p, r.turn(beside, 0))
 	t := min(max(r.run(p), 0), 1)
 	return float64(r.Count) * (.5 + a/(r.Arc*(r.Fan+(1-r.Fan)*t)))
@@ -178,10 +221,10 @@ func (r *row) phase(p, beside cadcore.Vec3) float64 {
 // depth is how far the flutes sink v.
 func (r *row) depth(v cadcore.Vec3) float64 {
 	t := r.run(v)
-	if t < -1e-9 || t > 1+1e-9 || r.radius(v) == 0 {
+	x := r.phase(v, v)
+	if t < -1e-9 || t > 1+1e-9 || math.IsNaN(x) {
 		return 0
 	}
-	x := r.phase(v, v)
 	if !r.closed && (x < 0 || x > float64(r.Count)) {
 		return 0
 	}
