@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadwarp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/expr"
@@ -63,6 +64,20 @@ type CompiledPart struct {
 	piece bool
 	// strip is whether the part is a loft or a sweep as it was built, which no op has touched.
 	strip bool
+	// stiff is whether the part is a gear, a thread or a model from a file, which no warp bends.
+	stiff bool
+	// Carry is where the warps of the file take a point of Straight, the part before them, which Mesh is after them; both are nil for a part that none bends.
+	Carry    func(cadcore.Vec3) cadcore.Vec3
+	Straight *cadcore.PolyMesh
+	// Warp is what Carry does, as a file carries it, or nil for a part that keeps its shape.
+	Warp cadwarp.Path
+	// settled is whether Mesh has the part's own warps done while others may come.
+	settled bool
+	// bend is the warps on the part, and heads, in the part of a kind of joints, those on each.
+	bend  *mover
+	heads []head
+	// loose is how far Mesh may stand off Carry.
+	loose float64
 	// path are the group, the template and the parts within that the part is in, the outermost first, and the part itself. The marks of its mesh hold where each stands, markCount points a level (nodes.go).
 	path []level
 }
@@ -232,9 +247,19 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		return nil, c.sortedDiags()
 	}
 
-	plan := c.nodes(built, unitScale)
+	var whole *cadwarp.Field
+	if len(doc.Warp) > 0 {
+		if whole, ok = c.evalWarp(doc.Warp, built, c.fileFrame(), c.vars, ""); !ok {
+			return nil, c.sortedDiags()
+		}
+	}
+	warps := c.movers(built, whole)
+	plan := c.nodes(built, warps, unitScale)
 	if diag.HasErrors(c.diags) {
 		return nil, c.sortedDiags()
+	}
+	for i := range warps {
+		built[i].bend = &warps[i]
 	}
 	outlines(built)
 	if !doc.BareEdges {
@@ -246,6 +271,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	built = c.drape(built, plan)
 	built = c.join(built, plan, unitScale)
 	c.handmade(built, plan, unitScale)
+	c.heads(built)
 	if diag.HasErrors(c.diags) {
 		return nil, c.sortedDiags()
 	}
@@ -278,6 +304,9 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		}
 		bp.Mesh = bp.Mesh.WithoutExportSlivers()
 		bp.Mesh.SetDefaultMaterial(bp.Material)
+		if bp.bend != nil {
+			bp.bent(bp.bend, unitScale)
+		}
 		bp.Bounds = bp.Mesh.Bounds()
 		bp.Topology = bp.Mesh.CheckTopology()
 		if !bp.Topology.Watertight || bp.Topology.NonManifoldEdges > 0 || bp.Topology.BoundaryEdges > 0 {
@@ -313,6 +342,9 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		asm.Vertices += bp.Topology.Vertices
 	}
 
+	if warps != nil {
+		c.warnCovered(asm)
+	}
 	c.sealGlass(asm)
 	asm.fitGlass()
 	return asm, c.sortedDiags()
@@ -484,7 +516,8 @@ func (c *compiler) buildPartList(decls []cadcore.PartDecl, vars map[string]float
 		if built[i] = parts; len(parts) == 0 || pd.Name == "" {
 			return
 		}
-		// Register the local name's combined BBox in scope for subsequent parts' on/align.
+		// Register the local name's combined BBox in scope for subsequent parts' on/align, as its own warps leave it.
+		parts = c.settled(parts)
 		bb := cadcore.EmptyBBox()
 		for _, p := range parts {
 			bb.ExpandBox(p.Mesh.Bounds())
@@ -592,6 +625,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 			Span:     pd.Span,
 			asIs:     kindOf(pd) == "mesh" || kindOf(pd) == "thread" || pd.Onto.Set || pd.Font == cadcore.BrushFont,
 			lapped:   kindOf(pd) == "text" || kindOf(pd) == "gear",
+			stiff:    kindOf(pd) == "mesh" || kindOf(pd) == "thread" || kindOf(pd) == "gear",
 			strip:    kindOf(pd) == "loft" || kindOf(pd) == "sweep",
 		}}
 
@@ -669,11 +703,16 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 	c.bareGears = bare || bevels(worldOps)
 	if len(localOps) > 0 {
+		items = c.settled(items)
 		marks := marksOf(items)
 		if !c.applyOps(items, localOps, 0, false, vars, scope, matName, fullName, depth) {
 			return nil
 		}
 		setMarks(items, marks)
+	}
+
+	if len(pd.Warp) > 0 && !c.rough && !c.warp(items, &pd, vars, fullName) {
+		return nil
 	}
 
 	// 1. Apply local transforms: scale -> mirror -> rot/rotDeg -> move/pos.
@@ -682,6 +721,9 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 
 	// 2. Apply relational placement: `onto`, `on` and `align`.
+	if pd.Onto.Set {
+		items = c.settled(items)
+	}
 	if pd.Onto.Set && !c.applyOnto(items, pd, vars, scope, fullName) {
 		return nil
 	}
@@ -699,6 +741,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	// 3. Ops in the world frame run on the placed part, before it is repeated.
 	c.bareGears = bare
 	if len(worldOps) > 0 {
+		items = c.settled(items)
 		marks := marksOf(items)
 		if !c.applyOps(items, worldOps, len(localOps), true, vars, scope, matName, fullName, depth) {
 			return nil
@@ -1565,7 +1608,7 @@ func (c *compiler) sealGlass(asm *CompiledAssembly) {
 		} else if m := asm.MaterialMap[bp.Material].Material; m.Transmission > 0 || m.AlphaMode == render3d.AlphaBlend {
 			continue
 		}
-		for _, t := range bp.Mesh.Triangulate(bp.Material) {
+		for _, t := range bp.Triangulate() {
 			if _, ok := at[t.Material]; ok && t.Material != bp.Material {
 				// A face of a solid of another material.
 				c.sealed[t.Material] = true
@@ -2362,7 +2405,7 @@ func (c *compiler) buildTools(op cadcore.OpDecl, item CompiledPart, vars map[str
 		toolScope[k] = v
 	}
 	toolScope["self"] = placed{item.Mesh.Bounds(), []CompiledPart{item}}
-	toolParts := c.buildPartList(op.Parts, vars, toolScope, item.Name+"."+op.Op, inheritedMat, depth+1)
+	toolParts := c.settled(c.buildPartList(op.Parts, vars, toolScope, item.Name+"."+op.Op, inheritedMat, depth+1))
 	c.warnToolEdges(toolParts, op.Op)
 	return toolParts, !diag.HasErrors(c.diags)
 }

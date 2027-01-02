@@ -27,6 +27,7 @@ type surfaceTri struct {
 	n        math3d.Vec3
 	min, max math3d.Vec3
 	holes    bool // whether its image has holes, as leaves drawn on a card have
+	clear    bool // whether it blends with what lies behind it, as glass does
 }
 
 // flatFace is the part of an object's surface that lies in one plane, such as a floor, a table top or the inside of a wall.
@@ -68,7 +69,7 @@ func newSolid(ds []*scenemodel.Drawable) *solid {
 				if a >= len(world) || b >= len(world) || c >= len(world) {
 					continue
 				}
-				t := surfaceTri{p: [3]math3d.Vec3{world[a], world[b], world[c]}, holes: d.Parts[pi].Material.AlphaMode == render3d.AlphaMask}
+				t := surfaceTri{p: [3]math3d.Vec3{world[a], world[b], world[c]}, holes: d.Parts[pi].Material.AlphaMode == render3d.AlphaMask, clear: d.Parts[pi].Material.AlphaMode == render3d.AlphaBlend}
 				cross := t.p[1].Sub(t.p[0]).Cross(t.p[2].Sub(t.p[0]))
 				l := cross.Len()
 				if !(l > 0) || math.IsInf(float64(l), 0) {

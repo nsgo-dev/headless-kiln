@@ -469,6 +469,8 @@ type SculptFur struct {
 	Length    *float64 `yaml:"length"`    // metres; 3 % of the model's longest side when nil
 	Density   *float64 `yaml:"density"`   // strands per square centimetre; suits the length when nil
 	Clump     *float64 `yaml:"clump"`     // 0 for an even plush to 1 for shaggy tufts
+	Ticked    *float64 `yaml:"ticked"`    // share of dark hairs among the pale ones, as in agouti fur
+	Flat      *float64 `yaml:"flat"`      // 0 as combed to 1 for hair that lies on the skin
 	Colors    []string `yaml:"colors"`    // one sRGB #rrggbb, or the root's and the tip's; the surface's own when empty
 	Comb      *FurComb `yaml:"comb"`      // the direction the fur lies in, as long as its tips lean as a share of the length, or strokes of a comb over the body
 	Triangles *int     `yaml:"triangles"` // the budget of the coat, which picks the number of shells
@@ -500,7 +502,7 @@ func (c *FurComb) UnmarshalYAML(n *yaml.Node) error {
 }
 
 // SculptFurKeys are the keys a fur mapping takes.
-var SculptFurKeys = []string{"length", "density", "clump", "colors", "comb", "triangles"}
+var SculptFurKeys = []string{"length", "density", "clump", "ticked", "flat", "colors", "comb", "triangles"}
 
 func (*SculptFur) yamlKeys() []string { return SculptFurKeys }
 
@@ -533,7 +535,9 @@ func (f *SculptFur) UnmarshalYAML(n *yaml.Node) error {
 type FurCoat struct {
 	Bare                   bool
 	Length, Density, Clump float64
-	Comb                   [3]float64
+	// Ticked is the share of dark hairs, and Flat how close to the skin they lie.
+	Ticked, Flat float64
+	Comb         [3]float64
 	// Strokes are the comb's strokes in sculpt space, nil for none; coats with the same ones share the pointer.
 	Strokes   *[][][3]float64
 	Root, Tip *[3]float64
@@ -593,7 +597,7 @@ func CompileFur(field func(key string) string, f *SculptFur, base *FurCoat) (*Fu
 		v      *float64
 		lo, hi float64
 		dst    *float64
-	}{{"length", f.Length, 0.0002, 5, &out.Length}, {"density", f.Density, 0.01, 10000, &out.Density}, {"clump", f.Clump, 0, 1, &out.Clump}} {
+	}{{"length", f.Length, 0.0002, 5, &out.Length}, {"density", f.Density, 0.01, 10000, &out.Density}, {"clump", f.Clump, 0, 1, &out.Clump}, {"ticked", f.Ticked, 0, 1, &out.Ticked}, {"flat", f.Flat, 0, 1, &out.Flat}} {
 		if kv.v == nil {
 			continue
 		}

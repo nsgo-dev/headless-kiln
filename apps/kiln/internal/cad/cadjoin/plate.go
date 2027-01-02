@@ -149,6 +149,8 @@ type face struct {
 	held  region
 	full  float64
 	thick float64
+	// ledge is whether the face is what other parts leave free of a top they stand on.
+	ledge bool
 	// line is the number of the boards it shares its lines of nails with, 0 for none.
 	line int
 }
@@ -198,6 +200,21 @@ func (f *face) on(q cadcore.Vec2) (spot, bool) {
 	return spot{p, into.Dist}, true
 }
 
+// covered reports whether another part stands on the plate at q, or goes through it there.
+func (f *face) covered(q cadcore.Vec2) bool {
+	j, eps := f.j, bearGap*f.scale
+	top := f.solid(q).Add(f.n.Scale(f.high + eps))
+	hit := j.tree(f.plate).Raycast(top, f.n.Neg(), 0, f.high+f.low+2*eps)
+	if !hit.Hit {
+		return false
+	}
+	return slices.ContainsFunc(f.near, func(k int) bool {
+		// The way up from inside a part first meets it from within.
+		up := j.tree(k).Raycast(hit.Point, f.n, -1e-9*j.diag, 2*j.diag)
+		return up.Hit && (up.Dist < clearOf*f.scale || up.Normal.Dot(f.n) > 0)
+	})
+}
+
 // try looks for the places of region r of plate that base bears on from behind.
 func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
 	f := &face{region: r, j: j, plate: plate, base: base, scale: j.scale(plate, base), slant: slant, held: region{lo: noBox, hi: noBox.Scale(-1)}}
@@ -235,10 +252,13 @@ func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
 	nu, nv := min(max(int(size.X/cell), leastCells), mostCells), min(max(int(size.Y/cell), leastCells), mostCells)
 	half := cadcore.Vec2{X: size.X / float64(nu) / 2, Y: size.Y / float64(nv) / 2}
 	var deep []float64
+	covered := 0
 	for a := range nu {
 		for b := range nv {
 			q := cadcore.Vec2{X: lo.X + float64(2*a+1)*half.X, Y: lo.Y + float64(2*b+1)*half.Y}
-			if s, ok := f.on(q); ok {
+			if r.n.Y > .5 && f.covered(q) {
+				covered++
+			} else if s, ok := f.on(q); ok {
 				deep = append(deep, s.deep)
 				f.held.widen(q.Sub(half))
 				f.held.widen(q.Add(half))
@@ -252,6 +272,12 @@ func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
 	f.thick = deep[len(deep)/2]
 	ext := f.held.hi.Sub(f.held.lo)
 	f.full = float64(4*len(deep)) * half.X * half.Y / (ext.X * ext.Y)
+	if free, wide := ext.X, r.hi.X-r.lo.X; 3*covered > nu*nv {
+		if w := r.hi.Y - r.lo.Y; w < wide {
+			free, wide = ext.Y, w
+		}
+		f.ledge = free < .6*wide
+	}
 	return f, true
 }
 
@@ -283,8 +309,11 @@ func (j *joiner) plate(a, b int, want *Want) *face {
 	return best
 }
 
-// sound reports whether a plate is one to fasten unasked: thinner than it is wide, no block that only lies on something and without heads of its own.
+// sound reports whether a plate is one to fasten unasked: thinner than it is wide, no block that only lies on something, no sill that what stands on it holds down, and without heads of its own.
 func (f *face) sound() bool {
+	if f.ledge {
+		return false
+	}
 	ext := f.hi.Sub(f.lo)
 	wide := min(ext.X, ext.Y)
 	if f.low+f.high > .03*wide {
@@ -414,6 +443,7 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 	}
 	out := cadcore.NewPolyMesh()
 	heads := 0
+	var feet [][2]cadcore.Vec3
 	for i, q := range at {
 		s, ok := f.fits(q, h.size/2)
 		if !ok {
@@ -427,12 +457,13 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 		turn := 2 * math.Pi * unit("turn", f.plate, i+97*f.base)
 		out.Merge(stand(headMesh(look, h.size/2, sink, turn, len(j.heads)), s.p, f.n))
 		j.heads = append(j.heads, taken{s.p, h.size / 2, f})
+		feet = append(feet, [2]cadcore.Vec3{s.p, f.n})
 		heads++
 	}
 	if heads == 0 {
 		return nil
 	}
-	return []Joint{{A: f.plate, B: f.base, Kind: h.kind, Heads: heads, Mesh: out, Like: h.like}}
+	return []Joint{{A: f.plate, B: f.base, Kind: h.kind, Heads: heads, Mesh: out, Feet: feet, Like: h.like}}
 }
 
 // onPlanks moves the heads at the places at to the middle of the planks they are on, and leaves out those on one too narrow for a head. A number that is asked for is kept, clear of the seams.

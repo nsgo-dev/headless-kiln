@@ -125,9 +125,9 @@ func TestViewsShowSteelAndFillTheTile(t *testing.T) {
 		if got := extent(img, img.Bounds()); got < 0.8 {
 			t.Errorf("%s fills %.0f %% of its tile, want at least 80 %%", f.Name(), got*100)
 		}
-		// The key stands in front, so the faces turned to the camera share the bright end of the scale.
-		if got := spread(img, img.Bounds()); got < 55 {
-			t.Errorf("%s shows steel in %d steps of brightness, want at least 55", f.Name(), got)
+		// The key stands in front, so the faces turned to the camera share the bright end of the scale, and the card lights the flanks that mirror the floor, so they share the dark one.
+		if got := spread(img, img.Bounds()); got < 50 {
+			t.Errorf("%s shows steel in %d steps of brightness, want at least 50", f.Name(), got)
 		}
 	}
 

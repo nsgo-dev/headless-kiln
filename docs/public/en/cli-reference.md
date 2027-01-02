@@ -4204,6 +4204,7 @@ kiln fur [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-comb x,y,z` |  | the x,y,z direction the fur is combed in: the tips lean along the surface that way, by its length (up to 2) as a share of -length (default 0,-0.4,-0.7, back and down a model that faces +Z; 0,0,0 for layers and nsgo) |
 | `-density strands` |  | strands per square centimetre (default suits -length; 5 for layers and nsgo) |
 | `-density-map file` |  | layers and nsgo: density mask file or vertex channel, as -length-map: dark thins the strands out |
+| `-flat share` |  | how close to the skin the fur lies, a share from 0 as -comb says to 1, where each hair shows as a stroke |
 | `-format format` | `glb` | format: glb for the model itself with the fur as one more primitive, which keeps its rig, shapes and clips; layers for the shells alone, unrigged, a material each; or nsgo for an NSGo Game scene whose object carries strand fur near the camera and such layers beyond -lod-distance |
 | `-gravity share` |  | how far the tips bend down -Y, as a share of -length, 0-1 |
 | `-hair-mask` |  | layers: also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the \_HAIR\_MASK VEC3 attribute, for a custom shell shader |
@@ -4219,6 +4220,7 @@ kiln fur [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-seed seed` | `1` | strand seed |
 | `-shells count` |  | shell count, 4-64, whatever the budget (default fits it; 16 for layers and nsgo, which take 1-64) |
 | `-tex-size pixels` | `256` | layers and nsgo: strand mask pixels across, a power of two 64-1024, a strand every 8 |
+| `-ticked share` |  | share of dark hairs among the pale ones, 0-1, as in the agouti fur of a tabby cat or a wolf |
 | `-tip-color #rrggbb` |  | sRGB #rrggbb colour at the tips (default the model's own; #c8a070 for layers and nsgo) |
 | `-tip-width metres` |  | layers and nsgo: strand tip width in metres, 0 for pointed tips |
 | `-width metres` |  | layers and nsgo: strand root width in metres (default 0.8 of the distance between strands) |

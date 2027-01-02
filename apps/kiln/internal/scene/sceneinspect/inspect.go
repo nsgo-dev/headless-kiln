@@ -43,6 +43,7 @@ func Inspect(s *sceneclothedit1.Scene, o scenescatter.InspectOptions) (*scenesca
 	in.framing()
 	in.contacts()
 	in.coarseShadow(rep.Lights)
+	in.lampGlint()
 	in.SkinChecks()
 	if o.Nodes {
 		rep.Nodes = in.nodes()

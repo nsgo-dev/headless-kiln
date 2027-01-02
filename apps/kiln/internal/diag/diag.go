@@ -86,6 +86,7 @@ const (
 	CodeInWall       = "in-wall"
 	CodeOverlap      = "overlap"
 	CodeCoarseShadow = "coarse-shadow"
+	CodeLampGlint    = "lamp-glint" // a light inside a lamp shows in a smooth surface as a spot of its own
 	// skins, checked on the built scene
 	CodeSkinWeightsInvalid    = "skin-weights-invalid"
 	CodeSkinJointUnweighted   = "skin-joint-unweighted"
@@ -347,6 +348,7 @@ const (
 	CodeCADBevelClamped = "cad-bevel-clamped"
 	CodeCADEdgesSkipped = "cad-edges-skipped"
 	CodeCADJointsBare   = "cad-joints-bare"
+	CodeCADCovered      = "cad-covered"
 
 	// localized text
 	CodeLocalizeOverflow      = "localize-overflow"

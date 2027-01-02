@@ -176,8 +176,7 @@ func StandOnPaper(b *scenemodel.Built, paper math3d.Vec3) {
 	room.SkyCubemap = paperRoom(room.SkyCubemap, key.paper)
 	var err error
 	if room.IBLIrradiance, err = render3d.ComputeIrradianceSHHDR(room.SkyCubemap); err == nil {
-		// The size and samples NSGo Game bakes a scene's sky with.
-		room.IBLPrefilter, err = render3d.PrefilterEnvironmentHDR(room.SkyCubemap, render3d.PrefilterOptions{BaseSize: 16, MipLevels: 4, SampleCount: 16})
+		room.IBLPrefilter, err = bakeMirrored(room.SkyCubemap, key)
 	}
 	if err != nil {
 		panic("kiln: build the studio room: " + err.Error())
@@ -227,6 +226,9 @@ func softboxRoom(yaw float32) scenemodel.Environment {
 	room, err := scenecore3.BuildEnvironment(&sceneformat.EnvironmentDoc{Sky: &sceneformat.SkyDoc{Kind: sceneformat.SkyStudio, Rotation: [3]float32{softboxTilt, yaw + softboxTurn, 0}}})
 	if err != nil {
 		panic("kiln: build the studio room: " + err.Error())
+	}
+	if room.IBLPrefilter, err = bakeMirrored(room.SkyCubemap, roomKey{yaw: yaw}); err != nil {
+		panic("kiln: bake the studio room: " + err.Error())
 	}
 	softboxRooms.Store(roomKey{yaw: yaw}, room)
 	return room

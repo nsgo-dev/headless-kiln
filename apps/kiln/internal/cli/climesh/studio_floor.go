@@ -290,12 +290,12 @@ func (o *OutputFlags) exposure() scenecore7.StudioExposure {
 	return o.stage.look.Exposure
 }
 
-// drawnRoom is how much of the traced room is drawn for the metal of the model.
-func (o *OutputFlags) drawnRoom() float32 {
+// look is what the traced room does for the metal of the model.
+func (o *OutputFlags) look() scenecore7.StudioLook {
 	if o.stage.look == nil {
-		return 0
+		return scenecore7.StudioLook{}
 	}
-	return o.stage.look.Drawn
+	return *o.stage.look
 }
 
 // StandReplica gives b, another copy of the scene of the run, the light of the paper the model of the run stands on.

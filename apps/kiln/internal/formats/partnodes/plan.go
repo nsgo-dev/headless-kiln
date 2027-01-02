@@ -8,6 +8,8 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/ease"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadwarp"
 )
 
 const (
@@ -15,6 +17,8 @@ const (
 	planKey = "kiln_nodes"
 	// PartsKey is the key of the node extras that name the parts a node was made of, each with its bounds in the space of the node.
 	PartsKey = "kiln_parts"
+	// WarpKey is the key of the node extras that carry the warps on what the node draws, in the space of the node, so that wood grain and courses can be laid on it as it was straight.
+	WarpKey = "kiln_warp"
 )
 
 // Plan says which nodes a model has and how they move, in metres and in the space of the model.
@@ -30,6 +34,8 @@ type Node struct {
 	Origin [3]float64 `json:"origin"`
 	// Parts are the names of the parts it draws.
 	Parts []string `json:"parts,omitempty"`
+	// Warp is what bent them.
+	Warp cadwarp.Path `json:"warp,omitempty"`
 }
 
 // Part is a part inside a node, with its bounds in the space of the node.
@@ -255,6 +261,7 @@ func (p *Plan) Shift(d [3]float64) {
 		for a := range d {
 			p.Nodes[i].Origin[a] += d[a]
 		}
+		p.Nodes[i].Warp = p.Nodes[i].Warp.Moved(1, cadcore.Vec3{X: d[0], Y: d[1], Z: d[2]})
 	}
 }
 
@@ -267,4 +274,34 @@ func PartsOf(extras json.RawMessage) []Part {
 		return nil
 	}
 	return has.Parts
+}
+
+// Warps are the warps of a plan in the extras of a node, by the names of the parts, each of which is still a node of its own in the space of the model.
+func Warps(extras json.RawMessage) map[string]cadwarp.Path {
+	var has struct {
+		Plan *Plan `json:"kiln_nodes"`
+	}
+	if len(extras) == 0 || json.Unmarshal(extras, &has) != nil || has.Plan == nil {
+		return nil
+	}
+	out := map[string]cadwarp.Path{}
+	for _, n := range has.Plan.Nodes {
+		if len(n.Warp) > 0 {
+			for _, p := range n.Parts {
+				out[p] = n.Warp
+			}
+		}
+	}
+	return out
+}
+
+// WarpOf is the warps that the extras of a node carry, or nil.
+func WarpOf(extras json.RawMessage) cadwarp.Path {
+	var has struct {
+		Warp cadwarp.Path `json:"kiln_warp"`
+	}
+	if len(extras) == 0 || json.Unmarshal(extras, &has) != nil {
+		return nil
+	}
+	return has.Warp
 }

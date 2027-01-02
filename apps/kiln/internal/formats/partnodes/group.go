@@ -8,6 +8,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // Stage writes plan into glb, which has a node for every part, for Group to find, also after another pass has read and written the file. The nodes that a clip moves are made at once, with their parts below them and the clip, so that the file already moves. No part moves from its place by it.
@@ -204,8 +206,15 @@ func Group(glb []byte) ([]byte, bool, error) {
 			k := len(out)
 			nd.Mesh, out = &k, append(out, m)
 		}
+		extras := map[string]any{}
 		if len(inside) > 1 || len(inside) == 1 && inside[0].Name != n.Name {
-			if nd.Extras, err = json.Marshal(map[string]any{PartsKey: inside}); err != nil {
+			extras[PartsKey] = inside
+		}
+		if len(n.Warp) > 0 && len(inside) > 0 {
+			extras[WarpKey] = n.Warp.Moved(1, cadcore.Vec3{X: -float64(at[i][0]), Y: -float64(at[i][1]), Z: -float64(at[i][2])})
+		}
+		if len(extras) > 0 {
+			if nd.Extras, err = json.Marshal(extras); err != nil {
 				return nil, false, err
 			}
 		}

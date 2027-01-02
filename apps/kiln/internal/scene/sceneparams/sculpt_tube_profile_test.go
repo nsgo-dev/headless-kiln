@@ -444,6 +444,37 @@ func TestSculptTubeSectionInPlaneBend(t *testing.T) {
 	}
 }
 
+// TestSculptTubeSectionTaper checks that a straight cone with a lens or an ellipse for its section widens evenly from point to point: no end of a thicker sub-segment stands out of the thinner one before it as a ring.
+func TestSculptTubeSectionTaper(t *testing.T) {
+	var pts []scenesculpt.SculptTubePoint
+	for j := range 6 {
+		k := float64(j) / 5
+		pts = append(pts, scenesculpt.SculptTubePoint{Pos: [3]float64{0, 0.3 * k, 0}, Radius: 0.05 + 0.06*k, Width: 0.02 + 0.04*k})
+	}
+	for _, sec := range []string{"lens", "ellipse"} {
+		f := compileOne(t, 48, scenesculpt.SculptPrimitive{Shape: "tube", Up: vec3p(1, 0, 0), Section: sec, Points: pts})
+		// side is the half width at a height, across up, where the field is 0.
+		side := func(y float64) float64 {
+			lo, hi := 0.0, 0.3
+			for range 50 {
+				if mid := (lo + hi) / 2; f.SDF(0, y, mid) < 0 {
+					lo = mid
+				} else {
+					hi = mid
+				}
+			}
+			return lo
+		}
+		const step = 0.001
+		for y := 0.04; y < 0.26; y += step {
+			if slope := (side(y+step) - side(y)) / step; slope < 0.28 || slope > 0.39 {
+				t.Errorf("%s: at %.3f m the cone widens by %.3f per metre, want about a third all along", sec, y, slope)
+				break
+			}
+		}
+	}
+}
+
 // TestSculptTubeProfileKeysKept checks that a generated tube keeps every key of its curves wherever it falls between the points it generates: the leaf's widest point at t = 0.35 at its full width and in its place, at any segments, and a narrow neck a single key wide.
 func TestSculptTubeProfileKeysKept(t *testing.T) {
 	const L = 0.5
