@@ -21,7 +21,7 @@ func TestLoops(t *testing.T) {
 		a, b := uint32(2*k), uint32(2*((k+1)%round))
 		m.Indices = append(m.Indices, a, a+1, b, b, a+1, b+1)
 	}
-	joint := []Joint{{At: math3d.Vec3{X: long / 2}, Along: math3d.Vec3{X: 1}, R: r}}
+	joint := []Joint{{At: math3d.Vec3{X: long / 2}, Along: math3d.Vec3{X: 1}, R: r, Reach: loopReach}}
 	got := Loops(m, joint, 800)
 	if n := len(got.Indices) / 3; n <= 40 || n > 800 {
 		t.Fatalf("%d triangles", n)

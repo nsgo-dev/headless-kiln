@@ -270,7 +270,7 @@ func TestFistAsSculpted(t *testing.T) {
 		if !ok {
 			t.Fatalf("no %s", name)
 		}
-		if d := float64(gl[j].Pos.Sub(want[name]).Len()) / length; d > 0.07 {
+		if d := float64(gl[j].Pos.Sub(want[name]).Len()) / length; d > 0.065 {
 			t.Errorf("%s of the fist lies %.3f of the hand from the sculpted one", name, d)
 		}
 	}

@@ -13,21 +13,23 @@ import (
 
 const (
 	// LoopShare is the share of a hand's triangles that Loops lays round its joints.
-	LoopShare = .35
-	// loopEvery is how far apart, in radii of a finger, the rings round a joint lie, and loopReach how far from the joint they go.
-	loopEvery, loopReach = .6, 1.2
-	loopPasses           = 12
+	LoopShare = .45
+	// loopEvery is how far apart, in radii of a finger, the rings round a joint lie, loopWide how long an edge may be that runs along a ring, and loopReach how far from the joint they go.
+	loopEvery, loopWide, loopReach = .5, .75, 1.2
+	// knuckleReach is how far from a knuckle its rings go. The skin over it is stretched round the head of the bone, and runs on into the back of the hand.
+	knuckleReach = 1.6
+	loopPasses   = 12
 	// evenPasses turn the edges until none is left to turn, and evenLies is how much of a turned triangle's normal has to run along those at its corners.
 	evenPasses, evenLies = 8, .9
 )
 
-// Joint is a place a finger bends at: where it lies, the way the finger runs through it and its radius.
+// Joint is a place a finger bends at: where it lies, the way the finger runs through it, its radius and how far from it the skin bends.
 type Joint struct {
 	At, Along math3d.Vec3
-	R         float32
+	R, Reach  float32
 }
 
-// Joints are the bends of the fingers and the thumb among prims, the members of a hand's group, and of the mirrored hand where there is one.
+// Joints are the knuckles and the bends of the fingers and the thumb among prims, the members of a hand's group, and of the mirrored hand where there is one.
 func Joints(prims []scenesculpt.CompiledPrim, members []int32) []Joint {
 	var out []Joint
 	for _, i := range members {
@@ -44,19 +46,24 @@ func Joints(prims []scenesculpt.CompiledPrim, members []int32) []Joint {
 				}
 			}
 		}
-		for k := 1; k+1 < len(at); k++ {
-			to := scenecore3.Sub3(at[k].Pos, at[k-1].Pos)
-			on := scenecore3.Sub3(at[k+1].Pos, at[k].Pos)
-			if scenecore3.Dot3(scenesculpt.Unit3(to), scenesculpt.Unit3(on)) > .998 {
-				continue
+		for k := 0; k+1 < len(at); k++ {
+			// A finger starts at its knuckle.
+			before, reach := k, float32(knuckleReach)
+			if k > 0 {
+				before, reach = k-1, loopReach
+				to := scenecore3.Sub3(at[k].Pos, at[k-1].Pos)
+				on := scenecore3.Sub3(at[k+1].Pos, at[k].Pos)
+				if scenecore3.Dot3(scenesculpt.Unit3(to), scenesculpt.Unit3(on)) > .998 {
+					continue
+				}
 			}
-			pos, along := at[k].Pos, scenesculpt.Unit3(scenecore3.Sub3(at[k+1].Pos, at[k-1].Pos))
-			out = append(out, Joint{At: vec(pos), Along: vec(along), R: float32(at[k].R)})
+			pos, along := at[k].Pos, scenesculpt.Unit3(scenecore3.Sub3(at[k+1].Pos, at[before].Pos))
+			out = append(out, Joint{At: vec(pos), Along: vec(along), R: float32(at[k].R), Reach: reach})
 			if prims[i].MirrorAxis != "" {
 				// The other hand of the pair.
 				ax := scenesculpt.AxisIdx(prims[i].MirrorAxis)
 				pos[ax], along[ax] = -pos[ax], -along[ax]
-				out = append(out, Joint{At: vec(pos), Along: vec(along), R: float32(at[k].R)})
+				out = append(out, Joint{At: vec(pos), Along: vec(along), R: float32(at[k].R), Reach: reach})
 			}
 		}
 	}
@@ -83,14 +90,11 @@ func Loops(m render3d.Mesh, joints []Joint, most int) render3d.Mesh {
 			j := &joints[i]
 			// An edge that only ends near the joint bends with it too.
 			near := min(max(j.At.Sub(p).Dot(d)/size, 0), 1)
-			if p.Add(d.Scale(near)).Sub(j.At).Len() > loopReach*j.R {
+			if p.Add(d.Scale(near)).Sub(j.At).Len() > j.Reach*j.R {
 				continue
 			}
-			if l := d.Dot(j.Along); l < 0 {
-				worst = max(worst, -l/(loopEvery*j.R))
-			} else {
-				worst = max(worst, l/(loopEvery*j.R))
-			}
+			l := d.Dot(j.Along)
+			worst = max(worst, max(l, -l)/(loopEvery*j.R), d.Len()/(loopWide*j.R))
 		}
 		return worst
 	}

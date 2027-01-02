@@ -387,7 +387,7 @@ type CompiledGroup struct {
 }
 
 // HandShare is how many times the share of a triangles budget its area would give it a hand gets: it has five fingers to keep round, and is looked at next after the face.
-const HandShare = 12
+const HandShare = 16
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
 type SculptFieldError struct {

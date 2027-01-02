@@ -24,6 +24,9 @@ var HandSides = []string{"left", "right"}
 // A handFinger stands at its knuckle, x toward the fingertips, y out of the back and z toward the thumb, and has a length, a radius, an angle it leans toward the thumb by, and how much more than the others it curls. Lengths are shares of the hand's, from the wrist to the tip of the middle finger.
 type handFinger struct{ x, y, z, length, radius, lean, curl float64 }
 
+// tendons are how clearly the tendon of each finger shows on the back of an open hand: two do, and the little finger's hardly.
+var tendons = [4]float64{.55, 1, .7, .15}
+
 // hj is a joint of the thumb: its place and its radius.
 type hj [4]float64
 
@@ -184,17 +187,17 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 	}
 	if s.pads {
 		// The heads of those bones stand out as the hand closes, with a hollow from one to the next.
-		for _, f := range s.fingers {
+		for i, f := range s.fingers {
 			r := f.radius
 			if !s.bones {
 				l.put(HandPalm, .03, hv{f.x - .17, f.y + .5*r, .97 * f.z, .6 * r}, hv{f.x + .15*r, f.y + (.5+.36*curl)*r, f.z, .82 * r})
 				continue
 			}
 			l.put(HandPalm, .026, hv{f.x - .07, f.y + (.5+.15*curl)*r, .98 * f.z, .62 * r}, hv{f.x + (.1+.35*curl)*r, f.y + (.52+.24*curl)*r, f.z, .82 * r})
-			// The tendon runs from the head back to the wrist, where it sinks in.
+			// The tendon runs from the head back to the middle of the wrist, where it sinks in, and shows least halfway.
 			const thick = .02
-			rise := .004 + .003*curl - thick
-			l.put(HandPalm, .016, hv{.13, .086 - thick, .42 * f.z, thick}, hv{.28, .5*f.y + .083 + rise, .82 * f.z, thick}, hv{.4, f.y + .072 + rise, .95 * f.z, thick}, hv{f.x - .03, f.y + (.72+.25*curl)*r, .99 * f.z, .5 * r})
+			rise := .008*tendons[i] - .007 + .005*curl - thick
+			l.put(HandPalm, .016, hv{.1, .08 - thick, .16 * f.z, thick}, hv{.26, .5*f.y + .083 + rise, .56 * f.z, thick}, hv{.39, f.y + .072 + rise, .84 * f.z, thick}, hv{f.x - .03, f.y + (.72+.25*curl)*r, .99 * f.z, .5 * r})
 		}
 	}
 	// The ball of the thumb and the pad on the other side, with the hollow of the palm between them, and the pad under the knuckles.
