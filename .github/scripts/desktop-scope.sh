@@ -8,7 +8,7 @@
 #
 # Usage: desktop-scope.sh <base> <head>, from the repository root with <head> checked out. Any failure exits non-zero, and the workflow then runs every leg.
 #
-# Test (ubuntu-latest) runs every test on every pull request, so a change can only fail elsewhere if it reaches code that behaves differently there:
+# Test (ubuntu-latest) runs every test a pull request can alter (affected.sh), so a change can only fail elsewhere if it reaches code that behaves differently there:
 #
 # - macOS, whose minutes cost the most: files built for it, cgo, the GPU (Metal), raw system calls and runtime.GOOS branches, and the packages that exist to differ per system. It tests only those packages. Processes and signals behave there as on Linux, so os/exec alone does not count.
 # - Windows: the same, plus processes and signals, checkout itself (eol rules, file names it cannot hold). It tests every changed package.
