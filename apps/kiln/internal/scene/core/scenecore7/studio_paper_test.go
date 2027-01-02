@@ -56,8 +56,8 @@ func TestPaperFor(t *testing.T) {
 		}
 	}
 	leaf, cream := coloured(0.06, 0.2, 0.04), coloured(0.75, 0.68, 0.55)
-	if got := PaperFor(balls(t, scenecore3.StudioPreset3Point, leaf, leaf, leaf, cream)); got != slate.color() {
-		t.Errorf("a plant in a cream pot stands on %v, want %v", got, slate.color())
+	if got := PaperFor(balls(t, scenecore3.StudioPreset3Point, leaf, leaf, leaf, cream)); got != mist.color() {
+		t.Errorf("a plant in a cream pot stands on %v, want %v", got, mist.color())
 	}
 	if got := PaperFor(balls(t, scenecore3.StudioPreset3Point, leaf, leaf, leaf, leaf, leaf, leaf, cream)); got != oat.color() {
 		t.Errorf("a figure in green with a fair face stands on %v, want %v", got, oat.color())

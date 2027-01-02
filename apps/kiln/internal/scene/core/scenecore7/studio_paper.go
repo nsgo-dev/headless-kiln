@@ -11,7 +11,7 @@ import (
 // paper is a sheet a studio has to stand a model on, in OKLab: its lightness, its chroma and its hue in degrees.
 type paper struct{ light, chroma, hue float64 }
 
-// The papers are few and nearly grey, so that a picture is of the model and two pictures of it compare. A paper stands against its model and not with it. oat, which is warm, sets off steel, black, green and blue, and a figure in clothes. slate, cool and a little darker, is for what is white or cream in a good part and for orange, red and yellow, and mist for glass, which is drawn by what is bright behind it.
+// The papers are few and nearly grey, so that a picture is of the model and two pictures of it compare. A paper stands against its model and not with it. oat, which is warm, sets off steel, black, green and blue, and a figure in clothes. slate, cool and a little darker, is for what is white or cream on the whole and for orange, red and yellow. mist, cool and light, is for what is pale in a good part only, such as a plant in a cream pot, and for glass, which is drawn by what is bright behind it.
 var (
 	oat   = paper{0.83, 0.015, 80}
 	slate = paper{0.765, 0.011, 240}
@@ -19,8 +19,8 @@ var (
 )
 
 const (
-	// meltReach is how near in OKLab a surface is to oat when it can hardly be told from it, and meltShare the share of a model that must be as near for it to stand on slate: more than the face and hands of a figure, and less than the pot of a plant.
-	meltReach, meltShare = 0.1, 0.2
+	// meltReach is how near in OKLab a surface is to oat when it can hardly be told from it, and meltShare the share of a model that must be as near for it to stand on mist: more than the face and hands of a figure, and less than the pot of a plant. From paleShare on the model is pale on the whole and stands on slate.
+	meltReach, meltShare, paleShare = 0.1, 0.2, 0.5
 	// warmChroma is the chroma in OKLab from which a colour between red and yellow counts as warm, and warmShare the share of a model that must be warm for it to stand on slate.
 	warmChroma, warmShare = 0.08, 0.55
 	// glassShare is the share of a model that must be glass for it to stand on mist.
@@ -51,8 +51,10 @@ func PaperFor(b *scenemodel.Built) core.Color {
 	switch {
 	case glass > glassShare*area:
 		return mist.color()
-	case near > meltShare*area || warm > warmShare*area:
+	case near > paleShare*area || warm > warmShare*area:
 		return slate.color()
+	case near > meltShare*area:
+		return mist.color()
 	}
 	return oat.color()
 }
