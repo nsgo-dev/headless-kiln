@@ -159,7 +159,7 @@ func TestFoldAndHem(t *testing.T) {
 		}
 		h := s.Hem(0)
 		sound(t, c.name+"'s hem", h)
-		if n := h.CheckTopology().Triangles; n > 3200 {
+		if n := h.CheckTopology().Triangles; n > 4000 {
 			t.Errorf("%s's hem has %d triangles", c.name, n)
 		}
 		for _, w := range []float64{.01, .016} {
@@ -219,5 +219,53 @@ func TestHemInTightFolds(t *testing.T) {
 		if a, b := h.Bounds().Size(), s.Body().Bounds().Size(); a.X < .98*b.X || a.Y < .98*b.Y {
 			t.Errorf("%s goes round %v of %v", name, a, b)
 		}
+	}
+}
+
+// TestHemEven hems a banner whose lower border runs slantwise across its folds: the hem is as wide as asked all along and the cloth comes through it nowhere.
+func TestHemEven(t *testing.T) {
+	const wide = .016
+	m, err := cadcore.Extrude2D([]cadcore.Vec2{{X: -.12}, {X: .12}, {X: .12, Y: -.4}, {Y: -.28}, {X: -.12, Y: -.4}}, nil, .005)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range m.Verts {
+		m.Verts[i] = cadcore.Vec3{X: p.X, Y: -p.Z, Z: p.Y}
+	}
+	s := NewSheet(m)
+	Fold([]*Sheet{s}, Folds{Count: 4, Name: "banner"})
+	h := s.Hem(wide)
+	sound(t, "the hem", h)
+	tree := cadcore.BuildMeshBVH(h)
+	var line []cadcore.Vec3
+	for _, l := range s.loops() {
+		for i, v := range l {
+			for k := range 8 {
+				line = append(line, s.flat[v].Lerp(s.flat[l[(i+1)%len(l)]], float64(k)/8))
+			}
+		}
+	}
+	under, bare, over := 0, 0, 0
+	for _, f := range s.front.Faces {
+		var at, flat cadcore.Vec3
+		for _, v := range f.Verts {
+			at, flat = at.Add(s.front.Verts[v].Scale(1./3)), flat.Add(s.flat[v].Scale(1./3))
+		}
+		in := math.Inf(1)
+		for _, p := range line {
+			in = min(in, p.Sub(flat).Len())
+		}
+		hit := tree.Raycast(at, s.front.FaceNormalArea(f.Verts).Norm(), 0, .01).Hit
+		switch {
+		case in < .85*wide && hit:
+			under++
+		case in < .85*wide:
+			bare++
+		case in > 1.15*wide && hit:
+			over++
+		}
+	}
+	if under < 30 || bare > 0 || over > 0 {
+		t.Errorf("of the cloth by the border %d cells are under the hem and %d come through it, and it lies on %d further in", under, bare, over)
 	}
 }

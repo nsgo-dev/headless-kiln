@@ -189,8 +189,8 @@ func (s *Sheet) normals() []cadcore.Vec3 {
 	return up
 }
 
-// foldCuts is how many cells of the cloth go over one fold.
-const foldCuts = 8
+// foldCuts is how many cells of a cloth go over one fold, and pieces of its hem. With fewer the crests have edges.
+const foldCuts = 12
 
 // Fold lays the pieces of one cloth in folds.
 func Fold(ss []*Sheet, o Folds) {
@@ -252,7 +252,7 @@ func Fold(ss []*Sheet, o Folds) {
 			s.front.Verts[k] = lay(p, level[k])
 		}
 		split(s.front)
-		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, max(.02*pitch, .09*depth)
+		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, .045*depth
 		s.bend = func(q, u cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
 			const near = 1e-3
 			a := side.Sub(u.Scale(side.Dot(u))).Norm().Scale(near * pitch)
@@ -507,9 +507,6 @@ func (s *Sheet) border(l []int, level []cadcore.Vec3) *border {
 	return b
 }
 
-// hemCuts is how many pieces of a hem go over one fold.
-const hemCuts = 12
-
 // laid is the hem along one border of a cloth in folds. Between two corners each rail is parted in the same way, so that the hem is as wide all along and bends with the folds and not over them where the border runs slantwise across them.
 func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.PolyMesh {
 	l = s.straight(l, 1e-4*w)
@@ -519,10 +516,10 @@ func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 	}
 	b := s.border(l, level)
 	t := s.thick
-	h := t/2 + close*max(.4*t, .07*w, min(s.rise, .2*w))
+	h := t/2 + close*max(.25*t, .06*w, min(s.rise, .2*w))
 	out := h - t/2
 	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle.
-	ring := [][2]float64{{-out, .55 * h}, {.2 * w, h}, {.72 * w, h}, {w, .35 * t}, {w, -.35 * t}, {.72 * w, -h}, {.2 * w, -h}, {-out, -.55 * h}}
+	ring := [][2]float64{{-out, .6 * h}, {.12 * w, h}, {.92 * w, h}, {w, .3 * t}, {w, -.3 * t}, {.92 * w, -h}, {.12 * w, -h}, {-out, -.6 * h}}
 	m := cadcore.NewPolyMesh()
 	var rows [][]int
 	// put lays the ring where at takes each of its points on the flat cloth.
@@ -558,7 +555,7 @@ func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 		})
 		for i := start; i < end; i++ {
 			d := b.p[(i+1)%n].Sub(b.p[i%n])
-			parts := max(1, math.Ceil(hemCuts*math.Abs(d.Dot(s.across))/s.pitch-1e-6), math.Ceil(d.Len()/(.12*s.tall)-1e-6))
+			parts := max(1, math.Ceil(foldCuts*math.Abs(d.Dot(s.across))/s.pitch-1e-6), math.Ceil(d.Len()/(.12*s.tall)-1e-6))
 			for k := range int(parts) {
 				if k == 0 && i == start {
 					continue
