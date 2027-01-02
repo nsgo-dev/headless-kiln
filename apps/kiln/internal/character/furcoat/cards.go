@@ -241,7 +241,7 @@ func GrowCards(b *scenemodel.Built, d *scenemodel.Drawable, coats []CardCoat) ([
 		stats[i] = Stats{Shells: cardLayers, Locks: n, Triangles: n * each, Vertices: n * lockAcross * (cardRows + 1), SkinTriangles: n * each / cardLayers, SourceTriangles: len(h.s.tris), Area: h.area, MeanLength: h.mean, Density: 1e-4 / (h.strand() * h.strand())}
 		short, bright, grey := underShare, underBright, underGrey
 		if !h.body {
-			grey = combedGrey
+			bright, grey = combedUnder, combedGrey
 		}
 		if len(o.Ties) > 0 {
 			short, bright = tiedShare, tiedBright
@@ -716,14 +716,10 @@ func (h *hide) grow(n int, channel int64) []lock {
 	roots := h.sow(n, rnd)
 	skinned := h.s.skinned()
 	even := make([]lock, 0, n)
-	share := patchShare
-	if !h.body {
-		share /= 2
-	}
-	for i := range n - n/share {
+	for i := range n - n/patchShare {
 		even = append(even, h.hang(i, roots[i], skinned, -1, rnd, bell))
 	}
-	patches := h.patch(even, n/share, func(i int, r root) lock {
+	patches := h.patch(even, n/patchShare, func(i int, r root) lock {
 		return h.hang(n+i, r, skinned, 0.35, rnd, bell)
 	}, rnd)
 	for i := len(even); len(even)+len(patches) < n; i++ {
@@ -947,13 +943,16 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		long, fine = long+b*h.long[ids[k]], fine+b*h.fine[ids[k]]
 	}
 	long *= 1 + o.Variation*(2*rnd(i, 10)-1)
-	lean := 0.0
+	lean, tousled := 0.0, 1.0
 	if !h.body {
 		// No two locks end level or hang side by side all the way.
 		long *= 1 - 0.25*rnd(i, 43)
+		// In pale hair each turned or crossing lock casts a shade that shows.
+		tousled = 1 - 0.7*math.Sqrt(pale(h.s.color(h.s.tris[r.tri], r.bc)))
 		if lean = evenLean * bell(i, 44); rnd(i, 47) < strayShare {
 			lean = math.Copysign(strayLean*(0.5+0.5*rnd(i, 48)), lean)
 		}
+		lean *= tousled
 	}
 	half := 0.5 * h.width() * fine * (0.75 + 0.5*rnd(i, 26))
 	// near is how near to an eye it may come, whatever its width.
@@ -1029,8 +1028,10 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	}
 	way = unit(along(add(way, scale([3]float64{bell(i, 12), bell(i, 15), bell(i, 18)}, stray)), n))
 	// A lock starts upstream of its place, so that its middle covers it.
-	if from < 0 {
+	if even {
 		from = back * rnd(i, 21)
+	}
+	if even || !h.body {
 		if ti, d := h.s.bare.ClosestWithin(r.pos, nil, 1.5*from*long); ti >= 0 {
 			// It does not start on the bare skin beside the hair.
 			from = min(from, 0.6*d/long)
@@ -1066,7 +1067,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		// It thins out to single hairs, the more the nearer to the outside it lies.
 		thin := 0.2
 		if top {
-			thin = 0.55
+			thin += 0.35 * tousled
 		}
 		narrow = func(t float64) float64 { return 1 - thin*ease((t-0.5)/0.5) }
 	}
@@ -1101,7 +1102,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		// A short lock is a small one, not a plate.
 		broad := lockBroad * long
 		if !h.body {
-			broad = max(combedBroad*long, 0.6*h.gap)
+			broad = max(combedBroad*long, 0.9*h.gap)
 		}
 		if half = min(half, broad); top {
 			// What lies on top is fine, over wide locks that leave nothing bare.
@@ -1165,7 +1166,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	// A lock never turns so far that its back shows from the side: that is lit as the inside of the coat, which is black.
 	roll := min(max(0.1*loose*bell(i, 27), -0.2), 0.2)
 	if !h.body && far == 0 {
-		roll = min(max(0.2*bell(i, 27), -0.4), 0.4)
+		roll = tousled * min(max(0.2*bell(i, 27), -0.4), 0.4)
 	}
 	l.hue = scale(add(first, last), 0.5)
 	// The strands of dark hair are drawn dark against its tips and lie in each other's shade. White hair scatters the light until there is hardly any, and a path tracer would take shade baked into it again at every bounce.
@@ -1405,6 +1406,10 @@ func (h *hide) draw(p, m, tie [3]float64, long, layer, sway, turn float64) (path
 		q = add(q, scale(unit(cross(left, m)), 6*sway*norm(left)*step*math.Sin(turn+5*t)))
 		d, n := h.over(q)
 		lift := (tiedShare + tiedLie*max(tiedLeast, (0.88+0.12*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
+		// Where the hairline runs along it, as at the nape, it stays on the head.
+		if ti, off := h.s.bare.ClosestWithin(sub(q, scale(n, d)), nil, 2*lift); ti >= 0 {
+			lift = max(min(lift, 0.5*off), (tiedShare+tiedLeast*tiedLie)*h.o.Length)
+		}
 		if t < 0.85 || d < lift {
 			q = add(q, scale(n, lift-d))
 		}
@@ -1506,8 +1511,9 @@ const underBright = 4.6
 const (
 	tiedBright = 1.9
 	underGrey  = 0.5
-	// combedGrey is underGrey for combed hair, at whose edges it shows.
-	combedGrey = 0.15
+	// combedUnder is underBright and combedGrey underGrey for combed hair, at whose edges it shows.
+	combedUnder = 2.4
+	combedGrey  = 0.35
 )
 
 // held is how far the place at share t of a lock moves with the body d below it rather than with the lock's root: the more the nearer the tip and the closer it lies, so that a shoulder that rises takes along the mane that lies on it, while a tail hangs from its root alone.
