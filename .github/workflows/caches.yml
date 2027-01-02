@@ -1,6 +1,6 @@
 name: Prune caches
 
-# Every main push saves about 7 GB of caches under new keys, so two pushes pass the repository's 10 GB and GitHub evicts by last use: macOS, which pull requests restore least, lost its cache in 2 of 4 main runs on 2026-12-22 and 23 and rebuilt everything. Only the newest cache per system and Windows test shard is ever restored, so this deletes the ones that a finished CI run on main replaced.
+# Every main run saves about 7 GB of caches under new keys, so two pushes pass the repository's 10 GB and GitHub evicts by last use: macOS, which pull requests restore least, lost its cache in 2 of 4 main runs on 2026-12-22 and 23 and rebuilt everything. Only the newest cache per system and Windows test shard is ever restored, so this deletes the ones that a finished CI run on main replaced.
 #
 # Every leg has since moved to Blacksmith, whose machines keep their caches in Blacksmith's own store, which evicts by itself and which this cannot list, so this prunes only while the repository variable NSGO_WINDOWS_RUNNER moves the Windows legs to machines that use GitHub's cache.
 #
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   prune-caches:
-    if: ${{ github.event.workflow_run.event == 'push' }}
+    if: ${{ github.event.workflow_run.event == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
