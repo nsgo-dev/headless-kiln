@@ -1,6 +1,9 @@
 package scenelay
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // LegSpec is what an animal's leg changes of its style.
 type LegSpec struct {
@@ -40,7 +43,7 @@ var legShapes = map[string][2]legShape{
 	"paw": {
 		{joint: .72, lean: -.02, split: .15, at: .05, elbow: [3]float64{-.088, .535, .022}, sections: []legSection{
 			{-.01, .80, .055, .085, .040, -.01}, {.03, .70, .080, .125, .060, 0}, {.005, .60, .074, .118, .058, 0}, {-.022, .52, .062, .078, .048, 0}, {-.012, .45, .053, .052, .040, 0}, {0, .36, .040, .037, .031, 0}, {.004, .27, .030, .029, .0255, 0}, {.007, .205, .031, .034, .029, 0}, {.016, .145, .0265, .029, .0275, 0}, {.031, .09, .0275, .034, .034, 0}, {.043, .06, .024, .034, .036, 0}, {.047, .045, .021, .030, .032, 0}, {.049, .034, .012, .018, .021, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.006, .470, .034}, cord: .0095, sections: []legSection{
+		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.032, .440, .022}, cord: .0095, sections: []legSection{
 			{-.005, .87, .090, .090, .050, -.01}, {.015, .75, .140, .122, .074, 0}, {.045, .63, .125, .108, .068, 0}, {.07, .535, .078, .112, .054, 0}, {.038, .46, .056, .088, .043, 0}, {-.010, .385, .036, .045, .030, 0}, {-.055, .325, .026, .026, .022, 0}, {-.083, .27, .029, .032, .026, 0}, {-.078, .205, .024, .027, .0225, 0}, {-.062, .14, .0235, .027, .0245, 0}, {-.043, .09, .0265, .034, .032, 0}, {-.029, .06, .024, .034, .035, 0}, {-.025, .045, .021, .030, .031, 0}, {-.023, .034, .012, .018, .020, 0}}},
 	},
 	"bear": {
@@ -52,7 +55,7 @@ var legShapes = map[string][2]legShape{
 	"cloven": {
 		{joint: .72, lean: -.02, split: .15, at: .035, elbow: [3]float64{-.083, .565, .021}, sections: []legSection{
 			{.0, .81, .065, .090, .045, -.01}, {.045, .71, .078, .150, .064, 0}, {.015, .61, .070, .125, .058, 0}, {-.015, .545, .058, .072, .047, 0}, {-.004, .475, .046, .047, .037, 0}, {0, .39, .033, .033, .0275, 0}, {.001, .325, .0265, .026, .0235, 0}, {.004, .277, .030, .0295, .0285, 0}, {.003, .235, .0225, .026, .0215, 0}, {.003, .175, .0175, .0215, .0172, 0}, {.003, .13, .019, .0235, .0195, 0}, {.005, .098, .0245, .0285, .025, 0}, {.016, .070, .0215, .022, .0235, 0}, {.022, .056, .018, .019, .022, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.036, heel: [3]float64{-.124, .345, .015}, calf: [3]float64{-.008, .500, .030}, cord: .008, sections: []legSection{
+		{joint: .80, lean: 0, split: .15, at: -.036, heel: [3]float64{-.124, .345, .015}, calf: [3]float64{-.036, .468, .020}, cord: .008, sections: []legSection{
 			{-.005, .88, .090, .090, .050, -.01}, {.015, .76, .145, .120, .074, 0}, {.042, .65, .122, .102, .065, 0}, {.06, .565, .076, .104, .050, 0}, {.024, .485, .052, .076, .039, 0}, {-.028, .41, .032, .037, .027, 0}, {-.065, .352, .0245, .022, .0205, 0}, {-.086, .295, .029, .032, .0255, 0}, {-.084, .245, .0235, .026, .0215, 0}, {-.076, .18, .0185, .021, .0172, 0}, {-.071, .13, .020, .0235, .0195, 0}, {-.067, .098, .0245, .0285, .025, 0}, {-.055, .070, .0215, .022, .0235, 0}, {-.049, .056, .018, .019, .022, 0}}},
 	},
 	"hare": {
@@ -236,19 +239,26 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 		s := m.sections[0]
 		at(legSection{s.f, s.y + .03, .45 * s.front, .45 * s.back, .5 * s.half, s.out})
 	}
-	// A row at the cut itself is one point, not two.
-	const same = 1e-6
+	// A row closer to a cut than this is the cut.
+	const same = 1e-3
 	rows := smoothSections(m.sections)
+	// The leg is cut at its ends and where it shares its thickness with its foot, which changes fast.
+	var cuts []float64
+	for k := range 13 {
+		if y := m.split - shared*float64(k)/12; y <= from+same && y >= to-same {
+			cuts = append(cuts, y)
+		}
+	}
 	for i, s := range rows {
 		if i > 0 {
 			// Where the leg is cut, the section between two is their mean by height.
-			for _, y := range []float64{from, to} {
-				if b := rows[i-1]; b.y > y+same && s.y < y-same {
+			for _, y := range cuts {
+				if b := rows[i-1]; b.y > y && s.y <= y {
 					at(mixSections(b, s, (b.y-y)/(b.y-s.y)))
 				}
 			}
 		}
-		if s.y <= from+same && s.y >= to-same {
+		if near := func(y float64) bool { return math.Abs(s.y-y) < same }; s.y <= from && s.y >= to && !slices.ContainsFunc(cuts, near) {
 			at(s)
 		}
 	}
@@ -307,7 +317,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	if h, c := m.heel, m.calf; h[2] > 0 {
 		// The heel bone, the cord that pulls it and the skin between the cord and the shin, which lies in a hollow.
 		m.put(LegSkin, .012, side, [5]float64{h[0] + .035, h[1] - .05, 0, 1.15 * h[2] * b, 0}, [5]float64{h[0] + .012, h[1] - .022, 0, 1.1 * h[2] * b, 0}, [5]float64{h[0], h[1], 0, .95 * h[2] * b, 0})
-		m.put(LegSkin, .010, side, [5]float64{h[0], h[1], 0, .85 * h[2] * b, 0}, [5]float64{h[0] + .012, h[1] + .045, 0, m.cord * b, 0}, [5]float64{(h[0]+c[0])/2 + .012, (h[1]+c[1])/2 + .018, 0, 1.25 * m.cord * b, 0}, [5]float64{c[0], c[1], 0, c[2] * b, 0})
+		m.put(LegSkin, .016, side, [5]float64{h[0], h[1], 0, .85 * h[2] * b, 0}, [5]float64{h[0] + .012, h[1] + .045, 0, m.cord * b, 0}, [5]float64{(h[0]+c[0])/2 + .012, (h[1]+c[1])/2 + .018, 0, 1.25 * m.cord * b, 0}, [5]float64{c[0], c[1], 0, c[2] * b, 0})
 		m.put(LegSkin, .012, side, [5]float64{h[0] + .024, h[1], 0, .6 * m.cord, .016}, [5]float64{h[0] + .042, h[1] + .05, 0, .6 * m.cord, .022}, [5]float64{h[0] + .075, h[1] + .10, 0, .7 * m.cord, .024})
 	}
 	m.limb(LegFoot, m.split, 0)
@@ -341,6 +351,8 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 // paw adds four toes with their claws and pads, the outer two set back, and the small fifth on the inside of a foreleg.
 func (m *legMaker) paw(hind bool, slim float64) {
 	o, side := m.at-.05, m.p.Aside
+	// The skin between the toes, which part before it.
+	m.put(LegFoot, .010, [3]float64{0, 1, 0}, [5]float64{o + .020, .060, 0, .015 * slim, .018 * slim}, [5]float64{o + .050, .040, 0, .0115 * slim, .024 * slim}, [5]float64{o + .066, .030, 0, .0075 * slim, .024 * slim})
 	for _, d := range [4]struct{ x, back, turn, r float64 }{{-.0425, .026, .35, .0150}, {-.0155, 0, .10, .0160}, {.0155, 0, -.10, .0160}, {.0425, .026, -.35, .0150}} {
 		x, r := slim*d.x, slim*d.r
 		at := func(f, y, x, r float64) [5]float64 { return [5]float64{o + f, y, x, r, 0} }
