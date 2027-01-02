@@ -298,7 +298,7 @@ func TestFingers(t *testing.T) {
 	x := tip[0] - 0.02
 	parts := []Mesh{body}
 	// ends is the middle of each left finger's end, the last vertex of its tube.
-	ends := map[string]int{}
+	ends, first := map[string]int{}, map[string]int{}
 	n := len(body.Positions)
 	for _, s := range []float64{1, -1} {
 		for i, name := range fingerNames {
@@ -306,7 +306,7 @@ func TestFingers(t *testing.T) {
 			f := tube(0.008, [3]float64{s * (x - 0.03), tip[1], z}, [3]float64{s * (x + 0.08), tip[1], z * 1.15})
 			n += len(f.Positions)
 			if s > 0 {
-				ends[name] = n - 1
+				ends[name], first[name] = n-1, n-len(f.Positions)
 			}
 			parts = append(parts, f)
 		}
@@ -330,7 +330,57 @@ func TestFingers(t *testing.T) {
 			t.Errorf("the tip of the %s at %v weighs %.2f on its bones", name, m.Positions[v], w)
 		}
 	}
+	// Nor does a vertex on the way there follow another finger.
+	for name, from := range first {
+		for v := from; v <= ends[name]; v++ {
+			if m.Positions[v][0] < x+.03 {
+				continue
+			}
+			if w := weightWhere(r, r.Influences[v], func(n string) bool { return strings.HasPrefix(n, "Left"+name) }); w < 0.95 {
+				t.Errorf("the %s at %v weighs %.2f on its bones", name, m.Positions[v], w)
+			}
+		}
+	}
 	if _, err := Quadruped(loadOBJ(t, dogOBJ), Options{Fingers: true}); err == nil {
 		t.Error("a quadruped took fingers")
+	}
+}
+
+// TestThumbRootEases evens out a step in the weights across the root of a thumb and leaves its far end alone.
+func TestThumbRootEases(t *testing.T) {
+	const rows = 21
+	m, infl := Mesh{}, []Influence{}
+	h := &hand{bone: 0, f: &fitter{g: &grid{h: .001}}, fingers: []finger{{name: "Thumb", bone: 1, radius: .01, web: [3]float64{}, joints: [3][3]float64{{0, -.04, 0}, {0, -.01, 0}, {0, .02, 0}}}}}
+	for i := range rows {
+		for k := range 2 {
+			p := [3]float64{.01 * float64(k), .005 * float64(i-rows/2), 0}
+			m.Positions, h.local, h.verts = append(m.Positions, p), append(h.local, p), append(h.verts, 2*i+k)
+			in := Influence{Weights: [4]float32{1}}
+			if p[1] > 0 {
+				in.Joints[0] = 1
+			}
+			infl = append(infl, in)
+		}
+		if i > 0 {
+			a := int32(2 * i)
+			m.Triangles = append(m.Triangles, [3]int32{a - 2, a - 1, a}, [3]int32{a, a - 1, a + 1})
+		}
+	}
+	h.ease(m, infl)
+	thumb := func(i int) (w float32) {
+		for k, j := range infl[2*i].Joints {
+			if j == 1 {
+				w += infl[2*i].Weights[k]
+			}
+		}
+		return w
+	}
+	for i := 1; i < rows; i++ {
+		if d := thumb(i) - thumb(i-1); d < -1e-6 || d > .35 {
+			t.Errorf("the thumb's weight steps by %.2f at row %d", d, i)
+		}
+	}
+	if thumb(0) != 0 || thumb(rows-1) != 1 {
+		t.Errorf("the ends weigh %.2f and %.2f on the thumb, want 0 and 1", thumb(0), thumb(rows-1))
 	}
 }

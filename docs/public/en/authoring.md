@@ -2822,7 +2822,7 @@ primitives:
   - {name: glove, shape: hand, style: glove, color: '#8b5a33', a: [0.44, 0.862, 0.009], b: [0.555, 0.735, 0.02]}
 ```
 
-The fingers differ in length, stand a little apart and curl as a hand at rest does, the thumb comes out of a ball at the root of the palm, and the knuckles arch over a hollow palm. `style` is `bare` (the default), `glove`, `toon`, a fat cartoon glove with three fingers, or `mitten`; all but a bare hand have a rolled cuff that goes over the arm.
+The fingers differ in length, stand a little apart and curl as a hand at rest does, the thumb grows out of its ball and looks half to the palm, and the knuckles arch over a hollow palm. `style` is `bare` (the default), `glove`, `toon`, a fat cartoon glove with three fingers, or `mitten`; a bare hand has fingernails, the others a rolled cuff that goes over the arm.
 
 | Key | Meaning |
 | --- | --- |
@@ -2831,6 +2831,7 @@ The fingers differ in length, stand a little apart and curl as a hand at rest do
 | `hand: {curl}` | 0, at rest, to 1, a fist with the thumb across the fingers. |
 | `hand: {spread}` | How far the fingers fan out, 0 to 2, 1 when absent. |
 | `hand: {broad}` | How broad and thick the hand is for its length, 0.5 to 2, 1 when absent. |
+| `hand: {nails: false}` | Leaves the nails off a bare hand, as for a small figure or a doll. |
 | `hand: {side}` | `left` or `right`, when it is not the side of the body it stands on, the left being +x. |
 
 - Without a `group` it becomes a surface of its own, sampled finely enough to keep the fingers apart, and gets a larger share of `triangles` than its size would give it. A bare hand on an arm of its own colour and material runs over into it without a seam, over `k`.

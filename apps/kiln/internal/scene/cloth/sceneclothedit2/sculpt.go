@@ -360,7 +360,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		return nil, err
 	}
 
-	if expanded, err = scenehand.Expand(expanded); err != nil {
+	if expanded, err = scenehand.Expand(doc, expanded); err != nil {
 		return nil, err
 	}
 	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, expanded))

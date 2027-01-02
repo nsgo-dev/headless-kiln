@@ -36,17 +36,19 @@ const (
 // HandPresets lists the presets in the order kiln grip documents them.
 var HandPresets = []string{HandFist, HandRelaxed, HandPoint, HandPinch, HandPistol, HandRifleForegrip, HandSword, HandTorch}
 
-// handPresetCurl is each preset's curl of the thumb, index, middle, ring and little finger as a share of the detail layer's fist (fingerFist, thumbFist), so fist is the gait's closed hand and relaxed its hanging one. The thumb's fist barely bends it, so the presets that wrap it round a handle take several times as much.
+// handPresetCurl is how far each preset closes the thumb, index, middle, ring and little finger, as a share of the way to the detail layer's fist, so fist is the gait's closed hand and relaxed its hanging one.
 var handPresetCurl = map[string][5]float64{
 	HandFist:          {1, 1, 1, 1, 1},
-	HandRelaxed:       {animcore.RelaxedCurl, animcore.RelaxedCurl, animcore.RelaxedCurl, animcore.RelaxedCurl, animcore.RelaxedCurl},
+	HandRelaxed:       {relaxed, relaxed, relaxed, relaxed, relaxed},
 	HandPoint:         {1, 0, 1, 1, 1},
-	HandPinch:         {3, 0.9, 0.5, 0.4, 0.35},
-	HandPistol:        {2, 0.45, 1.05, 1.05, 1.05},
-	HandRifleForegrip: {2.5, 0.75, 0.75, 0.75, 0.75},
-	HandSword:         {3, 0.95, 0.95, 1, 1.05},
-	HandTorch:         {2.5, 0.85, 0.85, 0.9, 0.95},
+	HandPinch:         {0.55, 0.55, 0.32, 0.26, 0.22},
+	HandPistol:        {0.6, 0.28, 0.66, 0.66, 0.66},
+	HandRifleForegrip: {0.6, 0.48, 0.48, 0.48, 0.48},
+	HandSword:         {0.85, 0.62, 0.62, 0.65, 0.68},
+	HandTorch:         {0.75, 0.55, 0.55, 0.58, 0.62},
 }
+
+var relaxed = animclipedit.Closing(animcore.RelaxedCurl)
 
 // gripOpenFinger and gripOpenThumb are how far in degrees each joint of a finger and of the thumb may open back before curling, to clear a prop it lies in at rest.
 var (
@@ -110,6 +112,13 @@ type GripFinger struct {
 	Gap     *float64  `json:"gap,omitempty"`
 	// way is the way a swung thumb points, as thumbSwing takes it.
 	way [2]float64
+	// shut says that the joints turn about the axes of a fist.
+	shut bool
+	// turns, when set, are the turns of the joints from rest themselves.
+	turns []math3d.Quat
+	// base and axes, when set, are how a finger beside the others turns before it curls and the axes it then curls about.
+	base mat3
+	axes []Vec
 }
 
 // GripPlacement is where a prop's origin goes in the rig's model space when its socket_grip node is put in the palm.
@@ -153,57 +162,10 @@ func (h *handPose) hand(side int) (*animcore.HandRig, error) {
 
 // skinProbes returns the rest model-space position of every skinned vertex whose heaviest weight, at least half, is on one joint, by that joint's node. A joint with many is thinned to at most maxProbes, evenly through its vertices.
 func skinProbes(doc *gltf.Document) map[int][]Vec {
-	const maxProbes = 400
 	out := map[int][]Vec{}
-	for ni := range doc.Nodes {
-		n := &doc.Nodes[ni]
-		if n.Mesh < 0 || n.Mesh >= len(doc.Meshes) || n.Skin < 0 || n.Skin >= len(doc.Skins) {
-			continue
-		}
-		sk := &doc.Skins[n.Skin]
-		mats := make([]math3d.Mat4, len(sk.Joints))
-		for i, j := range sk.Joints {
-			ibm := math3d.Mat4Identity()
-			if i < len(sk.InverseBindMatrices) {
-				ibm = sk.InverseBindMatrices[i]
-			}
-			mats[i] = doc.Nodes[j].WorldMatrix.Mul(ibm)
-		}
-		for _, pr := range doc.Meshes[n.Mesh].Primitives {
-			if len(pr.Joints0) != len(pr.Positions) || len(pr.Weights0) != len(pr.Positions) {
-				continue
-			}
-			for v, p := range pr.Positions {
-				js, ws := pr.Joints0[v], pr.Weights0[v]
-				w := [4]float32{ws.X, ws.Y, ws.Z, ws.W}
-				best, sum := 0, float32(0)
-				for k := range 4 {
-					sum += w[k]
-					if w[k] > w[best] {
-						best = k
-					}
-				}
-				if sum <= 0 || w[best] < 0.5*sum || int(js[best]) >= len(mats) {
-					continue
-				}
-				var at Vec
-				for k := range 4 {
-					if w[k] > 0 && int(js[k]) < len(mats) {
-						at = at.Add(VecOf(mats[js[k]].TransformPoint(p)).Scale(float64(w[k] / sum)))
-					}
-				}
-				j := sk.Joints[js[best]]
-				out[j] = append(out[j], at)
-			}
-		}
-	}
-	for j, ps := range out {
-		if len(ps) > maxProbes {
-			thin := make([]Vec, maxProbes)
-			for i := range thin {
-				thin[i] = ps[i*len(ps)/maxProbes]
-			}
-			out[j] = thin
+	for j, ps := range animclipedit.SkinPoints(doc) {
+		for _, p := range ps {
+			out[j] = append(out[j], Vec(p))
 		}
 	}
 	return out
@@ -258,7 +220,8 @@ func HandPose(doc *gltf.Document, o GripOptions) (*scenelod.PoseAsset, GripRepor
 				gf = closed[i]
 			} else {
 				c := handPresetCurl[o.Preset][slices.Index(animcore.DetailFingers, fr.Name)]
-				for _, f := range fr.Fist {
+				gf.shut = true
+				for _, f := range fr.Shut {
 					gf.Curl = append(gf.Curl, animcore.R6(c*f*180/math.Pi))
 				}
 			}
@@ -303,12 +266,12 @@ type gripTri struct {
 	min, max Vec
 }
 
-// gripFinger curls fr round the prop and returns each joint's angle in radians. Each joint in turn from the hand out curls until a segment it moves comes within the skin gap of the prop, as a hand closing on a handle lays the first segment of each finger against it and wraps the rest round, and a finger lying in the prop at rest first opens out of it. A segment of the skin weighted to its joint probes with those vertices; one without moves bone points from its joint to the next with a fifth of its length for the finger's radius. A finger turned by how.base before it curls, which must start clear of the prop, also stops at the fingers of how.beside; ok is false when it does not start clear.
+// gripFinger curls fr round the prop and returns each joint's angle in radians. Each joint in turn from the hand out curls until a segment it moves comes within the skin gap of the prop, as a hand closing on a handle lays the first segment of each finger against it and wraps the rest round, and a finger lying in the prop at rest first opens out of it. A segment of the skin weighted to its joint probes with those vertices; one without moves bone points from its joint to the next with a fifth of its length for the finger's radius. A finger turned by how.base before it curls also stops at the fingers of how.beside, and one that how swings must start clear of the prop; ok is false when it does not.
 func (h *handPose) gripFinger(fr animcore.FingerRig, o GripOptions, how gripHow) (rep GripFinger, ok bool) {
 	rep = GripFinger{Finger: fr.Name}
 	n := len(fr.Joints)
-	swung := how.axes != nil
-	if !swung {
+	swung := how.axes != nil && !how.close
+	if how.axes == nil {
 		how.base = identity3()
 	}
 	maxDeg := gripMaxFinger
@@ -321,7 +284,7 @@ func (h *handPose) gripFinger(fr animcore.FingerRig, o GripOptions, how gripHow)
 	for k, j := range fr.Joints {
 		pivot[k] = VecOf(h.Rp.RestG[j].Pos)
 		axes[k] = VecOf(fr.Axes[k]).Norm()
-		if swung {
+		if how.axes != nil {
 			axes[k] = how.axes[k].Norm()
 		}
 		limit[k] = maxDeg[k] * o.MaxCurl * math.Pi / 180
@@ -465,6 +428,17 @@ func (h *handPose) gripFinger(fr animcore.FingerRig, o GripOptions, how gripHow)
 	}
 	for k := range n {
 		rep.Curl = append(rep.Curl, animcore.R6(theta[k]*180/math.Pi))
+	}
+	if how.close {
+		rep.base, rep.axes = how.base, axes
+		for k, t := range theta {
+			q := axisAngle3(axes[k], t)
+			if k == 0 {
+				q = how.base.Mul(q)
+			}
+			turn, _ := quatOf(q)
+			rep.turns = append(rep.turns, turn)
+		}
 	}
 	if swung {
 		// A swung thumb may stop at a finger, or start as close to the prop as it gets: it touches what it lies against a hair off.

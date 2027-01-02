@@ -2,6 +2,7 @@
 package scenehand
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -16,7 +17,7 @@ import (
 const Shape = "hand"
 
 // resolution is what a hand is sampled at along its longest side: a hundredth of its length a cell, a third of the gap between two fingers.
-const resolution = 144
+const resolution = 160
 
 func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
@@ -81,8 +82,8 @@ func poseOf(p *scenesculpt.SculptPrimitive, right bool) (scenelay.HandPose, bool
 	return scenelay.PoseHand(p.A, p.B, p.Up, right)
 }
 
-// Expand replaces each hand of the expanded list by the solids it is made of.
-func Expand(list []scenesculpt.ExpandedPrim) ([]scenesculpt.ExpandedPrim, error) {
+// Expand replaces each hand of doc's expanded list by the solids it is made of.
+func Expand(doc *scenesculpt.SculptDoc, list []scenesculpt.ExpandedPrim) ([]scenesculpt.ExpandedPrim, error) {
 	if !slices.ContainsFunc(list, func(e scenesculpt.ExpandedPrim) bool { return Is(&e.P) }) {
 		for i := range list {
 			if err := refuseElsewhere(&list[i]); err != nil {
@@ -101,7 +102,7 @@ func Expand(list []scenesculpt.ExpandedPrim) ([]scenesculpt.ExpandedPrim, error)
 			out = append(out, *e)
 			continue
 		}
-		parts, err := lay(list, i)
+		parts, err := lay(doc, list, i)
 		if err != nil {
 			return nil, err
 		}
@@ -170,7 +171,7 @@ func armAt(list []scenesculpt.ExpandedPrim, i int, at [3]float64) float64 {
 }
 
 // lay is the solids of the hand at i in list, each a primitive that takes its colour, material and bone.
-func lay(list []scenesculpt.ExpandedPrim, i int) ([]scenesculpt.ExpandedPrim, error) {
+func lay(doc *scenesculpt.SculptDoc, list []scenesculpt.ExpandedPrim, i int) ([]scenesculpt.ExpandedPrim, error) {
 	e := &list[i]
 	p := &e.P
 	if err := refuse(p, e.Sub); err != nil {
@@ -213,6 +214,7 @@ func lay(list []scenesculpt.ExpandedPrim, i int) ([]scenesculpt.ExpandedPrim, er
 	if p.Radius < 0 {
 		return nil, scenesculpt.SculptFieldErr(e.Sub("radius"), "the wrist's radius must be positive")
 	}
+	nail, edge := nailColors(skinOf(doc, p))
 	var out []scenesculpt.ExpandedPrim
 	for k, part := range scenelay.Hand(style, p.Hand, pose, p.Radius, armAt(list, i, wrist)/e.Scale()) {
 		blend := e.Scale() * part.K
@@ -224,14 +226,57 @@ func lay(list []scenesculpt.ExpandedPrim, i int) ([]scenesculpt.ExpandedPrim, er
 			// The first of them meets the body, where the hand shares its group.
 			q.K = p.K
 		}
+		switch part.Kind {
+		case scenelay.HandNail:
+			q.Color = nail
+		case scenelay.HandNailEdge:
+			q.Color, q.Op, q.K, q.ColorBlend = edge, "paint", nil, &blend
+		case scenelay.HandNailPaint:
+			q.Color, q.Op, q.K, q.ColorBlend = nail, "paint", nil, &blend
+		}
 		q.Points = make([]scenesculpt.SculptTubePoint, len(part.Points))
 		for i, v := range part.Points {
-			q.Points[i] = scenesculpt.SculptTubePoint{Pos: [3]float64{v[0], v[1], v[2]}, Radius: v[3]}
+			q.Points[i] = scenesculpt.SculptTubePoint{Pos: [3]float64{v[0], v[1], v[2]}, Radius: v[3], Width: v[4]}
+			if v[4] > 0 {
+				back := pose.Back
+				q.Up = &back
+			}
 		}
 		out = append(out, e.Made(q))
 	}
 	return out, nil
 }
+
+// skinOf is the colour of p, its own, its material's or the document's, or "" when none is written.
+func skinOf(doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive) string {
+	if c := strings.TrimSpace(p.Color); c != "" {
+		return c
+	}
+	if name := strings.TrimSpace(p.Material); name != "" {
+		for i := range doc.Materials {
+			if m := &doc.Materials[i]; strings.TrimSpace(m.Name) == name {
+				return strings.TrimSpace(m.Color)
+			}
+		}
+	}
+	return strings.TrimSpace(doc.Color)
+}
+
+// nailColors are the colours of a nail on skin of a colour, paler, and of the line about it, darker and a little redder.
+func nailColors(skin string) (nail, edge string) {
+	c, err := strconv.ParseUint(strings.TrimPrefix(skin, "#"), 16, 32)
+	if err != nil || len(skin) != 7 {
+		c = 0xf0c6a4
+	}
+	for k, pale := range [3]float64{0xff, 0xea, 0xe2} {
+		v := float64(c >> (16 - 8*k) & 0xff)
+		nail += hex(v + .42*(pale-v))
+		edge += hex(v * [3]float64{.93, .82, .79}[k])
+	}
+	return "#" + nail, "#" + edge
+}
+
+func hex(v float64) string { return fmt.Sprintf("%02x", int(math.Round(v))) }
 
 // refuse is the error of a key a hand does not take.
 func refuse(p *scenesculpt.SculptPrimitive, field func(parts ...any) string) error {

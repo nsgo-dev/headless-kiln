@@ -342,6 +342,7 @@ var SculptNotes = map[string]formspec.Note{
 	"HandSpec.curl":                   {Doc: "1: fist"},
 	"HandSpec.spread":                 {Default: "1"},
 	"HandSpec.broad":                  {Default: "1"},
+	"HandSpec.nails":                  {Doc: "on bare"},
 	"HandSpec.side":                   {Enum: scenelay.HandSides},
 	"CutSpec":                         {Doc: "hem, top, waist: heights."},
 	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},

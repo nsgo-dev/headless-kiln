@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// fingersOf are the parts of a hand that end in a fingertip: the tubes of six points and the thumb's of four, in order.
+// fingersOf are the parts of a hand that end in a fingertip, the thumb last.
 func fingersOf(parts []HandPart) (out []HandPart) {
 	for _, p := range parts {
-		if n := len(p.Points); !p.Closed && (n == 6 || n == 4) {
+		if p.Kind == HandFinger || p.Kind == HandThumb {
 			out = append(out, p)
 		}
 	}
@@ -35,7 +35,7 @@ func gap(a, b HandPart) float64 {
 	return least
 }
 
-// TestHandFingersStandApart holds the fingers of each style but the mitten apart by what two cells of a hand's grid keep open, at different lengths.
+// TestHandFingersStandApart holds the fingers of each style but the mitten apart by what two cells of a hand's grid keep open, at different lengths, the middle one straight ahead of the arm.
 func TestHandFingersStandApart(t *testing.T) {
 	pose, ok := PoseHand([3]float64{}, [3]float64{1, 0, 0}, nil, false)
 	if !ok {
@@ -53,6 +53,9 @@ func TestHandFingersStandApart(t *testing.T) {
 		if style == "mitten" {
 			continue
 		}
+		if p := fs[1].Points; math.Abs(p[len(p)-1][2]) > .01 {
+			t.Errorf("%s: the middle finger ends %.3f of the hand beside the line of the arm", style, p[len(p)-1][2])
+		}
 		tips := map[float64]bool{}
 		for i := range fs {
 			tips[math.Round(50*fs[i].Points[len(fs[i].Points)-1][0])] = true
@@ -68,6 +71,72 @@ func TestHandFingersStandApart(t *testing.T) {
 		}
 		if d := gap(fs[0], fs[len(fs)-1]); d < .014 {
 			t.Errorf("%s: the thumb stands %.3f of the hand from the first finger", style, d)
+		}
+	}
+}
+
+// TestHandFist closes each style into a fist: the fingers stand side by side, no longer fanned out, their tips come back to the palm, and the thumb lies across the first two.
+func TestHandFist(t *testing.T) {
+	pose, _ := PoseHand([3]float64{}, [3]float64{1, 0, 0}, nil, false)
+	one := 1.0
+	for _, style := range HandStyles {
+		fs := fingersOf(Hand(style, &HandSpec{Curl: &one}, pose, 0, 0))
+		n := len(fs) - 1
+		end := func(i int) [5]float64 { return fs[i].Points[len(fs[i].Points)-1] }
+		for i := range n {
+			root, tip := fs[i].Points[0], end(i)
+			if math.Abs(tip[2]-root[2]) > .03 {
+				t.Errorf("%s: finger %d leans %.3f of the hand to the side in a fist", style, i, tip[2]-root[2])
+			}
+			if tip[0] > root[0]-.05 || tip[1] > root[1] || tip[1]+tip[3] < root[1]-.14 {
+				t.Errorf("%s: the tip of finger %d stands at %.3f, %.3f of the hand from its knuckle, not on the palm", style, i, tip[0]-root[0], tip[1]-root[1])
+			}
+			if i > 0 {
+				if d := math.Abs(root[2]-fs[i-1].Points[0][2]) - root[3] - fs[i-1].Points[0][3]; d > .02 {
+					t.Errorf("%s: %.3f of the hand lies open between fingers %d and %d", style, d, i-1, i)
+				}
+			}
+		}
+		thumb := end(n)
+		if z := [2]float64{fs[0].Points[0][2], fs[1].Points[0][2]}; thumb[2] > z[0] || thumb[2] < z[1]-.1 {
+			t.Errorf("%s: the thumb ends at %.3f across the hand, not before the first two fingers at %.3f", style, thumb[2], z)
+		}
+		for i := range 2 {
+			for _, q := range fs[i].Points {
+				if d := math.Abs(q[2] - thumb[2]); d < q[3] && q[1]-q[3] < thumb[1]-thumb[3] {
+					t.Errorf("%s: finger %d comes through the thumb", style, i)
+				}
+			}
+		}
+	}
+}
+
+// TestHandNails gives a bare hand five nails, each on the back of its finger, and no other style any.
+func TestHandNails(t *testing.T) {
+	pose, _ := PoseHand([3]float64{}, [3]float64{1, 0, 0}, nil, false)
+	no, yes := false, true
+	for _, c := range []struct {
+		style string
+		nails *bool
+		want  int
+	}{{"bare", nil, 5}, {"bare", &no, 0}, {"glove", nil, 0}, {"toon", nil, 0}, {"mitten", nil, 0}, {"toon", &yes, 4}} {
+		count := map[string]int{}
+		var finger HandPart
+		for _, p := range Hand(c.style, &HandSpec{Nails: c.nails}, pose, 0, 0) {
+			count[p.Kind]++
+			switch p.Kind {
+			case HandFinger:
+				finger = p
+			case HandNail:
+				if p.Points[0][1] <= finger.Points[len(finger.Points)-1][1] {
+					t.Errorf("%s: a nail lies under its finger", c.style)
+				}
+			}
+		}
+		for _, kind := range []string{HandNail, HandNailEdge, HandNailPaint} {
+			if count[kind] != c.want {
+				t.Errorf("%s has %d parts %q, want %d", c.style, count[kind], kind, c.want)
+			}
 		}
 	}
 }

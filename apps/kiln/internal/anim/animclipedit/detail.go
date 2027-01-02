@@ -30,6 +30,7 @@ func NewDetail(doc *gltf.Document, rp *RigPose, arms []animcore.GaitArm) *Detail
 		}
 		return -1
 	}
+	var skin map[int][][3]float64
 	d := &Detail{rp: rp, jaw: bone("Jaw"), eyes: [2]int{bone("LeftEye"), bone("RightEye")}, face: -1}
 	for i, side := range []string{"Left", "Right"} {
 		h := animcore.HandRig{Hand: bone(side + "Hand"), Lower: bone(side + "LowerArm"), Hang: math3d.QuatIdentity()}
@@ -114,6 +115,12 @@ func NewDetail(doc *gltf.Document, rp *RigPose, arms []animcore.GaitArm) *Detail
 			}
 			d.Hands[i].Fingers = append(d.Hands[i].Fingers, fr)
 		}
+		if len(d.Hands[i].Fingers) > 0 {
+			if skin == nil {
+				skin = SkinPoints(doc)
+			}
+			d.shut(&d.Hands[i], skin)
+		}
 	}
 	for ni := range doc.Nodes {
 		n := &doc.Nodes[ni]
@@ -169,9 +176,11 @@ func (d *Detail) Apply(local []math3d.Transform, s animcore.DetailState) {
 		c := s.Hand[i]
 		open := min(1, max(0, -c/0.15))
 		for _, fr := range h.Fingers {
-			cf := c
 			for k, j := range fr.Joints {
-				q := math3d.QuatFromAxisAngle(fr.Axes[k], float32(cf*fr.Fist[k]))
+				q := math3d.QuatFromAxisAngle(fr.Axes[k], float32(c*fr.Fist[k]))
+				if c > 0 {
+					q = math3d.QuatFromAxisAngle(fr.ShutAx[k], float32(Closing(c)*fr.Shut[k]))
+				}
 				if k == 0 && fr.Fan != 0 && open > 0 {
 					q = math3d.QuatFromAxisAngle(fr.FanAx, float32(open*fr.Fan)).Mul(q)
 				}

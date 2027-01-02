@@ -24,7 +24,7 @@ type HandRig struct {
 	Fingers             []FingerRig
 }
 
-// fingerRig is one finger's name (one of detailFingers) and its joints from the hand out, the rest model-space axis each turns about to curl toward the palm, how far in radians each turns in a fist, and the axis and angle its first joint fans out by when the hand opens.
+// fingerRig is one finger's name (one of detailFingers) and its joints from the hand out, the rest model-space axis each turns about to curl toward the palm, how far in radians each turns back at most as it opens, and the axis and angle its first joint fans out by when the hand opens.
 type FingerRig struct {
 	Name   string `json:"-" yaml:"-" xml:"-"`
 	Joints []int  `json:"-" yaml:"-" xml:"-"`
@@ -32,9 +32,12 @@ type FingerRig struct {
 	Fist   []float64 `json:"-" yaml:"-" xml:"-"`
 	FanAx  math3d.Vec3
 	Fan    float64
+	// Shut is how far in radians each joint turns about its axis of ShutAx to close a fist whose tips press into the palm, the fingers side by side and the thumb across them.
+	ShutAx []math3d.Vec3
+	Shut   []float64
 }
 
-// The fingers from the thumb, their joints, and how far each joint of a finger and of the thumb turns in a fist, in degrees: a loose fist, whose fingertips stop short of the palm, so the skin of a hand closing does not pass through itself.
+// The fingers from the thumb, their joints, and the turns in degrees of each joint of a finger and of the thumb a hand that opens bends back by a share of.
 var (
 	DetailFingers     = []string{"Thumb", "Index", "Middle", "Ring", "Little"}
 	DetailFingerJoint = []string{"Proximal", "Intermediate", "Distal"}

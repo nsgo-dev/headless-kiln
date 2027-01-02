@@ -383,8 +383,18 @@ func (f *SculptField) clipTo(d, gd, bd float64) float64 {
 	if f.Clip == 0 {
 		return d
 	}
-	return math.Max(d, math.Max(gd-f.Groups[f.Clip-1].K, bd))
+	g := &f.Groups[f.Clip-1]
+	if g.Hand != nil {
+		// A hand lies bare on its arm, where a rim that only touches it would show as a broken line: its last third dips under the arm's surface.
+		if t := min(3*gd/g.K-2, 1); t > 0 {
+			d += float64(handDip*g.K) * float64(t*t)
+		}
+	}
+	return math.Max(d, math.Max(gd-g.K, bd))
 }
+
+// handDip is how deep the rim of a hand's fillet lies inside the arm, as a fraction of the fillet.
+const handDip = .05
 
 // clipBox is the box distance from (x, y, z) to the grid shrunk by 1.5 voxels: negative inside, and at least 1.5 voxels on every corner of the grid's faces, so no surface of a blend shell reaches them. A reflected shell's box is the grid's on the grid's side of the mirror plane and its mirror image on the other. It changes by at most 1 per metre.
 func (f *SculptField) clipBox(x, y, z float64) float64 {

@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	// handResolution is how many voxels the hand is long in fitFingers' own grid, about 2 mm each on a person, which tells fingers apart that the body's grid fuses.
-	handResolution = 96
+	// handResolution is how many voxels the hand is long in fitFingers' own grid, about 1 mm each on a person, which tells fingers apart down to where they join the palm.
+	handResolution = 192
 	// fingerLeast is the least length of a finger past the web, as a share of the hand's.
 	fingerLeast = 0.12
 	// thumbLeast is the least length of a thumb past where it leaves the palm, as a share of the hand's: a short one shows only its end.
@@ -68,6 +68,7 @@ func fitFingers(m Mesh, bones []Bone, pinned []int, infl []Influence, cuff func(
 			}
 		}
 		h.share(infl)
+		h.ease(m, infl)
 	}
 	return bones, warnings
 }
@@ -312,15 +313,20 @@ func (h *hand) find() bool {
 	if thumb != nil {
 		tip, _ := h.centre(thumb.comps[thumb.top], thumb.top)
 		web, r := h.centre(thumb.comps[thumb.root], thumb.root)
-		mid := (thumb.top + thumb.root) / 2
+		mid := thumb.root + (thumb.top-thumb.root)/3
 		bend, _ := h.centre(thumb.comps[mid], mid)
 		own(thumb, len(h.fingers))
 		root := h.inward(scale(web, 0.35), web)
-		if length(sub(tip, web)) < 0.3*length(web) {
+		knuckle := web
+		if free := length(sub(tip, web)); free < 0.3*length(web) {
 			// Most of a short thumb lies in the palm.
-			web, bend = lerp(root, tip, 0.4), lerp(root, tip, 0.7)
+			knuckle, bend = lerp(root, tip, 0.4), lerp(root, tip, 0.7)
+			web = knuckle
+		} else {
+			// Its knuckle lies in the ball, a third of the free thumb's length behind the web, as a finger's does.
+			knuckle = lerp(web, root, math.Min(0.6, 0.33*free/math.Max(length(sub(web, root)), 1e-9)))
 		}
-		h.fingers = append(h.fingers, finger{name: "Thumb", joints: [3][3]float64{root, web, bend}, tip: tip, web: web, radius: r})
+		h.fingers = append(h.fingers, finger{name: "Thumb", joints: [3][3]float64{root, knuckle, bend}, tip: tip, web: web, radius: r})
 	} else {
 		h.fingers = append(h.fingers, h.innerThumb())
 	}
@@ -421,7 +427,6 @@ func cmpFloat(a, b float64) int {
 
 // share moves the weight each vertex of the hand has on the hand's bone onto the fingers': past its web a finger's own skin follows that finger, and in the palm the skin between the knuckles and the webs is shared by the fingers beside it and the hand, as is the ball of the thumb.
 func (h *hand) share(infl []Influence) {
-	g := h.f.g
 	for i, v := range h.verts {
 		p := h.local[i]
 		w := weights{}
@@ -435,10 +440,7 @@ func (h *hand) share(infl []Influence) {
 				}
 			}
 		}
-		owner := -1
-		if c := h.f.lab[g.idx(g.cell(p))]; c >= 0 {
-			owner = h.owner[c]
-		}
+		owner := h.ownerAt(p)
 		if owner >= 0 {
 			h.along(w, &h.fingers[owner], p, held, true)
 			infl[v] = w.influence()
@@ -469,6 +471,98 @@ func (h *hand) share(infl []Influence) {
 	}
 }
 
+// ease evens out the weights round the root of the thumb from one vertex to the next. Past its web the thumb's skin is all its own and the ball behind it shares the hand's, and the thumb swings so far to close that a step between the two would tear the ball into creases.
+func (h *hand) ease(m Mesh, infl []Influence) {
+	t := &h.fingers[0]
+	if t.name != "Thumb" {
+		return
+	}
+	weld, n := weldVertices(m, h.f.g.h*1e-3)
+	pull := make([]float64, n)
+	for i, v := range h.verts {
+		pull[weld[v]] = .5 * (1 - smoothstep(1.2*t.radius, 2.8*t.radius, segmentDist(h.local[i], t.joints[1], t.web)))
+	}
+	beside := make([][]int32, n)
+	at := make([]weights, n)
+	for _, tri := range m.Triangles {
+		for e := range 3 {
+			a, b := weld[tri[e]], weld[tri[(e+1)%3]]
+			if a == b || pull[a] == 0 && pull[b] == 0 {
+				continue
+			}
+			for _, k := range [2][2]int32{{a, b}, {b, a}} {
+				if pull[k[0]] > 0 && !slices.Contains(beside[k[0]], k[1]) {
+					beside[k[0]] = append(beside[k[0]], k[1])
+				}
+			}
+			for _, v := range [2]int32{tri[e], tri[(e+1)%3]} {
+				if at[weld[v]] == nil {
+					at[weld[v]] = weights{}
+					at[weld[v]].addInfluence(infl[v], 1)
+				}
+			}
+		}
+	}
+	for range 8 {
+		next := slices.Clone(at)
+		for v, to := range beside {
+			if len(to) == 0 {
+				continue
+			}
+			w, share := weights{}, pull[v]/float64(len(to))
+			for j, x := range at[v] {
+				w[j] += (1 - pull[v]) * x
+			}
+			for _, u := range to {
+				for j, x := range at[u] {
+					w[j] += share * x
+				}
+			}
+			next[v] = w
+		}
+		at = next
+	}
+	for _, v := range h.verts {
+		if len(beside[weld[v]]) > 0 {
+			infl[v] = at[weld[v]].influence()
+		}
+	}
+}
+
+// ownerAt is the finger p belongs to past its web, or -1. The cell a point of the skin lies in may be outside by a hair, or in a speck at a fingertip too small to be followed down as a finger, and then the nearest cell of a finger or of the palm answers for it.
+func (h *hand) ownerAt(p [3]float64) int {
+	f := h.f
+	g := f.g
+	const speck = 30
+	told := func(i, j, k int) (owner int, ok bool) {
+		c := f.lab[g.idx(i, j, k)]
+		if c < 0 {
+			return -1, false
+		}
+		return h.owner[c], h.owner[c] >= 0 || f.comps[c].area >= speck
+	}
+	i, j, k := g.cell(p)
+	if owner, ok := told(i, j, k); ok {
+		return owner
+	}
+	owner, near := -1, math.Inf(1)
+	for dj := -3; dj <= 3; dj++ {
+		for dk := -3; dk <= 3; dk++ {
+			for di := -3; di <= 3; di++ {
+				if !g.holds(i, j, k, [3]int{di, dj, dk}) {
+					continue
+				}
+				if o, ok := told(i+di, j+dj, k+dk); ok {
+					if d := length(sub(p, g.center(g.idx(i+di, j+dj, k+dk)))); d < near {
+						owner, near = o, d
+					}
+				}
+			}
+		}
+	}
+	return owner
+}
+
 // lane is how far across the palm the finger runs at height y.
 func (f *finger) lane(y float64) float64 {
 	pts := [4][3]float64{f.joints[0], f.joints[1], f.joints[2], f.tip}
@@ -493,7 +587,7 @@ func (h *hand) along(w weights, f *finger, p [3]float64, x float64, own bool) {
 			e := sub(pts[q], pts[q-1])
 			d = add(scale(d, 1/math.Max(l, 1e-9)), scale(e, 1/math.Max(length(e), 1e-9)))
 		}
-		band := math.Min(0.8*f.radius, 0.45*l)
+		band := math.Min(1.1*f.radius, 0.45*l)
 		return smoothstep(-band, band, dot(sub(p, pts[q]), scale(d, 1/math.Max(length(d), 1e-9))))
 	}
 	first := past(0)

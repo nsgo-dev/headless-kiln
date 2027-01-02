@@ -110,6 +110,45 @@ func TestHandPresets(t *testing.T) {
 			t.Errorf("fist %s: %v, the detail layer's %v", name, q, local[j].Rot)
 		}
 	}
+	// In it the fingers lie side by side and draw together, their ends back at the palm, and the thumb ends before the first two.
+	gl, rest := rp.Globals(local), rp.RestG
+	for _, side := range []string{"Left", "Right"} {
+		at := func(pose []math3d.Transform, bone string) math3d.Vec3 {
+			j, ok := rig.BoneIndex(side + bone)
+			if !ok {
+				t.Fatalf("no %s%s", side, bone)
+			}
+			return pose[j].Pos
+		}
+		along := at(rest, "MiddleProximal").Sub(at(rest, "Hand")).Norm()
+		across := at(rest, "IndexProximal").Sub(at(rest, "LittleProximal"))
+		across = across.Sub(along.Scale(across.Dot(along))).Norm()
+		for _, f := range []string{"Index", "Middle", "Ring", "Little"} {
+			root, mid, last := at(gl, f+"Proximal"), at(gl, f+"Intermediate"), at(gl, f+"Distal")
+			bone := mid.Sub(root).Len()
+			if d := last.Sub(mid).Dot(across); d > 0.15*bone || d < -0.15*bone {
+				t.Errorf("the second bone of fist %s%s leans %g of its first to the side", side, f, d/bone)
+			}
+			// The first bone leans to the middle finger and no further than needed to meet it.
+			in := mid.Sub(root).Dot(across)
+			if f == "Index" {
+				in = -in
+			} else if f == "Middle" {
+				in = max(in, -in)
+			}
+			if most := map[bool]float32{true: 0.15, false: 0.3}[f == "Middle"]; in > most*bone || f != "Middle" && in < -0.15*bone {
+				t.Errorf("the first bone of fist %s%s leans %g of its length to the middle finger", side, f, in/bone)
+			}
+			if d := last.Sub(mid).Dot(along); d > -0.3*bone {
+				t.Errorf("fist %s%s does not come back to the palm: its second bone runs %g of the first along the hand", side, f, d/bone)
+			}
+		}
+		joint, last := at(gl, "ThumbProximal"), at(gl, "ThumbDistal")
+		end := last.Add(last.Sub(joint).Scale(0.75))
+		if d := end.Sub(at(gl, "IndexIntermediate")).Dot(across); d > 0 {
+			t.Errorf("fist %sThumb ends %g m short of the index finger", side, d)
+		}
+	}
 	if _, _, err := animbvh.HandPose(doc, animbvh.GripOptions{Hands: []int{1}, Preset: "claw"}); err == nil || !strings.Contains(err.Error(), "unknown hand preset") {
 		t.Errorf("unknown preset: %v", err)
 	}

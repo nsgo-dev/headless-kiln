@@ -33,6 +33,7 @@ struct Params {
  clipHi: vec3<f32>,
  detail: u32,
  clipAx: u32,
+ clipDip: f32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -323,6 +324,10 @@ fn sdf(off: u32, cnt: u32, p: vec3<f32>) -> f32 {
  if (P.clip == 0u) { return d; }
  var q = p;
  if (P.clipAx != 0u && (p[P.clipAx - 1u] < 0.0) != (P.clipLo[P.clipAx - 1u] < 0.0)) { q[P.clipAx - 1u] = -p[P.clipAx - 1u]; }
+ if (P.clipDip > 0.0) {
+  let t = clamp(3.0 * cd / P.clipK - 2.0, 0.0, 1.0);
+  d += P.clipDip * t * t;
+ }
  let bd = max(max(max(P.clipLo.x - q.x, q.x - P.clipHi.x), max(P.clipLo.y - q.y, q.y - P.clipHi.y)), max(P.clipLo.z - q.z, q.z - P.clipHi.z));
  return max(d, max(cd - P.clipK, bd));
 }
@@ -1177,8 +1182,13 @@ func sculptGPUParams(f *SculptField, pf *sculptGPUField, n int) []byte {
 	put(28, uint32(int32(f.MirAx)))
 	put(32, uint32(int32(f.Half)))
 	put(36, uint32(f.Clip))
+	clipDip := 0.0
 	if f.Clip > 0 {
-		putF(40, f.Groups[f.Clip-1].K)
+		g := &f.Groups[f.Clip-1]
+		putF(40, g.K)
+		if g.Hand != nil {
+			clipDip = handDip * g.K
+		}
 	}
 	put(44, uint32(n))
 	dims := [3]int{f.Nx, f.Ny, f.Nz}
@@ -1190,6 +1200,7 @@ func sculptGPUParams(f *SculptField, pf *sculptGPUField, n int) []byte {
 	put(60, sculptGPUStride)
 	put(76, pf.detail)
 	put(80, uint32(f.clipAx))
+	putF(84, clipDip)
 	return params
 }
 

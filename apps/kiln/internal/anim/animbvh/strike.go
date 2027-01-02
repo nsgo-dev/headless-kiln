@@ -130,6 +130,8 @@ func strikeGuard(kind string) strikeKey {
 	g := strikeKey{hand: [3]float64{-0.06, -0.52, 0.52}, blade: [3]float64{-0.3, 0.72, 0.62}, off: [3]float64{-0.12, -0.42, 0.5},
 		hipsYaw: 24, yaw: 20, lean: 5, drop: 0.05, shift: 0.02, heel: 6, hold: true, name: "Guard"}
 	switch kind {
+	case WeaponOneHand:
+		g.off = [3]float64{0.08, -0.44, 0.46}
 	case WeaponTwoHand:
 		g.hand, g.blade = [3]float64{-0.32, -0.52, 0.5}, [3]float64{-0.12, 0.72, 0.68}
 	case WeaponSpear:
@@ -789,6 +791,9 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 		free = free.Scale(float32(1 + animcore.Smoothstep(0, 0.6, 0.6-k.off[2])*(max(n, 0.9)/n-1)))
 	}
 	to := os.Add(free.Scale(float32(o.Length)))
+	if !two && s.weapon.kind != WeaponUnarmed {
+		to = s.offBlade(to, goal, blade, mapSide([3]float64{1, 0, 0}, o.Side), o.Length)
+	}
 	if two {
 		to = goal.Add(blade.Scale(float32(spacing)))
 	}
@@ -816,6 +821,20 @@ func (s *strike) solve(g *gaitPose, local []math3d.Transform, t float64) {
 	q := grasp(1, o, s.weapon.offBlade, s.weapon.offAlong, blade, 0, 0)
 	local[o.Hand].Rot = rp.ParentG(gl, o.Hand).Rot.Inverse().Mul(q).Norm()
 	s.roll(rp, local, o, 1, t)
+}
+
+// offBlade is to, where the free hand goes, moved away from the blade that runs from the weapon's hand at grip along blade, the more the nearer it is, so that the hand of an arm reach long does not lie on it; side is the way it goes off one it is right on.
+func (s *strike) offBlade(to, grip, blade, side math3d.Vec3, reach float64) math3d.Vec3 {
+	// The hand reaches past its wrist, so it starts to give way from as far off as it is long and a half, and stays half that away.
+	near := 0.52 * reach
+	along := min(max(float64(to.Sub(grip).Dot(blade)), 0), s.weapon.length)
+	off := to.Sub(grip.Add(blade.Scale(float32(along))))
+	d := float64(off.Len())
+	if d >= near {
+		return to
+	}
+	way := off.Add(rejection(side, blade).Scale(float32(0.1 * (near - d))))
+	return to.Add(way.Norm().Scale(float32((near - d) * (near - d) / (2 * near))))
 }
 
 // before is how far the other hand of a grip in both must go ahead from at to pass before its own shoulder in the pose gl instead of through it, where the arm folded shut would spring from below it to above.

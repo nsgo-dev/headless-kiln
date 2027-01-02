@@ -9,6 +9,8 @@ type HandSpec struct {
 	Spread *float64 `yaml:"spread"`
 	// Broad is how broad and thick the hand is for its length, 1 as the style has it.
 	Broad *float64 `yaml:"broad"`
+	// Nails are on a bare hand unless it is false.
+	Nails *bool `yaml:"nails"`
 	// Side is the body's side it belongs to, left or right; by default the one it stands on.
 	Side string `yaml:"side"`
 }
@@ -19,49 +21,71 @@ var HandStyles = []string{"bare", "glove", "toon", "mitten"}
 // HandSides are the sides a hand may name.
 var HandSides = []string{"left", "right"}
 
-// A handFinger stands at its knuckle, x toward the fingertips and z toward the thumb, and has a length, a radius at its root, an angle it leans toward the thumb by, and how much more than the others it curls. Lengths are shares of the hand's, from the wrist to the tip of the middle finger.
-type handFinger struct{ x, z, length, radius, lean, curl float64 }
+// A handFinger stands at its knuckle, x toward the fingertips, y out of the back and z toward the thumb, and has a length, a radius, an angle it leans toward the thumb by, and how much more than the others it curls. Lengths are shares of the hand's, from the wrist to the tip of the middle finger.
+type handFinger struct{ x, y, z, length, radius, lean, curl float64 }
+
+// hj is a joint of the thumb: its place and its radius.
+type hj [4]float64
+
+func (j hj) at3() [3]float64 { return [3]float64{j[0], j[1], j[2]} }
 
 // handStyle is the measure of a style, in shares of the hand's length.
 type handStyle struct {
 	fingers []handFinger
-	// back is the radius of the bones in the back of the hand, at the wrist and at the knuckles, wrist that of the wrist, and ball and heel those of the two cushions of the palm, each at both its ends.
-	back, ball, heel [2]float64
-	wrist            float64
-	// thumb is its joints at rest, each with its radius, and web the blend between the fingers.
-	thumb [4][4]float64
+	// wrist is the wrist's radius, and palm how much thicker than bare the hand is.
+	wrist, palm float64
+	// thumb is where its root, its two joints and its tip lie at rest, each with a radius, and web the blend between the fingers.
+	thumb [4]hj
 	web   float64
+	// thin is how much its fingers taper toward their tips, 1 for a bare hand's, and swell how much thicker they get in a fist, where they close up.
+	thin, swell float64
+	// pads models the flesh between the joints, and nails gives each finger one.
+	pads, nails bool
 	// cuff is the radius of a glove's opening, 0 for none.
 	cuff float64
 }
 
-// Gaps of at least a fortieth of the hand stay open between the fingers of every style but the mitten, two cells of the grid a hand is sampled on.
+// The knuckles lie on an arc and the fingers fan out from it, so that gaps of at least a fortieth of the hand, two cells of the grid it is sampled on, stay open past the webs of every style but the mitten.
 var handStyles = map[string]handStyle{
 	"bare": {
-		fingers: []handFinger{{.54, .184, .36, .055, .13, 0}, {.565, .062, .405, .057, .03, .02}, {.545, -.062, .375, .054, -.065, .05}, {.495, -.179, .3, .047, -.2, .09}},
-		back:    [2]float64{.077, .064}, ball: [2]float64{.085, .075}, heel: [2]float64{.075, .062}, wrist: .1,
-		thumb: [4][4]float64{{.14, -.02, .09, .075}, {.32, -.055, .235, .068}, {.445, -.075, .31, .061}, {.545, -.085, .355, .053}}, web: .018,
+		fingers: []handFinger{{.5, .012, .155, .445, .051, .13, 0}, {.515, .02, .05, .485, .053, .03, .02}, {.495, .01, -.055, .46, .05, -.06, .05}, {.45, -.012, -.152, .365, .043, -.19, .09}},
+		wrist:   .1, palm: 1,
+		thumb: [4]hj{{.09, -.035, .095, .07}, {.265, -.095, .215, .058}, {.4, -.135, .297, .05}, {.543, -.142, .378, .037}}, web: .016,
+		thin: 1, swell: .03, pads: true, nails: true,
 	},
 	"glove": {
-		fingers: []handFinger{{.52, .2, .375, .063, .15, 0}, {.545, .067, .42, .066, .035, .02}, {.525, -.068, .39, .063, -.075, .05}, {.475, -.196, .315, .056, -.23, .09}},
-		back:    [2]float64{.09, .078}, ball: [2]float64{.1, .09}, heel: [2]float64{.09, .075}, wrist: .11,
-		thumb: [4][4]float64{{.14, -.02, .1, .085}, {.32, -.055, .25, .08}, {.445, -.075, .335, .074}, {.54, -.085, .385, .066}}, web: .018, cuff: .15,
+		fingers: []handFinger{{.49, .012, .165, .46, .059, .15, 0}, {.505, .02, .053, .495, .061, .035, .02}, {.485, .01, -.058, .47, .058, -.07, .05}, {.44, -.012, -.165, .375, .051, -.22, .09}},
+		wrist:   .11, palm: 1.14,
+		thumb: [4]hj{{.09, -.035, .1, .08}, {.265, -.095, .225, .068}, {.405, -.135, .315, .063}, {.55, -.155, .385, .047}}, web: .018, thin: .95, swell: .03, pads: true, cuff: .15,
 	},
 	"toon": {
-		fingers: []handFinger{{.45, .195, .435, .09, .17, 0}, {.48, -.003, .49, .095, .01, .02}, {.435, -.2, .415, .085, -.18, .06}},
-		back:    [2]float64{.108, .105}, ball: [2]float64{.12, .11}, heel: [2]float64{.11, .095}, wrist: .12,
-		thumb: [4][4]float64{{.14, -.02, .12, .105}, {.28, -.05, .28, .1}, {.4, -.065, .38, .098}, {.48, -.07, .435, .09}}, web: .018, cuff: .16,
+		fingers: []handFinger{{.44, .01, .175, .48, .084, .15, 0}, {.465, .02, 0, .535, .088, .01, .02}, {.43, 0, -.18, .44, .08, -.17, .06}},
+		wrist:   .12, palm: 1.5,
+		thumb: [4]hj{{.1, -.035, .11, .105}, {.25, -.09, .24, .096}, {.385, -.125, .34, .093}, {.51, -.14, .42, .075}}, web: .02, thin: .6, swell: .1, cuff: .16,
 	},
 	"mitten": {
-		fingers: []handFinger{{.45, .095, .5, .1, -.03, 0}, {.46, 0, .52, .103, 0, 0}, {.45, -.095, .49, .1, .03, 0}},
-		back:    [2]float64{.108, .07}, ball: [2]float64{.115, .1}, heel: [2]float64{.1, .06}, wrist: .115,
-		thumb: [4][4]float64{{.14, -.02, .12, .1}, {.28, -.05, .27, .095}, {.41, -.065, .36, .092}, {.5, -.07, .41, .084}}, web: .08, cuff: .16,
+		fingers: []handFinger{{.45, .005, .118, .505, .1, 0, 0}, {.46, .01, 0, .53, .11, 0, 0}, {.45, 0, -.118, .495, .1, 0, 0}},
+		wrist:   .115, palm: 1.25,
+		thumb: [4]hj{{.1, -.035, .105, .1}, {.25, -.09, .225, .09}, {.385, -.125, .32, .085}, {.51, -.14, .395, .067}}, web: .09, thin: .25, cuff: .16,
 	},
 }
 
-// HandPart is one solid of a hand: a tube through Points, each a place and a radius, that joins the parts before it over K. Closed joins its last point to the first.
+// The kinds of a hand's parts.
+const (
+	HandPalm   = "palm"
+	HandFinger = "finger"
+	HandThumb  = "thumb"
+	HandNail   = "nail"
+	// HandNailEdge and HandNailPaint only colour the skin about a nail and the nail.
+	HandNailEdge  = "edge"
+	HandNailPaint = "paint"
+	HandCuff      = "cuff"
+)
+
+// HandPart is one solid of a hand: a tube through Points, each a place, a radius and how much wider than that it is to each side of its line, across the way the back looks, that joins the parts before it, or blends its colour into theirs, over K. Closed joins its last point to the first.
 type HandPart struct {
-	Points [][4]float64
+	Kind   string
+	Points [][5]float64
 	K      float64
 	Closed bool
 }
@@ -111,15 +135,16 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 	if !ok {
 		s = handStyles[HandStyles[0]]
 	}
-	curl, spread, broad := 0.0, 1.0, 1.0
-	if o != nil && o.Curl != nil {
-		curl = *o.Curl
-	}
-	if o != nil && o.Spread != nil {
-		spread = *o.Spread
-	}
-	if o != nil && o.Broad != nil {
-		broad = *o.Broad
+	curl, spread, broad, nails := 0.0, 1.0, 1.0, s.nails
+	if o != nil {
+		for to, v := range map[*float64]*float64{&curl: o.Curl, &spread: o.Spread, &broad: o.Broad} {
+			if v != nil {
+				*to = *v
+			}
+		}
+		if o.Nails != nil {
+			nails = *o.Nails
+		}
 	}
 	wrist, cuff := s.wrist, s.cuff
 	arm /= p.Length * broad
@@ -134,89 +159,256 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 		// Its broad side stays inside the arm, so it does not come through a sleeve or a bracer.
 		wrist = math.Max(math.Min(wrist, math.Max(.6*arm, .75*wrist)), math.Min(.6*arm, 1.5*wrist))
 	}
-	var out []HandPart
-	put := func(k float64, closed bool, points ...[4]float64) {
-		q := HandPart{K: k * p.Length, Closed: closed, Points: make([][4]float64, len(points))}
-		for i, v := range points {
-			at := p.Wrist
-			for c := range 3 {
-				at[c] += p.Length * (v[0]*p.Ahead[c] + broad*(v[1]*p.Back[c]+v[2]*p.Thumb[c]))
-			}
-			q.Points[i] = [4]float64{at[0], at[1], at[2], broad * v[3] * p.Length}
-		}
-		out = append(out, q)
-	}
-	// The wrist is wider than it is thick, and runs a little way up into the arm, in a glove no further than its hem.
+	m := s.fingers[1]
+	sin, cos := math.Sincos(m.lean)
+	l := &handLay{pose: p, broad: broad, lean: (m.z + float64(m.length*sin)) / (m.x + float64(m.length*cos))}
+	// A mitten has no webs, and its palm runs on into its one broad finger.
+	one, soft := s.web > .04, .07
+	// The wrist is oval, and runs a little way up into the arm, in a glove no further than its hem.
 	hem, root := -.07, -.12
 	if cuff > 0 {
 		root = hem + wrist
 	}
-	for _, z := range []float64{.35, -.35} {
-		put(.06, false, [4]float64{root, 0, z * wrist, wrist}, [4]float64{.3, 0, z * .19, .07 * math.Min(wrist/s.wrist, 1.25)})
-	}
-	wide, thick := 0.0, 0.0
+	t := s.palm
+	w := math.Min(wrist, 1.25*s.wrist)
+	l.put(HandPalm, .05, hv{root, 0, 0, .84 * wrist, .34 * wrist}, hv{math.Max(root, 0) + .01, 0, 0, .84 * wrist, .34 * wrist}, hv{.11, -.004, 0, .78 * w, .5 * w}, hv{.2, -.004, 0, .064 * t, .09}, hv{.26, -.004, 0, .06 * t, .1}, hv{.31, -.004, 0, .06 * t, .1})
+	// The bones of the back of the hand. A mitten's run on into its fingers as broad as those are.
 	for _, f := range s.fingers {
-		wide, thick = math.Max(wide, math.Abs(f.z)), math.Max(thick, f.radius)
+		if one {
+			l.put(HandPalm, s.web, hv{.04, 0, .35 * f.z, .6 * f.radius}, hv{.16, .002, .72 * f.z, .85 * f.radius}, hv{.3, .5 * f.y, .95 * f.z, .85 * f.radius}, hv{f.x - .08, f.y, f.z, .6 * f.radius})
+			continue
+		}
+		l.put(HandPalm, soft, hv{.02, 0, .3 * f.z, .06 * t}, hv{.15, .002, .62 * f.z, .068 * t}, hv{.32, .5*f.y + .004, .88 * f.z, .068 * t}, hv{f.x - .03, f.y, f.z, (1 + .14*s.thin) * f.radius})
 	}
-	// arch lifts the middle knuckles over the outer ones, so the back is rounded and the palm hollow.
-	arch := func(f handFinger) float64 { return .018 * (1 - f.z*f.z/(wide*wide)) }
-	for _, f := range s.fingers {
-		put(.06, false, [4]float64{.06, 0, .42 * f.z, s.back[0]}, [4]float64{f.x, arch(f), f.z, s.back[1] * f.radius / thick})
+	if s.pads {
+		// The heads of those bones stand out as the hand closes, with a hollow from one to the next.
+		for _, f := range s.fingers {
+			r := f.radius
+			l.put(HandPalm, .03, hv{f.x - .17, f.y + .5*r, .97 * f.z, .6 * r}, hv{f.x + .15*r, f.y + (.5+.36*curl)*r, f.z, .82 * r})
+		}
 	}
-	put(.05, false, [4]float64{.13, -.04, .08, s.ball[0]}, [4]float64{.33, -.055, .165, s.ball[1]})
-	put(.05, false, [4]float64{.13, -.04, -.085, s.heel[0]}, [4]float64{.38, -.045, -.15, s.heel[1]})
-	for _, f := range s.fingers {
-		c := curl + f.curl*(1-curl)
-		lean := f.lean * spread * (1 - curl)
-		ahead, aside := math.Cos(lean), math.Sin(lean)
-		at, turn := [3]float64{f.x, arch(f), f.z}, 0.0
-		points := [][4]float64{{at[0], at[1], at[2], 1.04 * f.radius}}
-		// The three bones, each with the angle at its joint, at rest and in a fist, and the radii along it: a finger swells a little at its joints.
-		for j, b := range [3]struct{ length, rest, fist, middle, end float64 }{{.46, .17, 1.35, .97, 1}, {.3, .28, 1.72, .93, .93}, {.24, .16, .95, 0, .82}} {
-			turn += b.rest + (b.fist-b.rest)*c
-			dir := [3]float64{math.Cos(turn) * ahead, -math.Sin(turn), math.Cos(turn) * aside}
-			n := b.length * f.length
-			if j == 2 {
-				// The end of the tube is round, and reaches its radius further.
-				n -= .8 * f.radius
-			} else {
-				m := add(at, mul(dir, n/2))
-				points = append(points, [4]float64{m[0], m[1], m[2], b.middle * f.radius})
+	// The ball of the thumb and the pad on the other side, with the hollow of the palm between them, and the pad under the knuckles.
+	l.put(HandPalm, .06, hv{.05, -.03, .045, .05 * t}, hv{.12, -.055, .085, .074 * t}, hv{.2, -.07, .125, .073 * t}, hv{.29, -.08, .165, .05 * t})
+	l.put(HandPalm, .06, hv{.04, -.025, -.05, .05 * t}, hv{.12, -.045, -.085, .072 * t}, hv{.24, -.045, -.118, .066 * t}, hv{.36, -.035, -.135, .045 * t})
+	pad, web := make([]hv, len(s.fingers)), make([]hv, len(s.fingers))
+	for i, f := range s.fingers {
+		pad[i] = hv{f.x - .055, f.y - .034, .94 * f.z, .7 * f.radius}
+		// The webs reach past the knuckles, and give way as the fingers close.
+		web[i] = hv{f.x + .035 - .065*curl, f.y - .018 - .01*curl, f.z, .64 * f.radius}
+	}
+	if !one {
+		l.put(HandPalm, soft, pad...)
+		l.put(HandPalm, .02, web...)
+	}
+	bent := make([]bentFinger, len(s.fingers))
+	for i, f := range s.fingers {
+		bent[i] = l.finger(&s, f, curl, spread, nails)
+	}
+	if one {
+		// A mitten ends in one round tip.
+		tip := make([]hv, len(bent))
+		for i, b := range bent {
+			tip[i] = hvAt(lerp(b.last, b.tip, .6), .65*b.r)
+		}
+		l.put(HandPalm, s.web, tip...)
+	}
+	if full := 2*curl - 1; full > 0 {
+		// The flesh inside a fist, so that none of it can be looked through.
+		in := make([]hv, len(bent))
+		for i, b := range bent {
+			at := mul(add(add(b.root, b.middle), add(b.last, b.tip)), .25)
+			// It keeps inside the outer two fingers.
+			switch i {
+			case 0:
+				at[2] -= .5 * b.r
+			case len(bent) - 1:
+				at[2] += .25 * b.r
 			}
-			at = add(at, mul(dir, n))
-			points = append(points, [4]float64{at[0], at[1], at[2], b.end * f.radius})
+			in[i] = hvAt(at, b.r*full)
 		}
-		put(s.web, false, points...)
-	}
-	// In a fist the thumb lies over the fingers.
-	fist := [4][3]float64{{.14, -.03, .1}, {.33, -.13, .215}, {.45, -.25, .15}, {.47, -.285, .03}}
-	thumb := make([][4]float64, 4)
-	for i, q := range s.thumb {
-		for c := range 3 {
-			thumb[i][c] = q[c] + (fist[i][c]-q[c])*curl
+		l.put(HandPalm, .02, in...)
+		if s.pads {
+			// The heel of the hand is pressed up to the fingertips, which sink into it.
+			heel := func(b bentFinger) hv {
+				return hv{b.tip[0] - 1.9*b.r, b.tip[1] + .55*b.r, .92 * b.tip[2], 1.15 * b.r * full}
+			}
+			l.put(HandPalm, .05, heel(bent[0]), heel(bent[len(bent)-1]))
 		}
-		thumb[i][3] = q[3]
+		if !one {
+			// Under the tip of the index finger, behind the thumb.
+			b := bent[0]
+			under := hv{b.tip[0] - .8*b.r, b.tip[1] - .6*b.r, in[0][2], .75 * b.r * full}
+			next := under
+			next[2] = .5 * (in[0][2] + in[1][2])
+			l.put(HandPalm, .012, under, next)
+		}
 	}
-	put(.03, false, thumb...)
+	l.thumb(&s, bent, curl, nails)
 	if cuff > 0 {
 		// The cuff narrows to the wrist in rings whose holes the wrist fills: a round end as thick as an arm would swell far into the palm.
 		ring := func(k, x, outer, r float64) {
-			points := make([][4]float64, 12)
+			points := make([]hv, 32)
 			for i := range points {
 				sin, cos := math.Sincos(2 * math.Pi * float64(i) / float64(len(points)))
-				points[i] = [4]float64{x, (outer - r) * sin, (outer - r) * cos, r}
+				points[i] = hv{x, (outer - r) * sin, (outer - r) * cos, r}
 			}
-			put(k, true, points...)
+			l.put(HandCuff, k, points...)
+			l.out[len(l.out)-1].Closed = true
 		}
 		wide := 1.1 * cuff
 		first, last := hem+.2*wide, math.Max(.14, hem+.2*wide+.1)
-		for i := range 3 {
-			t := float64(i) / 2
+		for i := range 5 {
+			t := float64(i) / 4
 			outer := wide + t*(1.1*wrist-wide)
-			ring(.04, first+t*(last-first), outer, outer/3)
+			ring(.05, first+t*(last-first), outer, outer/3)
 		}
 		// Its hem is rolled.
-		ring(.015, hem, wide+.042, .042)
+		ring(.012, hem, wide+.03, .032)
 	}
-	return out
+	return l.out
+}
+
+// hv is a point of a hand's tube: its place, x toward the tips, y out of the back and z toward the thumb, its radius and how much wider it is than that.
+type hv [5]float64
+
+func (v hv) at() [3]float64 { return [3]float64{v[0], v[1], v[2]} }
+
+func hvAt(p [3]float64, r float64) hv { return hv{p[0], p[1], p[2], r} }
+
+// handLay collects the solids of a hand, laid out in shares of its length.
+type handLay struct {
+	pose  HandPose
+	broad float64
+	// lean is how far the hand leans from the thumb on its way from the wrist, so that the middle finger of an open hand ends straight ahead of it.
+	lean float64
+	out  []HandPart
+}
+
+func (l *handLay) put(kind string, k float64, points ...hv) {
+	p := &l.pose
+	q := HandPart{Kind: kind, K: k * p.Length, Points: make([][5]float64, len(points))}
+	for i, v := range points {
+		at, side := p.Wrist, v[2]-float64(l.lean*math.Max(0, v[0]))
+		for c := range 3 {
+			at[c] += p.Length * (v[0]*p.Ahead[c] + l.broad*(v[1]*p.Back[c]+side*p.Thumb[c]))
+		}
+		q.Points[i] = [5]float64{at[0], at[1], at[2], l.broad * v[3] * p.Length, l.broad * v[4] * p.Length}
+	}
+	l.out = append(l.out, q)
+}
+
+// nail is a tube from a to b inside the fingertip that only its back comes out of, half as wide as the finger, in a thin line of darker skin. Its colour fills a tube that runs along the skin instead, lift higher, so that the sides of it cross the skin steeply and a coarse mesh has the nail as wide as a fine one. Paint comes after every solid of a surface, so the nail is painted over the line's inside.
+func (l *handLay) nail(a, b hv, up [3]float64, r float64) {
+	on := func(v hv, wide float64) hv { return hvAt(add(v.at(), mul(up, .96*v[3])), wide*r) }
+	l.put(HandNail, .001, a, b)
+	l.put(HandNailEdge, .07*r, on(a, .6), on(b, .57))
+	l.put(HandNailPaint, .05*r, on(a, .5), on(b, .47))
+}
+
+// bentFinger is where a finger's knuckle, its two outer joints and its tip have come to, and its radius.
+type bentFinger struct {
+	root, middle, last, tip [3]float64
+	r                       float64
+}
+
+// The angles at the three joints of a finger, at rest and in a fist, whose tips press into the palm.
+var handRest, handFist = [3]float64{.1, .2, .12}, [3]float64{1.42, 1.85, 1.2}
+
+// finger lays out one finger of three tapering bones, each with its flesh on the palm's side, so that the joints crease there and stay smooth on the back.
+func (l *handLay) finger(s *handStyle, f handFinger, curl, spread float64, nails bool) (bent bentFinger) {
+	c := curl + f.curl*(1-curl)
+	sin, cos := math.Sincos(f.lean * spread * (1 - curl))
+	r, at, turn := f.radius*(1+s.swell*curl), [3]float64{f.x, f.y, f.z}, 0.0
+	thin := func(v float64) float64 { return 1 - s.thin*(1-v) }
+	bent.r, bent.root = r, at
+	knuckle := 1.06
+	if !s.pads {
+		knuckle = 1
+	}
+	points := []hv{hvAt(at, knuckle*r)}
+	var flesh [][2]hv
+	var nail [2]hv
+	var nailUp [3]float64
+	for j, b := range [3]struct{ length, middle, end float64 }{{.46, .95, .97}, {.29, .87, .88}, {length: .25}} {
+		turn += handRest[j] + (handFist[j]-handRest[j])*c
+		down, along := math.Sincos(turn)
+		dir, up := [3]float64{along * cos, -down, along * sin}, [3]float64{down * cos, along, down * sin}
+		n := b.length * f.length
+		// on is a place of the bone: t along it and lift of the radius over its line.
+		on := func(t, lift, thick float64) hv {
+			return hvAt(add(add(at, mul(dir, t*n)), mul(up, lift*r)), thick*r)
+		}
+		if j < 2 {
+			thick := 1 - .07*float64(j)
+			points = append(points, on(.5, 0, thin(b.middle)))
+			// Bent, it is pressed together and bulges, which fills the fist.
+			low := -.16 - .26*curl
+			flesh = append(flesh, [2]hv{on(.3, low, .86*thick), on(.72, low, .84*thick)})
+			at = add(at, mul(dir, n))
+			points = append(points, hvAt(at, thin(b.end)*r))
+			if j == 0 {
+				bent.middle = at
+			} else {
+				bent.last = at
+			}
+			continue
+		}
+		// The tip is longer than it is thick and tapers to a round end, which reaches its radius past the tube's.
+		tip := thin(.62)
+		end := 1 - tip*r/n
+		points = append(points, on(.5*end, 0, thin(.86)), on(end, 0, tip))
+		bent.tip = points[len(points)-1].at()
+		flesh = append(flesh, [2]hv{on(.45*end, -.12, .8), on(.85*end, -.1, .68)})
+		nail, nailUp = [2]hv{on(.42, .2, .75), on(1-.66*r/n, .08, .6)}, up
+	}
+	l.put(HandFinger, s.web, points...)
+	if s.pads {
+		for _, p := range flesh {
+			l.put(HandPalm, .016, p[0], p[1])
+		}
+	}
+	// In a fist the nails lie against the palm, and what would show of them looks like claws.
+	if nails && curl < .75 {
+		l.nail(nail[0], nail[1], nailUp, r)
+	}
+	return bent
+}
+
+// thumb grows out of its ball, turned toward the palm, and in a fist lies across the first two fingers.
+func (l *handLay) thumb(s *handStyle, fingers []bentFinger, curl float64, nails bool) {
+	j := s.thumb
+	index, next := fingers[0], fingers[1]
+	// A thick thumb lies deeper in the fingers than one of bones and pads, or it would stand off them like a beak.
+	on, over := .72, .9
+	if !s.pads {
+		on, over = .5, .6
+	}
+	under := func(f bentFinger, by float64, r float64) float64 { return f.last[1] - by*(f.r+r) }
+	fist := [4][3]float64{
+		j[0].at3(),
+		{j[1][0] - .015, j[1][1] - .055, j[1][2] - .015},
+		{index.last[0] - .055, under(index, on, j[2][3]), index.last[2] + .02},
+		{index.last[0]*.35 + index.middle[0]*.65 - .06, under(next, over, j[3][3]), next.last[2] - .04},
+	}
+	var at [4][3]float64
+	for i := range at {
+		at[i] = lerp(j[i].at3(), fist[i], curl)
+	}
+	dir := unit(sub(at[3], at[2]))
+	r := j[3][3]
+	end := sub(at[3], mul(dir, r))
+	l.put(HandThumb, .035, hvAt(at[0], j[0][3]), hvAt(at[1], j[1][3]), hvAt(lerp(at[1], at[2], .5), .95*(j[1][3]+j[2][3])/2), hvAt(at[2], j[2][3]), hvAt(lerp(at[2], end, .5), .98*j[2][3]), hvAt(end, r))
+	// Its nail looks half to the back of the hand and half to the side, and in a fist away from the fingers.
+	side := unit(cross(dir, lerp([3]float64{0, .62, .78}, [3]float64{.2, -1, 0}, curl)))
+	up := cross(side, dir)
+	if s.pads {
+		// The pad of its tip, on the other side.
+		on := func(t float64) [3]float64 { return add(lerp(at[2], at[3], t), mul(up, -.26*j[2][3])) }
+		l.put(HandPalm, .02, hvAt(on(.3), .8*j[2][3]), hvAt(on(.62), .76*j[2][3]))
+	}
+	if !nails {
+		return
+	}
+	r = j[2][3]
+	l.nail(hvAt(add(lerp(at[2], at[3], .52), mul(up, .2*r)), .75*r), hvAt(add(sub(at[3], mul(dir, .7*r)), mul(up, .1*r)), .62*r), up, r)
 }

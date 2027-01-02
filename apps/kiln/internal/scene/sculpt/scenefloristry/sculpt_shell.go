@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -104,11 +105,20 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && opts.DecimateRatio <= 0 {
 			return
 		}
+		// A hand keeps some of its triangles for its joints.
+		hand := pc.Tag > 0 && target > 0 && f.Groups[f.Shells[pc.Tag-1].Group].Hand != nil
+		whole := target
+		if hand {
+			target -= int(scenehand.LoopShare * float64(target))
+		}
 		ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
 		// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 		organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
 		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); errs[k] == nil {
 			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
+			if hand {
+				pc.Mesh = scenehand.Loops(scenehand.Unfold(pc.Mesh), scenehand.Joints(f.Prims, f.Groups[f.Shells[pc.Tag-1].Group].Members), whole)
+			}
 		}
 	}); err != nil {
 		return nil, rep, err

@@ -9,12 +9,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// gripHow is how gripFinger curls a finger: turned by base and about axes instead of the finger's own, stopping at the fingers of beside too, and coarsely for a search that compares many grips.
+// gripHow is how gripFinger curls a finger: turned by base and about axes instead of the finger's own, which close says only brings it beside the others, stopping at the fingers of beside too, and coarsely for a search that compares many grips.
 type gripHow struct {
 	base   mat3
 	axes   []Vec
 	beside []gripCapsule
 	coarse bool
+	close  bool
 }
 
 // gripCapsule is a segment of a curled finger, a line and the radius of the flesh round it.
@@ -101,18 +102,47 @@ func (h *handPose) gripHand(hr *animcore.HandRig, o GripOptions) []GripFinger {
 		}
 		return out
 	}
+	// Fingers that part at rest lie side by side round a handle, and stay parted round a ball.
+	side := 0.0
+	if _, radius, ok := h.gripAxis(hr, o.Prop); ok {
+		for _, fr := range hr.Fingers {
+			if fr.Name == "Middle" {
+				side = min(1, max(0, 2-radius/(.6*h.segment(fr, 0).Len())))
+			}
+		}
+	}
 	thumb := -1
 	for i, fr := range hr.Fingers {
 		if fr.Name == "Thumb" {
 			thumb = i
 			continue
 		}
-		out[i], _ = h.gripFinger(fr, o, gripHow{})
+		out[i], _ = h.gripFinger(fr, o, h.closed(hr, fr, side))
 	}
 	if thumb >= 0 {
 		out[thumb] = h.gripThumb(hr, hr.Fingers[thumb], out, o)
 	}
 	return out
+}
+
+// closed turns the finger fr of hr by the share side of the way into line with the hand, to curl about the line across it as a fist's does.
+func (h *handPose) closed(hr *animcore.HandRig, fr animcore.FingerRig, side float64) gripHow {
+	along, across, palm := VecOf(hr.Along), VecOf(hr.Across), VecOf(hr.Palm)
+	bone := h.segment(fr, 0)
+	if side <= 0 || len(fr.Joints) < 2 || bone.Len() == 0 {
+		return gripHow{}
+	}
+	lean := math.Atan2(bone.Dot(across), bone.Dot(along))
+	if across.Cross(along).Dot(palm) < 0 {
+		lean = -lean
+	}
+	how := gripHow{base: axisAngle3(palm, side*lean), close: true}
+	// The axis lies square to the finger, which still leans by what side leaves of it.
+	axis := axisAngle3(palm, -lean).Apply(along.Cross(palm)).Norm()
+	for range fr.Joints {
+		how.axes = append(how.axes, axis)
+	}
+	return how
 }
 
 // thumbSwing turns the first segment of the thumb fr of hr by deg degrees from its rest toward the way it points when it opposes the fingers: away from the palm, by way's second toward the knuckles and by its first along them, positive toward the index finger. It returns the turn, the axis each joint then flexes about to fold over a handle toward the fingers, and how far the whole way is in degrees.
@@ -144,7 +174,10 @@ func thumbSwing(rp *animclipedit.RigPose, hr *animcore.HandRig, fr animcore.Fing
 // thumbSinks is how much of a handle's radius a thumb may press into it, an oval grip being thinner one way than the other.
 const thumbSinks = 0.15
 
-// gripThumb curls the thumb fr of hr round the prop with the other fingers already closed as closed. A thumb rests beside the index finger, where its curl alone lays it along the back of a handle, so it tries first swinging out across the palm by steps and keeps the swing that brings its tip farthest round the front of the handle and against it, the smaller of two as good. Where the handle lies so near its root that none of those ways brings it against the handle and not through it, it swings straight up off the palm, and back from there.
+// thumbPress is how much of its thickness a thumb presses into the fingers it lies on.
+const thumbPress = 0.3
+
+// gripThumb closes the thumb fr of hr round the prop with the other fingers already closed as closed, laid across the front of the handle and the fingers where it reaches. Otherwise it curls: a thumb rests beside the index finger, where its curl alone lays it along the back of a handle, so it tries first swinging out across the palm by steps and keeps the swing that brings its tip farthest round the front of the handle and against it, the smaller of two as good. Where the handle lies so near its root that none of those ways brings it against the handle and not through it, it swings straight up off the palm, and back from there.
 func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed []GripFinger, o GripOptions) GripFinger {
 	rest, _ := h.gripFinger(fr, o, gripHow{})
 	centre, radius, ok := h.gripAxis(hr, o.Prop)
@@ -187,14 +220,10 @@ func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed
 		}
 		return best
 	}
-	score := func(gf GripFinger, axes []Vec, base mat3) (good, sunk float64) {
-		theta := make([]float64, len(gf.Curl))
-		for k, c := range gf.Curl {
-			theta[k] = c * math.Pi / 180
-		}
+	rate := func(gf GripFinger, frames []chainFrame) (good, sunk float64) {
 		var tip Vec
 		near := math.Inf(1)
-		for k, f := range chainFrames(pivot, axes, base, theta) {
+		for k, f := range frames {
 			tip = Vec{}
 			for _, p := range probes[k] {
 				at := f.o.Add(f.r.Apply(p.p.Sub(pivot[k])))
@@ -223,6 +252,16 @@ func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed
 			touch += 0.2
 		}
 		return wrap + touch - gf.Swing/300 - 0.1*max(0, tip.Sub(index).Dot(across))/phalanx - 5*max(0, sunk-thumbSinks), sunk
+	}
+	if gf, ok := h.layThumb(hr, fr, o, thumbRoom{centre: centre, radius: radius, lane: index.Dot(across), phalanx: phalanx, pivot: pivot, probes: probes, beside: beside, onHandle: onHandle}); ok {
+		return gf
+	}
+	score := func(gf GripFinger, axes []Vec, base mat3) (good, sunk float64) {
+		theta := make([]float64, len(gf.Curl))
+		for k, c := range gf.Curl {
+			theta[k] = c * math.Pi / 180
+		}
+		return rate(gf, chainFrames(pivot, axes, base, theta))
 	}
 	restAxes := make([]Vec, len(fr.Axes))
 	for k, a := range fr.Axes {
@@ -266,6 +305,153 @@ func (h *handPose) gripThumb(hr *animcore.HandRig, fr animcore.FingerRig, closed
 	return fine
 }
 
+// thumbRoom is what a thumb closes round: a handle about the line through centre along the palm's width, radius thick, the fingers beside already on it, and the distance of a point from it. lane is how far across the palm the index finger's knuckle lies, and phalanx the length of its first bone.
+type thumbRoom struct {
+	centre        Vec
+	radius        float64
+	lane, phalanx float64
+	pivot         []Vec
+	probes        [][]gripProbe
+	beside        []gripCapsule
+	onHandle      func(p Vec) float64
+}
+
+// layThumb lays the thumb fr of hr round the handle of room as a person's lies: its last joint under the handle at the wrist's side, and its last bone across the front of it or of the fingers that reach there, as far round as it comes, against them and no deeper than flesh gives. ok is false where it reaches no such place.
+func (h *handPose) layThumb(hr *animcore.HandRig, fr animcore.FingerRig, o GripOptions, room thumbRoom) (GripFinger, bool) {
+	gf := GripFinger{Finger: fr.Name}
+	along, across, palm := VecOf(hr.Along), VecOf(hr.Across), VecOf(hr.Palm)
+	skin := make(map[int][][3]float64, len(fr.Joints))
+	for _, j := range fr.Joints {
+		for _, p := range h.probes[j] {
+			skin[j] = append(skin[j], p)
+		}
+	}
+	thumb := h.Det.NewThumb(hr, &fr, skin)
+	r, last := thumb.Radius(), h.segment(fr, 2).Len()
+	// about is the point off from the handle's axis, deg round from its front toward the wrist, in the lane at.
+	about := func(deg, off, at float64) Vec {
+		sin, cos := math.Sincos(deg * math.Pi / 180)
+		p := room.centre.Add(palm.Scale(cos * off)).Sub(along.Scale(sin * off))
+		return p.Add(across.Scale(at - p.Dot(across)))
+	}
+	// at is the thumb laid off from the axis, how far it stays off the handle and how far off the fingers.
+	type lie struct {
+		turns       [3][3][3]float64
+		end         Vec
+		near, press float64
+		// bend is how far in degrees its two outer joints bend past what folds their flesh.
+		bend float64
+	}
+	lay := func(under, over, lane, off float64) lie {
+		at := room.lane + lane*room.phalanx
+		l := lie{turns: thumb.To(about(under, off, at+0.5*last), about(over, off, at)), near: math.Inf(1), press: math.Inf(1)}
+		rot, origin := mat3(l.turns[0]), room.pivot[0]
+		was := rot.Apply(h.segment(fr, 0)).Norm()
+		for k := range fr.Joints {
+			if k > 0 {
+				origin = origin.Add(rot.Apply(room.pivot[k].Sub(room.pivot[k-1])))
+				rot = rot.Mul(mat3(l.turns[k]))
+				seg := rot.Apply(h.segment(fr, k))
+				l.bend += max(0, math.Acos(min(1, max(-1, was.Dot(seg.Norm()))))*180/math.Pi-40)
+				was = seg.Norm()
+				for s := range 5 {
+					p := origin.Add(seg.Scale(float64(s) / 4))
+					for i := range room.beside {
+						l.press = min(l.press, room.beside[i].dist(p)-r)
+					}
+				}
+				l.end = origin.Add(seg)
+			}
+			if l.press < -thumbPress*r {
+				return l
+			}
+			for _, p := range room.probes[k] {
+				q := origin.Add(rot.Apply(p.p.Sub(room.pivot[k])))
+				off := room.onHandle(q)
+				if d := q.Sub(room.centre); math.Hypot(d.Dot(along), d.Dot(palm)) < room.radius && inside(q, along, o.Prop) {
+					off = -off
+				}
+				l.near = min(l.near, off-p.r)
+			}
+		}
+		return l
+	}
+	clear := func(l lie) bool { return l.near >= o.Skin && l.press >= -thumbPress*r }
+	best := 0.0
+	for _, under := range []float64{90, 70, 50, 30} {
+		for _, over := range []float64{20, 0, -20, -40, -60} {
+			for _, lane := range []float64{0.1, -0.2, -0.35, -0.5} {
+				lo, step := room.radius+0.5*r, 0.25*r
+				hi := lo
+				l := lay(under, over, lane, hi)
+				for n := 0; n < 10 && !clear(l); n++ {
+					lo, hi = hi, hi+step
+					l = lay(under, over, lane, hi)
+				}
+				if !clear(l) {
+					continue
+				}
+				for range 6 {
+					if lo == hi {
+						break
+					}
+					mid := (lo + hi) / 2
+					if m := lay(under, over, lane, mid); clear(m) {
+						hi, l = mid, m
+					} else {
+						lo = mid
+					}
+				}
+				end := l.end.Sub(room.centre)
+				round := math.Atan2(-end.Dot(along), end.Dot(palm)) * 180 / math.Pi
+				// It lies on the handle or on a finger, and the farther round the better.
+				on := max(0, min(l.near-o.Skin, l.press))
+				good := 1 - on/0.006 + max(-0.5, min(1, (60-round)/100)) - 0.1*math.Abs(lane+0.35)
+				good -= l.bend / 60
+				if good <= best+1e-6 {
+					continue
+				}
+				best = good
+				gap := animcore.R6(l.near)
+				gf.Contact, gf.Gap, gf.Joint = l.near <= 1.25*o.Skin, &gap, h.Rp.Rig.BoneName(fr.Joints[2])
+				if !gf.Contact {
+					gf.Gap, gf.Joint = nil, ""
+				}
+				gf.turns, gf.Curl = nil, nil
+				for _, t := range l.turns {
+					q, deg := quatOf(mat3(t))
+					gf.turns, gf.Curl = append(gf.turns, q), append(gf.Curl, animcore.R6(deg))
+				}
+				gf.Swing = gf.Curl[0]
+			}
+		}
+	}
+	return gf, best > 0.9
+}
+
+// inside reports whether p lies in the closed surface tris, by how often the line from it along dir crosses it.
+func inside(p, dir Vec, tris [][3][3]float64) bool {
+	n := 0
+	for i := range tris {
+		if d, ok := lineTriangle(p, dir, tris[i]); ok && d > 0 {
+			n++
+		}
+	}
+	return n%2 == 1
+}
+
+// quatOf is the rotation m and its angle in degrees.
+func quatOf(m mat3) (math3d.Quat, float64) {
+	axis := Vec{m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1]}
+	n := axis.Len()
+	angle := math.Atan2(n, m[0][0]+m[1][1]+m[2][2]-1)
+	if n < 1e-9 {
+		return math3d.QuatIdentity(), 0
+	}
+	axis = axis.Scale(1 / n)
+	return math3d.QuatFromAxisAngle(tvec(axis[0], axis[1], axis[2]), float32(angle)), angle * 180 / math.Pi
+}
+
 // fingerCapsules are the segments of fr curled as gf says, each as thick as half its skin lies off its line, or a fifth of its length without skin.
 func (h *handPose) fingerCapsules(fr animcore.FingerRig, gf GripFinger) []gripCapsule {
 	pivot, axes := make([]Vec, len(fr.Joints)), make([]Vec, len(fr.Joints))
@@ -274,7 +460,11 @@ func (h *handPose) fingerCapsules(fr animcore.FingerRig, gf GripFinger) []gripCa
 		pivot[k], axes[k], theta[k] = VecOf(h.Rp.RestG[j].Pos), VecOf(fr.Axes[k]).Norm(), gf.Curl[k]*math.Pi/180
 	}
 	var out []gripCapsule
-	for k, f := range chainFrames(pivot, axes, identity3(), theta) {
+	base := identity3()
+	if gf.axes != nil {
+		base, axes = gf.base, gf.axes
+	}
+	for k, f := range chainFrames(pivot, axes, base, theta) {
 		seg := h.segment(fr, k)
 		line := gripCapsule{b: seg}
 		var off []float64
@@ -391,8 +581,14 @@ func gripTris(prop [][3][3]float64) []gripTri {
 
 // fingerTurns are the turns of fr's joints from rest, each in rest model space relative to its parent's turn, that curl it as gf says.
 func fingerTurns(rp *animclipedit.RigPose, hr *animcore.HandRig, fr animcore.FingerRig, gf GripFinger) []math3d.Quat {
+	if gf.turns != nil {
+		return gf.turns
+	}
 	out := make([]math3d.Quat, len(fr.Joints))
 	axes := slices.Clone(fr.Axes)
+	if gf.shut {
+		axes = slices.Clone(fr.ShutAx)
+	}
 	base := math3d.QuatIdentity()
 	if gf.Swing != 0 {
 		_, _, full := thumbSwing(rp, hr, fr, 0, gf.way)
