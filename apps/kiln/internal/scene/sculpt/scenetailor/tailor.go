@@ -332,7 +332,7 @@ func Fit(b *Body, p *scenesculpt.SculptPrimitive) (*scenelay.Garment, []int32, [
 		return nil, nil, nil, scenesculpt.SculptFieldErrFix(b.Field("on"), "set on to the names of the parts of the trunk, such as on: chest waist hips, or name them torso, chest, waist, hips or belly", "a garment needs the body it is worn on, and no part before it is called one")
 	}
 	slices.Sort(parts[Trunk])
-	f := &scenelay.Figure{Trunk: b.Solid(parts[Trunk]), Worn: worn, Floor: floor, Resolution: b.Resolution}
+	f := &scenelay.Figure{Trunk: b.Solid(parts[Trunk]), Worn: worn, Floor: floor, Resolution: b.Resolution, Parts: len(parts[Trunk])}
 	f.Lo, f.Hi = bounds(b.Prims, parts[Trunk])
 	if len(parts[Head]) > 0 {
 		f.Head = b.Solid(parts[Head])

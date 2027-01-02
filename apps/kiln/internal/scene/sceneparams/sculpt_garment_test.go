@@ -2,6 +2,7 @@ package sceneparams
 
 import (
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"

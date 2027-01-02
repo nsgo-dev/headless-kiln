@@ -128,7 +128,16 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 	p := &g.plan
 	trunk := skin{solid: f.Trunk, reach: reach}
 	g.body = trunk
-	bare := g.lattice.fill(func(_ int, q Vec) float64 { return trunk.height(q) })
+	// Cloth in folds and a body of many parts are measured the quick way. Every other garment keeps the heights it always had.
+	quick := p.pleats != nil || f.Parts > manyParts
+	over := func(s *skin, lo, hi Vec) func(i int, q Vec) float64 {
+		if !quick {
+			return func(_ int, q Vec) float64 { return s.height(q) }
+		}
+		h := g.lattice.heights(g.lattice.sound(s.solid, lo, hi), reach)
+		return func(i int, _ Vec) float64 { return float64(h[i]) }
+	}
+	bare := g.lattice.fill(over(&trunk, f.Lo, f.Hi))
 	body := bare
 	if len(f.Worn) > 0 {
 		body = g.lattice.fill(func(i int, q Vec) float64 {
@@ -142,16 +151,16 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 	}
 	if legs {
 		under := body
-		limbs := make([]skin, len(f.Legs))
-		for k := range f.Legs {
-			limbs[k] = skin{solid: f.Legs[k].Solid, reach: reach}
+		limbs := make([]func(int, Vec) float64, len(f.Legs))
+		for k, l := range f.Legs {
+			limbs[k] = over(&skin{solid: l.Solid, reach: reach}, l.Lo, l.Hi)
 		}
 		k := .12 * p.half
 		leg := g.lattice.fill(func(i int, q Vec) float64 {
 			d := float64(under[i]) + 2*k
 			for j := range limbs {
 				if boxDist(q, f.Legs[j].Lo, f.Legs[j].Hi) < d {
-					d = min(d, limbs[j].height(q))
+					d = min(d, limbs[j](i, q))
 				}
 			}
 			return d
@@ -198,9 +207,9 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 	h := make([]float32, len(body))
 	g.lattice.each(func(i, _, _, _ int) { h[i] = body[i] - lift[i] })
 	if p.sleeves > 0 {
-		arms := make([]skin, len(f.Arms))
-		for k := range f.Arms {
-			arms[k] = skin{solid: f.Arms[k].Solid, reach: reach}
+		arms := make([]func(int, Vec) float64, len(f.Arms))
+		for k, a := range f.Arms {
+			arms[k] = over(&skin{solid: a.Solid, reach: reach}, a.Lo, a.Hi)
 			g.cuff = append(g.cuff, f.Arms[k])
 		}
 		under := h
@@ -218,7 +227,7 @@ func (g *Garment) drape(f *Figure, legs bool, reach float64) {
 				}
 				s, _, _ := a.along(q)
 				more := p.widen * max(s-c.from-.25*(c.end-c.from), 0)
-				v := arms[j].height(q) - more
+				v := arms[j](i, q) - more
 				k := .5 * p.arms[j].r
 				w := clamp01(.5 + .5*(d-v)/k)
 				d = smin(d, v, k)

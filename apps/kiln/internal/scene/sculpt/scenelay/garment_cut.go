@@ -65,6 +65,8 @@ type Figure struct {
 	Worn   []*Garment
 	// Resolution is how many voxels the garment is sampled at along its longest side, 0 when nothing says: cloth nobody gave a thickness is thick enough for that.
 	Resolution int
+	// Parts is how many parts the trunk is made of: the distance to one of many is dear (sound).
+	Parts int
 }
 
 // GarmentStyles are the cuts a garment can start from, in the order the spec lists them.

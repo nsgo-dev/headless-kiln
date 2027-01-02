@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"math/rand/v2"
+	"sync/atomic"
 	"testing"
 )
 
@@ -376,6 +377,28 @@ func TestGarmentRefusesFoldsTwice(t *testing.T) {
 		var e *Error
 		if !errors.As(err, &e) || e.Key != c.key || e.Fix == "" {
 			t.Errorf("a wrong %s: %v", c.key, err)
+		}
+	}
+}
+
+// TestSoundHeights measures the heights over a body the quick way, which reads it at a part of the nodes, against skin's.
+func TestSoundHeights(t *testing.T) {
+	for name, figure := range figures {
+		f := figure()
+		reach := .05
+		lo, hi := sub(f.Lo, Vec{.1, .1, .1}), add(f.Hi, Vec{.1, .1, .1})
+		l := newLattice(lo, hi, .006, garmentNodes)
+		var read atomic.Int64
+		h := l.heights(l.sound(func(p Vec) float64 { read.Add(1); return f.Trunk(p) }, f.Lo, f.Hi), reach)
+		s := skin{solid: f.Trunk, reach: reach}
+		l.each(func(i, x, y, z int) {
+			want := s.height(l.node(x, y, z))
+			if want > -.02 && want < .06 && math.Abs(float64(h[i])-want) > .0008 {
+				t.Errorf("%s: %.4f over the body at %v, want %.4f", name, h[i], l.node(x, y, z), want)
+			}
+		})
+		if part := float64(read.Load()) / float64(l.size()); part > .6 {
+			t.Errorf("%s: the body was read at %.2f of the nodes", name, part)
 		}
 	}
 }
