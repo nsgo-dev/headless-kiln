@@ -347,7 +347,6 @@ func (r *row) phase(p, beside cadcore.Vec3) float64 {
 
 // depth is how far the flutes sink v.
 func (r *row) depth(v cadcore.Vec3) float64 {
-	t := r.run(v)
 	x := r.phase(v, v)
 	if math.IsNaN(x) {
 		return 0
