@@ -55,8 +55,8 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadEdgesObj, cadFastenObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadCoatObj, cadTemplateObj, CadPartObj, cadOnObj, cadOntoObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                                                                                                                                                                       *formspec.Format
+	cadDocObj, cadEdgesObj, cadFastenObj, cadHandObj, cadFoldsObj, cadHemObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadCoatObj, cadTemplateObj, CadPartObj, cadOnObj, cadOntoObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                                                                                                                                                                           *formspec.Format
 )
 
 func init() {
@@ -73,6 +73,12 @@ func init() {
 		key("size", e()), key("count", e()), key("material", s()),
 		key("along", s()).Note("face with edge studs"), key("gap", e()),
 	}}
+	cadHandObj = &formspec.Object{Name: "Handmade", Doc: "Each copy crooked its own way.", Fields: []formspec.Field{key("amount", e()).Def("1"), key("seed", formspec.Int()).Def("0")}}
+	handVal := formspec.AnyOf(formspec.Bool(), e(), formspec.Ref(cadHandObj)).Labeled("b|e|Handmade")
+	cadFoldsObj = &formspec.Object{Name: "Folds", Doc: "Thin sheet as cloth.", Fields: []formspec.Field{
+		key("count", e()), key("depth", e()), key("along", formspec.Enum("x", "y", "z")).Note("def down"), key("seed", formspec.Int()).Def("0"),
+	}}
+	cadHemObj = &formspec.Object{Name: "Hem", Fields: []formspec.Field{key("width", e()), key("material", s())}}
 	cadSheenObj = &formspec.Object{Name: "Sheen", Fields: []formspec.Field{
 		key("color", s()),
 		key("strength", formspec.Num()),
@@ -317,6 +323,9 @@ func init() {
 		key("ops", formspec.List(formspec.Ref(cadOpObj))).Alias("modifiers"),
 		key("edges", edgesVal).Note("else file's"),
 		key("fasten", formspec.AnyOf(formspec.Bool(), formspec.Enum(JoinKinds...), formspec.Ref(cadFastenObj)).Labeled("b|kind|Fasten")),
+		key("handmade", handVal),
+		key("folds", formspec.AnyOf(formspec.Bool(), e(), formspec.Ref(cadFoldsObj)).Labeled("b|e|Folds")),
+		key("hem", formspec.AnyOf(formspec.Bool(), e(), formspec.Ref(cadHemObj)).Labeled("b|e|Hem")),
 	}
 	CadPartObj.Variants = []formspec.Variant{
 		{Name: "box", Aliases: []string{"cube"}, Params: []formspec.Param{{Name: "size", Doc: "or:", Type: v3}, formspec.P("width", "1"), formspec.P("height", "1"), formspec.P("depth", "1")}},
@@ -353,6 +362,7 @@ func init() {
 		key("up", formspec.Enum("y", "z")).Def("y"),
 		key("edges", edgesVal),
 		key("joints", formspec.Bool()).Note("screws, pegs"),
+		key("handmade", handVal),
 		key("palette", s()).Note(".hex"),
 		key("params", formspec.Map(e())),
 		key("materials", formspec.AnyOf(formspec.Map(formspec.Ref(cadMaterialObj)), formspec.List(formspec.Ref(cadMaterialObj)))),

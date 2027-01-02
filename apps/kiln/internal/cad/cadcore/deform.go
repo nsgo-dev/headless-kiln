@@ -84,6 +84,11 @@ func perpAxes(ax int) (int, int) {
 	}
 }
 
+// SliceAlong cuts m by segments-1 evenly spaced planes across axis ax, as a bend does.
+func SliceAlong(m *PolyMesh, ax, segments int) *PolyMesh {
+	return sliceMeshAlongAxis(m, ax, segments, nil, false)
+}
+
 // sliceMeshAlongAxis cuts every face of m by segments-1 evenly spaced planes perpendicular to ax and triangulates the strips, so non-linear deformations (bend, twist) curve smoothly while staying watertight. Each edge is cut once for both its faces, and a face gets one strip a slab, whose cuts run straight across it: a plane perpendicular to ax stays flat under both deformations, so points inside a face add nothing to a bend. A twist turns a strip into a saddle, and one diagonal would sink or raise all of a wide face alike, so twist marks the strips of a flat face as Twisted and gives every cut longer than a slab is high a point in its middle, from which the strip is split alike to both sides.
 func sliceMeshAlongAxis(m *PolyMesh, ax int, segments int, frame *BBox, twist bool) *PolyMesh {
 	own := m.Bounds()

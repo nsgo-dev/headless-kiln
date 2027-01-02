@@ -239,6 +239,10 @@ func Pick(ps []Patch, face, form string) []int {
 		// The level end of a cone or a tower is no slope beside its side.
 		if ids = where(func(p *Patch) bool { return top(p) && !(p.flat && p.mean.Y > .98) }); len(ids) == 0 {
 			ids = where(top)
+			// Nor is the small end of a body that bellies out, whose side is what the scales are for.
+			if round := where(func(p *Patch) bool { return !p.flat }); area(round) > area(ids) {
+				ids = round
+			}
 		}
 	default:
 		curved, flat := where(func(p *Patch) bool { return !p.flat }), where(func(p *Patch) bool { return p.flat })

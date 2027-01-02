@@ -121,3 +121,26 @@ parts:
 		t.Errorf("%d bricks in the lowest course", lowest)
 	}
 }
+
+// TestCoverBelliedBody lays scales on a body that bellies out: they go round its side from below to above, not only over the small end, and a ball is refused with a word of what can cover one.
+func TestCoverBelliedBody(t *testing.T) {
+	asm, ds := compileFinished(t, `version: 1
+parts:
+  - {name: egg, primitive: revolve, segments: 64, profile: {smooth: [[.03, 0], [.075, .05], [.09, .11], [.07, .18], [.02, .22]]}}
+  - {name: scales, cover: {on: egg, form: scale, size: [.05, .04], thickness: .003}}
+`)
+	if diag.HasErrors(ds) {
+		t.Fatal(ds)
+	}
+	box := cadcore.EmptyBBox()
+	for _, p := range asm.Parts[1:] {
+		box.ExpandBox(p.Bounds)
+	}
+	if box.Min.Y > .02 || box.Max.Y < .2 || len(asm.Parts) < 40 {
+		t.Errorf("%d scales from %g to %g up a body of 0.22", len(asm.Parts)-1, box.Min.Y, box.Max.Y)
+	}
+	doc, _ := cadcore.Parse("t.cad.yaml", []byte("version: 1\nparts:\n  - {name: ball, primitive: sphere, radius: .2}\n  - {name: plates, cover: {on: ball, form: plate}}\n"))
+	if _, ds := Compile(doc); len(ds) != 1 || !strings.Contains(ds[0].Message, ".sculpt.yaml") {
+		t.Errorf("a cover on a ball: %v", ds)
+	}
+}

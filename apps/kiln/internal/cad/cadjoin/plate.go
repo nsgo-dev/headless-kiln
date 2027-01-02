@@ -331,6 +331,8 @@ type heading struct {
 	pitch float64
 	spans int
 	count int
+	// round is whether nails have round heads.
+	round bool
 }
 
 // heading is what suits f, or what is wanted on it; its kind is empty where nothing does.
@@ -393,7 +395,8 @@ func (f *face) heading(want *Want) heading {
 	if size > .9*wide {
 		return heading{}
 	}
-	return heading{kind, like, size, max(s.pitch*size, space), s.spans, count}
+	round := kind == Nail && (j.opts.Round || want != nil && want.Round || p.Stuff == Soft || b.Stuff == Soft)
+	return heading{kind, like, size, max(s.pitch*size, space), s.spans, count, round}
 }
 
 // lay puts the heads of h on f, at the places given or else where f has them.
@@ -401,6 +404,11 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 	j := f.j
 	if at == nil {
 		at = f.places(h.kind, h.size, h.pitch, h.spans, h.count)
+	}
+	at = f.onPlanks(at, h)
+	look := h.kind
+	if h.round {
+		look = stud
 	}
 	out := cadcore.NewPolyMesh()
 	heads := 0
@@ -415,7 +423,7 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 			sink = max(sink, min(1.3*h.size, 1.2*s.deep))
 		}
 		turn := 2 * math.Pi * unit("turn", f.plate, i+97*f.base)
-		out.Merge(stand(headMesh(h.kind, h.size/2, sink, turn, len(j.heads)), s.p, f.n))
+		out.Merge(stand(headMesh(look, h.size/2, sink, turn, len(j.heads)), s.p, f.n))
 		j.heads = append(j.heads, taken{s.p, h.size / 2, f})
 		heads++
 	}
@@ -423,6 +431,36 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 		return nil
 	}
 	return []Joint{{A: f.plate, B: f.base, Kind: h.kind, Heads: heads, Mesh: out, Like: h.like}}
+}
+
+// onPlanks moves the heads at the places at to the middle of the planks they are on, and leaves out those on one too narrow for a head. A number that is asked for is kept, clear of the seams.
+func (f *face) onPlanks(at []cadcore.Vec2, h heading) []cadcore.Vec2 {
+	b := f.j.parts[f.plate].Planks
+	if b == nil || math.Abs(b.Across.Dot(f.n)) > .3 {
+		return at
+	}
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, v := range f.j.parts[f.plate].Mesh.Verts {
+		lo, hi = min(lo, v.Dot(b.Across)), max(hi, v.Dot(b.Across))
+	}
+	way := cadcore.Vec2{X: f.u.Dot(b.Across), Y: f.v.Dot(b.Across)}
+	way = way.Scale(1 / way.Dot(way))
+	out := make([]cadcore.Vec2, 0, len(at))
+	for _, q := range at {
+		x := f.solid(q).Dot(b.Across)
+		seam := b.At + b.Width*math.Floor((x-b.At)/b.Width)
+		from, to := max(lo, seam), min(hi, seam+b.Width)
+		if to-from < 1.8*h.size {
+			continue
+		}
+		mid := q.Add(way.Scale((from+to)/2 - x))
+		if _, ok := f.on(mid); h.count > 0 || !ok {
+			// It only bears on a part of this plank, or the file says how many there are.
+			mid = q.Add(way.Scale(min(max(x, from+.9*h.size), to-.9*h.size) - x))
+		}
+		out = append(out, mid)
+	}
+	return out
 }
 
 // likeFor is the part whose material a head of kind k has that the file asks for.

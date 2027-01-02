@@ -61,6 +61,8 @@ type Want struct {
 	// Along lays a row of heads along the Edges of the part instead, Gap apart, 0 for what suits their size.
 	Along bool
 	Gap   float64
+	// Round asks for nails with round heads, as those of brass have.
+	Round bool
 }
 
 // Part is a finished part of the model.
@@ -74,6 +76,14 @@ type Part struct {
 	Lapped bool
 	// Edges are the faces a Want with Along lays its row along.
 	Edges []cadlay.Outline
+	// Planks are the boards that a broad piece of wood is drawn as, nil where it is one.
+	Planks *Planks
+}
+
+// Planks are boards side by side: there is a seam wherever Across·p is At and a whole number of Widths.
+type Planks struct {
+	Across    cadcore.Vec3
+	At, Width float64
 }
 
 // Joint is what holds part A on part B.
@@ -91,8 +101,8 @@ type Joint struct {
 type Options struct {
 	// All joins every pair that bears on each other and not only what a part wants.
 	All bool
-	// Metal is whether the file has a metal for nails.
-	Metal bool
+	// Metal is whether the file has a metal for nails, and Round whether that is brass.
+	Metal, Round bool
 }
 
 // The least and the largest head, as shares of the model's diagonal: a face with no room for the least gets none, and a larger one is a knob.
@@ -197,6 +207,10 @@ func (j *joiner) may(a, b int) bool {
 	}
 	if j.wish(a, b) != nil || j.wish(b, a) != nil {
 		return true
+	}
+	if p.Want != nil && p.Want.Along && q.Stuff == Soft || q.Want != nil && q.Want.Along && p.Stuff == Soft {
+		// The row along the edge is what holds the leather.
+		return false
 	}
 	return j.opts.All && p.Stuff != Loose && q.Stuff != Loose && !p.Lapped && !q.Lapped && (p.Stuff != Stone || q.Stuff != Stone) && (p.Stuff != Living || q.Stuff != Living)
 }

@@ -31,6 +31,8 @@ func unit(a vec) vec {
 type shell struct {
 	axes [3]vec
 	size vec
+	// mid is its middle along the axes.
+	mid vec
 	// offset shifts the shell's place on the tile, so that no two boards of one chair show the same grain.
 	offset [2]float64
 }
@@ -140,6 +142,9 @@ func layOut(pos []vec, tri []int, n int, seed uint64) []shell {
 	for s := range out {
 		o := &out[s]
 		o.size = sub(hi[s], lo[s])
+		for k := range 3 {
+			o.mid[k] = (lo[s][k] + hi[s][k]) / 2
+		}
 		// The longest axis goes last; the others keep their order.
 		l := 2
 		for k := range 2 {
@@ -149,6 +154,7 @@ func layOut(pos []vec, tri []int, n int, seed uint64) []shell {
 		}
 		o.axes[l], o.axes[2] = o.axes[2], o.axes[l]
 		o.size[l], o.size[2] = o.size[2], o.size[l]
+		o.mid[l], o.mid[2] = o.mid[2], o.mid[l]
 		h := (seed + uint64(s) + 1) * 0x9e3779b97f4a7c15
 		h ^= h >> 31
 		h *= 0xbf58476d1ce4e5b9

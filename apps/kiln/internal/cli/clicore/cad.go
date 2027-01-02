@@ -226,5 +226,6 @@ func CompileCAD(doc *cadcore.Doc) (*cadcompile.CompiledAssembly, []diag.Diagnost
 		LoadMesh:          sceneclothedit3.LoadMeshTriangles,
 		SynthesizeTexture: authorbuild.SynthesizeCADTexture(0),
 		Stuff:             authorbuild.JointStuff,
+		Planks:            authorbuild.JointPlanks,
 	})
 }

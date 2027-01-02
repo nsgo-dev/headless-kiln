@@ -3,6 +3,7 @@ package cadcompile
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -349,6 +350,117 @@ func TestFastenErrors(t *testing.T) {
 		}
 		if !diag.HasErrors(ds) || ds[0].Line != 4 {
 			t.Errorf("fasten: %s gives %v", v, ds)
+		}
+	}
+}
+
+// TestCraftsmanshipFarPairs holds that leaving out pairs by their boxes finds the same contacts as measuring every pair.
+func TestCraftsmanshipFarPairs(t *testing.T) {
+	doc, ds := cadcore.Parse("row.cad.yaml", []byte(`version: 1
+parts:
+  - {name: a, primitive: box, size: [1, 1, 1]}
+  - {name: touching, primitive: box, size: [1, 1, 1], move: [1, 0, 0]}
+  - {name: near, primitive: box, size: [1, 1, 1], move: [0, 1.0015, 0]}
+  - {name: apart, primitive: box, size: [1, 1, 1], move: [0, -1.004, 0]}
+  - {name: inside, primitive: sphere, radius: 0.1}
+  - {name: across, primitive: cylinder, radius: 0.1, height: 3, axis: z}
+  - {name: far, primitive: sphere, radius: 0.5, move: [9, 9, 9]}
+`))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	asm, ds := Compile(doc)
+	if len(ds) > 0 || asm == nil {
+		t.Fatal(ds)
+	}
+	quick, all := AnalyzeCraftsmanship(asm, cadcore.CraftsmanshipOptions{}), AnalyzeCraftsmanship(asm, cadcore.CraftsmanshipOptions{IncludeDisjoint: true})
+	all.Contacts = slices.DeleteFunc(all.Contacts, func(c cadcore.PartContact) bool { return c.State == cadcore.ContactDisjoint })
+	if !slices.Equal(quick.Contacts, all.Contacts) || quick.DisjointPairs != all.DisjointPairs || quick.NearGapPairs != 2 || quick.ContactPairs != 1 || quick.IntersectingPairs != all.IntersectingPairs || quick.DisjointPairs+len(quick.Contacts) != 21 {
+		t.Errorf("by boxes %+v (%d disjoint), by distance %+v (%d)", quick.Contacts, quick.DisjointPairs, all.Contacts, all.DisjointPairs)
+	}
+}
+
+const handModel = `
+materials: {oak: {color: "#806040", roughness: 0.7}, cloth: {color: "#a03030", roughness: 0.9}, cord: {color: "#d0b060"}}
+parts:
+  - {name: board, primitive: box, material: oak, size: [1, 0.04, 0.2], pos: [0, 0.3, 0], pattern: {kind: linear, count: 2, step: [0, 0.3, 0]}}
+  - {name: wall, primitive: box, material: oak, size: [1, 0.9, 0.04], pos: [0, 0.45, -0.12], handmade: false}
+  - {name: curtain, primitive: box, material: cloth, size: [0.6, 0.8, 0.005], pos: [0, 0.5, 0.2]%s}
+`
+
+// TestHandmade checks that handmade makes copies unlike each other and the same file alike, leaves what says false and what stands on the ground, and that a file without it keeps its parts.
+func TestHandmade(t *testing.T) {
+	build := func(head string) *CompiledAssembly {
+		asm, ds := compileFinished(t, "version: 1\n"+head+fmt.Sprintf(handModel, ""))
+		if len(ds) > 0 || !asm.Watertight {
+			t.Fatalf("%s: %v", head, ds)
+		}
+		return asm
+	}
+	plain, off, one, again, seed := build(""), build("handmade: false"), build("handmade: true"), build("handmade: 1"), build("handmade: {seed: 4}")
+	for i, p := range plain.Parts {
+		a := one.Parts[i]
+		if !slices.Equal(p.Mesh.Verts, off.Parts[i].Mesh.Verts) || !slices.Equal(a.Mesh.Verts, again.Parts[i].Mesh.Verts) {
+			t.Errorf("%s: the same file gives two shapes", p.Name)
+		}
+		if same := slices.Equal(p.Mesh.Verts, a.Mesh.Verts); same != (p.Name == "wall") {
+			t.Errorf("%s: as drawn is %v", p.Name, same)
+		}
+		if p.Name != "wall" && slices.Equal(a.Mesh.Verts, seed.Parts[i].Mesh.Verts) {
+			t.Errorf("%s: another seed gives the same shape", p.Name)
+		}
+	}
+	a, b := one.Parts[0].Mesh, one.Parts[1].Mesh
+	if len(a.Verts) == len(b.Verts) {
+		lift := b.Bounds().Min.Y - a.Bounds().Min.Y
+		if !slices.ContainsFunc(a.Verts, func(v cadcore.Vec3) bool {
+			w := v.Add(cadcore.Vec3{Y: lift})
+			return !slices.ContainsFunc(b.Verts, func(u cadcore.Vec3) bool { return u.Sub(w).Len() < 1e-4 })
+		}) {
+			t.Error("two boards are alike")
+		}
+	}
+}
+
+// TestFoldsAndHem checks what folds and hem make of a sheet, that the hem is a part of its own, and what they say of a part that is none.
+func TestFoldsAndHem(t *testing.T) {
+	for _, c := range []struct{ keys, names, warns string }{
+		{"", "board_0, board_1, wall, curtain", ""},
+		{", folds: true", "board_0, board_1, wall, curtain", ""},
+		{", folds: 4, hem: true", "board_0, board_1, wall, curtain, curtain_hem cloth", ""},
+		{", hem: {width: 0.02, material: cord}", "board_0, board_1, wall, curtain, curtain_hem cord", ""},
+		{"}\n  - {name: block, primitive: box, folds: true, pos: [2, 0.5, 0]", "board_0, board_1, wall, curtain, block", `"block" is none`},
+	} {
+		asm, ds := compileFinished(t, "version: 1\nedges: true"+fmt.Sprintf(handModel, c.keys))
+		var names []string
+		deep := 0.0
+		for _, p := range asm.Parts {
+			n := p.Name
+			if strings.HasSuffix(n, "_hem") {
+				n += " " + p.Material
+			}
+			if p.Name == "curtain" {
+				deep = p.Mesh.Bounds().Size().Z
+			}
+			names = append(names, n)
+		}
+		if got := strings.Join(names, ", "); got != c.names || !asm.Watertight {
+			t.Errorf("%s: %q, want %q", c.keys, got, c.names)
+		}
+		if folded := strings.Contains(c.keys, "folds") && c.warns == ""; folded != (deep > .03) {
+			t.Errorf("%s: the curtain is %g deep", c.keys, deep)
+		}
+		if c.warns == "" && len(ds) > 0 || c.warns != "" && (len(ds) != 1 || ds[0].Code != diag.CodeCADNoEffect || !strings.Contains(ds[0].Message, c.warns)) {
+			t.Errorf("%s: %v", c.keys, ds)
+		}
+	}
+	for _, v := range []string{"folds: 0", "folds: {depth: 0}", "folds: {along: up}", "folds: {width: 2}", "hem: 0", "hem: {material: tin}", "handmade: 9", "handmade: [1]"} {
+		doc, ds := cadcore.Parse("t.cad.yaml", []byte("version: 1\nparts:\n  - {primitive: box, size: [1, 1, 0.01], "+v+"}\n"))
+		if len(ds) == 0 {
+			_, ds = Compile(doc)
+		}
+		if !diag.HasErrors(ds) || ds[0].Line != 3 {
+			t.Errorf("%s gives %v", v, ds)
 		}
 	}
 }
