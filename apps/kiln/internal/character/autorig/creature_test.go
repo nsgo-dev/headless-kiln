@@ -351,6 +351,73 @@ func TestBird(t *testing.T) {
 	}
 }
 
+// TestFeatheredBird fits an upright songbird with no neck to speak of and a tail that hangs to its toes: the tail is no leg, the head's joint lies in the head and not in the bill, and each feather of the wings, a sheet open along its edge, moves with one bone, with all of them together on more than three.
+func TestFeatheredBird(t *testing.T) {
+	c := &creature{}
+	trunk := [][3]float64{{0, 0.1, -0.085}, {0, 0.14, -0.02}, {0, 0.175, 0.014}, {0, 0.215, 0.034}, {0, 0.244, 0.05}, {0, 0.262, 0.092}}
+	c.add(sweep(trunk, func(t float64) float64 { return 0.012 + 0.03*math.Sin(math.Pi*math.Min(1.1*t, 0.9)) }))
+	c.tube("", 0.005, [3]float64{0, 0.262, 0.085}, [3]float64{0, 0.255, 0.135})
+	c.tube("", 0.012, [3]float64{0, 0.1, -0.08}, [3]float64{0, 0.03, -0.24})
+	var feathers, back [][2]int
+	for s := range 2 {
+		x := sign(s)
+		c.tube("", 0.007, [3]float64{x * 0.022, 0.13, 0}, [3]float64{x * 0.025, 0.06, 0}, [3]float64{x * 0.025, 0.03, 0.006}, [3]float64{x * 0.025, 0.027, 0.03})
+		from, to := c.add(sweep([][3]float64{{x * 0.025, 0.055, 0}, {x * 0.025, 0.05, -0.015}, {x * 0.025, 0.028, -0.02}}, func(float64) float64 { return 0.005 }))
+		back = append(back, [2]int{from, to})
+		c.tube("", 0.008, [3]float64{x * 0.02, 0.21, 0.03}, [3]float64{x * 0.28, 0.22, 0.03})
+		for i := range 24 {
+			at := x * (0.06 + 0.009*float64(i))
+			var m Mesh
+			for j := range 4 {
+				z := 0.03 - 0.02*float64(j)
+				m.Positions = append(m.Positions, [3]float64{at, 0.222, z}, [3]float64{at + 0.012, 0.224, z})
+			}
+			for j := range int32(3) {
+				m.Triangles = append(m.Triangles, [3]int32{2 * j, 2*j + 1, 2*j + 3}, [3]int32{2 * j, 2*j + 3, 2*j + 2})
+			}
+			from, to := c.add(m)
+			feathers = append(feathers, [2]int{from, to})
+		}
+	}
+	r, err := Fit(TemplateBird, c.m, Options{Resolution: 128})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lm := landmarks(r)
+	for s := range 2 {
+		x := sideName(s)
+		if p := lm["toe"+x].Pos; p[0]*sign(s) < 0.015 || p[2] < 0 {
+			t.Errorf("toe%s at %.3f is on no leg", x, p)
+		}
+		for v := back[s][0]; v < back[s][1]; v++ {
+			if w := weightWhere(r, r.Influences[v], func(n string) bool { return strings.HasSuffix(n, "Foot") || strings.HasSuffix(n, "Toe") }); c.m.Positions[v][1] < 0.04 && w < 0.99 {
+				t.Errorf("the hind toe at %.3f weighs %.3f on the foot", c.m.Positions[v], w)
+				break
+			}
+		}
+	}
+	if p := lm["tailTip"].Pos; p[2] > -0.2 {
+		t.Errorf("the tail's tip at %.3f is not at its end", p)
+	}
+	if p := lm["head"].Pos; p[1] < 0.22 || p[2] < 0.03 || p[2] > 0.085 {
+		t.Errorf("the head's joint at %.3f is not in the head", p)
+	}
+	bones := map[uint16]bool{}
+	for _, f := range feathers {
+		on := r.Influences[f[0]].Joints[0]
+		bones[on] = true
+		for v := f[0]; v < f[1]; v++ {
+			if in := r.Influences[v]; in.Joints[0] != on || in.Weights[0] != 1 {
+				t.Errorf("the feather at %.3f bends", c.m.Positions[f[0]])
+				break
+			}
+		}
+	}
+	if len(bones) < 4 {
+		t.Errorf("the feathers of both wings hang on %d bones", len(bones))
+	}
+}
+
 // TestLegged fits the spider and the hexapod: every leg is found and numbered from the front, its joints lie on the leg's axis with the knee at its raised bend, and the outer half of each leg weighs on that leg's bones alone.
 func TestLegged(t *testing.T) {
 	for _, tc := range []struct {

@@ -118,7 +118,7 @@ func (f *SculptField) envelopeWeights(p [3]float64, env, dists []float64) {
 	}
 }
 
-// boneUnder gives primitive i, a band or beard without a bone, the bones of the solid it lies on at the point of that under p, so the two move as one, adding their part of the weight w to s, and returns what falls to primitives without a bone.
+// boneUnder gives primitive i, a band, a beard, an eye or feathers without a bone, the bones of the solid it lies on at the point of that under p, so the two move as one, adding their part of the weight w to s, and returns what falls to primitives without a bone.
 func (f *SculptField) boneUnder(s *scenesculpt.SculptWeightScratch, i int, p [3]float64, w float64) (unbound float64) {
 	cp := &f.Prims[i]
 	if s.Mirrored[i] {
@@ -128,6 +128,17 @@ func (f *SculptField) boneUnder(s *scenesculpt.SculptWeightScratch, i int, p [3]
 		p[ax] = -p[ax]
 	} else {
 		p = cp.Lay.Ground(p)
+	}
+	if cp.OwnMesh() && cp.Shape != "eye" && cp.Shape != "plumage" {
+		// A feather of a wing or a tail is stiff: it moves with the bone its root is nearest to.
+		best, at := math.Inf(1), 0
+		for j, b := range f.Bones {
+			if d := scenesculpt.PointSegmentDist(p, b.Head, b.Tail); d < best {
+				best, at = d, j
+			}
+		}
+		s.Bone[at] += w
+		return 0
 	}
 	type part struct {
 		m        int32

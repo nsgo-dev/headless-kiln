@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
@@ -39,7 +40,7 @@ type SculptShapeField struct {
 
 // CompileSculptShapes checks doc's shapes and compiles each into the field the sculpt has with it applied, at the resolution CompileSculpt compiled base for. A value problem is a *SculptFieldError naming the shape's key; a problem the shape causes elsewhere names the primitive's key and says which shape caused it.
 func CompileSculptShapes(doc *scenesculpt.SculptDoc, resOverride int, base *sceneclothedit2.SculptField) ([]*SculptShapeField, error) {
-	doc = scenetailor.Complete(sceneeyes.Complete(doc))
+	doc = scenetailor.Complete(scenefeather.Complete(doc))
 	if len(doc.Shapes) == 0 {
 		return nil, nil
 	}
@@ -247,6 +248,11 @@ func MorphSculptCtx(ctx context.Context, sc *sceneclothedit1.Scene, base *scenec
 							w := toWorld.TransformDir(math3d.Vec3{X: float32(n1[0]), Y: float32(n1[1]), Z: float32(n1[2])}).Norm()
 							t.Normals[v] = w.Sub(m.Normals[v])
 						}
+						continue
+					}
+					if base.Vanes(tag) != nil {
+						// Feathers are laid anew on a body that moves, in other numbers, so they stay as they are.
+						matched[v] = true
 						continue
 					}
 					p := rest[pi][v]

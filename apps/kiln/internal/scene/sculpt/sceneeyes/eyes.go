@@ -64,7 +64,7 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 		blinks = blinks || p.Eye != nil && p.Eye.Blink
 		if strings.TrimSpace(p.Group) == "" {
 			if group == "" {
-				group = free("eyes", func(n string) bool {
+				group = Free("eyes", func(n string) bool {
 					return slices.ContainsFunc(d.Groups, func(g scenesculpt.SculptGroup) bool { return strings.TrimSpace(g.Name) == n })
 				})
 				res, none := resolution, 0
@@ -74,7 +74,7 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 		}
 		if own == "" {
 			if material == "" {
-				material = free("eye", func(n string) bool {
+				material = Free("eye", func(n string) bool {
 					return slices.ContainsFunc(d.Materials, func(m scenesculpt.SculptMaterial) bool { return strings.TrimSpace(m.Name) == n })
 				})
 				gloss, zero := .08, 0.0
@@ -116,8 +116,8 @@ func raise(p *scenesculpt.SculptPrimitive, groups []scenesculpt.SculptGroup) {
 	p.Group = ""
 }
 
-// free is name, or name with the first number after it that is not taken.
-func free(name string, taken func(string) bool) string {
+// Free is name, or name with the first number after it that is not taken.
+func Free(name string, taken func(string) bool) string {
 	n := name
 	for i := 2; taken(n); i++ {
 		n = fmt.Sprintf("%s-%d", name, i)

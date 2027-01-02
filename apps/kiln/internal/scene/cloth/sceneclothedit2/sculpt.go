@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -120,7 +120,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc = scenesculpt.WithTubeFlows(scenetailor.Complete(sceneeyes.Complete(doc)))
+	doc = scenesculpt.WithTubeFlows(scenetailor.Complete(scenefeather.Complete(doc)))
 	res := doc.Resolution
 	if resOverride > 0 {
 		res = resOverride
@@ -226,6 +226,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	}
 
 	expanded, notes := scenesculpt.OrderLaid(doc, scenetailor.Order(doc, expanded))
+	expanded = scenesculpt.FeathersUnder(expanded)
 
 	prims := make([]scenesculpt.CompiledPrim, 0, len(expanded))
 	paths := make([]string, 0, len(expanded))
@@ -303,7 +304,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		}
 		sh := strings.ToLower(strings.TrimSpace(p.Shape))
-		if sh != "tube" {
+		// plumed is whether it is made of feathers, which say themselves what they take.
+		plumed := scenefeather.Is(&p)
+		if sh != "tube" && !plumed {
 			switch {
 			case p.Sets("points", len(p.Points) > 0):
 				return nil, scenesculpt.SculptFieldErr(field("points"), "only a tube has points, not a %s", p.Shape)
@@ -370,6 +373,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			mAxis = ""
 		}
 		garment := sh == scenetailor.Shape
+		if plumed && op != "union" {
+			return nil, scenesculpt.SculptFieldErrFix(field("op"), "drop op", "feathers are a surface of their own, not a %s", op)
+		}
 		if garment && op != "union" {
 			return nil, scenesculpt.SculptFieldErrFix(field("op"), "drop op", "a garment is cloth of its own, so it is not a %s", op)
 		}
@@ -443,7 +449,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			cp.OwnCB = true
 		case docCB != nil:
 			cp.Cb = *docCB
-			if eye {
+			if eye || plumed {
 				// A drawing has the edges it is drawn with.
 				cp.Cb = 0
 			}
@@ -657,12 +663,20 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if err := eyePrim(&cp, doc, &p, xf, snapper, srcs, e.Src, groupByName, e.Sub, docMirror); err != nil {
 				return nil, err
 			}
+		case "wing", "fan", "plume", "plumage":
+			whole, err := featherPrim(&cp, doc, &p, xf, snapper, bones, srcs, e.Src, groupByName, e.Sub)
+			if err != nil {
+				return nil, err
+			}
+			if whole && p.Mirror == nil {
+				cp.MirrorAxis, mAxis = "", ""
+			}
 		default:
 			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
 		}
 		if lay == nil {
-			if err := refuseLayKeys(&p, e.Sub, eye || garment); err != nil {
+			if err := refuseLayKeys(&p, e.Sub, eye || garment || plumed); err != nil {
 				return nil, err
 			}
 		}
@@ -698,7 +712,10 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus" || sh == "panel") {
 			cp.Rotated, cp.Rot = true, scenesculpt.SculptRotation(p.Rot)
 		}
-		if xf != nil && sh != "tube" && lay == nil && !eye && !garment {
+		if !plumed && p.Feathers != nil {
+			return nil, scenesculpt.SculptFieldErrFix(field("feathers"), "write shape: wing, fan, plume or plumage, or drop feathers", "a %s has no feathers", p.Shape)
+		}
+		if xf != nil && sh != "tube" && lay == nil && !eye && !garment && !plumed {
 			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
 			xf.Apply(&cp)
 		}

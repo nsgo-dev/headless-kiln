@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
 )
@@ -316,6 +317,10 @@ func ResolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*Scu
 		if shape == "band" {
 			// A band's width is how wide the strap is.
 			gen = slices.DeleteFunc(gen, func(k string) bool { return k == "width" })
+		}
+		if slices.Contains(sceneplume.Shapes, shape) {
+			// Feathers have a length and point somewhere.
+			gen = slices.DeleteFunc(gen, func(k string) bool { return k == "length" || k == "dir" })
 		}
 		switch {
 		case len(gen) > 0 && (gen[0] == "from" || gen[0] == "to") && strings.EqualFold(strings.TrimSpace(p.Shape), "capsule"):

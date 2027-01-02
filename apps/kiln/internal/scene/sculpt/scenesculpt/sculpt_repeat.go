@@ -239,6 +239,21 @@ func (e *expandedPrim) FrameDir(s *ResolvedSnap) {
 	}
 }
 
+// PointsAt is where the points of p are in the sculpt, xf being the frame or the copy p is written in and each point's own frame going before it.
+func (p *SculptPrimitive) PointsAt(xf *RepeatXform) [][3]float64 {
+	if len(p.Points) == 0 {
+		return nil
+	}
+	pts := make([][3]float64, len(p.Points))
+	for j := range pts {
+		if pts[j] = p.Points[j].Pos; xf != nil {
+			pts[j] = xf.Point(pts[j])
+		}
+	}
+	p.placeOwnFramePoints(pts)
+	return pts
+}
+
 // scalePoints gives the primitive's tube points their own copy with radii and widths scaled by xf, or by the frame a point names, and a generated tube's radius and width curves with them.
 func (e *expandedPrim) scalePoints() {
 	if len(e.P.Points) == 0 || ((e.Xf == nil || !e.Xf.Geom) && e.P.pointFrames == nil) {

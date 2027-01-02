@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -172,15 +171,15 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 		mesh render3d.Mesh
 		ext  scenesculpt.SculptExtraction
 		err  error
-		// lens is the eye the surface is, whose mesh needs no grid.
-		lens *sceneeyes.Lens
+		// own makes the mesh of a surface that needs no grid, nil for any other.
+		own func() render3d.Mesh
 	}
 	var jobs []job
 	if !f.NoMain {
 		jobs = append(jobs, job{field: f, tag: 0, mirror: -1})
 	}
 	for k := range f.Shells {
-		jobs = append(jobs, job{field: f.Shells[k].Field, tag: int32(k + 1), mirror: f.Shells[k].Mirror, lens: f.Lens(int32(k + 1))})
+		jobs = append(jobs, job{field: f.Shells[k].Field, tag: int32(k + 1), mirror: f.Shells[k].Mirror, own: f.ownMesh(int32(k + 1))})
 	}
 	// limit is the most a surface may sample with left triangles to go, half for a shell whose mirror image doubles it.
 	limit := func(j *job, left int) int {
@@ -191,8 +190,8 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 	}
 	if err := scenesculpt.ParallelCtx(ctx, len(jobs), func(i int) {
 		j := &jobs[i]
-		if j.lens != nil {
-			j.mesh, j.mirror = j.lens.Mesh(f.Draft), -1
+		if j.own != nil {
+			j.mesh, j.mirror = j.own(), -1
 			return
 		}
 		g, gerr := NewSculptGridCtx(ctx, j.field)
@@ -236,7 +235,7 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 			ext.Add(e)
 		}
 		ext.Add(e)
-		out = append(out, scenesculpt.SculptPiece{Tag: j.tag, Mesh: m, Fixed: j.lens != nil})
+		out = append(out, scenesculpt.SculptPiece{Tag: j.tag, Mesh: m, Fixed: j.own != nil})
 		used += len(m.Indices) / 3
 	}
 	if used == 0 {
@@ -296,8 +295,8 @@ func (f *SculptField) memberSets(gi int) [][]int32 {
 			continue
 		}
 		set := []int32{m}
-		if f.Prims[m].Shape == "eye" {
-			// An eye is a lens drawn without a grid, which no cut shapes.
+		if f.Prims[m].OwnMesh() {
+			// An eye is a lens drawn without a grid, and feathers are vanes, which no cut shapes.
 			sets = append(sets, set)
 			continue
 		}
@@ -388,7 +387,7 @@ func (f *SculptField) Lowered() bool { return len(f.lowered) > 0 }
 
 // fitShells lowers the resolution of the shells that sample the most, all to one count, until the surfaces sample at most maxTris triangles together, and reports whether that leaves each at least fitShare of was, its resolution as written. Shells smaller than that count keep theirs.
 func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bool, error) {
-	est, lenses := make([]float64, len(f.Shells)), make([]float64, len(f.Shells))
+	est, fixed := make([]float64, len(f.Shells)), make([]float64, len(f.Shells))
 	main := 0.0
 	count := func(sf *SculptField) (float64, error) {
 		g, err := NewSculptGridCtx(ctx, sf)
@@ -406,9 +405,9 @@ func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bo
 			}
 			return
 		}
-		if l := f.Lens(int32(k + 1)); l != nil {
-			// An eye has the triangles it has, whatever the resolution.
-			lenses[k] = float64(len(l.Mesh(f.Draft).Indices) / 3)
+		if own := f.ownMesh(int32(k + 1)); own != nil {
+			// An eye or a feather has the triangles it has, whatever the resolution.
+			fixed[k] = float64(len(own().Indices) / 3)
 			return
 		}
 		est[k], errs[k] = count(f.Shells[k].Field)
@@ -423,7 +422,7 @@ func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bo
 	}
 	// The count every larger shell comes down to: what the smaller ones leave, shared by the rest.
 	left, level := float64(maxTris)-main, 0.0
-	for _, n := range lenses {
+	for _, n := range fixed {
 		left -= n
 	}
 	sorted := slices.Sorted(slices.Values(est))

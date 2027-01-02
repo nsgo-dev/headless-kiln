@@ -31,6 +31,11 @@ func (at *AtlasBake) Pieces() []scenehollow.Tri {
 
 // TexelSize is the side in metres of what one texel covers, on average.
 func (at *AtlasBake) TexelSize() float64 {
+	at.texelOnce.Do(func() { at.texel = at.texelSize() })
+	return at.texel
+}
+
+func (at *AtlasBake) texelSize() float64 {
 	area, flat := 0.0, 0.0
 	for mi := range at.Meshes {
 		m := &at.Meshes[mi]

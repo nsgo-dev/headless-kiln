@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
-// Shape names the surfaces of f, the field of doc: two builds with the same name extract the same ones. It covers all of doc but the fields in looks and the primitives that only paint, and the grid of every surface. ok is false for a document it cannot read in full.
+// Shape names the surfaces of f, the field of doc: two builds with the same name extract the same ones. It covers all of doc but the fields in looks and the primitives that only paint, and the grid of every surface. ok is false for a document it cannot read in full, and for one with feathers, which are laid for the budget as the surfaces are extracted and asked again by the bake.
 func Shape(doc *scenesculpt.SculptDoc, f *sceneclothedit2.SculptField) (name string, ok bool) {
 	w := &writer{h: sha256.New()}
 	w.value(reflect.ValueOf(doc).Elem(), 0)
@@ -27,6 +27,7 @@ func Shape(doc *scenesculpt.SculptDoc, f *sceneclothedit2.SculptField) (name str
 	w.ints(len(f.Shells))
 	for i := range f.Shells {
 		grid(f.Shells[i].Field)
+		w.failed = w.failed || f.Vanes(int32(i+1)) != nil
 	}
 	return hex.EncodeToString(w.h.Sum(nil)), !w.failed
 }

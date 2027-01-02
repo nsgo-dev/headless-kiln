@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
@@ -297,6 +298,8 @@ type coverSolid struct {
 	terms  []coverTerm
 	half   bool
 	lo, hi [3]float64
+	// into is the separate group the solid is part of, -1 for the main solid.
+	into int
 	// cells is what dist reads near each place, nil to read everything.
 	cells *solidCells
 }
@@ -513,7 +516,10 @@ func (c *coverSolid) bound() {
 
 // coverSolidOf is the solid of members, primitives of group g (-1 for none), with the cuts the primitives after them make in it: those of their own group unless the members are all of it, and those of the main solid's fold unless the group is a surface of its own.
 func coverSolidOf(f *SculptField, members []int32, g int32, whole bool) *coverSolid {
-	c := &coverSolid{f: f, terms: []coverTerm{{members: members}}}
+	c := &coverSolid{f: f, terms: []coverTerm{{members: members}}, into: -1}
+	if g >= 0 && f.Groups[g].Separate {
+		c.into = int(g)
+	}
 	cuts := func(op string) bool { return op == "subtract" || op == "intersect" }
 	done := map[int32]bool{}
 	for i := int(members[0]) + 1; i < len(f.Prims); i++ {
@@ -566,6 +572,9 @@ func coverBodies(prims []scenesculpt.CompiledPrim, groups []scenesculpt.Compiled
 	var others []*coverSolid
 	for i := range prims {
 		cp := &prims[i]
+		if _, feathers := cp.Lay.(*sceneplume.Plumage); feathers {
+			continue
+		}
 		if inBody[i] || cp.Plate || cp.Op != "union" || cp.Group >= 0 && groups[cp.Group].Op != "union" {
 			continue
 		}
@@ -599,6 +608,12 @@ func coverBodies(prims []scenesculpt.CompiledPrim, groups []scenesculpt.Compiled
 				}
 			}
 			return slices.ContainsFunc(others, func(o *coverSolid) bool { return o.contains(p) })
+		}
+		b.Solid = s.into
+		b.Beside = func(p [3]float64) bool {
+			own := s.dist(p)
+			nearer := func(o *coverSolid) bool { return o != s && o.into == s.into && o.dist(p) < own }
+			return slices.ContainsFunc(solids, nearer) || slices.ContainsFunc(others, nearer)
 		}
 		b.Bind = func(p [3]float64) scenesculpt.CoverBind { return s.bind(bones, p) }
 		out = append(out, b)

@@ -23,8 +23,11 @@
 6. An eye (`scenelay.Eye`) is one primitive too. `sceneeyes.Complete` first gives a lens the group, material and `blink` shape it leaves out; `eyePrim` then fits it to the nearest solid before it, as a height field over the plane it faces.
    - Its colour is a drawing evaluated at each texel (`EyeArt.At`), on a reflection with the light's side swapped.
    - A lens skips the grid, smoothing and decimation: `Eye.Mesh` lays rings along its outline and lid line (`SculptPiece.Fixed`), and a shape moves those vertices by their place on the eye (`Lens.Morph`).
-7. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
-8. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
+7. Feathers (`scenefeather` places them, `sceneplume` lays them) are one primitive a wing, fan, plume or plumage: a layer whose surface is a mesh of vanes, which skips the grid as a lens does. `FitFeathers` lays them within the budget before the other surfaces share the rest, and the bake asks each vane for its normal (`Plumage.Normal`), which has all the relief the mesh leaves out. `FeathersUnder` compiles a plumage after the wings that hide it. They lie on the solid the body is blended into, and `CoverBody.Beside` leaves each part those of its own half of a join.
+   - Vanes lie closer than a field of distances tells apart, so a bake takes each texel's point and normal from their mesh (`AtlasBake.ShadingAt`); distance, colour and relief come from the nearest triangle (`raytree`).
+   - `Plumage.Ground` is the root of a feather, so a whole feather takes the bones found there.
+8. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
+9. `layPaints` then moves each paint onto the nearest solid or shell, a line as a tube through the points it was moved to, so vertex colours, bakes and warnings see the same paint.
 
 ## Sparse extraction and shells
 

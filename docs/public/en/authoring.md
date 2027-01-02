@@ -2926,6 +2926,50 @@ primitives:
 - The eye moves with the bone under its middle, or with its `bone`. Write it after the head, and brows or a muzzle it should lie under after it.
 - `eye: {blink: true}` adds the morph target `blink`: the lid line comes down and closes over the eye. A body clip closes it with `morph: {blink: 1}` in `kiln clip tween` or with `-expressions` and the track `morph.blink`. A shape of your own named `blink` adds to it, such as lowered brows. Every vertex of the model stores the target, so leave it out where nothing blinks.
 
+### Feathers
+
+Four shapes lay feathers, each a thin vane with an edge, a shaft and barbs of its own, over its neighbours the way a bird's lie: `wing`, the `fan` of a tail, a `plume` and a `plumage` over a body. One line each makes a bird of a body, and the document's `mirror` makes the second wing:
+
+<!-- kiln: bird.sculpt.yaml -->
+```yaml
+version: 1
+name: bird
+resolution: 96
+mirror: x
+color: '#8f979f'
+primitives:
+  - {name: body, shape: tube, points: [{pos: [0, 0.28, 0.11], radius: 0.022}, {pos: [0, 0.21, 0.06], radius: 0.035}, {pos: [0, 0.16, 0.02], radius: 0.056}, {pos: [0, 0.14, -0.08], radius: 0.04}, {pos: [0, 0.135, -0.13], radius: 0.018}]}
+  - {shape: wing, on: body, pos: [0.046, 0.188, 0.045], length: 0.29, feathers: {fold: 1, colors: ['#a9b0b8', '#3c4046', '#50555c']}}
+  - {shape: fan, on: body, pos: [0, 0.14, -0.11], length: 0.12, feathers: {spread: 0.2, tip: '#33363b'}}
+  - {shape: plumage, on: body, feathers: {size: [0.014, 0.036]}}
+```
+
+| Shape | Keys of the primitive |
+| --- | --- |
+| `wing` | `pos`, the shoulder; `length` from there to the tip of the wing when spread; `on`, the body a folded wing lies on, by default the main solid built before it. `dir` is the way to the rear, by default along the body, and `rot` turns the wing about its shoulder, to raise it or to beat it. `points`, its shoulder, elbow, wrist and the tip of its hand, place the arm in place of `pos` and `fold`. |
+| `fan` | `pos`, its root; `length`; `dir`, by default the way the body named by `on` ends. One in the mirror plane is a single tail. |
+| `plume` | `points` from its root to its tip: a crest, the long feathers of a wading bird's breast or back. `up` is the way its upper side looks. |
+| `plumage` | `on`, the body it covers. The rows run from the head to the tail along a body that is one tube, or along `points`, or else along `dir`. |
+
+`feathers` says what they are like:
+
+| Key | Meaning |
+| --- | --- |
+| `fold` | A wing from 0, spread, to 1, folded on the body. |
+| `primaries`, `secondaries`, `tertials` | The flight feathers of a wing: 10, 12 and 3. `count` is a fan's 12 or a plume's 5. |
+| `size`, `range`, `around` | A plumage's feathers, `[at the head, at the tail]` in metres; the part of the body they cover, 0 at the head to 1; and the angles they cover, 0 on the back, positive to the left. |
+| `spread` | How far a fan or a plume opens, in radians. |
+| `pointed` | -1 to 1: a falcon's wing or an eagle's, a wedge or a fork of a tail. |
+| `width`, `lift`, `ruffle`, `splits` | A feather's width as a share of its length; how far the feathers stand off each other, 1 as they are; how much they differ and how many have a split vane, 0 to 1. |
+| `style: plate` | Sheet metal cut to the outline of feathers, with a rib, a bevel and rivets, for a mechanical bird. Give it a metal `material`. |
+| `colors` | From a wing's shoulder over its coverts to its tips, from a plumage's head to its tail, or along a plume. Without it the primitive's `color`. |
+| `tip`, `edge`, `shaft`, `bar`, `bars` | The colour of those parts of every feather, and how many bars cross it. |
+
+- Wings, fans and plumes are laid before the plumage whatever their order in the file, and the plumage leaves out the feathers they hide. It keeps clear of the eyes and of every other part that stands out of the body, so write the body, the bill, the eyes and the legs first.
+- The feathers have meshes of their own, which no grid samples. `triangles` bounds the whole model with them: they take up to 60% of it, each vane first made of fewer triangles, from 12 down to 6 for one of the body, and then the plumage of larger feathers. Curve, shaft and barbs are in the baked maps, so a songbird looks the same at 40000, its wings folded or spread.
+- The body takes the colours of the plumage beneath it.
+- Each feather moves as one piece: a plumage's with the bones of the body under its root, a wing's and a tail's with the bone nearest to its root. `kiln rig -template bird` gives each feather to one bone as well. A bird that flies wants a spread wing, `fold: 0`.
+
 ### Snapping to the surface
 
 A smooth union swells the surface where shapes meet and an ellipsoid's distance is only approximate, so working out by hand where a blended body's surface is lands parts slightly inside it, where they sink, or slightly off it, where they float as stubs. `snap` asks kiln instead: it moves a primitive, or each point of a tube, to `gap` metres from the solid the primitives before it built. Here a row of three feathers lies along the flank of a body blended from two ellipsoids, each feather's six points snapped 6 mm off the surface so its 6 mm-thick underside rests on it, following the swell of the chest, and set close enough together that the curve between them stays within 1.5 mm of that gap:

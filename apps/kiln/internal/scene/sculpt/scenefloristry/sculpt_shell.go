@@ -23,6 +23,9 @@ func BuildSculptShellScene(name string, f *sceneclothedit2.SculptField, opts sce
 	return BuildSculptShellSceneCtx(context.Background(), name, f, opts)
 }
 
+// featherShare is how many of 100 triangles of a budget feathers may take.
+const featherShare = 60
+
 // BuildSculptShellSceneCtx is BuildSculptShellScene that stops promptly when ctx is cancelled.
 func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedit2.SculptField, opts scenesculpt.SculptSurfaceOptions) (*sceneclothedit1.Scene, scenesculpt.SculptSurfaces, error) {
 	if ctx == nil {
@@ -32,6 +35,11 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		return nil, scenesculpt.SculptSurfaces{}, err
 	}
 	var rep scenesculpt.SculptSurfaces
+	// Feathers are not decimated: they are laid of as many triangles as they may take, up to most of the budget, and the other surfaces share what is left.
+	feathers, err := f.FitFeathers(featherShare*opts.TargetTriangles/100, float64(opts.DecimateRatio))
+	if err != nil {
+		return nil, rep, err
+	}
 	pieces, ext, err := f.PolygonizeFittedShellsCtx(ctx, scenesculpt.SculptMaxSampledTriangles)
 	rep.Extraction = ext
 	if err != nil {
@@ -50,9 +58,19 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	}
 	// The triangles of the surfaces that ship as they are come off the budget the others share.
 	shared, budget := slices.Clone(tris), opts.TargetTriangles
+	if budget > 0 {
+		budget = max(budget-feathers, budget/8)
+	}
 	for k := range pieces {
 		if pieces[k].Fixed {
-			budget -= min(shared[k], budget/8)
+			if f.Vanes(pieces[k].Tag) == nil {
+				most := budget / 8
+				if feathers > 0 {
+					// What the feathers left is little, and the whole is to stay within it.
+					most = budget / 2
+				}
+				budget -= min(shared[k], most)
+			}
 			shared[k] = 0
 		}
 	}

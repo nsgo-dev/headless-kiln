@@ -5,6 +5,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
@@ -26,13 +27,13 @@ func (f *SculptField) trimDepth(i int, x, y, z float64) float64 {
 // fineTexels is how many texels a map needs across a thread for its round to show.
 const fineTexels = 2.5
 
-// hasFine reports whether primitive i has relief only the maps carry: a beard's strands, a stitched edge or a raised ornament.
+// hasFine reports whether primitive i has relief only the maps carry: a beard's strands, a stitched edge, a raised ornament or the shafts and barbs of feathers.
 func (f *SculptField) hasFine(i int) bool {
 	cp := &f.Prims[i]
 	if in := cp.Inlay(); in != nil {
 		return in.Raised()
 	}
-	return cp.Shape == "beard" || cp.Trim != nil && cp.Trim.Stitch != nil
+	return cp.Shape == "beard" || cp.Lay != nil && cp.OwnMesh() && cp.Shape != "eye" || cp.Trim != nil && cp.Trim.Stitch != nil
 }
 
 // fineDensity is the texels per metre the stitches ask of the maps.
@@ -45,9 +46,15 @@ func (f *SculptField) fineDensity() float64 {
 		if in := f.Prims[i].Inlay(); in != nil && in.Raised() {
 			need = max(need, fineTexels/in.Stroke())
 		}
+		if pl, ok := f.Prims[i].Lay.(*sceneplume.Plumage); ok {
+			need = max(need, shaftTexels/pl.Detail())
+		}
 	}
 	return need
 }
+
+// shaftTexels is how many texels auto wants across the shaft of a feather.
+const shaftTexels = 1.5
 
 // fineAt is the relief of primitive i at p, on the surface with unit normal n: its share of thread or hair, how much it darkens there, and the slope to take from the normal.
 func (f *SculptField) fineAt(i int, p, n [3]float64, texel float64) (scenelay.Fine, [3]float64) {

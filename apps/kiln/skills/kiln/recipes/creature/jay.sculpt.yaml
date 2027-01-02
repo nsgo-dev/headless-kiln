@@ -1,0 +1,43 @@
+version: 1
+name: jay
+resolution: 192
+triangles: 40000
+smoothness: .006
+colorBlend: .003
+mirror: x
+color: '#e4e7ec'
+roughness: .75
+materials:
+- {name: horn, color: '#23211f', roughness: .35}
+- {name: leg, surface: scaly-hide, surfaceScale: .35, color: '#3a3634', roughness: .6}
+- {name: bark, surface: bark, color: '#6f5a48', surfaceScale: .5}
+groups:
+- {name: legs, surface: separate, resolution: 160, k: .003}
+- {name: bill, surface: separate, resolution: 128}
+- {name: perch, surface: separate, resolution: 128}
+frames:
+- {name: head, pos: [0,.262,.07]}
+primitives:
+# body: one tube from the head to the root of the tail, along which the feathers run
+- {name: body, shape: tube, points: [{pos: [0,.262,.092], radius: .014},{pos: [0,.264,.07], radius: .0245},{pos: [0,.244,.05], radius: .026},{pos: [0,.215,.034], radius: .036},{pos: [0,.175,.014], radius: .046},{pos: [0,.14,-.02], radius: .04},{pos: [0,.112,-.06], radius: .024},{pos: [0,.099,-.085], radius: .008}]}
+- {name: thigh, shape: tube, points: [{pos: [.022,.135,-.002], radius: .021},{pos: [.024,.105,.01], radius: .0135},{pos: [.0245,.084,.008], radius: .006}]}
+- {name: bill, group: bill, frame: head, shape: tube, material: horn, points: [{pos: [0,.0005,.018], radius: .0078},{pos: [0,.0005,.038], radius: .0056},{pos: [0,-.003,.056], radius: .0026},{pos: [0,-.0068,.064], radius: .0007}]}
+- {name: lowerBill, group: bill, frame: head, shape: tube, material: horn, k: .0004, points: [{pos: [0,-.0062,.02], radius: .0056},{pos: [0,-.0062,.04], radius: .0034},{pos: [0,-.0062,.057], radius: .0008}]}
+- {name: eyes, frame: head, shape: eye, style: button, pos: [.0215,.004,.012], radius: .0054}
+# legs: the shank, three toes round the front of the branch and one round its back, each ending in a claw
+- {name: shank, group: legs, shape: tube, material: leg, points: [{pos: [.024,.105,.012], radius: .0042},{pos: [.025,.078,.002], radius: .0034},{pos: [.026,.055,0], radius: .0045}]}
+- {name: toeOut, group: legs, shape: tube, material: leg, points: [{pos: [.027,.055,0], radius: .0042},{pos: [.031,.053,.0085], radius: .0036},{pos: [.035,.047,.016], radius: .0038},{pos: [.038,.038,.0206], radius: .0034},{pos: [.0385,.029,.0212], radius: .0024},{pos: [.039,.0235,.0188], radius: .0006}]}
+- {name: toeMid, group: legs, shape: tube, material: leg, points: [{pos: [.026,.055,0], radius: .0042},{pos: [.026,.053,.0085], radius: .0036},{pos: [.026,.047,.016], radius: .0038},{pos: [.026,.038,.0206], radius: .0034},{pos: [.026,.029,.0212], radius: .0024},{pos: [.026,.0235,.0188], radius: .0006}]}
+- {name: toeIn, group: legs, shape: tube, material: leg, points: [{pos: [.025,.055,0], radius: .0042},{pos: [.022,.053,.0085], radius: .0036},{pos: [.018,.047,.016], radius: .0038},{pos: [.015,.038,.0206], radius: .0034},{pos: [.0147,.029,.0212], radius: .0024},{pos: [.0145,.0235,.0188], radius: .0006}]}
+- {name: toeBack, group: legs, shape: tube, material: leg, points: [{pos: [.026,.055,0], radius: .0042},{pos: [.026,.053,-.0085], radius: .0036},{pos: [.026,.047,-.016], radius: .0038},{pos: [.026,.038,-.0206], radius: .0034},{pos: [.026,.029,-.0212], radius: .0024},{pos: [.026,.0235,-.0188], radius: .0006}]}
+- {name: branch, group: perch, mirror: false, material: bark, shape: tube, points: [{pos: [-.16,.018,-.006], radius: .02},{pos: [-.06,.034,0], radius: .0175},{pos: [.06,.034,0], radius: .017},{pos: [.15,.05,.006], radius: .0145},{pos: [.2,.066,.002], radius: .012}]}
+# feathers: fold 1 lays the wing on the body, 0 spreads it; pos is the shoulder, length the spread wing's
+- {name: wing, shape: wing, on: body, pos: [.038,.215,.034], length: .26, feathers: {fold: 1, colors: ['#4a6fb0','#3f74c4','#3b7fd6','#3b78cc','#2c4a7c'], bar: '#131a2a', bars: 7, tip: '#e8ecf2'}}
+- {name: tail, shape: fan, on: body, pos: [0,.108,-.07], length: .15, feathers: {spread: .25, colors: ['#4a6fb0','#3b78cc'], bar: '#131a2a', bars: 9, tip: '#e8ecf2'}}
+- {name: crest, shape: plume, on: body, points: [{pos: [0,.286,.084]},{pos: [0,.298,.06]},{pos: [0,.3,.034]}], feathers: {count: 9, spread: .5, width: .2, colors: ['#4a6db0','#3f66ae']}}
+- {name: back, shape: plumage, on: body, feathers: {size: [.009,.032], around: [-1.25,1.25], colors: ['#4a6db0','#5a78b4','#5577b6']}}
+- {name: belly, shape: plumage, on: body, feathers: {size: [.009,.03], around: [1.25,5.03], colors: ['#eceef1','#d3d7dd','#e2e5e9','#f1f1f0']}}
+- {name: trousers, shape: plumage, on: thigh, feathers: {size: [.012,.01], colors: ['#dfe2e6']}}
+# markings: a black line through the eye and a collar
+- {name: lores, frame: head, shape: tube, op: paint, color: '#15171c', points: [{pos: [.008,.001,.034], radius: .002},{pos: [.019,.0035,.02], radius: .0026},{pos: [.026,.003,-.004], radius: .0012}]}
+- {name: collar, shape: torus, op: paint, color: '#15171c', pos: [0,.236,.046], radius: .031, tubeRadius: .0055, rot: [.55,0,0]}

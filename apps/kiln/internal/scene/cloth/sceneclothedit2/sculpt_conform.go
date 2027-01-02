@@ -11,10 +11,13 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // conformPanel lays cp's panel on the main solid before it or, where that is out of its reach, on the nearest separate group before it, so that a patch lies on a hat as it does on a coat.
@@ -138,12 +141,12 @@ func layBodyOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, gro
 	return b, nil
 }
 
-// refuseLayKeys refuses the keys of a band and a beard on any other shape; an eye and a garment may name the body they are on.
+// refuseLayKeys refuses the keys of a band and a beard on any other shape; an eye, a garment and feathers may name the body they are on.
 func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) string, lies bool) error {
 	for _, k := range []struct {
 		key, shapes string
 		set         bool
-	}{{"on", "a band, a beard, an eye or a garment", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
+	}{{"on", "a band, a beard, an eye, a garment or feathers", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}} {
 		if k.set {
 			return scenesculpt.SculptFieldErr(field(k.key), "only %s has %s, not a %s", k.shapes, k.key, p.Shape)
 		}
@@ -660,7 +663,7 @@ func (c *snapContext) face(p [3]float64, r float64) (scenelay.Solid, []int32) {
 	var under []int32
 	best := math.Inf(1)
 	for g := -1; g < len(c.groups); g++ {
-		if g >= 0 && (!c.groups[g].Separate || !slices.ContainsFunc(c.groups[g].Members, func(m int32) bool { return int(m) < c.i && c.prims[m].Shape != "eye" })) {
+		if g >= 0 && (!c.groups[g].Separate || !slices.ContainsFunc(c.groups[g].Members, func(m int32) bool { return int(m) < c.i && !c.prims[m].OwnMesh() })) {
 			continue
 		}
 		t, err := c.Target(&scenesculpt.ResolvedSnap{To: g})
@@ -726,8 +729,220 @@ func (f *SculptField) Lens(tag int32) *sceneeyes.Lens {
 	return l
 }
 
-// eyeColor is the colour of primitive i at p when it is an eye.
+// Vanes are the feathers that make up the surface tag names, nil for any other surface and for the main solid.
+func (f *SculptField) Vanes(tag int32) *scenefeather.Vanes {
+	if tag <= 0 || int(tag) > len(f.Shells) || f.Shells[tag-1].Member < 0 {
+		return nil
+	}
+	return f.vanesOf(int(f.Shells[tag-1].Member))
+}
+
+// vanesOf are the feathers of primitive i, nil when it has none.
+func (f *SculptField) vanesOf(i int) *scenefeather.Vanes {
+	cp := &f.Prims[i]
+	pl, ok := cp.Lay.(*sceneplume.Plumage)
+	if !ok {
+		return nil
+	}
+	v := &scenefeather.Vanes{Plumage: pl, Axis: -1}
+	if cp.MirrorAxis != "" {
+		v.Axis = scenesculpt.AxisIdx(cp.MirrorAxis)
+	}
+	if cp.Group >= 0 {
+		if d := f.Groups[cp.Group].Deform; d != nil {
+			v.Deforms = append(v.Deforms, d)
+		}
+	}
+	if f.deform != nil {
+		v.Deforms = append(v.Deforms, f.deform)
+	}
+	return v
+}
+
+// FitFeathers makes the feathers of at most budget triangles, none when it is 0, or of ratio of those they have without one when that is over 0, and returns how many they take.
+func (f *SculptField) FitFeathers(budget int, ratio float64) (int, error) {
+	var all []*sceneplume.Plumage
+	var count []int
+	for tag := range f.Shells {
+		v := f.Vanes(int32(tag + 1))
+		if v == nil {
+			continue
+		}
+		n := 1
+		if v.Axis >= 0 {
+			n = 2
+		}
+		if k := slices.Index(all, v.Plumage); k >= 0 {
+			count[k] += n
+			continue
+		}
+		all, count = append(all, v.Plumage), append(count, n)
+	}
+	if len(all) == 0 {
+		return 0, nil
+	}
+	total := func() (n int) {
+		for k, p := range all {
+			n += count[k] * p.Triangles()
+		}
+		return n
+	}
+	if err := sceneplume.Fit(all, count, budget); err != nil {
+		return 0, err
+	}
+	if budget <= 0 && ratio > 0 {
+		if err := sceneplume.Fit(all, count, max(int(ratio*float64(total())), 1)); err != nil {
+			return 0, err
+		}
+	}
+	return total(), nil
+}
+
+// ownMesh makes the mesh of the surface tag names when that brings its own, an eye or feathers, and is nil for any other.
+func (f *SculptField) ownMesh(tag int32) func() render3d.Mesh {
+	if l := f.Lens(tag); l != nil {
+		return func() render3d.Mesh { return l.Mesh(f.Draft) }
+	}
+	if v := f.Vanes(tag); v != nil {
+		return v.Mesh
+	}
+	return nil
+}
+
+// featherPrim lays the feathers p on the body its on names, or, a folded wing, on the main solid built before it, and reports whether they are whole as they are, with no reflection to make.
+func featherPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, xf *scenesculpt.RepeatXform, c *snapContext, bones []scenesculpt.InternalSculptBone, srcs []int, src int, groupByName map[string]int, field func(parts ...any) string) (whole bool, err error) {
+	if g := cp.Group; g >= 0 && !(c.groups[g].Separate && c.groups[g].PerMember) {
+		return false, scenesculpt.SculptFieldErrFix(field("group"), "drop group: kiln gives the feathers one, with a surface for each", "feathers are a surface of their own, and group %q melts its members together", c.groups[g].Name)
+	}
+	coat := cp.Shape == "plumage"
+	var bodies []scenefeather.Body
+	// The feathers may be laid again for a budget of triangles, when c is further on.
+	now := *c
+	if coat || strings.TrimSpace(p.On) != "" {
+		on, g, err := scenesculpt.BodyTarget(doc, field("on"), p.On, cp.Shape, src, srcs, groupByName)
+		if err != nil {
+			return false, err
+		}
+		lie, err := coverBodies(c.prims, c.groups, bones, on, g, field("on"))
+		if err != nil {
+			return false, err
+		}
+		if g >= 0 {
+			on = slices.Clone(c.groups[g].Members)
+		}
+		cp.Under = on
+		whole = coat
+		for k := range lie {
+			b := &lie[k]
+			whole = whole && b.Side < 0
+			body := scenefeather.Body{Dist: b.Dist, Skin: b.Dist, Lo: b.Lo, Hi: b.Hi, Line: b.Line, Blocked: b.Blocked, Bare: now.eyesAt, Hidden: now.feathersOver}
+			for _, m := range on {
+				body.Coated = body.Coated || len(c.prims[m].Coats) > 0
+			}
+			if b.Solid < 0 || !c.groups[b.Solid].PerMember {
+				// Where the body flows into another part its surface is that of both, and each has the feathers of its own half.
+				if t, err := c.Target(&scenesculpt.ResolvedSnap{To: b.Solid}); err == nil {
+					body.Skin = t.Sdf
+					body.Blocked = func(p [3]float64) bool { return b.Blocked(p) || b.Beside(p) }
+				}
+			}
+			bodies = append(bodies, body)
+		}
+	} else if c.i > 0 {
+		if t, err := c.Target(&scenesculpt.ResolvedSnap{To: -1}); err == nil {
+			for _, m := range t.f.order {
+				if c.prims[m].Op == "union" {
+					cp.Under = append(cp.Under, m)
+				}
+			}
+			if cp.Shape == "wing" && p.Feathers != nil && p.Feathers.Fold > 0 {
+				bodies = append(bodies, scenefeather.Body{Dist: t.Sdf, Skin: t.Sdf})
+			}
+		}
+	}
+	lay, err := scenefeather.Lay(p, xf, bodies, cp.Color, field)
+	if err != nil {
+		return false, err
+	}
+	cp.Lay = lay
+	if coat {
+		for _, m := range cp.Under {
+			c.prims[m].Coats = append(c.prims[m].Coats, int32(c.i))
+		}
+	}
+	if cp.MirrorAxis != "" && (cp.Shape == "fan" || cp.Shape == "plume") {
+		// A tail or a crest in the middle of the bird is the only one.
+		ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+		lo, hi := lay.Bounds()
+		whole = lo[ax] < 0 && hi[ax] > 0 && math.Abs(lo[ax]+hi[ax]) < .5*(hi[ax]-lo[ax])
+	}
+	return whole, nil
+}
+
+// eyesAt reports whether p is in an eye built before.
+func (c *snapContext) eyesAt(p [3]float64) bool {
+	for i := range c.prims[:c.i] {
+		if cp := &c.prims[i]; cp.Shape == "eye" && cp.Op != "paint" {
+			if cp.Lay.Dist(p) < 0 {
+				return true
+			}
+			if cp.MirrorAxis != "" {
+				q := p
+				ax := scenesculpt.AxisIdx(cp.MirrorAxis)
+				if q[ax] = -q[ax]; cp.Lay.Dist(q) < 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// feathersOver reports whether feathers laid before cover the place p of a body whose way out is n.
+func (c *snapContext) feathersOver(p, n [3]float64) bool {
+	for i := range c.prims[:c.i] {
+		pl, ok := c.prims[i].Lay.(*sceneplume.Plumage)
+		if !ok || pl.Shape == "plumage" {
+			continue
+		}
+		reach := .07 * pl.Size()
+		if pl.Covers(p, n, reach) {
+			return true
+		}
+		if m := c.prims[i].MirrorAxis; m != "" {
+			ax := scenesculpt.AxisIdx(m)
+			q, r := p, n
+			q[ax], r[ax] = -q[ax], -r[ax]
+			if pl.Covers(q, r, reach) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// coatColor is c, the colour of primitive i at p, or under a plumage that of the feathers there, so that what shows between them when they move is no other colour.
+func (f *SculptField) coatColor(i int, p, c [3]float64) [3]float64 {
+	var over [3]float64
+	best := 0.0
+	for _, k := range f.Prims[i].Coats {
+		if pl, ok := f.Prims[k].Lay.(*sceneplume.Plumage); ok {
+			if t, share := pl.Beneath(f.rampPoint(int(k), true, p)); share > best {
+				over, best = t, share
+			}
+		}
+	}
+	for a := range c {
+		c[a] += float64((over[a] - c[a]) * best)
+	}
+	return c
+}
+
+// eyeColor is the colour of primitive i at p when it is an eye or feathers.
 func (f *SculptField) eyeColor(i int, p [3]float64) ([3]float64, bool) {
+	if pl, ok := f.Prims[i].Lay.(*sceneplume.Plumage); ok {
+		return pl.Color(f.rampPoint(i, true, p)), true
+	}
 	e, ok := f.Prims[i].Lay.(*scenelay.Eye)
 	if !ok {
 		return [3]float64{}, false

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
@@ -62,11 +63,14 @@ var coverForms = map[string]coverForm{
 type CoverBody struct {
 	Dist    func(p [3]float64) float64
 	Blocked func(p [3]float64) bool
-	Bind    func(p [3]float64) CoverBind
-	Lo, Hi  [3]float64
-	Line    [][3]float64
-	Side    int
-	Sign    float64
+	// Solid is the group whose solid the body is blended into, -1 for the main one, and Beside whether another part of that is nearer to p than the body.
+	Solid  int
+	Beside func(p [3]float64) bool
+	Bind   func(p [3]float64) CoverBind
+	Lo, Hi [3]float64
+	Line   [][3]float64
+	Side   int
+	Sign   float64
 }
 
 // CoverBind is what a body moves with at a point: a bone and the bone of its reflection by name, or the bones of a chain.
@@ -1094,12 +1098,36 @@ func srcRun(order []expandedPrim, src int) (from, end int) {
 	return from, end
 }
 
-// laidOn is the body a cover, a band, a beard or an eye lies on, the key that names it and what p is; on is "" for any other primitive.
+// FeathersUnder moves the plumages behind the wings, the fans and the plumes that follow them in expanded, so that the ones laid first are those the plumage leaves room for.
+func FeathersUnder(expanded []expandedPrim) []expandedPrim {
+	shape := func(e *expandedPrim) string { return strings.ToLower(strings.TrimSpace(e.P.Shape)) }
+	last := -1
+	for i := range expanded {
+		if sh := shape(&expanded[i]); sh != "plumage" && slices.Contains(sceneplume.Shapes, sh) {
+			last = i
+		}
+	}
+	first := slices.IndexFunc(expanded, func(e expandedPrim) bool { return shape(&e) == "plumage" })
+	if first < 0 || last < first {
+		return expanded
+	}
+	var coats, rest []expandedPrim
+	for _, e := range expanded[first : last+1] {
+		if shape(&e) == "plumage" {
+			coats = append(coats, e)
+		} else {
+			rest = append(rest, e)
+		}
+	}
+	return slices.Concat(expanded[:first], rest, coats, expanded[last+1:])
+}
+
+// laidOn is the body a cover, a band, a beard, an eye or feathers lie on, the key that names it and what p is; on is "" for any other primitive.
 func laidOn(p *SculptPrimitive) (on, field, what string) {
 	if p.Cover != nil {
 		return strings.TrimSpace(p.Cover.On), "cover.on", "cover"
 	}
-	if sh := strings.ToLower(strings.TrimSpace(p.Shape)); sh == "band" || sh == "beard" || sh == "eye" {
+	if sh := strings.ToLower(strings.TrimSpace(p.Shape)); sh == "band" || sh == "beard" || sh == "eye" || slices.Contains(sceneplume.Shapes, sh) {
 		return strings.TrimSpace(p.On), "on", sh
 	}
 	return "", "", ""
