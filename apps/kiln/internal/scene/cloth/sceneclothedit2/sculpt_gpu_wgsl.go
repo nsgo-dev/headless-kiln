@@ -427,12 +427,14 @@ fn sectionDist(j: u32, code: u32, p: vec3<f32>) -> f32 {
  var da = max(-t, t - 1.0)*l;
  let mitreA = (code & 2u) != 0u;
  let mitreB = (code & 4u) != 0u;
+ var sharp = false;
  if (mitreA || mitreB) {
   var ds = t*l;
   var de = (1.0 - t)*l;
   if (mitreA) { ds = dot(pa, v7.xyz); }
   if (mitreB) { de = -dot(p - segs[j*SV + 9u].yzw, v8.xyz); }
-  if ((!mitreA || ds >= 0.0) && (!mitreB || de >= 0.0)) {
+  sharp = (mitreA && ds < 0.0) || (mitreB && de < 0.0);
+  if (!sharp) {
    if (ds + de > 1e-12) { h = clamp(ds/(ds + de), 0.0, 1.0); }
    da = -1.0e18;
    if (!mitreA) { da = -ds; }
@@ -453,8 +455,13 @@ fn sectionDist(j: u32, code: u32, p: vec3<f32>) -> f32 {
  }
  let r = v4.x + (v4.y - v4.x)*h;
  let w = v4.z + (v4.w - v4.z)*h;
- let q = v7.w + (v8.w - v7.w)*h;
- let dc = sectionCore((code & 1u) != 0u, u, v, r + w - q, r - q);
+ var q = v7.w + (v8.w - v7.w)*h;
+ var dc = sectionCore((code & 1u) != 0u, u, v, r + w - q, r - q);
+ if (sharp) {
+  // Past a mitre the end has no rounded rim, which would stand out of a thinner neighbour.
+  dc = dc - q;
+  q = 0.0;
+ }
  return length(vec2<f32>(max(dc, 0.0), max(da, 0.0))) + min(max(dc, da), 0.0) - q;
 }
 
