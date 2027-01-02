@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadflute"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadwarp"
@@ -2217,6 +2218,11 @@ func (c *compiler) applyOps(items []CompiledPart, ops []cadcore.OpDecl, first in
 				items[i].Mesh = res
 			}
 
+		case "flutes":
+			if !c.flutes(items, op, opField, obj, vars) {
+				return false
+			}
+
 		case "wireframe":
 			th, okT := c.eval(op.Thickness, vars, opField+".thickness", obj)
 			segs, okS := c.evalIntOpt(op.Segments, 8, vars, opField+".segments", obj)
@@ -2384,6 +2390,8 @@ func selfIntersectFix(op string) string {
 		return "use a smaller bend angle, or increase segments so the curve does not fold"
 	case "twist":
 		return "use a smaller twist angle, or increase segments so side triangles do not cross"
+	case "flutes":
+		return "use a smaller depth, or fewer flutes over more of the part"
 	case "wireframe":
 		return "use a smaller wireframe thickness relative to the shortest edge"
 	}
@@ -2447,4 +2455,40 @@ func (c *compiler) buildISOThread(pd cadcore.PartDecl, vars map[string]float64, 
 	}
 	chamfer := pd.Chamfer == nil || *pd.Chamfer
 	return cadcore.ISOThread(cadcore.ISOThreadOptions{Diameter: d, Pitch: pitch, Length: length, Internal: pd.Internal, LeftHand: pd.LeftHand, Chamfer: chamfer, Segs: segs, Metres: us})
+}
+
+// flutes works the flutes of op into each of items.
+func (c *compiler) flutes(items []CompiledPart, op cadcore.OpDecl, field, obj string, vars map[string]float64) bool {
+	o := cadflute.Options{Axis: map[string]int{"x": 0, "": 1, "y": 1, "z": 2}[op.Axis], Radial: op.Radial, From: .08, To: .92}
+	ok := true
+	eval := func(e cadcore.Expr, def float64, name string) float64 {
+		v, good := c.evalOpt(e, def, vars, field+"."+name, obj)
+		ok = ok && good
+		return v
+	}
+	count, good := c.evalIntOpt(op.Count, 0, vars, field+".count", obj)
+	ok = ok && good
+	o.Count = count
+	o.Depth = eval(op.Depth, 0, "depth")
+	if op.Between != nil {
+		o.From, o.To = eval(op.Between.X, 0, "between"), eval(op.Between.Y, 1, "between")
+	}
+	o.Fan = eval(op.Fan, 1, "fan")
+	o.Arc = eval(op.Angle, 0, "angle")
+	if !op.Angle.Set {
+		o.Arc = eval(op.AngleDeg, 0, "angleDeg") * math.Pi / 180
+	}
+	o.Turn = eval(op.TurnDeg, 0, "turnDeg") * math.Pi / 180
+	if !ok {
+		return false
+	}
+	for i := range items {
+		res, err := cadflute.Work(items[i].Mesh, o)
+		if err != nil {
+			c.err(diag.CodeCADGeometry, op.Span, field, items[i].Name, err.Error(), "count says how many, depth how deep, between where they start and end as shares of the part's length")
+			return false
+		}
+		items[i].Mesh = res
+	}
+	return true
 }

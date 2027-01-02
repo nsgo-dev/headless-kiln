@@ -502,3 +502,38 @@ func TestFoldsAndHem(t *testing.T) {
 		}
 	}
 }
+
+// TestFlutes checks that the flutes of a plate keep their ridges where the file bevels its edges, and leave it closed.
+func TestFlutes(t *testing.T) {
+	const plate = `
+parts:
+  - {name: plate, primitive: revolve, angleDeg: 90, segments: 20, profile: [[.19, 0], [.2, 0], [.22, .15], [.2, .3], [.19, .3], [.21, .15], [.19, 0]], ops: [{op: flutes, count: 9, depth: .005, fan: .6}]}
+  - {name: shell, primitive: revolve, pos: [1, 0, 0], profile: [[0, 0], [.05, 0], [.1, 0], [.1, .01], [.05, .03], [0, .035]], ops: [{op: flutes, count: 11, depth: .006, between: [.2, 1], along: radius}]}
+`
+	for _, head := range []string{"version: 1", "version: 1\nedges: true"} {
+		asm, ds := compileFinished(t, head+plate)
+		if len(ds) > 0 || !asm.Watertight {
+			t.Fatalf("%q: %v, watertight %v", head, ds, asm.Watertight)
+		}
+		for _, p := range asm.Parts {
+			flutes, bevels := 0, 0
+			for _, f := range p.Mesh.Faces {
+				switch f.Tag {
+				case cadcore.FluteTag:
+					flutes++
+				case cadcore.FinishTag:
+					bevels++
+				}
+			}
+			if flutes < 100 || (bevels > 0) != asm.FinishedEdges {
+				t.Errorf("%q: %s has %d faces of flutes and %d of bevels", head, p.Name, flutes, bevels)
+			}
+		}
+	}
+	doc, _ := cadcore.Parse("t.cad.yaml", []byte("version: 1\nparts:\n  - {name: a, primitive: box, size: [1, 1, 1], ops: [{op: twist, angleDeg: 9, fan: 2}]}\n"))
+	if doc != nil {
+		if _, ds := Compile(doc); len(ds) == 0 {
+			t.Error("fan is taken on a twist")
+		}
+	}
+}

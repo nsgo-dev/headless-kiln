@@ -1,0 +1,164 @@
+package cadflute
+
+import (
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+)
+
+// mark is a corner of a face and the value there.
+type mark struct {
+	v int
+	f float64
+}
+
+// slice cuts m along the lines where value is one of levels, rising, on the edges whose middle in takes. value gets a point and one beside it on the same face. A face beside a cut one gets the corners of the cut on the side they share, so m stays closed. The edges along a level sharp names are marked sharp.
+func slice(m *cadcore.PolyMesh, value func(p, beside cadcore.Vec3) float64, levels []float64, in func(cadcore.Vec3) bool, sharp func(level float64) bool) *cadcore.PolyMesh {
+	if len(levels) == 0 {
+		return m.Clone()
+	}
+	out := m.Clone()
+	out.Faces = nil
+	const near = 1e-6
+	snap := func(f float64) float64 {
+		k, _ := slices.BinarySearch(levels, f)
+		for _, i := range [2]int{k - 1, k} {
+			if i >= 0 && i < len(levels) && math.Abs(levels[i]-f) < near {
+				return levels[i]
+			}
+		}
+		return f
+	}
+	// cuts are the places an edge is cut at, from its lower vertex on.
+	cuts := map[cadcore.EdgeKey][]int{}
+	cut := func(e cadcore.EdgeKey) []int {
+		if at, ok := cuts[e]; ok {
+			return at
+		}
+		p, q := m.Verts[e.A], m.Verts[e.B]
+		var at []int
+		if mid := p.Lerp(q, .5); in(mid) {
+			fp, fq := snap(value(p, mid)), snap(value(q, mid))
+			lo, hi := min(fp, fq), max(fp, fq)
+			from, _ := slices.BinarySearchFunc(levels, lo, func(l, f float64) int {
+				if l <= f {
+					return -1
+				}
+				return 1
+			})
+			to, _ := slices.BinarySearch(levels, hi)
+			for _, l := range levels[from:max(from, to)] {
+				s, t := 0.0, 1.0
+				for range 40 {
+					u := (s + t) / 2
+					if (value(p.Lerp(q, u), mid) < l) == (fp < fq) {
+						s = u
+					} else {
+						t = u
+					}
+				}
+				at = append(at, out.AddVert(p.Lerp(q, (s+t)/2)))
+			}
+			if fp > fq {
+				slices.Reverse(at)
+			}
+			if w := m.EdgeCrease(e.A, e.B); w > 0 && len(at) > 0 {
+				out.SetEdgeSharp(e.A, e.B, 0)
+				chain := append(append([]int{e.A}, at...), e.B)
+				for i := range len(chain) - 1 {
+					out.SetEdgeSharp(chain[i], chain[i+1], w)
+				}
+			}
+		}
+		cuts[e] = at
+		return at
+	}
+	split := func(f cadcore.Face, vs []int) bool {
+		var mid cadcore.Vec3
+		for _, v := range vs {
+			mid = mid.Add(m.Verts[v])
+		}
+		mid = mid.Scale(1 / float64(len(vs)))
+		var ring []mark
+		for k, v := range vs {
+			ring = append(ring, mark{v, snap(value(m.Verts[v], mid))})
+			w := vs[(k+1)%len(vs)]
+			at := cut(cadcore.MakeEdgeKey(v, w))
+			if v > w {
+				at = slices.Clone(at)
+				slices.Reverse(at)
+			}
+			for _, c := range at {
+				ring = append(ring, mark{c, snap(value(out.Verts[c], mid))})
+			}
+		}
+		add := func(vs []int) {
+			face := f
+			face.Verts = vs
+			out.Faces = append(out.Faces, face)
+		}
+		whole := make([]int, len(ring))
+		for i, c := range ring {
+			whole[i] = c.v
+		}
+		if !in(mid) {
+			add(whole)
+			return true
+		}
+		// Each level has to cross the ring where it comes up and where it goes down again, and nowhere else.
+		lo, hi := math.Inf(1), math.Inf(-1)
+		turns := 0
+		for i, c := range ring {
+			lo, hi = min(lo, c.f), max(hi, c.f)
+			a, b := ring[(i+len(ring)-1)%len(ring)].f, ring[(i+1)%len(ring)].f
+			if c.f > a && c.f >= b || c.f < a && c.f <= b {
+				turns++
+			}
+		}
+		if turns > 2 && len(vs) > 3 {
+			return false
+		}
+		bounds := []float64{math.Inf(-1)}
+		for _, l := range levels {
+			if l > lo && l < hi {
+				bounds = append(bounds, l)
+			}
+		}
+		bounds = append(bounds, math.Inf(1))
+		for i := range len(bounds) - 1 {
+			var slab []int
+			for _, c := range ring {
+				if c.f >= bounds[i] && c.f <= bounds[i+1] {
+					slab = append(slab, c.v)
+				}
+			}
+			if len(slab) >= 3 {
+				add(slab)
+			}
+		}
+		if sharp == nil {
+			return true
+		}
+		for i, c := range ring {
+			if k, ok := slices.BinarySearch(levels, c.f); !ok || !sharp(levels[k]) {
+				continue
+			}
+			for _, d := range ring[i+1:] {
+				if d.f == c.f {
+					out.SetEdgeSharp(c.v, d.v, 1)
+				}
+			}
+		}
+		return true
+	}
+	for _, f := range m.Faces {
+		if split(f, f.Verts) {
+			continue
+		}
+		for _, t := range m.TriangulateFace(f.Verts) {
+			split(f, t[:])
+		}
+	}
+	return out
+}

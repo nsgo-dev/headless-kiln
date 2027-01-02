@@ -268,6 +268,7 @@ func init() {
 		key("levels", e()), key("crease", formspec.Bool()), key("smooth", formspec.Bool()), key("resolution", e()),
 		key("angle", e()), key("angleDeg", e()), key("neutral", e()), key("clearance", e()),
 		key("axis", formspec.Enum(axisNames...)), key("dir", formspec.Enum(axisNames...)), key("factor", e()),
+		key("count", e()), key("between", v2), key("fan", e()), key("turnDeg", e()), key("along", formspec.Enum("axis", "radius")),
 		key("part", formspec.Ref(CadPartObj)).Alias("target"),
 		key("parts", formspec.List(formspec.Ref(CadPartObj))).Alias("targets"),
 	}, Variants: []formspec.Variant{
@@ -282,6 +283,7 @@ func init() {
 		{Name: "twist", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},
 		{Name: "taper", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("factor")}},
 		{Name: "shear", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("amount")}},
+		{Name: "flutes", Doc: "channels round axis", Params: []formspec.Param{formspec.PReq("count"), {Name: "depth", Required: true, Doc: "<0 beads"}, {Name: "between", Default: "[.08,.92]", Doc: "shares of the length; 0,1 open"}, {Name: "fan", Default: "1", Doc: "width at the start / end"}, {Name: "angle|angleDeg", Default: "all"}, formspec.P("turnDeg", "0"), formspec.P("axis", "y"), {Name: "along", Default: "axis"}}},
 		{Name: "wireframe", Params: []formspec.Param{formspec.PReq("thickness"), formspec.P("edges", "all"), formspec.P("segments", "8"), formspec.P("material", "")}},
 		{Name: "hull", Doc: "with part|parts"},
 		{Name: "union", Aliases: []string{"subtract", "intersect"}, Params: toolParams},
