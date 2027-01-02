@@ -47,6 +47,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		buoyDensity, buoyHeat, vorticity, dissp float64
 		flameSmoke, burn, ignition, maxTemp     float64
 		turbulence, absorption, flameIntensity  float64
+		detail                                  float64
 		motionRange                             float64
 		volumeDir, volumeFormat                 string
 		volumeEvery, volumeRes                  int
@@ -88,7 +89,8 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&maxTemp, "flame-max-temp", 3, "heat at a flame's core (Blender's Flame Maximum)")
 	fs.StringVar(&boundary, "boundary", smokesim.BoundaryOpen, "domain `walls`: open (gas leaves through every side) or closed")
 	fs.IntVar(&pressureIters, "pressure-iters", 64, "red-black Gauss-Seidel pressure iterations per step of -solver nsgo (1-128); sharp solves the pressure exactly")
-	fs.Float64Var(&turbulence, "turbulence", 0.3, "seeded noise added to the emitter's velocity in m/s (>= 0); above 0 its fuel is patchy too")
+	fs.Float64Var(&turbulence, "turbulence", 0.3, "speed in m/s of the seeded eddies, of several sizes, that stir the gas (>= 0); above 0 what the emitter gives off is uneven too, thinning towards its rim; with -solver nsgo it is noise added to the emitter's velocity, and only a fire's fuel is patchy")
+	fs.Float64Var(&detail, "detail", 1, "strength of the eddies finer than the grid that -solver sharp gives the picture (>= 0): they ride on the gas and tear its smoke into wisps and its flames into licks at twice the resolution; 0 leaves the picture at the grid's own, at which -volume always writes")
 	fs.Int64Var(&seed, "seed", 0, "turbulence noise `seed`")
 	fs.Float64Var(&absorption, "absorption", 12, "extinction per metre of one unit of density (> 0)")
 	fs.StringVar(&lightStr, "light", "-1,1.5,1", "direction `x,y,z` toward the directional light")
@@ -99,7 +101,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.BoolVar(&motion, "motion-vectors", false, "also write a _motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 * -motion-range)")
 	fs.BoolVar(&sixWay, "sixway", false, "also write six-way lightmaps for Unity VFX Graph's Six-way Smoke Lit and Unreal: _sixway_positive.png (light from the right, top and back, opacity in A) and _sixway_negative.png (left, bottom and front, flame emission in A), self-shadowed from each side, with a _sixway.json of the channels and engine setup")
 	fs.Float64Var(&motionRange, "motion-range", motionvec.DefaultRange, "per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0)")
-	fs.BoolVar(&loop, "loop", false, "simulate -loop-frames more frames and crossfade them into the first, so the sheet loops")
+	fs.BoolVar(&loop, "loop", false, "simulate -loop-frames more frames and crossfade their gas into the first, so the sheet loops")
 	fs.IntVar(&loopN, "loop-frames", 0, "frames crossfaded by -loop (default a quarter of -frames)")
 	fs.StringVar(&volumeDir, "volume", "", "also write every frame's density, temperature and, for fire, flame as 3D grids into `directory`, with a volume.json of their bounds, ranges and engine axes")
 	fs.StringVar(&volumeFormat, "volume-format", "slices-png", "comma-separated volume `encodings`: "+strings.Join(clispatial.SmokeVolumeFormats, ", ")+"; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout, and vdb one sparse OpenVDB file a frame with every channel, Z up, for Blender, Houdini and Unreal's Heterogeneous Volumes")
@@ -274,7 +276,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Res: res, Domain: domain, DT: 1 / float64(fps*max(substeps, 1)), Solver: solver, Flow: flow, Boundary: boundary, PressureIters: pressureIters,
 			BuoyancyDensity: buoyDensity, BuoyancyHeat: buoyHeat, Vorticity: vorticity, Dissipation: dissp,
 			Burn: burn, FlameSmoke: flameSmoke, IgnitionTemp: ignition, MaxTemp: maxTemp,
-			Turbulence: turbulence, Seed: seed, Emitters: []smokesim.Emitter{em},
+			Turbulence: turbulence, Detail: detail, Seed: seed, Emitters: []smokesim.Emitter{em},
 		}
 		if err := simOpts.Validate(); err != nil {
 			return clicore.Usagef("%v", err)
@@ -386,6 +388,9 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if itersSet && solver == smokesim.SolverSharp {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Info, Code: "flag-unused", Message: "-pressure-iters does nothing: the sharp solver solves the pressure exactly; only -solver nsgo iterates"})
+		}
+		if clicore.FlagSet(fs, "detail") && detail > 0 && solver != smokesim.SolverSharp {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Info, Code: "flag-unused", Message: "-detail does nothing with -solver nsgo"})
 		}
 		if doc.Atlas, doc.ImportSidecar, err = sheet.Write(out, atlasFormat); err != nil {
 			return err

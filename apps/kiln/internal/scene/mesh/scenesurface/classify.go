@@ -68,7 +68,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Marble, Concrete, Plaster, Terracotta, Brick, Masonry, Tiles, Roof, Slate, Shingle, Thatch, Bark, Soil, Sand, Moss, Cloth, Twill, Knit, Wicker, Velvet, Leather, Rope, Foliage, Grass, Straw, Paint, PaintedWood, Glaze, Bread, Ember, Sky, Plain}
+var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Marble, Concrete, Plaster, Terracotta, Brick, Masonry, Tiles, Roof, Slate, Shingle, Thatch, Bark, Soil, Sand, Moss, Cloth, Twill, Knit, Wicker, Velvet, Leather, Rope, Foliage, Grass, Straw, Paint, PaintedWood, Glaze, Crystal, Bread, Ember, Sky, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -191,6 +191,9 @@ func Classify(m *scenemodel.Material) Surface {
 	}
 	if m.AlphaMode == render3d.AlphaOpaque && !m.Unlit && heavenly(m) {
 		return Sky
+	}
+	if grownCrystal(m) {
+		return Crystal
 	}
 	if m.AlphaMode == render3d.AlphaBlend || m.BaseColor.W < 1 || m.Transmission > 0 || m.Unlit || max(m.Emissive.X, m.Emissive.Y, m.Emissive.Z) > 0 {
 		return Plain

@@ -24,6 +24,13 @@ const (
 	PlainFlame = 0.2
 )
 
+// Flames are thin sheets of burning soot, brightest where fuel and air meet: sheetShare of their glow comes from gas that is half burnt, so that their folds show, and the hottest gas in their hearts glows coreGlow times more on top. A full flame hides flameCover of what is behind it per metre, which lets its near folds stand out.
+const (
+	sheetShare = 0.6
+	coreGlow   = 4
+	flameCover = 4
+)
+
 // RenderOptions configures Render.
 type RenderOptions struct {
 	View string
@@ -44,6 +51,8 @@ type RenderOptions struct {
 	FPS             float64
 	// SixWay adds the frame's six-way lightmaps (sixway.go), always self-shadowed.
 	SixWay bool
+	// share is how much of the gas shows, for the frames in which a loop's end gives way to its start; 0 is all of it.
+	share float64
 }
 
 // Frame is one rendered frame: premultiplied colour, and when asked for, view-space normals from the density gradient (RGB = n*0.5+0.5, x right, y up, z toward the viewer), screen-space motion encoded by motionvec.Encode with range MotionRange and the six-way lightmaps' positive and negative axes maps.
@@ -122,10 +131,20 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 		six = s.sixWayMaps(o, v)
 		fr.SixWayPositive, fr.SixWayNegative = image.NewNRGBA(rect), image.NewNRGBA(rect)
 	}
-	cl := s.cellLattice()
-	dens := s.D.Density()
-	ds := s.DX
-	fire := s.o.Flow != FlowSmoke
+	cl, fl := s.cellLattice(), s.cellLattice()
+	dens, flames, fine := s.D.Density(), []float32(nil), 1
+	if s.o.Flow != FlowSmoke {
+		flames = narrow(s.Flame)
+	}
+	if s.detail != nil {
+		fl, dens, flames, fine = s.detail.l, s.detail.dens, s.detail.soften(), fineRatio
+	}
+	share := o.share
+	if share == 0 {
+		share = 1
+	}
+	ds, scale := s.DX/float64(fine), float64(fine)
+	licks := s.licks()
 	rows := newPool(o.Height)
 	rows.slices(o.Height, func(py int) {
 		for px := range o.Width {
@@ -134,12 +153,16 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 			var col, glow, grad, vel [3]float64
 			var lit [6]float64
 			wsum, emission := 0.0, 0.0
-			for d := range v.depth {
-				x, y, z := v.at(u, vv, float64(d)+0.5)
-				d := sample(cl, dens, x, y, z)
+			for d := range v.depth * fine {
+				x, y, z := v.at(u, vv, (float64(d)+0.5)/scale)
+				fx, fy, fz := x*scale, y*scale, z*scale
+				d := share * sample(fl, dens, fx, fy, fz)
 				flame := 0.0
-				if fire {
-					flame = sample(cl, s.Flame, x, y, z)
+				if flames != nil {
+					flame = share * sample(fl, flames, fx, fy, fz)
+					if flame > 0 && licks != nil {
+						flame = min(flame*licks(x, y, z), 1)
+					}
 				}
 				if d <= 1e-6 && flame <= 1e-6 {
 					continue
@@ -162,23 +185,24 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 				}
 				if flame > 0 {
 					bb := blackbody(flame)
+					g := flame * (1 - sheetShare + sheetShare*4*flame*(1-flame)) * (1 + coreGlow*flame*flame*flame*flame)
 					for c := range 3 {
-						glow[c] += T * bb[c] * flame * o.FlameIntensity * ds
+						glow[c] += T * bb[c] * g * o.FlameIntensity * ds
 					}
-					emission += T * flame * o.FlameIntensity * ds
+					emission += T * g * o.FlameIntensity * ds
 				}
 				w := T * (a + min(flame*o.FlameIntensity*ds, 1))
 				if o.Normals {
-					grad[0] += w * (sample(cl, dens, x+1, y, z) - sample(cl, dens, x-1, y, z))
-					grad[1] += w * (sample(cl, dens, x, y+1, z) - sample(cl, dens, x, y-1, z))
-					grad[2] += w * (sample(cl, dens, x, y, z+1) - sample(cl, dens, x, y, z-1))
+					grad[0] += w * (sample(fl, dens, fx+1, fy, fz) - sample(fl, dens, fx-1, fy, fz))
+					grad[1] += w * (sample(fl, dens, fx, fy+1, fz) - sample(fl, dens, fx, fy-1, fz))
+					grad[2] += w * (sample(fl, dens, fx, fy, fz+1) - sample(fl, dens, fx, fy, fz-1))
 				}
 				if o.Motion {
 					vx, vy, vz := s.Velocity(x, y, z)
 					vel[0], vel[1], vel[2] = vel[0]+w*vx, vel[1]+w*vy, vel[2]+w*vz
 				}
 				wsum += w
-				T *= 1 - a
+				T *= (1 - a) * math.Exp(-flameCover*flame*ds)
 				if T < 1e-4 {
 					T = 0
 					break
@@ -255,7 +279,7 @@ func linearToSRGB(c float64) float64 {
 // Blackbody is the flame colour kiln smokesim glows with, linear RGB for flame in [0, 1].
 func Blackbody(t float64) [3]float64 { return blackbody(t) }
 
-// blackbody is a linear colour ramp from a dying ember through red and orange to a yellow core, for flame in [0, 1].
+// blackbody is a linear colour ramp from a dying ember through red, orange and yellow to a nearly white core, for flame in [0, 1].
 func blackbody(t float64) [3]float64 {
 	stops := [...]struct {
 		t   float64
@@ -263,9 +287,9 @@ func blackbody(t float64) [3]float64 {
 	}{
 		{0, [3]float64{0.07, 0.004, 0}},
 		{0.15, [3]float64{0.6, 0.05, 0.001}},
-		{0.4, [3]float64{1, 0.14, 0.006}},
-		{0.7, [3]float64{1, 0.26, 0.02}},
-		{1, [3]float64{1, 0.41, 0.066}},
+		{0.4, [3]float64{1, 0.2, 0.009}},
+		{0.7, [3]float64{1, 0.38, 0.043}},
+		{1, [3]float64{1, 0.53, 0.16}},
 	}
 	t = min(max(t, 0), 1)
 	for i := 1; i < len(stops); i++ {
@@ -278,8 +302,15 @@ func blackbody(t float64) [3]float64 {
 	return stops[len(stops)-1].rgb
 }
 
-// Crossfade sets dst to a blended toward b by t in [0, 1], channel by channel.
-func Crossfade(dst, a, b *image.RGBA, t float64) { crossfadePix(dst.Pix, a.Pix, b.Pix, t) }
+// join adds the gas shown in a to the gas shown in dst, both premultiplied, as light and cover add up through one another. Two frames of a loop that each show their share of the gas join to one in which the old flames redden and burn out while the new ones rise; blending the finished pictures would leave a grey veil of them.
+func join(dst, a []uint8, channel func(i int) bool) {
+	for i := range dst {
+		if channel(i) {
+			p, q := float64(dst[i])/255, float64(a[i])/255
+			dst[i] = toByte(p + q - p*q)
+		}
+	}
+}
 
 func crossfadePix(dst, a, b []uint8, t float64) {
 	for i := range dst {

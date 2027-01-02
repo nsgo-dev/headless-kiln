@@ -97,7 +97,7 @@ func (s *Sim) Volume(dims [3]int, velocity bool) *Volume {
 	return v
 }
 
-// crossfade sets v to tail + (v - tail)·t, Crossfade's blend, for the frames a loop leads into.
+// crossfade sets v to tail + (v - tail)·t for the frames a loop leads into.
 func (v *Volume) crossfade(tail *Volume, t float64) {
 	mix := func(dst, a []float32) {
 		for i := range dst {

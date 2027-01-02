@@ -29,6 +29,8 @@ type HDReport struct {
 // finish is a flag of every mesh generator that works on the .glb the generator wrote.
 type finish struct {
 	flag, usage string
+	// on is set where the flag is on unless the caller turns it off.
+	on bool
 	// run finishes the file and returns the object for the -json document, whose member the flag names, and the line for people.
 	run func(file string) (any, string, error)
 }
@@ -58,12 +60,15 @@ func withFinish(c *cliassemble2.Command, f finish) {
 		if file == nil || fs.Lookup(f.flag) != nil {
 			return run
 		}
-		on := fs.Bool(f.flag, false, f.usage)
+		on := fs.Bool(f.flag, f.on, f.usage)
 		return func(args []string) error {
 			if !*on {
 				return run(args)
 			}
 			notGLB := func() bool { return strings.ToLower(filepath.Ext(strings.TrimSpace(file.Value.String()))) != ".glb" }
+			if f.on && file.Value.String() != "" && notGLB() && !given(fs, f.flag) {
+				return run(args)
+			}
 			if file.Value.String() != "" && notGLB() {
 				return clicore.Usagef("-%s needs an -o file ending in .glb, got %q", f.flag, file.Value.String())
 			}
@@ -91,6 +96,13 @@ func withFinish(c *cliassemble2.Command, f finish) {
 			return writeWith(a.Stdout, out.held.Bytes(), f.flag, rep)
 		}
 	}
+}
+
+// given reports whether the command line sets the flag name of fs.
+func given(fs *flag.FlagSet, name string) bool {
+	found := false
+	fs.Visit(func(f *flag.Flag) { found = found || f.Name == name })
+	return found
 }
 
 // heldWriter keeps what is written to it back while hold is set.

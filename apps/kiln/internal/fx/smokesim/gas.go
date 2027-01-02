@@ -8,9 +8,6 @@ const (
 	maxSteps  = 16
 )
 
-// turbulenceRate is how often a second an emitter at rest adds its turbulence's noise to the gas in full.
-const turbulenceRate = 48
-
 // confineShare is the strength of the vorticity confinement against fluid3d's, which has more lost spin to make up for.
 const confineShare = 0.25
 
@@ -102,11 +99,20 @@ func (g *gas) step(dt float64, fields ...[]float32) {
 	g.pois.project(vel)
 	l := s.cellLattice()
 	g.follow(l, vel, dt)
-	for _, f := range fields {
+	kept := make([]float64, len(fields))
+	for n, f := range fields {
+		had := sumOf(f)
+		if had == 0 {
+			continue
+		}
 		left := g.amount(f, vel, dt)
-		g.carry(l, f, g.cell)
+		kept[n] = left / had
+		g.carry(l, f, g.cell, true)
 		copy(f, g.cell)
 		g.hold(f, left, dt)
+	}
+	if s.detail != nil {
+		s.detail.move(g.trace, dt, kept)
 	}
 	for a := range 3 {
 		r := g.half[a]
@@ -125,7 +131,7 @@ func (g *gas) step(dt float64, fields ...[]float32) {
 
 // amount is how much of cell field f is left after dt of flowing out through an open domain's sides.
 func (g *gas) amount(f []float32, vel [3][]float32, dt float64) float64 {
-	sum := total64(f)
+	sum := sumOf(f)
 	if g.s.o.Boundary == BoundaryClosed {
 		return sum
 	}
@@ -154,7 +160,7 @@ func (g *gas) amount(f []float32, vel [3][]float32, dt float64) float64 {
 func (g *gas) hold(f []float32, left, dt float64) {
 	s := g.s
 	keep := 1.0
-	if sum := total64(f); sum > left && sum > 0 {
+	if sum := sumOf(f); sum > left && sum > 0 {
 		keep = left / sum
 	}
 	var fade [edgeCells + 1]float32
@@ -175,14 +181,6 @@ func (g *gas) hold(f []float32, left, dt float64) {
 			}
 		}
 	})
-}
-
-func total64(f []float32) float64 {
-	sum := 0.0
-	for _, v := range f {
-		sum += float64(v)
-	}
-	return sum
 }
 
 // walls stops the gas at a closed domain's walls.
@@ -209,7 +207,7 @@ func (g *gas) walls(vel [3][]float32) {
 func (g *gas) advectVelocity(f, along [3][]float32, dt float64) {
 	for a, l := range g.lattices() {
 		g.follow(l, along, dt)
-		g.carry(l, f[a], g.moved[a])
+		g.carry(l, f[a], g.moved[a], false)
 	}
 	for a := range 3 {
 		copy(f[a], g.moved[a])
@@ -241,8 +239,8 @@ func (g *gas) follow(l lattice, vel [3][]float32, dt float64) {
 	})
 }
 
-// carry writes f moved along trace to out: the value each point's gas departs from, plus half the error that carrying it back again shows, within the values around the departure so nothing overshoots. Gas that an open domain draws in is clean, cold and at rest: were it to come with the speed of the gas at the side, a draught once begun would feed itself until it blew the plume out.
-func (g *gas) carry(l lattice, f, out []float32) {
+// carry writes f moved along trace to out: the value each point's gas departs from, plus half the error that carrying it back again shows, within the values around the departure so nothing overshoots. Gas that an open domain draws in is clean, cold and at rest: were it to come with the speed of the gas at the side, a draught once begun would feed itself until it blew the plume out. A positive f has nothing below 0, so nothing comes from where there is none.
+func (g *gas) carry(l lattice, f, out []float32, positive bool) {
 	nx, ny, nz := float32(g.s.NX), float32(g.s.NY), float32(g.s.NZ)
 	outside := func(x, y, z float32) bool { return x < 0 || y < 0 || z < 0 || x > nx || y > ny || z > nz }
 	open := g.s.o.Boundary != BoundaryClosed
@@ -272,7 +270,7 @@ func (g *gas) carry(l lattice, f, out []float32) {
 			for i := range l.nx {
 				x := float32(i) + float32(l.ox)
 				v, dx, dy, dz := from.f[c], tx[c], ty[c], tz[c]
-				if !outside(x-dx, y-dy, z-dz) && !outside(x+dx, y+dy, z+dz) {
+				if !(positive && v == 0) && !outside(x-dx, y-dy, z-dz) && !outside(x+dx, y+dy, z+dz) {
 					if lo, hi := src.around(x-dx, y-dy, z-dz); lo != hi {
 						v = min(max(v+float32(0.5*(f[c]-from.at(x+dx, y+dy, z+dz))), lo), hi)
 					}
@@ -421,4 +419,12 @@ func (g *gas) confine(vel [3][]float32, dt float64) {
 			}
 		}
 	})
+}
+
+func sumOf(f []float32) float64 {
+	sum := 0.0
+	for _, v := range f {
+		sum += float64(v)
+	}
+	return sum
 }

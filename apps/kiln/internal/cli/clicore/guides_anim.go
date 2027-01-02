@@ -123,7 +123,7 @@ var animGuides = map[string]*clikit.Guide{
 		Groups: []clikit.FlagGroup{
 			{Title: "Emitter", Flags: "emitter emitter-pos emitter-size emitter-vel density temperature turbulence"},
 			{Title: "Fire", Flags: "burn flame-rate flame-smoke flame-ignition flame-max-temp flame-intensity"},
-			{Title: "Gas", Flags: "buoyancy-density buoyancy-heat dissipation vorticity boundary solver substeps pressure-iters warmup"},
+			{Title: "Gas", Flags: "detail buoyancy-density buoyancy-heat dissipation vorticity boundary solver substeps pressure-iters warmup"},
 			{Title: "Look", Flags: "view light absorption self-shadow"},
 			{Title: "Companion maps", Flags: "normals motion-vectors motion-range sixway atlas-format loop-frames"},
 			{Title: "Volumes and engines", Flags: "volume volume-every volume-format volume-res volume-velocity engine fog-fit fog-frame device"},

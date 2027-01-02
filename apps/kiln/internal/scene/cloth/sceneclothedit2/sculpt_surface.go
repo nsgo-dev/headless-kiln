@@ -155,7 +155,7 @@ func (sh *SurfaceShader) Grooves(ground []float64) bool {
 	return false
 }
 
-// Faded are the materials whose pattern maps of this shader's texels show fainter than ones of texels full wide do, nil when there are none.
+// Faded are the materials whose pattern maps of this shader's texels show fainter or softer than ones of texels full wide do, nil when there are none.
 func (sh *SurfaceShader) Faded(full float64) []bool {
 	var faded []bool
 	for i := range sh.f.Materials {
@@ -356,6 +356,10 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 				g, in.Shape = f.Prims[l.prim].Rows(q[0], q[1], q[2])
 			} else {
 				g = f.Prims[l.prim].Grain(q[0], q[1], q[2])
+				if surf.Look.Kind.Glows() {
+					// Its growth lines go round without a break, and its faces are cut where it has none.
+					g.Q[2], in.Round = g.Long, f.Prims[l.prim].Rounded()
+				}
 			}
 			in.P, in.Along = g.Q, g.Along
 			if in.Own != nil {

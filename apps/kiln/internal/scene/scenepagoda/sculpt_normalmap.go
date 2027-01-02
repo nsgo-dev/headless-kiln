@@ -509,11 +509,33 @@ type NormalTexels struct {
 	at     *AtlasBake
 	lin    []float32
 	misses []int
+	// sampled is the size of the map whose texels sampled the surface, which decides what detail it holds.
+	sampled int
 }
 
 // NewNormalTexels starts a normal map on the atlas, whose meshes' tangents SculptTangents wrote.
 func (at *AtlasBake) NewNormalTexels() *NormalTexels {
-	return &NormalTexels{at: at, lin: make([]float32, at.Size*at.Size*3), misses: make([]int, at.Size)}
+	return &NormalTexels{at: at, lin: make([]float32, at.Size*at.Size*3), misses: make([]int, at.Size), sampled: at.Size}
+}
+
+// Finer starts a larger normal map on at, the same atlas with more texels, some of which are to be Put where they lie and the others Set from those of nt around them.
+func (nt *NormalTexels) Finer(at *AtlasBake) *NormalTexels {
+	out := at.NewNormalTexels()
+	out.sampled = nt.sampled
+	return out
+}
+
+// At is texel (x, y) in its tangent frame.
+func (nt *NormalTexels) At(x, y int) [3]float64 {
+	o := 3 * (y*nt.at.Size + x)
+	return [3]float64{float64(nt.lin[o]), float64(nt.lin[o+1]), float64(nt.lin[o+2])}
+}
+
+// Set writes n, of any length and in the tangent frame, as texel (x, y).
+func (nt *NormalTexels) Set(x, y int, n [3]float64) {
+	n = BakeUnit(n)
+	o := 3 * (y*nt.at.Size + x)
+	nt.lin[o], nt.lin[o+1], nt.lin[o+2] = float32(n[0]), float32(n[1]), float32(n[2])
 }
 
 // Put writes texel (x, y), whose place on the detailed surface is t and the field's unit gradient there grad, as grad in the texel's tangent frame.
@@ -584,7 +606,7 @@ func (nt *NormalTexels) Finish(d *scenemodel.Drawable, f *sceneclothedit2.Sculpt
 		Cage:     math.Round(nt.at.Cage*1e6) / 1e6,
 		Misses:   missed,
 		Covered:  covered,
-		Layers:   f.NormalLayerTexels(nt.at.Meshes, inv, size),
+		Layers:   f.NormalLayerTexels(nt.at.Meshes, inv, nt.sampled),
 	}
 }
 
