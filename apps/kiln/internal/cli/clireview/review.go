@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
 	"image"
 	"image/color"
 	"image/draw"
@@ -242,7 +243,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			defer os.RemoveAll(dir)
+			phase.Mark("start")
 			joined, ins, ds, err := build.run(a, dir)
+			phase.Mark("build.run")
 			if err != nil || diag.HasErrors(ds) {
 				return failed(ds, err)
 			}
@@ -285,7 +288,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return nil
 		}
 		a := kept.record(a)
+		phase.Mark("kept?")
 		in, err := cliassemble2.LoadRenderInputs(shown, c)
+		phase.Mark("load")
 		if err != nil {
 			return failed(built, err)
 		}
@@ -362,7 +367,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), written, bounds)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
+		phase.Mark("source+parts")
 		rep, err := review.Look(b, opts)
+		phase.Mark("look")
 		if err != nil {
 			return failed(append(doc.Diagnostics, climesh.EmptyRenderDiag(path, nil, renderlookdev.Stats{})), nil)
 		}
@@ -373,6 +380,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return look(args, true)
 			}
 		}
+		phase.Mark("blurred")
 		// Only a model that loads and shows something replaces the one of an earlier run.
 		if glb != "" {
 			if doc.Nodes, doc.Weight, err = build.write(made); err != nil {
@@ -413,10 +421,12 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if in.Clip != nil {
 			view = ""
 		}
+		phase.Mark("clips")
 		sheet, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
 		if err != nil {
 			return err
 		}
+		phase.Mark("sheet")
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		doc.TileWidth, doc.TileHeight = c.Size.W, c.Size.H
 		if f := smear(); f != nil {
@@ -426,6 +436,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if err := climesh.WritePNGFile(out, sheet); err != nil {
 			return err
 		}
+		phase.Mark("write png")
 		doc.File, doc.PixelSHA256 = out, renderanime.PixelHash(sheet)
 		if build != nil {
 			ds, err := checked()
@@ -441,7 +452,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 			}
 		}
+		phase.Mark("wait check")
 		doc.Motion = motion()
+		phase.Mark("wait motion")
 		if info, err := os.Stat(cmp.Or(doc.Model, shown)); err == nil && strings.EqualFold(filepath.Ext(shown), ".glb") && (glb != "" || shown == path) {
 			doc.Bytes = int(info.Size())
 		}
@@ -882,6 +895,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		// Only a session knows whether there is a GPU.
 		return nil, err
 	}
+	phase.Mark(" open session")
 	if autoSize && c.Pinned.Device == rendercore.DeviceCPU && c.Size.W > reviewCPUTile {
 		c.Size = clicore.Size{W: reviewCPUTile, H: reviewCPUTile}
 		if own != nil {
@@ -918,6 +932,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
 			return fmt.Errorf("%s: %w", strings.ToLower(text), err)
 		}
+		phase.Mark(" view " + text)
 		at := image.Pt(col*(w+reviewGap), row*(h+reviewGap))
 		draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(img.Bounds().Size())}, img, img.Bounds().Min, draw.Src)
 		label(at, text, scale)
