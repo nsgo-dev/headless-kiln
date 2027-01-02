@@ -124,6 +124,8 @@ type SculptKeep struct {
 	// segs holds the kept tubes' sub-segments one after another, and span[k] is prims[k]'s range in it, empty for every other shape.
 	Segs []int32 `json:"-" yaml:"-" xml:"-"`
 	Span [][2]int32
+	// Ball is the centre and the radius of the region the keep holds for.
+	Ball [4]float64 `json:"-" yaml:"-" xml:"-"`
 	// los is boundIn's scratch space for a tube's sub-segment lower bounds, kept with the list so it is allocated once.
 	Los []float64 `json:"-" yaml:"-" xml:"-"`
 	// Whole has Bound keep the tubes without a list of their sub-segments, so that a sample searches all of them by their chunks, which is faster where few samples share the keep of a finely divided tube.
@@ -148,7 +150,7 @@ func KeepOf(find func(*SculptKeep)) SculptKeep {
 	ints := make([]int32, np+len(found.Segs))
 	copy(ints, found.Prims)
 	copy(ints[np:], found.Segs)
-	return SculptKeep{Prims: ints[:np:np], Segs: ints[np:], Span: slices.Clone(found.Span)}
+	return SculptKeep{Prims: ints[:np:np], Segs: ints[np:], Span: slices.Clone(found.Span), Ball: found.Ball}
 }
 
 // tubeSegs is the kept sub-segments of the k-th kept primitive, nil when it is not a tube.

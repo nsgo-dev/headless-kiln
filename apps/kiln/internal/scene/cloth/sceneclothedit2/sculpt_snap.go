@@ -365,12 +365,16 @@ func (c *coverSolid) near(key [3]int32) *solidCell {
 	for k := range 3 {
 		q[k] = (float64(key[k]) + .5) * c.cells.side
 	}
-	r := c.cells.side * (math.Sqrt(3)/2 + 1e-6)
-	at := &solidCell{key: key, terms: make([]scenesculpt.SculptKeep, len(c.terms))}
+	return &solidCell{key: key, terms: c.nearIn(q, c.cells.side*(math.Sqrt(3)/2+1e-6))}
+}
+
+// nearIn is a keep for each of the solid's terms of what can decide its distance within r of q, empty for a term that changes nothing there.
+func (c *coverSolid) nearIn(q [3]float64, r float64) []scenesculpt.SculptKeep {
+	at := make([]scenesculpt.SculptKeep, len(c.terms))
 	lo, hi := 0.0, 0.0
 	for n, t := range c.terms {
 		tlo, thi := 0.0, 0.0
-		at.terms[n] = scenesculpt.KeepOf(func(keep *scenesculpt.SculptKeep) {
+		at[n] = scenesculpt.KeepOf(func(keep *scenesculpt.SculptKeep) {
 			for k, m := range t.members {
 				start := int32(len(keep.Segs))
 				plo, phi := c.interval(m, q, r, &keep.Segs)
@@ -393,7 +397,7 @@ func (c *coverSolid) near(key [3]int32) *solidCell {
 		}
 		var drop bool
 		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, tlo, thi, t.op, t.k, scenesculpt.SminTerm(t.k)); drop {
-			at.terms[n] = scenesculpt.SculptKeep{}
+			at[n] = scenesculpt.SculptKeep{}
 		}
 	}
 	return at

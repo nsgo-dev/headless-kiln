@@ -10,11 +10,12 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/gpupace"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// sculptSampleWGSL evaluates SdfOf, folding the primitives a brick's keep lists, at the corners of the grid's pages (sample), at any points (points) and to place the vertices of the cells that change sign (place). A primitive record is sculptGPUPrimVec4 vec4s: kind, op, mirror axis and group; pos and k; the rotation's three rows with rotated, r1 and r2; radii and round; a and the primitive's detail record; b and its panel record; half size and the gather's distance scale. A sphere, an ellipsoid or a tube with lobes keeps them where a shape of two points has b and a box its half size: the panels to a radian, 0 for none, the phase and the sharpness; the depth, the factor on the distance and a tube's largest radius. recs holds the records of other lengths, floats and integers mixed: first a vec4 for each group, its op, k and detail record, then the detail and panel records of sculpt_gpu_wgsl.go, which a record number of 0 leaves out. segs holds the tubes' sub-segments, SV vec4s each (compiledTube.PackGPU). A keep entry is the primitive, its sub-segments' offset and count in ksegs (or, with sculptKeepAllSegs, in segs itself) and flags.
+// sculptSampleWGSL evaluates SdfOf, folding the primitives a brick's keep lists, at the corners of the grid's pages (sample), at any points (points) and to place the vertices of the cells that change sign (place). A primitive record is sculptGPUPrimVec4 vec4s: kind, op, mirror axis and group; pos and k; the rotation's three rows with rotated, r1 and r2; radii and round; a and the primitive's detail record; b and its panel record; half size and the gather's distance scale. A sphere, an ellipsoid or a tube with lobes keeps them where a shape of two points has b and a box its half size: the panels to a radian, 0 for none, the phase and the sharpness; the depth, the factor on the distance and a tube's largest radius. recs holds the records of other lengths, floats and integers mixed: first a vec4 for each group, its op, k and detail record, then the detail and panel records of sculpt_gpu_wgsl.go, which a record number of 0 leaves out. segs holds the tubes' sub-segments, SV vec4s each (compiledTube.PackGPU). A keep entry is the primitive, its sub-segments' offset and count in ksegs (or, with sculptKeepAllSegs, in segs itself) and flags; a band has the entries of the solid it lies on (sculptLayWGSL) for sub-segments.
 const sculptSampleWGSL = `
 struct Params {
  minB: vec3<f32>,
@@ -50,6 +51,7 @@ const PRIM_ZERO: u32 = 4u;
 const GROUP_STARTS: u32 = 8u;
 const CLIP_GROUP: u32 = 16u;
 const ALL_SEGS: u32 = 32u;
+const LAID: f32 = 8.0;
 
 fn recf(i: u32) -> vec4<f32> { return bitcast<vec4<f32>>(recs[i]); }
 
@@ -261,10 +263,12 @@ fn primDist(e: vec4<u32>, p: vec3<f32>, lose: f32) -> f32 {
  let rec = u32(prims[base + 6u].w);
  let along = axis(ax);
  let mirror = vec3<f32>(1.0) - 2.0*along;
+ var above = lose;
+ if (rec != 0u) { above = above + recf(rec + 2u).w; }
  var q = p;
  var d = FAR;
- for (var side = 0; side < 2; side = side + 1) {
-  d = min(d, shapeDist(base, e, q));
+ for (var side = 0u; side < 2u; side = side + 1u) {
+  if (prims[base].x == LAID) { d = min(d, laidDist(base, e, side, q, min(above, d))); } else { d = min(d, shapeDist(base, e, q)); }
   if (ax < 0) { break; }
   q = q*mirror;
  }
@@ -404,6 +408,12 @@ const (
 	sculptKeepAllSegs
 )
 
+// Keep entry flags of sculptLayWGSL and of a band's own entry, above those of blend: an entry that ends a term of a solid's fold, and one whose offset is into the keep entries.
+const (
+	sculptKeepTerm = 256
+	sculptKeepLaid = 512
+)
+
 // sculptGPUPrimVec4 is the number of vec4s of a primitive record.
 const sculptGPUPrimVec4 = 9
 
@@ -425,7 +435,7 @@ const sculptGPUMaxVoxels = 1 << 13
 // sculptGPUStride is the workgroups a dispatch spans along x before it wraps to the next row.
 const sculptGPUStride = 4096
 
-// SculptGPU evaluates a sculpt's signed distance field on a hardware GPU in float32 for Polygonize: it samples the corners of the voxel grid's pages, and places the vertex of each cell that changes sign by the two Newton steps PlaceCellVertex takes when no sharp primitive gates the cell. It evaluates every shape but the parts laid over a solid, with its lobes, mirrored, folded in blend groups and cut to a blend shell's group, with the surface detail of primitives, groups and the document. A brick stays on the CPU when it folds a panel that conforms to the solid, a primitive with a sharpWith seam or an outside field, a member of a group with a deform, or noise too fine for float32 (sculptGPUMaxCells), as do every brick of a field whose document has a deform or such noise or whose grid lies too far from the origin for float32 (sculptGPUMaxVoxels), and every vertex of a draft or of a cell a sharp primitive gates.
+// SculptGPU evaluates a sculpt's signed distance field on a hardware GPU in float32 for Polygonize: it samples the corners of the voxel grid's pages, and places the vertex of each cell that changes sign by the two Newton steps PlaceCellVertex takes when no sharp primitive gates the cell. It evaluates every shape and its lobes, mirrored, folded in blend groups and cut to a blend shell's group, with the surface detail of primitives, groups and the document. A brick stays on the CPU when it folds a part laid over a solid other than a band, a band over such a part, a panel that conforms to the solid, a primitive with a sharpWith seam or an outside field, a member of a group with a deform, or noise too fine for float32 (sculptGPUMaxCells), as do every brick of a field whose document has a deform or such noise or whose grid lies too far from the origin for float32 (sculptGPUMaxVoxels), and every vertex of a draft or of a cell a sharp primitive gates.
 //
 // Its values differ from the CPU's float64 ones by float32 rounding, detail included, since its lattice hashes are the CPU's 64-bit ones: a corner within about 1e-7 of the surface can change sign, and a vertex move off the surface by about 1e-6 of the sculpt's size, though in a cell where the field's gradient is small, so that the first Newton step overshoots and the cell's box clamps it, the vertex can also slide along the surface by a few hundredths of a voxel. Where the CPU's own field jumps or rises steeply, as where the planes between the sub-segments of a tightly turning lens or ellipse tube meet, a point can read the value of one a rounding away. Everywhere on the outside of a turn of a tube its detail flows along, two sub-segments are equally near and turn the pattern differently: the GPU takes the first, as the CPU does but for the points where float64 rounding puts the second nearer.
 type SculptGPU struct {
@@ -434,19 +444,24 @@ type SculptGPU struct {
 	hw     *gpu.HardwareRenderer
 	dev    *gpu.Device
 	layout *gpu.BindGroupLayout
-	sample sculptGPUEntry
-	place  sculptGPUEntry
-	points sculptGPUEntry
-	// surface and blend bake textures (sculpt_gpu_bake.go), compiled when a bake first needs them.
-	surface, blend sculptGPUEntry
+	// bare evaluates the sculpts without bands and laid those with some, whose shader is about twice as large.
+	bare, laid sculptGPUEntries
 	// evals is how many field evaluations the next dispatch may take.
 	evals gpupace.Pace
 }
 
-// sculptGPUEntry is one of the shader's entry points: the field evaluations and the floats it writes for each job, how many jobs a workgroup takes, and the most jobs of a dispatch, which bounds its buffers to a few tens of megabytes.
+// sculptGPUEntries are the entry points of one of the shaders, each compiled when it is first needed: sample, place and points, and surface and blend, which bake textures (sculpt_gpu_bake.go).
+type sculptGPUEntries struct {
+	sample, place, points, surface, blend sculptGPUEntry
+}
+
+// sculptGPUEntry is one of a shader's entry points: its name and the shader's source; the field evaluations and the floats it writes for each job, how many jobs a workgroup takes, and the most jobs of a dispatch, which bounds its buffers to a few tens of megabytes.
 type sculptGPUEntry struct {
+	name, src                         string
 	pipe                              *gpu.ComputePipeline
 	evals, floats, perGroup, mostJobs int
+	// err is why the device refused it.
+	err error
 }
 
 // batch is how many jobs the next dispatch of e may take.
@@ -467,9 +482,7 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 	}
 	s := &SculptGPU{
 		hw: hw, dev: dev, evals: gpupace.Pace{Size: sculptGPUEvals, Least: 1, Most: sculptGPUMaxEvals},
-		sample: sculptGPUEntry{evals: scenesculpt.SculptBrickCells, floats: scenesculpt.SculptBrickCells, perGroup: 1, mostJobs: 1 << 14},
-		place:  sculptGPUEntry{evals: 20, floats: 6, perGroup: 64, mostJobs: 1 << 20},
-		points: sculptGPUEntry{evals: 1, floats: 1, perGroup: 64, mostJobs: 1 << 20},
+		bare: newSculptGPUEntries(sculptGPUWGSL(false)), laid: newSculptGPUEntries(sculptGPUWGSL(true)),
 	}
 	entries := []gpu.BindGroupLayoutEntry{{Binding: 0, Visibility: gpu.StageCompute, Type: gpu.BindingUniform}}
 	for b := uint32(1); b <= 6; b++ {
@@ -480,16 +493,40 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 	if s.layout, err = dev.CreateBindGroupLayout(nil, entries); err != nil {
 		return nil, err
 	}
-	for _, e := range []struct {
-		name  string
-		entry *sculptGPUEntry
-	}{{"sample", &s.sample}, {"place", &s.place}, {"points", &s.points}} {
-		if e.entry.pipe, err = s.compile(sculptGPUWGSL, e.name); err != nil {
-			s.Close()
-			return nil, err
-		}
+	if !s.ready(&s.bare.sample) {
+		s.Close()
+		return nil, s.bare.sample.err
 	}
 	return s, nil
+}
+
+// newSculptGPUEntries are the entry points of the shader src.
+func newSculptGPUEntries(src string) sculptGPUEntries {
+	return sculptGPUEntries{
+		sample:  sculptGPUEntry{name: "sample", src: src, evals: scenesculpt.SculptBrickCells, floats: scenesculpt.SculptBrickCells, perGroup: 1, mostJobs: 1 << 14},
+		place:   sculptGPUEntry{name: "place", src: src, evals: 20, floats: 6, perGroup: 64, mostJobs: 1 << 20},
+		points:  sculptGPUEntry{name: "points", src: src, evals: 1, floats: 1, perGroup: 64, mostJobs: 1 << 20},
+		surface: sculptGPUEntry{name: "surface", src: src + sculptBakeWGSL, floats: 9, perGroup: 64},
+		blend:   sculptGPUEntry{name: "blend", src: src + sculptBakeWGSL, floats: 8, perGroup: 64},
+	}
+}
+
+// entries are those of the shader that evaluates the field packed in pf.
+func (s *SculptGPU) entries(pf *sculptGPUField) *sculptGPUEntries {
+	if pf.lays {
+		return &s.laid
+	}
+	return &s.bare
+}
+
+// ready compiles e on its first use and reports whether the device took it; the work of one it refuses is the CPU's.
+func (s *SculptGPU) ready(e *sculptGPUEntry) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e.pipe == nil && e.err == nil {
+		e.pipe, e.err = s.compile(e.src, e.name)
+	}
+	return e.err == nil
 }
 
 // compile makes the pipeline of entry point name of the shader src.
@@ -514,9 +551,11 @@ func (s *SculptGPU) Close() {
 	if s == nil {
 		return
 	}
-	for _, e := range []*sculptGPUEntry{&s.sample, &s.place, &s.points, &s.surface, &s.blend} {
-		if e.pipe != nil {
-			e.pipe.Close()
+	for _, es := range []*sculptGPUEntries{&s.bare, &s.laid} {
+		for _, e := range []*sculptGPUEntry{&es.sample, &es.place, &es.points, &es.surface, &es.blend} {
+			if e.pipe != nil {
+				e.pipe.Close()
+			}
 		}
 	}
 	if s.layout != nil {
@@ -539,16 +578,86 @@ type sculptGPUField struct {
 	detail            uint32
 	ok, shape         []bool
 	segBase, segCount []uint32
+	// laid is what the bands lie on, by their primitives, lays whether any has something, and tubes the tubes packed so far.
+	laid  []*sculptGPUBody
+	lays  bool
+	tubes map[any]sculptGPUForm
 }
 
-// sculptGPUOps and sculptGPUKinds are the shader's numbers of the ops and of the rigid shapes; a tube is 6 and a panel 7.
+// sculptGPUBody is the solid a band lies on: how far from a point the band reads it, and its primitives' records and sub-segments by their numbers in the sculpt.
+type sculptGPUBody struct {
+	solid *coverSolid
+	reach float64
+	at    map[int32]sculptGPUForm
+}
+
+// form packs what the shape of cp keeps outside its own record, and reports false for a shape the GPU does not evaluate.
+func (p *sculptGPUField) form(cp *scenesculpt.CompiledPrim) (sculptGPUForm, bool) {
+	form := sculptGPUForm{kind: sculptGPUKinds[cp.Shape], scale: 1}
+	ok := form.kind != 0
+	if cp.Tube != nil {
+		if form, ok = p.tubes[cp.Tube]; !ok {
+			form = sculptGPUForm{kind: 6, segBase: uint32(len(p.segs) / scenesculpt.TubeGPUFloats), segCount: uint32(len(cp.Tube.Segs))}
+			p.segs, form.scale = cp.Tube.PackGPU(p.segs)
+			p.tubes[cp.Tube], ok = form, true
+		}
+	}
+	if cp.Panel != nil {
+		form.kind = 7
+		p.recs, form.rec, ok = cp.Panel.PackGPU(p.recs)
+	}
+	return form, ok && cp.Sdf == nil
+}
+
+// packBody packs the primitives of the solid band lies on into extra, which follows the records of the sculpt's prims primitives, and reports false for a solid the GPU does not evaluate. The records leave out what coverSolid does: the detail and, of one of a mirrored pair, the reflection.
+func (p *sculptGPUField) packBody(band *scenelay.Band, extra *[]float32, prims int) (*sculptGPUBody, bool) {
+	solid, ok := band.On.(*coverSolid)
+	if !ok {
+		return nil, false
+	}
+	// A point over the solid by up to four times the band's reach is measured again at its foot, which the slope of .5 or more that a height is divided by puts within twice that of it.
+	b := &sculptGPUBody{solid: solid, reach: 8 * band.Reach(), at: map[int32]sculptGPUForm{}}
+	for _, t := range solid.terms {
+		if _, ok := sculptGPUOps[t.op]; !ok && t.op != "" {
+			return nil, false
+		}
+		for _, m := range t.members {
+			cp := solid.f.Prims[m]
+			op, ok := sculptGPUOps[cp.Op]
+			if !ok {
+				return nil, false
+			}
+			form, ok := p.form(&cp)
+			if !ok {
+				return nil, false
+			}
+			if solid.half {
+				cp.MirrorAxis = ""
+			}
+			*extra = append(*extra, sculptGPUPrim(&cp, form, op, 0)...)
+			form.rec = uint32(prims + len(*extra)/(4*sculptGPUPrimVec4) - 1)
+			b.at[m] = form
+		}
+	}
+	return b, true
+}
+
+// sculptGPUOps and sculptGPUKinds are the shader's numbers of the ops and of the rigid shapes; a tube is 6, a panel 7 and a band sculptGPULaid.
 var (
 	sculptGPUOps   = map[string]float32{"union": 0, "subtract": 1, "intersect": 2}
 	sculptGPUKinds = map[string]float32{"sphere": 1, "ellipsoid": 2, "capsule": 3, "box": 4, "torus": 5}
 )
 
-// sculptGPUPrim is cp's primitive record, detail and panel being its own records' places in recs and scale its gather's distance scale.
-func sculptGPUPrim(cp *scenesculpt.CompiledPrim, kind, op float32, detail, panel uint32, scale float32) []float32 {
+const sculptGPULaid = 8
+
+// sculptGPUForm is the shape of a primitive as the shader reads it: its kind, its gather's distance scale, its panel's or band's record in recs, and its tube's first sub-segment and their count.
+type sculptGPUForm struct {
+	kind, scale            float32
+	rec, segBase, segCount uint32
+}
+
+// sculptGPUPrim is the primitive record of cp, whose shape is form, detail being its detail's record in recs.
+func sculptGPUPrim(cp *scenesculpt.CompiledPrim, form sculptGPUForm, op float32, detail uint32) []float32 {
 	mir := float32(-1)
 	if cp.MirrorAxis != "" {
 		mir = float32(scenesculpt.AxisIdx(cp.MirrorAxis))
@@ -558,17 +667,22 @@ func sculptGPUPrim(cp *scenesculpt.CompiledPrim, kind, op float32, detail, panel
 		rot = 1
 	}
 	r := &cp.Rot
-	return []float32{
-		kind, op, mir, float32(cp.Group),
+	rec := []float32{
+		form.kind, op, mir, float32(cp.Group),
 		float32(cp.Pos[0]), float32(cp.Pos[1]), float32(cp.Pos[2]), float32(cp.K),
 		float32(r[0][0]), float32(r[0][1]), float32(r[0][2]), rot,
 		float32(r[1][0]), float32(r[1][1]), float32(r[1][2]), float32(cp.R1),
 		float32(r[2][0]), float32(r[2][1]), float32(r[2][2]), float32(cp.R2),
 		float32(cp.Radii[0]), float32(cp.Radii[1]), float32(cp.Radii[2]), float32(cp.Round),
 		float32(cp.A[0]), float32(cp.A[1]), float32(cp.A[2]), float32(detail),
-		float32(cp.B[0]), float32(cp.B[1]), float32(cp.B[2]), float32(panel),
-		float32(cp.HalfSize[0]), float32(cp.HalfSize[1]), float32(cp.HalfSize[2]), scale,
+		float32(cp.B[0]), float32(cp.B[1]), float32(cp.B[2]), float32(form.rec),
+		float32(cp.HalfSize[0]), float32(cp.HalfSize[1]), float32(cp.HalfSize[2]), form.scale,
 	}
+	switch form.kind {
+	case 1, 2, 6:
+		packGPULobes(rec, cp)
+	}
+	return rec
 }
 
 // packGPULobes writes the lobes of cp, a sphere, an ellipsoid or a tube, into its record rec, whose b and half size it does not use.
@@ -603,11 +717,12 @@ func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
 	if f.deform != nil {
 		return nil, false
 	}
-	p := &sculptGPUField{ok: make([]bool, len(f.Prims)), shape: make([]bool, len(f.Prims)), segBase: make([]uint32, len(f.Prims)), segCount: make([]uint32, len(f.Prims)), recs: make([]uint32, 4*max(len(f.Groups), 1))}
-	var regions []float32
+	p := &sculptGPUField{ok: make([]bool, len(f.Prims)), shape: make([]bool, len(f.Prims)), segBase: make([]uint32, len(f.Prims)), segCount: make([]uint32, len(f.Prims)), laid: make([]*sculptGPUBody, len(f.Prims)), tubes: map[any]sculptGPUForm{}, recs: make([]uint32, 4*max(len(f.Groups), 1))}
+	// extra are the records of detail layers' regions and of the primitives bands lie on.
+	var extra []float32
 	region := func(cp *scenesculpt.CompiledPrim) uint32 {
-		regions = append(regions, sculptGPUPrim(cp, sculptGPUKinds[cp.Shape], 0, 0, 0, 1)...)
-		return uint32(len(f.Prims) + len(regions)/(4*sculptGPUPrimVec4) - 1)
+		extra = append(extra, sculptGPUPrim(cp, sculptGPUForm{kind: sculptGPUKinds[cp.Shape], scale: 1}, 0, 0)...)
+		return uint32(len(f.Prims) + len(extra)/(4*sculptGPUPrimVec4) - 1)
 	}
 	detail := func(c *scenesculpt.CompiledDetail, segBase, segCount uint32) (at uint32, ok bool) {
 		if c == nil || f.noDetail {
@@ -631,35 +746,26 @@ func packGPUFieldIn(f *SculptField, lo, hi [3]float64) (*sculptGPUField, bool) {
 	anyOK := false
 	for i := range f.Prims {
 		cp := &f.Prims[i]
-		kind, ok := sculptGPUKinds[cp.Shape]
-		scale := float32(1)
-		var panel uint32
-		if cp.Tube != nil {
-			kind, ok = 6, true
-			p.segBase[i], p.segCount[i] = uint32(len(p.segs)/scenesculpt.TubeGPUFloats), uint32(len(cp.Tube.Segs))
-			p.segs, scale = cp.Tube.PackGPU(p.segs)
+		form, ok := p.form(cp)
+		if band, on := cp.Lay.(*scenelay.Band); on {
+			if p.laid[i], ok = p.packBody(band, &extra, len(f.Prims)); ok {
+				form.kind, p.lays = sculptGPULaid, true
+				p.recs, form.rec = band.PackGPU(p.recs)
+			}
 		}
-		if cp.Panel != nil {
-			kind = 7
-			p.recs, panel, ok = cp.Panel.PackGPU(p.recs)
-		}
+		p.segBase[i], p.segCount[i] = form.segBase, form.segCount
 		op, opOK := sculptGPUOps[cp.Op]
 		at, detailOK := detail(cp.Detail, p.segBase[i], p.segCount[i])
-		p.shape[i] = ok && detailOK && cp.Sdf == nil && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
+		p.shape[i] = ok && detailOK && (len(cp.Pairs) == 0 || cp.K == 0) && (cp.Group < 0 || groupOK[cp.Group])
 		p.ok[i] = p.shape[i] && opOK
-		rec := sculptGPUPrim(cp, kind, op, at, panel, scale)
-		switch kind {
-		case 1, 2, 6:
-			packGPULobes(rec, cp)
-		}
-		p.prims = append(p.prims, rec...)
+		p.prims = append(p.prims, sculptGPUPrim(cp, form, op, at)...)
 		anyOK = anyOK || p.ok[i]
 	}
 	var ok bool
 	if p.detail, ok = detail(f.Detail, 0, 0); !ok || !anyOK {
 		return nil, false
 	}
-	p.prims = append(p.prims, regions...)
+	p.prims = append(p.prims, extra...)
 	if len(p.segs) == 0 {
 		p.segs = make([]float32, scenesculpt.TubeGPUFloats)
 	}
@@ -680,10 +786,82 @@ func (p *sculptGPUField) gpuKeep(f *SculptField, keep *scenesculpt.SculptKeep) b
 type sculptGPUKeeps struct {
 	entries, ksegs []uint32
 	color          bool
+	// bodies are the entries of the solids bands lie on, one list for each cube of space near them.
+	bodies map[sculptGPUBodyKey][2]uint32
+	// laid are the lists of the keep being added, by its primitives' places in it.
+	laid [][2]uint32
+}
+
+// sculptGPUBodyKey is band prim's solid within its reach of cube cell, and of what lies within r of that.
+type sculptGPUBodyKey struct {
+	prim int32
+	cell [3]int32
+	r    float32
+}
+
+// addBody lists the entries of the solid band i lies on that can decide its distance where the band reads it for a point within r of q, and for a mirrored band those for the point's reflection after them. It returns their offset and their counts, the second in the high half.
+func (kp *sculptGPUKeeps) addBody(f *SculptField, pf *sculptGPUField, i int32, q [3]float64, r float64) [2]uint32 {
+	b := pf.laid[i]
+	side := b.reach / 2
+	key := sculptGPUBodyKey{prim: i, r: float32(r)}
+	for k := range 3 {
+		key.cell[k] = int32(math.Floor(q[k] / side))
+		q[k] = (float64(key.cell[k]) + .5) * side
+	}
+	if at, ok := kp.bodies[key]; ok {
+		return at
+	}
+	r += side*(math.Sqrt(3)/2+1e-6) + 1.01*b.reach
+	at := [2]uint32{uint32(len(kp.entries) / 4), kp.addSolid(b, q, r)}
+	if axis := f.Prims[i].MirrorAxis; axis != "" {
+		ax := scenesculpt.AxisIdx(axis)
+		q[ax] = -q[ax]
+		at[1] |= kp.addSolid(b, q, r) << 16
+	}
+	if kp.bodies == nil {
+		kp.bodies = map[sculptGPUBodyKey][2]uint32{}
+	}
+	kp.bodies[key] = at
+	return at
+}
+
+// addSolid appends the entries of b's solid within r of q, each term's ended by an entry of its op, -1 for the first, and its k, and returns their count.
+func (kp *sculptGPUKeeps) addSolid(b *sculptGPUBody, q [3]float64, r float64) uint32 {
+	from := len(kp.entries)
+	for n, keep := range b.solid.nearIn(q, r) {
+		if len(keep.Prims) == 0 {
+			continue
+		}
+		for k, m := range keep.Prims {
+			form := b.at[m]
+			off, cnt, flags := form.segBase, form.segCount, uint32(sculptKeepAllSegs)
+			if sub := keep.TubeSegs(k); sub != nil {
+				off, cnt, flags = uint32(len(kp.ksegs)), uint32(len(sub)), 0
+				for _, j := range sub {
+					kp.ksegs = append(kp.ksegs, form.segBase+uint32(j))
+				}
+			}
+			kp.entries = append(kp.entries, form.rec, off, cnt, flags)
+		}
+		t, op := &b.solid.terms[n], float32(-1)
+		if n > 0 {
+			op = sculptGPUOps[t.op]
+		}
+		kp.entries = append(kp.entries, math.Float32bits(op), 0, math.Float32bits(float32(t.k)), sculptKeepTerm|sculptKeepAllSegs)
+	}
+	return uint32(len(kp.entries)-from) / 4
 }
 
 // add packs keep, leaving out its paints unless kp.color is set, and returns its entries' offset and count.
 func (kp *sculptGPUKeeps) add(f *SculptField, pf *sculptGPUField, keep *scenesculpt.SculptKeep) (uint32, uint32) {
+	kp.laid = kp.laid[:0]
+	for _, i := range keep.Prims {
+		var at [2]uint32
+		if pf.laid[i] != nil && (kp.color || f.Prims[i].Op != "paint") {
+			at = kp.addBody(f, pf, i, [3]float64(keep.Ball[:3]), keep.Ball[3])
+		}
+		kp.laid = append(kp.laid, at)
+	}
 	off := len(kp.entries) / 4
 	for kn := range keep.Prims {
 		i := int(keep.Prims[kn])
@@ -727,6 +905,10 @@ func (kp *sculptGPUKeeps) add(f *SculptField, pf *sculptGPUField, keep *scenescu
 				flags |= sculptKeepAllSegs
 			}
 		}
+		if pf.laid[i] != nil {
+			segOff, segCnt = kp.laid[kn][0], kp.laid[kn][1]
+			flags |= sculptKeepLaid
+		}
 		kp.entries = append(kp.entries, uint32(i), segOff, segCnt, flags)
 	}
 	return uint32(off), uint32(len(kp.entries)/4 - off)
@@ -758,12 +940,16 @@ func (g *SculptGrid) samplePagesGPU(ctx context.Context, reqs []scenesculpt.Page
 	if len(onGPU) < sculptGPUMinJobs {
 		return reqs, nil
 	}
+	e := &s.entries(pf).sample
+	if !s.ready(e) {
+		return reqs, nil
+	}
 	for b0 := 0; b0 < len(onGPU); {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		b1 := min(b0+s.batch(&s.sample), len(onGPU))
-		if err := g.sampleBatch(pf, onGPU[b0:b1], gpuKeeps[b0:b1]); err != nil {
+		b1 := min(b0+s.batch(e), len(onGPU))
+		if err := g.sampleBatch(pf, e, onGPU[b0:b1], gpuKeeps[b0:b1]); err != nil {
 			return nil, err
 		}
 		b0 = b1
@@ -772,7 +958,7 @@ func (g *SculptGrid) samplePagesGPU(ctx context.Context, reqs []scenesculpt.Page
 }
 
 // sampleBatch samples one batch of pages on the GPU and stores the corners they request.
-func (g *SculptGrid) sampleBatch(pf *sculptGPUField, reqs []scenesculpt.PageRequest, keeps []*scenesculpt.SculptKeep) error {
+func (g *SculptGrid) sampleBatch(pf *sculptGPUField, e *sculptGPUEntry, reqs []scenesculpt.PageRequest, keeps []*scenesculpt.SculptKeep) error {
 	var kp sculptGPUKeeps
 	jobs := make([]uint32, 0, 8*len(reqs))
 	for n, r := range reqs {
@@ -780,7 +966,7 @@ func (g *SculptGrid) sampleBatch(pf *sculptGPUField, reqs []scenesculpt.PageRequ
 		bx, by, bz := r.Brick%g.pbx, (r.Brick/g.pbx)%g.pby, r.Brick/(g.pbx*g.pby)
 		jobs = append(jobs, uint32(bx), uint32(by), uint32(bz), uint32(r.From), uint32(r.To), off, cnt, 0)
 	}
-	data, err := g.f.sampler.run(g.f, pf, &kp, &g.f.sampler.sample, jobs, len(reqs))
+	data, err := g.f.sampler.run(g.f, pf, &kp, e, jobs, len(reqs))
 	if err != nil {
 		return err
 	}
@@ -870,13 +1056,17 @@ func (g *SculptGrid) placeVerticesGPU(ctx context.Context) ([]int32, []sculptGPU
 	if len(cells) < sculptGPUMinJobs {
 		return nil, nil, nil
 	}
+	e := &f.sampler.entries(pf).place
+	if !f.sampler.ready(e) {
+		return nil, nil, nil
+	}
 	index := make([]int32, len(g.Actives)*scenesculpt.SculptBrickCells)
 	verts := make([]sculptGPUVertex, len(cells))
 	for c0 := 0; c0 < len(cells); {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		batch := cells[c0:min(c0+f.sampler.batch(&f.sampler.place), len(cells))]
+		batch := cells[c0:min(c0+f.sampler.batch(e), len(cells))]
 		var kp sculptGPUKeeps
 		keepAt := map[int][2]uint32{}
 		jobs := make([]uint32, 0, 12*len(batch))
@@ -890,7 +1080,7 @@ func (g *SculptGrid) placeVerticesGPU(ctx context.Context) ([]int32, []sculptGPU
 			}
 			jobs = append(jobs, f32(c.p[0]), f32(c.p[1]), f32(c.p[2]), k[0], f32(c.lo[0]), f32(c.lo[1]), f32(c.lo[2]), k[1], f32(c.hi[0]), f32(c.hi[1]), f32(c.hi[2]), 0)
 		}
-		data, err := f.sampler.run(f, pf, &kp, &f.sampler.place, jobs, len(batch))
+		data, err := f.sampler.run(f, pf, &kp, e, jobs, len(batch))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -916,6 +1106,10 @@ type sculptGPUPoint struct {
 
 // evalPoints evaluates f, packed in pf, at pts on the GPU, each folding its keep of keeps, all of which gpuKeep must accept.
 func (s *SculptGPU) evalPoints(f *SculptField, pf *sculptGPUField, keeps []*scenesculpt.SculptKeep, pts []sculptGPUPoint) ([]float32, error) {
+	e := &s.entries(pf).points
+	if !s.ready(e) {
+		return nil, e.err
+	}
 	var kp sculptGPUKeeps
 	spans := make([]uint32, 0, 4*len(keeps))
 	for _, keep := range keeps {
@@ -924,12 +1118,12 @@ func (s *SculptGPU) evalPoints(f *SculptField, pf *sculptGPUField, keeps []*scen
 	}
 	vals := make([]float32, 0, len(pts))
 	for len(vals) < len(pts) {
-		batch := pts[len(vals):min(len(vals)+s.batch(&s.points), len(pts))]
+		batch := pts[len(vals):min(len(vals)+s.batch(e), len(pts))]
 		jobs := make([]uint32, 0, 4*len(batch)+len(spans))
 		for _, p := range batch {
 			jobs = append(jobs, math.Float32bits(float32(p.p[0])), math.Float32bits(float32(p.p[1])), math.Float32bits(float32(p.p[2])), p.keep)
 		}
-		data, err := s.run(f, pf, &kp, &s.points, append(jobs, spans...), len(batch))
+		data, err := s.run(f, pf, &kp, e, append(jobs, spans...), len(batch))
 		if err != nil {
 			return nil, err
 		}

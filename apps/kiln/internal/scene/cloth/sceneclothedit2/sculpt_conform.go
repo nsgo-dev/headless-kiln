@@ -282,6 +282,7 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 			l.Creased = true
 		}
 	}
+	laidOn(lay, s)
 	cp.Lay, cp.Under = lay, b.on
 	// A painted band is on its body already.
 	cp.Kept = op == "paint"
@@ -289,9 +290,18 @@ func layPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 		c, f := *s, *s.f
 		f.Prims, c.f = prims, &f
 		c.divide(side)
-		return lay.Over(c.dist)
+		over := lay.Over(c.dist)
+		laidOn(over, &c)
+		return over
 	}
 	return nil
+}
+
+// laidOn tells a band what the solid under it is made of, for the GPU to fold.
+func laidOn(lay scenelay.Layer, s *coverSolid) {
+	if b, ok := lay.(*scenelay.Band); ok {
+		b.On = s
+	}
 }
 
 // reflectBeard completes a beard written on one side of the mirror plane: its line runs on up the other cheek, and a tip off the plane gets its reflection.

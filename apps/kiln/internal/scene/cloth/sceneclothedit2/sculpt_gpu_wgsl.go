@@ -1,7 +1,120 @@
 package sceneclothedit2
 
-// sculptGPUWGSL is the whole compute shader of SculptGPU: the entry points and the fold, the detail layers, and the shapes cut from a section.
-const sculptGPUWGSL = sculptSampleWGSL + sculptDetailWGSL + sculptSectionWGSL
+// sculptGPUWGSL is the whole compute shader of SculptGPU: the entry points and the fold, the detail layers, the shapes cut from a section and, with lays, the bands.
+func sculptGPUWGSL(lays bool) string {
+	band := sculptBareWGSL
+	if lays {
+		band = sculptLayWGSL
+	}
+	return sculptSampleWGSL + sculptDetailWGSL + sculptSectionWGSL + band
+}
+
+// sculptBareWGSL stands for sculptLayWGSL where no band is folded, so that the compiler has half as much to do.
+const sculptBareWGSL = `
+fn laidDist(base: u32, e: vec4<u32>, side: u32, p: vec3<f32>, lose: f32) -> f32 { return FAR; }
+`
+
+// sculptLayWGSL measures a band over the solid it lies on, as scenelay.Band.Under does, from the record scenelay.Band.PackGPU writes. The band's keep entry has the offset of the solid's own entries, which lie in keeps too, and their counts, the low half for the point and the high half, after them, for its reflection. They fold as coverSolid.dist does: after the entries of each term's primitives comes one with TERM, its op, -1 for the first, and its k.
+const sculptLayWGSL = `
+const TERM: u32 = 256u;
+
+fn bodyDist(off: u32, cnt: u32, p: vec3<f32>) -> f32 {
+ var d = 0.0;
+ var t = 0.0;
+ var starts = true;
+ for (var n = off; n < off + cnt; n = n + 1u) {
+  let e = keeps[n];
+  if ((e.w & TERM) != 0u) {
+   let op = bitcast<f32>(e.x);
+   if (op < 0.0) { d = t; } else { d = combine(d, t, op, bitcast<f32>(e.z)); }
+   starts = true;
+   continue;
+  }
+  let base = e.x*PV;
+  let ax = i32(prims[base].z);
+  let mirror = vec3<f32>(1.0) - 2.0*axis(ax);
+  var q = p;
+  var dp = FAR;
+  for (var side = 0; side < 2; side = side + 1) {
+   dp = min(dp, shapeDist(base, e, q));
+   if (ax < 0) { break; }
+   q = q*mirror;
+  }
+  if (starts) { t = dp; } else { t = combine(t, dp, prims[base].y, prims[base + 1u].w); }
+  starts = false;
+ }
+ return d;
+}
+
+// bodyHeight is skin.over: the height of p over the solid, whose slope it takes over a step large enough for float32. It measures the solid in one place, since the compiler inlines it: at p, at the corners of a small tetrahedron and at p's foot.
+fn bodyHeight(off: u32, cnt: u32, p: vec3<f32>, reach: f32) -> f32 {
+ let far = 4.0*reach;
+ let step = 0.001*reach;
+ var q = p;
+ var d = 0.0;
+ var g = vec3<f32>(0.0);
+ var l = 1.0;
+ for (var n = 0; n < 6; n = n + 1) {
+  let corner = vec3<f32>(select(-1.0, 1.0, n == 1 || n == 4), select(-1.0, 1.0, n > 2), select(-1.0, 1.0, (n & 1) == 0));
+  if (n > 0 && n < 5) { q = p + (vec3<f32>(3.1, 2.3, 4.7) + corner)*step; }
+  let v = bodyDist(off, cnt, q);
+  if (n == 0) {
+   d = v;
+   if (abs(d) >= far) { break; }
+  } else if (n < 5) {
+   g = g + corner*v;
+   if (n == 4) {
+    g = g/(4.0*step);
+    l = max(length(g), 0.5);
+    q = p - g*(d/(l*l));
+   }
+  } else {
+   return d + ((d + v)/l - d)*clamp((far - abs(d))/reach, 0.0, 1.0);
+  }
+ }
+ return d;
+}
+
+fn smax(a: f32, b: f32, k: f32) -> f32 { return -smin(-a, -b, k); }
+
+fn laidDist(base: u32, e: vec4<u32>, side: u32, p: vec3<f32>, lose: f32) -> f32 {
+ let rec = u32(prims[base + 7u].w);
+ let r0 = recf(rec);
+ let r1 = recf(rec + 1u);
+ let r2 = recf(rec + 2u);
+ let r3 = recf(rec + 3u);
+ let thick = r1.w;
+ let roll = r2.w;
+ let q = p - r0.xyz;
+ var o = abs(dot(q, r1.xyz)) - r0.w;
+ if (r3.w != 0.0) {
+  // Band.ends: u runs along the middle of the wedge and v across it, folded onto one side.
+  let a = recf(rec + 6u);
+  let x = dot(q, r2.xyz);
+  let z = dot(q, r3.xyz);
+  let u = z*a.y + x*a.x;
+  let v = abs(x*a.y - z*a.x);
+  var out = v*a.w - u*a.z;
+  if (u*a.w + v*a.z < 0.0) { out = select(1.0, -1.0, out < 0.0)*length(vec2<f32>(u, v)); }
+  o = smax(o, out, thick);
+ }
+ let box = length(max(max(recf(rec + 4u).xyz - p, p - recf(rec + 5u).xyz), vec3<f32>(0.0)));
+ var least = o - roll*0.25;
+ if (box > 0.0) { least = max(least, box); }
+ if (least > lose) { return least; }
+ var off = e.y;
+ var cnt = e.z & 0xffffu;
+ if (side == 1u) {
+  off = off + cnt;
+  cnt = e.z >> 16u;
+ }
+ let n = bodyHeight(off, cnt, p, thick);
+ var d = smax(n - thick, o, thick);
+ if (roll > 0.0) { d = smin(d, length(vec2<f32>(o + roll, n - thick + roll*0.5)) - roll, roll); }
+ if (box > 0.0) { d = max(d, box); }
+ return d;
+}
+`
 
 // sculptDetailWGSL moves a distance by the detail record at rec, as CompiledDetail.Displace does, leaving it alone where it stays above lose however far the detail moves it. CompiledDetail.PackGPU writes the record: a header of four vec4s, the frame's origin with one integer holding the fold axis (3 for none), whether the frame is rotated and the number of layers, then the rotation's rows, the first with the frame's scale and the second with the detail's reach; and LV vec4s for each layer, its flags, amplitude, inverse scale and lacunarity, then its gain, squash, reference radius and falloff, then the stripes' or the flow's direction, or a tube flow's first sub-segment, count and 1 for a closed tube, with the region's primitive record, 0 for none, and three pairs of 64-bit lattice seeds.
 //

@@ -14,6 +14,8 @@ type Band struct {
 	lo, hi    Vec
 	// cum is the length of the band's outer face from angle 0 to each of bandSteps equal angles, and first and last the samples the band starts and ends at.
 	cum []float64
+	// On is what the solid's distance is folded from, for a caller that measures the band elsewhere (PackGPU); nil when it is not known.
+	On any
 }
 
 const bandSteps = 256
@@ -177,6 +179,28 @@ func (b *Band) raw(p Vec, o float64) float64 {
 		d = -smax(-d, -e, b.roll)
 	}
 	return d
+}
+
+// Reach is how far over the solid the band measures heights.
+func (b *Band) Reach() float64 { return b.reach }
+
+// PackGPU appends the band's record to recs, whose length is a multiple of 4, and returns the vec4 it starts at: Pos and half the width; the axis across its planes and the thickness; the axis an angle grows towards and the roll; the axis angles start at, and 1 when the band has ends; its box, each corner with an unused number; and the sine and cosine of the middle of its stretch and of half of it.
+func (b *Band) PackGPU(recs []uint32) ([]uint32, uint32) {
+	at := uint32(len(recs) / 4)
+	f := func(v ...float64) {
+		for _, v := range v {
+			recs = append(recs, math.Float32bits(float32(v)))
+		}
+	}
+	ends, half, mid := 0.0, 0.0, 0.0
+	if b.around != nil {
+		ends, half = 1, (b.around[1]-b.around[0])/2
+		mid = b.around[0] + half
+	}
+	n, x, z := b.axis(1), b.axis(0), b.axis(2)
+	f(b.Pos[0], b.Pos[1], b.Pos[2], b.Width/2, n[0], n[1], n[2], b.thickness, x[0], x[1], x[2], b.roll, z[0], z[1], z[2], ends, b.lo[0], b.lo[1], b.lo[2], 0, b.hi[0], b.hi[1], b.hi[2], 0)
+	f(math.Sin(mid), math.Cos(mid), math.Sin(half), math.Cos(half))
+	return recs, at
 }
 
 func (b *Band) Interval(p Vec, r float64) (lo, hi float64) {

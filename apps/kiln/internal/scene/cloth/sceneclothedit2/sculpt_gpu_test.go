@@ -167,7 +167,9 @@ func testSculptGPUMesh(t *testing.T, s *SculptGPU, src string) {
 
 // TestSculptWGSLCompiles compiles the shaders on machines without a GPU too, since NSGo refuses WGSL only when a shader is created.
 func TestSculptWGSLCompiles(t *testing.T) {
-	if _, err := gpu.CompileWGSL(sculptGPUWGSL); err != nil {
-		t.Fatal(err)
+	for _, lays := range []bool{false, true} {
+		if _, err := gpu.CompileWGSL(sculptGPUWGSL(lays)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
