@@ -661,6 +661,17 @@ func (f *SculptField) SweepTube(pc *scenesculpt.SculptPiece, tris int) render3d.
 	return scenesculpt.WithReflection(f.Prims[sh.Member].Sweep(tris/2), across)
 }
 
+// CoarseSkin is the mesh of pc, a tube laid without a grid, in at most tris triangles.
+func (f *SculptField) CoarseSkin(pc *scenesculpt.SculptPiece, tris int) render3d.Mesh {
+	sh, m := &f.Shells[pc.Tag-1], pc.Mesh
+	p, across := &f.Prims[sh.Member], sh.across()
+	if across < 0 {
+		return p.Coarse(m, tris)
+	}
+	n := len(m.Positions) / 2
+	return scenesculpt.WithReflection(p.Coarse(render3d.Mesh{Positions: m.Positions[:n], Normals: m.Normals[:n], Indices: m.Indices[:len(m.Indices)/2]}, tris/2), across)
+}
+
 // Lowered reports whether extracting f's shells sampled one at less than its resolution.
 func (f *SculptField) Lowered() bool { return len(f.lowered) > 0 }
 

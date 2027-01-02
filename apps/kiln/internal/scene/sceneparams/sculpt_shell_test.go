@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
@@ -899,14 +900,37 @@ primitives:
 			t.Errorf("%s: takes the grid of %.2g m, its skin is %.2g m off", c.name, field.InternalVoxel, off)
 			continue
 		}
+		// cut is how deep a notch m has in the two lines along the tube that are its outline, short of its ends.
+		var rim []math3d.Vec3
+		first := len(pieces[1].Mesh.Positions) % 40
+		if first == 2 {
+			// The middles of both ends.
+			first = 1
+		}
+		rings := len(pieces[1].Mesh.Positions) / 40
+		for i := rings / 10; i < rings*9/10; i++ {
+			rim = append(rim, pieces[1].Mesh.Positions[first+40*i], pieces[1].Mesh.Positions[first+40*i+20])
+		}
+		cut := func(m render3d.Mesh) float64 {
+			vec := func(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
+			worst := 0.0
+			for _, r := range rim {
+				near := math.Inf(1)
+				for i := 0; i < len(m.Indices); i += 3 {
+					near = min(near, scenelod.PointTriangleDist(vec(r), vec(m.Positions[m.Indices[i]]), vec(m.Positions[m.Indices[i+1]]), vec(m.Positions[m.Indices[i+2]])))
+				}
+				worst = max(worst, near)
+			}
+			return worst
+		}
 		for _, tris := range []int{140, 300, 1000, 4000} {
 			ws := sceneclothedit2.WrapSculptAsScene("lock", []scenemodel.Part{{Mesh: grid}})
 			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
 				t.Fatal(err)
 			}
-			mine, err := scenefloristry.ThinSkin(t.Context(), f, &pieces[1], tris, new(scenemeshops.Stray))
-			if err != nil {
-				t.Fatal(err)
+			mine := scenefloristry.ThinSkin(f, &pieces[1], tris)
+			if n := len(mine.Indices) / 3; n > tris || n < tris*3/4 {
+				t.Errorf("%s: %d triangles for %d", c.name, n, tris)
 			}
 			mean, worst := off(mine)
 			turned := f.TurnedOver(1, mine)
@@ -914,6 +938,11 @@ primitives:
 			gridMean, gridWorst := off(laid)
 			gridTurned := f.TurnedOver(1, laid)
 			dark, gridDark := litFromBehind(mine), litFromBehind(laid)
+			notch, gridNotch := cut(mine), cut(laid)
+			t.Logf("%s in %d triangles: its rims are cut by %.2g m, the grid's by %.2g", c.name, tris, notch, gridNotch)
+			if notch > max(gridNotch, 2e-4) {
+				t.Errorf("%s in %d triangles: its rims are cut by %.2g m, the grid's by %.2g", c.name, tris, notch, gridNotch)
+			}
 			t.Logf("%s in %d triangles: %.2g m off, %.2g at most, %d turned, %d lit from behind; the grid's %.2g, %.2g, %d and %d", c.name, tris, mean, worst, turned, dark, gridMean, gridWorst, gridTurned, gridDark)
 			// Where a thin end comes down to a sheet of a few triangles, no normal suits both of its sides.
 			if 4*dark > gridDark {

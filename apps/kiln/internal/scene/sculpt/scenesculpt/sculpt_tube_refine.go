@@ -542,3 +542,220 @@ func (t *compiledTube) stands(q *TubeStation, u float64) float64 {
 	// A lens bulges between rims as thick as its edge.
 	return q.R * ((1-t.Edge)*x + t.Edge*math.Sqrt(x))
 }
+
+// rimWeight is how much more a rim counts than the same length of any other line along a lock: it is the outline, where a cut corner shows first.
+const rimWeight = 4
+
+// Coarse is m, a Skin of p, in at most tris triangles: of its rings and of the lines along it, those that lose the least of its shape are kept whole, with the corners and normals they have. A rim stays one line from end to end then, where a general decimation leaves notches in it.
+func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
+	if len(m.Indices)/3 <= tris {
+		return m
+	}
+	const around, half = skinAround, skinAround / 2
+	bent := p.Tube.curl > 0
+	first := 1
+	if bent {
+		first = 0
+	}
+	rings := (len(m.Positions) - first) / around
+	apex := (len(m.Positions)-first)%around == 1
+	at := func(i, k int) math3d.Vec3 { return m.Positions[first+i*around+k%around] }
+
+	// cell is how much of the surface each corner stands for.
+	cell := make([]float64, rings*around)
+	for i := range rings {
+		for k := range around {
+			v := at(i, k)
+			long := v.Sub(at(max(i-1, 0), k)).Len() + v.Sub(at(min(i+1, rings-1), k)).Len()
+			wide := v.Sub(at(i, k+around-1)).Len() + v.Sub(at(i, k+1)).Len()
+			cell[i*around+k] = float64(long) * float64(wide) / 4
+		}
+	}
+	// loss is what the surface loses at a corner when a line from a to b takes its place.
+	loss := func(i, k int, a, b math3d.Vec3) float64 {
+		v, ab := at(i, k%around), b.Sub(a)
+		h := float32(0)
+		if l := ab.Dot(ab); l > 0 {
+			h = min(max(v.Sub(a).Dot(ab)/l, 0), 1)
+		}
+		d := v.Sub(a.Add(ab.Scale(h)))
+		return float64(d.Dot(d)) * cell[i*around+k%around]
+	}
+
+	// The lines are chosen on one side from rim to rim, and the other side has the same.
+	wide := least(half+1, half, func(a, b int) float64 {
+		sum := 0.0
+		for i := 0; i < rings; i += 3 {
+			for k := a + 1; k < b; k++ {
+				sum += loss(i, k, at(i, a), at(i, b)) + loss(i, around-k, at(i, around-a), at(i, around-b))
+			}
+		}
+		return 3 * sum
+	})
+	// along is what each line loses between two rings, of which a few in between tell enough.
+	along := make([]float64, around*rings*rings)
+	for k := range around {
+		for a := range rings {
+			for b := a + 2; b < rings; b++ {
+				n := min(b-a-1, 6)
+				sum := 0.0
+				for j := range n {
+					sum += loss(a+1+(2*j+1)*(b-a-1)/(2*n), k, at(a, k), at(b, k))
+				}
+				along[(k*rings+a)*rings+b] = sum * float64(b-a-1) / float64(n)
+			}
+		}
+	}
+
+	best, keptRings, keptLines := math.Inf(1), []int(nil), []int(nil)
+	for n := 2; n <= half; n++ {
+		sides := 2 * n
+		caps := 2 * sides
+		if bent {
+			caps = 2 * (sides - 2)
+			if apex {
+				caps = sides - 2 + sides
+			}
+		}
+		most := min((tris-caps)/(2*sides), rings-1)
+		if most < 2 {
+			break
+		}
+		across := wide.pick(n)
+		lines := slices.Clone(across)
+		for i := n - 1; i > 0; i-- {
+			lines = append(lines, around-across[i])
+		}
+		long := least(rings, most, func(a, b int) float64 {
+			sum := 0.0
+			for i, k := range lines {
+				gap := float64((lines[(i+1)%sides]-lines[(i+sides-1)%sides]+around)%around) / 2
+				if k == 0 || k == half {
+					gap *= rimWeight
+				}
+				sum += gap * along[(k*rings+a)*rings+b]
+			}
+			return sum
+		})
+		if sum := wide.loss(n) + long.loss(most); sum < best {
+			best, keptRings, keptLines = sum, long.pick(most), lines
+		}
+	}
+	if keptRings == nil {
+		return m
+	}
+
+	out := render3d.Mesh{}
+	keep := func(v int) uint32 {
+		out.Positions, out.Normals = append(out.Positions, m.Positions[v]), append(out.Normals, m.Normals[v])
+		return uint32(len(out.Positions) - 1)
+	}
+	if !bent {
+		keep(0)
+	}
+	n := len(keptLines)
+	for _, i := range keptRings {
+		for _, k := range keptLines {
+			keep(first + i*around + k)
+		}
+	}
+	corner := func(i, k int) uint32 { return uint32(first + i*n + k%n) }
+	for r := range len(keptRings) - 1 {
+		i, j := keptRings[r], keptRings[r+1]
+		for c := range n {
+			k, l := keptLines[c], keptLines[(c+1)%n]
+			if l == 0 {
+				l = around
+			}
+			a, b, d, e := corner(r, c), corner(r, c+1), corner(r+1, c), corner(r+1, c+1)
+			// Of the two diagonals, the one that lies closer to what was between them.
+			mid := at((i+j)/2, (k+l)/2)
+			if one, other := at(i, l).Add(at(j, k)).Scale(0.5).Sub(mid), at(i, k).Add(at(j, l)).Scale(0.5).Sub(mid); one.Dot(one) <= other.Dot(other) {
+				out.Indices = append(out.Indices, a, b, d, b, e, d)
+			} else {
+				out.Indices = append(out.Indices, a, b, e, a, e, d)
+			}
+		}
+	}
+	last := len(keptRings) - 1
+	end := uint32(0)
+	if apex {
+		end = keep(len(m.Positions) - 1)
+	}
+	for c := range n {
+		if !bent {
+			out.Indices = append(out.Indices, 0, corner(0, c+1), corner(0, c))
+		}
+		if apex {
+			out.Indices = append(out.Indices, end, corner(last, c), corner(last, c+1))
+		}
+	}
+	if bent {
+		// The flat ends of a bent section are closed from side to side, as sweep closes them.
+		for c := range n / 2 {
+			a, b, d, e := c, c+1, (n-c)%n, n-c-1
+			if a != d {
+				out.Indices = append(out.Indices, corner(0, b), corner(0, a), corner(0, d))
+				if !apex {
+					out.Indices = append(out.Indices, corner(last, a), corner(last, b), corner(last, d))
+				}
+			}
+			if b != e {
+				out.Indices = append(out.Indices, corner(0, b), corner(0, d), corner(0, e))
+				if !apex {
+					out.Indices = append(out.Indices, corner(last, d), corner(last, b), corner(last, e))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// steps are the best ways from place 0 to place n-1 in so many steps: sum[s*n+i] is the least loss to place i in s+1 of them, and from[s*n+i] the place before it.
+type steps struct {
+	n    int
+	sum  []float64
+	from []int32
+}
+
+// least finds them for up to most steps, where one from a to b loses cost(a, b).
+func least(n, most int, cost func(a, b int) float64) steps {
+	s := steps{n: n, sum: make([]float64, most*n), from: make([]int32, most*n)}
+	costs := make([]float64, n*n)
+	for a := range n {
+		for b := a + 1; b < n; b++ {
+			costs[a*n+b] = cost(a, b)
+		}
+	}
+	for i := range n {
+		s.sum[i] = costs[i]
+		if i == 0 {
+			s.sum[i] = math.Inf(1)
+		}
+	}
+	for k := 1; k < most; k++ {
+		for b := range n {
+			low, by := math.Inf(1), 0
+			for a := k; a < b; a++ {
+				if sum := s.sum[(k-1)*n+a] + costs[a*n+b]; sum < low {
+					low, by = sum, a
+				}
+			}
+			s.sum[k*n+b], s.from[k*n+b] = low, int32(by)
+		}
+	}
+	return s
+}
+
+// loss is the least that the whole way loses in k steps.
+func (s *steps) loss(k int) float64 { return s.sum[k*s.n-1] }
+
+// pick is the places of that way, both ends among them.
+func (s *steps) pick(k int) []int {
+	out := make([]int, k+1)
+	out[k] = s.n - 1
+	for i := k - 1; i > 0; i-- {
+		out[i] = int(s.from[i*s.n+out[i+1]])
+	}
+	return out
+}
