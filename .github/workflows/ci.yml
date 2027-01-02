@@ -84,6 +84,7 @@ jobs:
       legs: ${{ steps.scope.outputs.legs }}
       macos: ${{ steps.scope.outputs.macos }}
       macos_preview: ${{ steps.scope.outputs.macos_preview }}
+      vet_windows: ${{ steps.scope.outputs.vet_windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,11 +117,15 @@ jobs:
             else
               echo "::warning::desktop-scope.sh failed; running every leg"
             fi
-            if [ -n "$windows" ]; then legs+=$(leg windows-latest "$windows" 4); fi
-            if [ -n "$arm64" ]; then legs+=$(leg ubuntu-24.04-arm "$arm64" 4); fi
+            # Setting a machine up takes longer than testing the few packages of most changes, so those go to one.
+            shards() { if [ "$1" = ./... ]; then echo 4; else echo 1; fi; }
+            if [ -n "$windows" ]; then legs+=$(leg windows-latest "$windows" "$(shards "$windows")"); fi
+            if [ -n "$arm64" ]; then legs+=$(leg ubuntu-24.04-arm "$arm64" "$(shards "$arm64")"); fi
             {
               echo "macos=$macos"
               echo "macos_preview=$macos_preview"
+              # Its own leg vets Windows' files only with every package under test; otherwise the Linux legs do.
+              if [ -n "$windows" ] && [ "$windows" != ./... ]; then echo vet_windows=true; fi
             } >> "$GITHUB_OUTPUT"
             {
               echo "Linux tests every package the change can alter; main tests every package on macOS, Windows and Linux."
@@ -193,19 +198,12 @@ jobs:
       # The arm64 leg only checks output; vet finds nothing there that it does not find on ubuntu-latest.
       # Linux vets as it tests (-vet=all), which loads and compiles every package once rather than twice.
       - name: Vet
-        if: matrix.os == 'windows-latest' || matrix.os == 'macos-latest'
+        if: matrix.packages == './...' && (matrix.os == 'windows-latest' || matrix.os == 'macos-latest')
         timeout-minutes: ${{ runner.os == 'macOS' && 45 || 30 }}
         shell: bash
-        # Each shard vets its part of all packages, also where it tests only changed ones.
         run: |
           ../../.github/scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }} ./... > "$RUNNER_TEMP/all-packages"
           xargs go vet < "$RUNNER_TEMP/all-packages"
-      # Compiles what the tests of a pull request's changed packages do not. go build leaves out a package with nothing but tests when it matches ./..., but fails on one named by its path, so those are dropped first. It runs with every package under test too, where it adds little, as a pull request that changes this file tests every package and would otherwise never run it.
-      - name: Build
-        if: matrix.os == 'windows-latest'
-        timeout-minutes: 30
-        shell: bash
-        run: xargs go list -f '{{if or .GoFiles .CgoFiles}}{{.ImportPath}}{{end}}' < "$RUNNER_TEMP/all-packages" | xargs go build
       - name: Test
         id: test
         timeout-minutes: ${{ runner.os == 'macOS' && 75 || 40 }}
@@ -236,6 +234,15 @@ jobs:
           fi
           echo finished=true >> "$GITHUB_OUTPUT"
           exit "$rc"
+      # Compiles and vets for Windows what the change can alter. No file here uses cgo, so nothing of Windows is left out, and a Linux processor costs half as much and has the build cache every run shares.
+      - name: Vet for Windows
+        if: matrix.os == 'ubuntu-latest' && needs.scope.outputs.vet_windows == 'true'
+        timeout-minutes: 20
+        shell: bash
+        env:
+          GOOS: windows
+          CGO_ENABLED: "0"
+        run: xargs -r go vet < "$RUNNER_TEMP/packages"
       # The desktop viewer the Release workflow ships beside kiln; it builds on apps/kiln through a replace directive, so with the kiln packages cached it takes a minute or two.
       - name: Preview
         if: matrix.os != 'ubuntu-24.04-arm' && matrix.shard == matrix.shards
