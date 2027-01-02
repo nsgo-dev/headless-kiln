@@ -465,6 +465,7 @@ func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[st
 	asm, compDiags := cadcompile.CompileWith(parsed, cadcompile.CompileOptions{
 		LoadMesh:          meshLoader,
 		SynthesizeTexture: SynthesizeCADTexture(0),
+		Stuff:             JointStuff,
 		Context:           env.Ctx,
 	})
 	if err := env.Ctx.Err(); err != nil {

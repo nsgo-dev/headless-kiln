@@ -635,6 +635,9 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	}
 	errs := 0
 	for _, d := range doc.Diagnostics {
+		if d.Code == diag.CodeCADJointsBare {
+			lines = append(lines, d.Message+"; "+d.Fix)
+		}
 		if d.Severity != diag.Error {
 			continue
 		}

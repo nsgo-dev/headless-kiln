@@ -31,6 +31,8 @@ var (
 	// heapForms are the pieces of a heap and heapOrders how its materials are spread.
 	heapForms  = []string{"chunk", "stone"}
 	heapOrders = []string{"mixed", "middle"}
+	// JoinKinds are what holds two parts together (package cadjoin).
+	JoinKinds = []string{"screw", "nail", "bolt", "peg", "rivet", "collar", "weld"}
 	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
 	exprFuncs  = expr.Funcs
 	exprConsts = expr.Consts
@@ -53,18 +55,24 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadEdgesObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadCoatObj, cadTemplateObj, CadPartObj, cadOnObj, cadOntoObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                                                                                                                                                         *formspec.Format
+	cadDocObj, cadEdgesObj, cadFastenObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadCoatObj, cadTemplateObj, CadPartObj, cadOnObj, cadOntoObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadJitterObj, cadCoverObj, cadHeapObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                                                                                                                                       *formspec.Format
 )
 
 func init() {
 	e, s := formspec.Expr, formspec.Str
 	v2, v3 := formspec.Vec(e(), 2).Labeled("v2"), formspec.Vec(e(), 3).Labeled("v3")
 	key := formspec.Key
-	cadEdgesObj = &formspec.Object{Name: "Edges", Doc: "Bevels, narrowed to fit.", Fields: []formspec.Field{
+	cadEdgesObj = &formspec.Object{Name: "Edges", Doc: "Bevels, fitted.", Fields: []formspec.Field{
 		key("share", e()).Def("0.02").Note("of size"), key("width", e()), key("segments", e()),
 	}}
 	edgesVal := formspec.AnyOf(formspec.Bool(), e(), formspec.Ref(cadEdgesObj)).Labeled("b|e|Edges")
+	cadFastenObj = &formspec.Object{Name: "Fasten", Fields: []formspec.Field{
+		key("to", formspec.AnyOf(s(), formspec.List(s()))).Note("def all touched"),
+		key("with", formspec.Enum(JoinKinds...)).Note("def by material"),
+		key("size", e()), key("count", e()), key("material", s()),
+		key("along", s()).Note("face with edge studs"), key("gap", e()),
+	}}
 	cadSheenObj = &formspec.Object{Name: "Sheen", Fields: []formspec.Field{
 		key("color", s()),
 		key("strength", formspec.Num()),
@@ -126,7 +134,7 @@ func init() {
 		key("face", formspec.Enum(faceNames...).Labeled("top|bottom|left|right|front|back|+x|-x..")).Def("top"),
 		key("offset", e()).Def("0").Note("gap"),
 	}}
-	cadOntoObj = &formspec.Object{Name: "Onto", Doc: "Lies along target's surface, curved too; a text fits it, as paint.", Fields: []formspec.Field{
+	cadOntoObj = &formspec.Object{Name: "Onto", Doc: "Lies along target's surface; a text fits it.", Fields: []formspec.Field{
 		key("target", s()).Alias("part").Req(),
 		key("face", formspec.Enum(faceNames...).Labeled("as On")).Def("front"),
 		key("at", v2).Def("[0,0]").Note("right, up"),
@@ -177,7 +185,7 @@ func init() {
 		key("skip", formspec.List(formspec.AnyOf(e(), v3))).Note("from 0; grid: [i,j,k]"),
 		key("with", formspec.Map(formspec.AnyOf(e(), formspec.List(e())))).Note("per copy: list, or e of i, n, t, rand(a,b)"),
 	}}
-	cadHeapObj = &formspec.Object{Name: "Heap", Doc: "Fills a part's hollow or its top.", Fields: []formspec.Field{
+	cadHeapObj = &formspec.Object{Name: "Heap", Doc: "In a part's hollow or on top.", Fields: []formspec.Field{
 		key("on", s()).Req(),
 		key("size", e()).Req(),
 		key("form", formspec.Enum(heapForms...)).Def("chunk").Note("stone: round"),
@@ -189,7 +197,7 @@ func init() {
 		key("jitter", e()).Def(".6"),
 		key("seed", formspec.Int()).Def("0"),
 	}}
-	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses over a part, cut at its edges.", Fields: []formspec.Field{
+	cadCoverObj = &formspec.Object{Name: "Cover", Doc: "Courses over a part.", Fields: []formspec.Field{
 		key("on", s()).Req(),
 		key("form", formspec.Enum(coverForms...)).Def("brick"),
 		key("face", formspec.Enum(coverFaces...)).Note("def walls"),
@@ -203,7 +211,7 @@ func init() {
 		key("along", s()).Def("up").Note("x|-x|y.."),
 		key("seed", formspec.Int()).Def("0"),
 	}}
-	cadSegObj = &formspec.Object{Name: "Seg", Doc: "Arc, fillet or curve from the previous point.", Fields: []formspec.Field{
+	cadSegObj = &formspec.Object{Name: "Seg", Doc: "From the last point.", Fields: []formspec.Field{
 		key("arc", v2).Note("end"), key("radius", e()), key("through", v2), key("cw", formspec.Bool()),
 		key("fillet", e()), key("smooth", formspec.List(v2)), key("segments", e()).Def("48"),
 	}}
@@ -251,11 +259,11 @@ func init() {
 		key("parts", formspec.List(formspec.Ref(CadPartObj))).Alias("targets"),
 	}, Variants: []formspec.Variant{
 		{Name: "bevel", Params: []formspec.Param{formspec.P("edges", "sharp"), formspec.PReq("width"), formspec.P("segments", "1"), formspec.Param{Name: "clamp", Default: "true"}}},
-		{Name: "shell", Aliases: []string{"solidify"}, Params: []formspec.Param{{Name: "thickness", Required: true, Doc: "inward wall"}, formspec.P("openTop", "false"), formspec.P("openFaces", ""), formspec.P("innerMaterial", "")}},
+		{Name: "shell", Aliases: []string{"solidify"}, Params: []formspec.Param{{Name: "thickness", Required: true, Doc: "inward"}, formspec.P("openTop", "false"), formspec.P("openFaces", ""), formspec.P("innerMaterial", "")}},
 		{Name: "inset", Params: []formspec.Param{formspec.P("faces", "all"), formspec.PReq("amount"), {Name: "depth", Default: "0", Doc: ">0 pushes in"}, formspec.P("material", ""), formspec.P("sideMaterial", "")}},
 		{Name: "extrude", Params: []formspec.Param{formspec.P("faces", "top"), {Name: "distance", Required: true}, formspec.P("scale", "1"), formspec.P("material", ""), formspec.P("sideMaterial", "")}},
 		{Name: "subsurf", Params: []formspec.Param{{Name: "levels", Default: "1", Doc: "1..6"}, formspec.Param{Name: "crease", Default: "true"}, formspec.P("smooth", "true")}},
-		{Name: "remesh", Params: []formspec.Param{{Name: "resolution", Default: "64", Doc: "cells, longest side"}}},
+		{Name: "remesh", Params: []formspec.Param{{Name: "resolution", Default: "64", Doc: "longest side"}}},
 		{Name: "draft", Params: []formspec.Param{formspec.P("faces", "sides"), {Name: "angle|angleDeg", Required: true, Doc: ">0 narrows up"}, {Name: "neutral", Default: "bottom"}}},
 		{Name: "bend", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}, Doc: "a group as one, foot fixed"},
 		{Name: "twist", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},
@@ -308,6 +316,7 @@ func init() {
 		key("pattern", formspec.AnyOf(formspec.Ref(cadPatternObj), formspec.List(formspec.Ref(cadPatternObj)))),
 		key("ops", formspec.List(formspec.Ref(cadOpObj))).Alias("modifiers"),
 		key("edges", edgesVal).Note("else file's"),
+		key("fasten", formspec.AnyOf(formspec.Bool(), formspec.Enum(JoinKinds...), formspec.Ref(cadFastenObj)).Labeled("b|kind|Fasten")),
 	}
 	CadPartObj.Variants = []formspec.Variant{
 		{Name: "box", Aliases: []string{"cube"}, Params: []formspec.Param{{Name: "size", Doc: "or:", Type: v3}, formspec.P("width", "1"), formspec.P("height", "1"), formspec.P("depth", "1")}},
@@ -316,8 +325,8 @@ func init() {
 		{Name: "sphere", Params: []formspec.Param{formspec.P("radius", "0.5"), formspec.P("segments", "32"), formspec.P("rings", "16")}},
 		{Name: "torus", Params: []formspec.Param{formspec.P("majorRadius", "0.5"), formspec.P("minorRadius", "0.15"), formspec.P("majorSegments", "32"), formspec.P("minorSegments", "16")}},
 		{Name: "pipe", Aliases: []string{"tube"}, Params: []formspec.Param{formspec.P("outerRadius", "0.5"), formspec.P("innerRadius", "0.3"), formspec.P("height", "1"), formspec.P("segments", "32"), formspec.P("axis", "")}},
-		{Name: "extrude2d", Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[x,y] seen from above, +y back"}, formspec.P("holes", ""), formspec.P("height", "1")}, Doc: "extruded up"},
-		{Name: "revolve", Aliases: []string{"lathe"}, Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[r,h]; r=0 closes a pole"}, formspec.P("segments", "32"), {Name: "angle|angleDeg", Default: "full"}}, Doc: "about up"},
+		{Name: "extrude2d", Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[x,y] from above, +y back"}, formspec.P("holes", ""), formspec.P("height", "1")}, Doc: "extruded up"},
+		{Name: "revolve", Aliases: []string{"lathe"}, Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[r,h]; r=0: pole"}, formspec.P("segments", "32"), {Name: "angle|angleDeg", Default: "full"}}, Doc: "about up"},
 		{Name: "loft", Params: []formspec.Param{{Name: "sections", Required: true, Doc: "closed loops"}, formspec.P("closed", "false")}},
 		{Name: "sweep", Params: []formspec.Param{formspec.P("profile", ""), {Name: "radius", Doc: "or: circle"}, formspec.P("segments", "16"), {Name: "path", Required: true}, formspec.P("endScale", "1"), {Name: "sag", Default: "0", Doc: "mid drop"}, {Name: "pathScales", Doc: "XY/pt"}, {Name: "profileAxis", Doc: "init X"}, formspec.P("twist|twistDeg", "0"), {Name: "closed", Default: "false"}}},
 		{Name: "gear", Params: []formspec.Param{{Name: "teeth", Default: "12", Doc: ">=4"}, {Name: "module", Default: "0.02"}, {Name: "thickness", Default: "0.05"}, formspec.P("pressureAngle|pressureAngleDeg", "20deg"), formspec.P("boreRadius", "0"), formspec.P("boreSegments", "48"), {Name: "rootFillet", Doc: "0.38m"}, {Name: "chamfer", Doc: "0.2m"}, formspec.P("flankSegments", "6")}, Doc: "m: module"},
@@ -343,6 +352,7 @@ func init() {
 		key("units", formspec.Enum(unitNames...).Labeled("m|mm|cm|in")).Def("m"),
 		key("up", formspec.Enum("y", "z")).Def("y"),
 		key("edges", edgesVal),
+		key("joints", formspec.Bool()).Note("screws, pegs"),
 		key("palette", s()).Note(".hex"),
 		key("params", formspec.Map(e())),
 		key("materials", formspec.AnyOf(formspec.Map(formspec.Ref(cadMaterialObj)), formspec.List(formspec.Ref(cadMaterialObj)))),
@@ -363,6 +373,7 @@ func init() {
 		Example: `version: 1
 units: mm
 edges: true
+joints: true
 params: {w: 80, t: 8}
 parts:
   - name: plate

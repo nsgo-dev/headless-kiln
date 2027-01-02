@@ -54,6 +54,8 @@ func LoadShippedGLB(path string, vars clicore.ModelVars, extra ...string) (sc *s
 		if buildDiags, use, err = BuildModelFile(path, modelPath, vars, extra...); err != nil || diag.HasErrors(buildDiags) {
 			return nil, buildDiags, use, err
 		}
+		// Advice for who makes the file, which kiln cad and review give.
+		buildDiags = slices.DeleteFunc(buildDiags, func(d diag.Diagnostic) bool { return d.Code == diag.CodeCADJointsBare })
 	}
 	sc, ds, err = clibakemaps.LoadBuiltGLB(path, modelPath, buildDiags)
 	return sc, ds, use, err

@@ -271,6 +271,62 @@ func (l *layer) rivets(ps []Patch, ids []int) ([]Piece, error) {
 	return l.out, nil
 }
 
+// Outline is a face of a solid with the lines round it and its holes, and how wide it is across where it is a strip.
+type Outline struct {
+	Area, Wide float64
+	loops      [][]Rim
+	strip      bool
+}
+
+// Outlines are the faces of m that face names, as a cover's does.
+func Outlines(m *cadcore.PolyMesh, face string) []Outline {
+	ps := Patches([]Solid{{Mesh: m}})
+	var out []Outline
+	for _, i := range Pick(ps, face, "rivet") {
+		o := Outline{Area: ps[i].Area, loops: ps[i].Loops}
+		round := 0.0
+		for _, l := range o.loops {
+			for _, r := range l {
+				round += r.B.Sub(r.A).Len()
+			}
+		}
+		if round == 0 || o.Area == 0 {
+			continue
+		}
+		switch d := round*round - 16*o.Area; {
+		case len(o.loops) == 1 && d > 0:
+			// The short side of a rectangle of that area and outline.
+			o.Wide = (round - math.Sqrt(d)) / 4
+			o.strip = round > 8*o.Wide
+		case len(o.loops) == 2:
+			o.Wide = 2 * o.Area / round
+			o.strip = true
+		default:
+			o.Wide = math.Sqrt(o.Area)
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// Seats are the places for heads d wide and gap apart along the lines of o, each with its point as A and the normal there as B. A strip too narrow for two rows has one along its middle.
+func (o *Outline) Seats(d, gap float64) []Rim {
+	var out []Rim
+	if !o.strip || o.Wide > 5*d {
+		for _, l := range o.loops {
+			out = append(out, seats(l, 1.1*d, d+gap)...)
+		}
+		return out
+	}
+	// Both long sides lead to the same row.
+	for _, s := range seats(o.loops[0], o.Wide/2, d+gap) {
+		if !slices.ContainsFunc(out, func(r Rim) bool { return r.A.Sub(s.A).Len() < .6*(d+gap) }) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // Touches reports whether any of m may reach into the convex solid t: whether none of its faces has all of m in front of it.
 func Touches(m, t *cadcore.PolyMesh) bool {
 	a, b := m.Bounds(), t.Bounds()
