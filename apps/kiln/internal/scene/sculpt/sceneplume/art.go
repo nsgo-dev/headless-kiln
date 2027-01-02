@@ -85,8 +85,8 @@ func (p *Plumage) Color(q Vec) RGB {
 	}
 	c := p.run(part)
 	base := c
-	// The small feathers over the root of a wing or a tail have neither bars nor tips.
-	plain := p.palette.step && f.part < .4
+	// The small feathers over the root of a wing or a tail have neither bars nor tips, and the primaries of a folded wing, of which a narrow strip shows, would be a jumble of them.
+	plain := p.palette.step && f.part < .4 || p.fold != nil && f.part == 1
 	if p.art.Bars > 0 && p.art.Bar != nil && !plain {
 		// Bars is for the longest feathers; shorter ones have as many as fit at the same distance.
 		// They lean less than the barbs, so that those of feathers side by side meet.

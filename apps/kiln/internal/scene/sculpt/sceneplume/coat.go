@@ -236,7 +236,7 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		if _, share := b.Over(q, n); share >= .5 {
 			if high, _ := b.Over(add(q, mul(dir, .7*l)), n); high > 0 {
 				// Over the round edge of a wing neighbours part, and wider ones close the gaps.
-				half *= 1.3
+				half *= 1.15
 			}
 		}
 	}
@@ -309,6 +309,10 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		kind: contour, length: l, half: [2]float64{half, half}, tip: .55, blunt: 2, camber: .1 * half, thick: .45 * clear, lid: !free, soft: .6,
 		part: u, tone: .3 * rough * (rnd(seed, id, 3) - .5), patch: .24 * rough * drift(seed, mul(root, 1/(3.2*l))),
 	}
+	if over {
+		// It follows the round edge of the wing, and its lower side is seen there from the front.
+		f.lid, f.arched = false, true
+	}
 	if .35*s.splits() > rnd(seed, id, 4) {
 		f.cuts = []cut{{s: .6 + .25*rnd(seed, id, 5), side: int(2 * rnd(seed, id, 6)), deep: .5 + .3*rnd(seed, id, 7)}}
 	}
@@ -340,12 +344,11 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 		at, side, up := bent(st[max(k-1, 0)].p, a.p, c.p, st[min(k+2, steps)].p, t), unit(mix(a.side, c.side, t), a.side), unit(mix(a.up, c.up, t), a.up)
 		// A feather lies on the next row at its tip, and under the one before it at its root.
 		rise := clear*(.6+2.4*s+layers) + high
-		ride := mix(lifted[k], lifted[k+1], t)
-		if ride := lerp(ride[1], ride[2*e], math.Abs(y)/half); over {
-			rise += ride
+		if w := clamp(y/half, -1, 1)*beside + beside; over {
+			rise += lifted.at(k, w, t)
 		} else {
 			// What goes in under a wing is pressed flat by it.
-			rise *= 1 - .8*smooth(0, .1*l, ride)
+			rise *= 1 - .8*smooth(0, .1*l, lifted.at(k, w, t))
 		}
 		drop := lerp(a.drop[e], c.drop[e], t) * y * y
 		return add(add(at, mul(side, y)), mul(up, rise+drop+z))
@@ -354,8 +357,20 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 	return f, true
 }
 
-// lifts is how high a folded wing stands over the body at each station of a feather, at one edge, in the middle and at the other, and whether the feather grows where the plumage goes over the wing and meets it at all.
-func (b *CoatBody) lifts(half float64, at func(k int) (at, side, up Vec)) (o [steps + 1]Vec, over bool) {
+// beside is how many places the height of a wing under a feather is taken at from its middle to either edge.
+const beside = 3
+
+// rides is how high a folded wing stands over the body at each station of a feather, from one edge to the other.
+type rides [steps + 1][2*beside + 1]float64
+
+// at is the height t of the way from station k to the next, w places from the first edge.
+func (r *rides) at(k int, w, t float64) float64 {
+	j := min(int(w), 2*beside-1)
+	return lerp(lerp(r[k][j], r[k][j+1], w-float64(j)), lerp(r[k+1][j], r[k+1][j+1], w-float64(j)), t)
+}
+
+// lifts is how high a folded wing stands over the body under a feather, and whether the feather grows where the plumage goes over the wing and meets it at all.
+func (b *CoatBody) lifts(half float64, at func(k int) (at, side, up Vec)) (o rides, over bool) {
 	if b.Over == nil {
 		return o, false
 	}
@@ -363,8 +378,8 @@ func (b *CoatBody) lifts(half float64, at func(k int) (at, side, up Vec)) (o [st
 	for k := range o {
 		c, side, up := at(k)
 		for e := range o[k] {
-			h, share := b.Over(add(c, mul(side, half*float64(e-1))), up)
-			belongs = belongs || k == 0 && e == 1 && share >= .5
+			h, share := b.Over(add(c, mul(side, half*(float64(e)/beside-1))), up)
+			belongs = belongs || k == 0 && e == beside && share >= .5
 			o[k][e] = h
 			over = over || h > 0
 		}
