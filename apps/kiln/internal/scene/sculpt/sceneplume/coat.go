@@ -315,7 +315,7 @@ func (p *Plumage) contour(s *Spec, b CoatBody, root, along Vec, l, half, u, lift
 	high := .5 * clear * float64(id&1)
 	if f.broad = s.Count != nil && 2*half > l; f.broad {
 		clear *= 1.6
-		p.plank(f, b, half, func(k int) (Vec, Vec, Vec) { return st[k].p, st[k].side, st[k].up }, func(s float64) float64 { return clear*(.6+2.4*s+layers) + high })
+		p.plank(f, b, half, func(k int) (Vec, Vec, Vec) { return st[k].p, st[k].side, st[k].up }, func(s float64) float64 { return clear*(.6+2.4*s+layers*smooth(0, .3, s)) + high })
 		f.root = st[0].p
 		return f, true
 	}
@@ -402,7 +402,9 @@ func (p *Plumage) plank(f *feather, b CoatBody, half float64, middle func(k int)
 			return bent(at[max(k-1, 0)][j], at[k][j], at[k+1][j], at[min(k+2, steps)][j], t)
 		}
 		n := unit(mix(mix(up[k][j], up[k+1][j], t), mix(up[k][j+1], up[k+1][j+1], t), u), up[k][j])
-		return add(bent(along(j-1), along(j), along(j+1), along(j+2), u), mul(n, rise(s)+sag+z))
+		// Its edges come down to the body, so that no light falls in under them.
+		down := 1 - .9*smooth(.55, 1, math.Abs(y)/half)
+		return add(bent(along(j-1), along(j), along(j+1), along(j+2), u), mul(n, rise(s)*down+sag+z))
 	}
 }
 
