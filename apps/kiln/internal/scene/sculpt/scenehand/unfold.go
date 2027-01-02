@@ -3,6 +3,7 @@ package scenehand
 import (
 	"slices"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
@@ -13,13 +14,16 @@ const (
 	unfoldBy = .05
 	// unfoldPasses are enough: a hand of 4000 triangles needs three or four.
 	unfoldPasses = 16
+	// settleSteps turn a normal as far as it will go.
+	settleSteps = 100
 )
 
-// Unfold is m, a hand's surface after it was decimated, without the triangles that decimating leaves folded over in the creases between fingers and palm: it turns the edge of each to the other two corners, or draws one of its corners onto the next where that does not help.
+// Unfold is m, a hand's surface after it was decimated, without the triangles that decimating leaves folded over in the creases between fingers and palm: it turns the edge of each to the other two corners, or draws one of its corners onto the next where that does not help, and turns the normals at the corners of those that are left.
 func Unfold(m render3d.Mesh) render3d.Mesh {
 	if len(m.Normals) != len(m.Positions) || len(m.Indices) == 0 {
 		return m
 	}
+	m.Normals = slices.Clone(m.Normals)
 	u := unfolding{m: m, tris: make([][3]uint32, 0, len(m.Indices)/3)}
 	for i := 0; i+2 < len(m.Indices); i += 3 {
 		u.tris = append(u.tris, [3]uint32(m.Indices[i:i+3]))
@@ -31,6 +35,7 @@ func Unfold(m render3d.Mesh) render3d.Mesh {
 		}
 		changed = true
 	}
+	u.settle()
 	if !changed {
 		return m
 	}
@@ -186,6 +191,64 @@ func (u *unfolding) pass() bool {
 		}
 	}
 	return any
+}
+
+// settle turns the normal at each corner of a triangle that is still folded towards the triangles round that corner it agrees with least, until it lies as well as it can along all of them: at the bottom of a crease between two fingers the surface's own normal is that of one finger, and would leave the other dark.
+func (u *unfolding) settle() {
+	around := make(map[uint32][]math3d.Vec3)
+	for _, t := range u.tris {
+		if t[0] == t[1] || u.lies(t) >= folded {
+			continue
+		}
+		for _, v := range t {
+			around[v] = nil
+		}
+	}
+	if len(around) == 0 {
+		return
+	}
+	p := u.m.Positions
+	for _, t := range u.tris {
+		n := p[t[1]].Sub(p[t[0]]).Cross(p[t[2]].Sub(p[t[0]]))
+		l := n.Len()
+		if t[0] == t[1] || l < 1e-14 {
+			continue
+		}
+		for _, v := range t {
+			if faces, ok := around[v]; ok {
+				around[v] = append(faces, n.Scale(1/l))
+			}
+		}
+	}
+	for v, faces := range around {
+		worst := func(n math3d.Vec3) (least float32, at int) {
+			least = 1
+			for i, f := range faces {
+				if c := f.Dot(n); c < least {
+					least, at = c, i
+				}
+			}
+			return least, at
+		}
+		best := u.m.Normals[v]
+		n, least := best, float32(-2)
+		for i := range settleSteps {
+			c, at := worst(n)
+			if c > least {
+				best, least = n, c
+			}
+			if c >= folded {
+				break
+			}
+			n = n.Add(faces[at].Scale(1.5 / float32(i+2)))
+			l := n.Len()
+			if l < 1e-6 {
+				break
+			}
+			n = n.Scale(1 / l)
+		}
+		u.m.Normals[v] = best
+	}
 }
 
 // closes reports whether the surface stays one sheet when from is drawn onto to: the two share no neighbour but the corners opposite their edge.

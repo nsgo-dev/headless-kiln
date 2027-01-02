@@ -25,7 +25,7 @@ type Joint struct {
 	R         float32
 }
 
-// Joints are the bends of the fingers and the thumb among prims, the members of a hand's group.
+// Joints are the bends of the fingers and the thumb among prims, the members of a hand's group, and of the mirrored hand where there is one.
 func Joints(prims []scenesculpt.CompiledPrim, members []int32) []Joint {
 	var out []Joint
 	for _, i := range members {
@@ -48,7 +48,14 @@ func Joints(prims []scenesculpt.CompiledPrim, members []int32) []Joint {
 			if scenecore3.Dot3(scenesculpt.Unit3(to), scenesculpt.Unit3(on)) > .998 {
 				continue
 			}
-			out = append(out, Joint{At: vec(at[k].Pos), Along: vec(scenesculpt.Unit3(scenecore3.Sub3(at[k+1].Pos, at[k-1].Pos))), R: float32(at[k].R)})
+			pos, along := at[k].Pos, scenesculpt.Unit3(scenecore3.Sub3(at[k+1].Pos, at[k-1].Pos))
+			out = append(out, Joint{At: vec(pos), Along: vec(along), R: float32(at[k].R)})
+			if prims[i].MirrorAxis != "" {
+				// The other hand of the pair.
+				ax := scenesculpt.AxisIdx(prims[i].MirrorAxis)
+				pos[ax], along[ax] = -pos[ax], -along[ax]
+				out = append(out, Joint{At: vec(pos), Along: vec(along), R: float32(at[k].R)})
+			}
 		}
 	}
 	return out

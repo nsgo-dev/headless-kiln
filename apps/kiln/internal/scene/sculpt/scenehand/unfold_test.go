@@ -51,3 +51,23 @@ func TestUnfold(t *testing.T) {
 		}
 	}
 }
+
+// TestUnfoldCrease gives the bottom of a narrow crease the normal of one of its sides: the other side must not stay dark.
+func TestUnfoldCrease(t *testing.T) {
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {Z: 1}, {X: 1, Y: 2, Z: .5}, {X: -1, Y: 2, Z: .5}},
+		Normals:   []math3d.Vec3{{X: -.9, Y: .44}, {X: -.9, Y: .44}, {X: -.9, Y: .44}, {X: .9, Y: .44}},
+		Indices:   []uint32{0, 1, 2, 1, 0, 3},
+	}
+	given := m.Normals[0]
+	got := Unfold(m)
+	if m.Normals[0] != given {
+		t.Error("the mesh it was given changed")
+	}
+	u := unfolding{m: got}
+	for i := 0; i < len(got.Indices); i += 3 {
+		if c := u.lies([3]uint32(got.Indices[i : i+3])); c < .3 {
+			t.Errorf("triangle %d lies %.2f along its normals", i/3, c)
+		}
+	}
+}

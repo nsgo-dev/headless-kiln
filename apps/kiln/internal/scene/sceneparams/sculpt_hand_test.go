@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
@@ -24,6 +25,14 @@ func TestSculptHand(t *testing.T) {
 	}
 	if g := f.Groups[hand.Group]; g.Hand == nil || *g.Hand <= 0 {
 		t.Error("a bare hand does not run over into the arm")
+	}
+	joints := scenehand.Joints(f.Prims, f.Groups[hand.Group].Members)
+	sides := map[bool]int{}
+	for _, j := range joints {
+		sides[j.At.X > 0]++
+	}
+	if sides[true] < 8 || sides[true] != sides[false] {
+		t.Errorf("the hands bend at %d places on one side and %d on the other", sides[true], sides[false])
 	}
 	g := compileSculptYAML(t, handArm+"- {name: mitt, shape: hand, style: mitten, a: [.49, 1.1, 0], b: [.66, 1.1, 0]}\n")
 	if h := g.Groups[primNamed(t, g, "mitt").Group].Hand; h == nil || *h != 0 {
