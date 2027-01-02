@@ -876,7 +876,9 @@ primitives:
 		if err != nil {
 			t.Fatal(err)
 		}
-		at := func(p math3d.Vec3) float64 { return scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z)) }
+		at := func(p math3d.Vec3) float64 {
+			return scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z))
+		}
 		// off is how far the middles of m's triangles lie off the tube, by area, and at most, and how many of them face into it.
 		off := func(m render3d.Mesh) (mean, worst float64, turned int) {
 			var area float64
