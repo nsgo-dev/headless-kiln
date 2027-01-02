@@ -1,0 +1,128 @@
+package scenelay
+
+import (
+	"math"
+	"testing"
+)
+
+// standing is a leg one tall, whose toes point along +z.
+func standing(t *testing.T) LegPose {
+	t.Helper()
+	p, ok := PoseLeg([3]float64{.1, 1, 0}, [3]float64{.1, 0, 0})
+	if !ok {
+		t.Fatal("no pose")
+	}
+	return p
+}
+
+// toesOf are the solids of a foot that carry a claw, in the order the style makes them.
+func toesOf(parts []LegPart) (out []LegPart) {
+	for i := range parts {
+		if i > 0 && parts[i].Kind == LegClaw && parts[i-1].Kind == LegFoot {
+			out = append(out, parts[i-1])
+		}
+	}
+	return out
+}
+
+// TestLegToesStandApart keeps an animal's toes, as far as they are free, two cells of the foot's grid or more apart, and each ends in a claw before it.
+func TestLegToesStandApart(t *testing.T) {
+	for _, c := range []struct {
+		style string
+		hind  bool
+		n     int
+	}{{"paw", false, 5}, {"paw", true, 4}, {"bear", false, 5}, {"bear", true, 5}, {"hare", true, 4}, {"bird", false, 4}, {"lizard", false, 5}, {"lizard", true, 5}} {
+		parts := Leg(c.style, c.hind, nil, standing(t))
+		toes := toesOf(parts)
+		if len(toes) != c.n {
+			t.Errorf("%s, hind %t: %d toes, want %d", c.style, c.hind, len(toes), c.n)
+			continue
+		}
+		for i := 1; i < min(len(toes), 5) && !(c.style == "paw" && i == 4); i++ {
+			a, b := toes[i-1].Points, toes[i].Points
+			p, q := a[len(a)-1], b[len(b)-1]
+			if d := math.Hypot(p[0]-q[0], p[2]-q[2]) - p[3] - q[3]; d < .005 {
+				t.Errorf("%s, hind %t: the tips of toes %d and %d stand %.4f of the leg apart", c.style, c.hind, i-1, i, d)
+			}
+		}
+	}
+}
+
+// TestLegStandsOnItsFoot has every style reach the ground and its foot lie under b, with more of it before the ankle than behind but for a hoof's.
+func TestLegStandsOnItsFoot(t *testing.T) {
+	for _, style := range LegStyles {
+		for _, hind := range []bool{false, true} {
+			low, top := math.Inf(1), math.Inf(-1)
+			for _, p := range Leg(style, hind, nil, standing(t)) {
+				for _, v := range p.Points {
+					if p.Kind != LegSkin {
+						low = math.Min(low, v[1]-v[3])
+					}
+					top = math.Max(top, v[1])
+				}
+			}
+			if low > .002 || low < -.06 {
+				t.Errorf("%s, hind %t: the lowest of the foot is at %.4f", style, hind, low)
+			}
+			if top < .95 {
+				t.Errorf("%s, hind %t: the leg ends at %.3f, below its joint", style, hind, top)
+			}
+		}
+	}
+}
+
+// TestLegBends has the elbow of a foreleg point back and the knee of a hind leg to the front over a hock that points back.
+func TestLegBends(t *testing.T) {
+	for _, style := range []string{"paw", "bear", "cloven", "hoof", "hare"} {
+		line := Leg(style, true, nil, standing(t))[0].Points
+		front, back := math.Inf(-1), math.Inf(1)
+		for _, v := range line {
+			switch {
+			case v[1] > .45 && v[1] < .8:
+				front = math.Max(front, v[2])
+			case v[1] > .08 && v[1] < .42:
+				back = math.Min(back, v[2])
+			}
+		}
+		if front-back < .06 {
+			t.Errorf("%s: the knee stands %.3f before the hock", style, front-back)
+		}
+	}
+	for _, p := range Leg("lizard", false, nil, standing(t))[0].Points {
+		if p[1] > .4 && p[1] < .6 && p[0] < .15 {
+			t.Errorf("a lizard's elbow stands %.3f outward, no further than its foot", p[0])
+		}
+	}
+}
+
+// TestLegFoot makes a foot larger and its leg no thicker.
+func TestLegFoot(t *testing.T) {
+	big := 1.5
+	a, b := Leg("bear", false, nil, standing(t)), Leg("bear", false, &LegSpec{Foot: &big}, standing(t))
+	if a[0].Points[2] != b[0].Points[2] {
+		t.Errorf("the leg is %v thick with a large foot and %v without", b[0].Points[2], a[0].Points[2])
+	}
+	wide := func(parts []LegPart) (w float64) {
+		for _, p := range parts {
+			for _, v := range p.Points {
+				if p.Kind == LegFoot {
+					w = math.Max(w, math.Abs(v[0]-.1)+v[3])
+				}
+			}
+		}
+		return w
+	}
+	if u, v := wide(a), wide(b); v < 1.3*u {
+		t.Errorf("foot: 1.5 makes the foot %.3f wide, from %.3f", v, u)
+	}
+}
+
+func TestPoseLeg(t *testing.T) {
+	if _, ok := PoseLeg([3]float64{0, 0, 0}, [3]float64{0, 1, 0}); ok {
+		t.Error("a leg stands on a foot above its hip")
+	}
+	p, _ := PoseLeg([3]float64{-.1, 1, 0}, [3]float64{-.2, 0, 0})
+	if p.Aside[0] != -1 {
+		t.Error("a right leg bends its elbow to the left")
+	}
+}
