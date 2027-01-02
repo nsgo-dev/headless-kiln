@@ -412,12 +412,12 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 					if opts.UnwrapFine != nil {
 						fine = opts.UnwrapFine(&src, rep.Transform)
 					}
-					res, size, err = scenemesh.UnwrapForAtlasFine(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapFineTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold, fine)
+					res, size, err = scenemesh.UnwrapForAtlasFine(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapAtlasGap, opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapFineTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold, fine)
 					for grown := 2 * max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize); grown <= opts.UnwrapAtlasSpill; grown *= 2 {
 						if _, small := errors.AsType[*scenemesh.AtlasTooSmallError](err); !small {
 							break
 						}
-						res, size, err = scenemesh.UnwrapForAtlasFine(src, srcWM, grown, grown, opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapFineTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold, fine)
+						res, size, err = scenemesh.UnwrapForAtlasFine(src, srcWM, grown, grown, opts.UnwrapAtlasGap, opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapFineTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold, fine)
 					}
 					if err != nil {
 						if ae, ok := errors.AsType[*scenemesh.AtlasTooSmallError](err); ok {

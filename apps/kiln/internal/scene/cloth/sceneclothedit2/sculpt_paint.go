@@ -597,7 +597,20 @@ func paintWidth(cp *scenesculpt.CompiledPrim) float64 {
 	return scenesculpt.PrimThickness(cp)
 }
 
-// PaintedTriangles marks the triangles of m, whose vertices inv maps back to sculpt space, that a paint narrower than width may colour any of.
+// coatShare is how much surface the upper sides of feathers cover, next to all the rest, from which on they are the surface and no finer part of it.
+const coatShare = 0.3
+
+// AtlasGap is how many empty texels the maps keep between two charts, 0 for the usual number. Each side of a feather or a scale is a chart of its own, a few texels wide, so between thousands of them the usual gaps would take most of the texture; the colour of a neighbour, which the smaller maps of a distant view mix in, is near enough theirs.
+func (f *SculptField) AtlasGap() int {
+	for i := range f.Prims {
+		if f.vanesOf(i) != nil {
+			return 2
+		}
+	}
+	return 0
+}
+
+// PaintedTriangles marks the triangles of m, whose vertices inv maps back to sculpt space, that a paint narrower than width may colour any of. Feathers that are most of the surface are not marked, for then there is nothing to take texels from but the eyes and markings.
 func (f *SculptField) PaintedTriangles(m *render3d.Mesh, inv math3d.Mat4, width float64) []bool {
 	var paints []int
 	for i := range f.Prims {
@@ -606,16 +619,19 @@ func (f *SculptField) PaintedTriangles(m *render3d.Mesh, inv math3d.Mat4, width 
 		}
 	}
 	out := make([]bool, len(m.Indices)/3)
-	// tops are whether a place is on the outer face of an eye, or the upper side of a feather, that has such a drawing.
-	var tops []func([3]float64) bool
+	// tops are whether a place is on the outer face of an eye, or the upper side of a feather, that has such a drawing; the eyes come first.
+	var tops, coat []func([3]float64) bool
 	for k := range f.Shells {
 		if l := f.Lens(int32(k + 1)); l != nil && l.Eye.Detail() < width {
 			tops = append(tops, l.OnTop)
 		}
 		if v := f.Vanes(int32(k + 1)); v != nil && v.Detail() < width {
-			tops = append(tops, func(p [3]float64) bool { return v.OnTop(v.Written(p)) })
+			coat = append(coat, func(p [3]float64) bool { return v.OnTop(v.Written(p)) })
 		}
 	}
+	eyes, feathers, rest := len(tops), make([]bool, len(out)), 0.0
+	tops = append(tops, coat...)
+	covered := 0.0
 	for t := range out {
 		if len(tops) == 0 {
 			break
@@ -624,7 +640,18 @@ func (f *SculptField) PaintedTriangles(m *render3d.Mesh, inv math3d.Mat4, width 
 		for k := range p {
 			p[k] = scenecore3.V64(inv.TransformPoint(m.Positions[m.Indices[3*t+k]]))
 		}
-		out[t] = slices.ContainsFunc(tops, func(top func([3]float64) bool) bool { return top(p[0]) && top(p[1]) && top(p[2]) })
+		on := slices.IndexFunc(tops, func(top func([3]float64) bool) bool { return top(p[0]) && top(p[1]) && top(p[2]) })
+		out[t], feathers[t] = on >= 0, on >= eyes
+		if area := scenesculpt.Norm3(scenecore3.Cross3(scenecore3.Sub3(p[1], p[0]), scenecore3.Sub3(p[2], p[0]))); feathers[t] {
+			covered += area
+		} else {
+			rest += area
+		}
+	}
+	if covered > coatShare*rest {
+		for t, on := range feathers {
+			out[t] = out[t] && !on
+		}
 	}
 	if len(paints) == 0 {
 		return out

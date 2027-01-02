@@ -477,7 +477,7 @@ func unwrapWorn(tris [][3]vec, size int, need detail) ([]math3d.Vec2, int, error
 	if size == 0 {
 		size, most, dense = need.side(area), mostAtlas, need.coarse
 	}
-	r, got, err := scenemesh.UnwrapForAtlas(m, math3d.Mat4Identity(), size, most, dense, true)
+	r, got, err := scenemesh.UnwrapForAtlas(m, math3d.Mat4Identity(), size, most, 0, dense, true)
 	if err != nil {
 		return nil, 0, err
 	}
