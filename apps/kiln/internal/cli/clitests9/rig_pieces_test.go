@@ -539,9 +539,10 @@ func TestRigCADPlatesThinHose(t *testing.T) {
 						continue
 					}
 					n++
+					w := p.Weights0[v]
 					for k, j := range p.Joints0[v] {
 						if doc.Nodes[doc.Skins[0].Joints[j]].Name == c.bone {
-							sum += p.Weights0[v][k]
+							sum += [4]float32{w.X, w.Y, w.Z, w.W}[k]
 						}
 					}
 				}
