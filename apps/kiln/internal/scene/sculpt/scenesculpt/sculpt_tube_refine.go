@@ -223,8 +223,6 @@ const (
 	pointShare = 0.15
 )
 
-var SkinTrace func(i int, a, b, c uint32, pa, pb, pc math3d.Vec3, least float32)
-
 // Skin is the surface of p, a tube Thinnest knows, without a grid: a fine Sweep with each corner moved onto the surface its distance field has, and how far the middles of its triangles then lie off that at most, leaving out an end drawn out to a point. That is +Inf where a triangle is turned over, as in a bend tighter than the tube is wide.
 func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	sts := p.Tube.Stations(0)
@@ -271,10 +269,6 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 		mid, face := pa.Add(pb).Add(pc).Scale(1.0/3), pb.Sub(pa).Cross(pc.Sub(pa)).Norm()
 		// A triangle that lies the way its corners do is not turned over, and asking the field costs more.
 		if least := min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])); least < 0.5 && face.Len() > 0 && face.Dot(grad(mid)) <= 0 {
-			if SkinTrace != nil {
-				SkinTrace(i/3, a, b, c, pa, pb, pc, float32(least))
-				continue
-			}
 			return m, math.Inf(1)
 		}
 		off = max(off, math.Abs(at(mid)))
