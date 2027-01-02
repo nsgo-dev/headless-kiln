@@ -196,8 +196,8 @@ func (b *body) shoulders(bare bool) {
 	front := deep + z
 	b.put("shoulderFront", part{nodes: []node{{p: vec{.046 * u, by + .004*u, front - .034*u}, r: .026 * u * trap / .03}, {p: vec{.80 * bx, by - .008*u, -.014 * u}, r: .022 * u * trap / .03}}, k: .050 * u, bone: chest})
 	if bare {
-		b.put("collarbone", part{nodes: []node{{p: vec{.018 * u, by + .016*u, front - .0015*u}, r: .0095 * u}, {p: vec{.45 * bx, by + .021*u, front/2 + .0125*u}, r: .0078 * u}, {p: vec{.88 * bx, by + .029*u, -.001 * u}, r: .0080 * u}}, k: .013 * u, bone: chest})
-		b.put("notch", part{pos: vec{0, by + .026*u, front + .004*u}, radii: vec{.011 * u, .014 * u, .012 * u}, single: true, cut: true, k: .016 * u})
+		b.put("collarbone", part{nodes: []node{{p: vec{.019 * u, by + .017*u, front + .0015*u}, r: .0095 * u}, {p: vec{.45 * bx, by + .022*u, front/2 + .0165*u}, r: .0075 * u}, {p: vec{.88 * bx, by + .030*u, .002 * u}, r: .0075 * u}}, k: .010 * u, bone: chest})
+		b.put("notch", part{pos: vec{0, by + .026*u, front + .008*u}, radii: vec{.012 * u, .014 * u, .012 * u}, single: true, cut: true, k: .024 * u})
 	}
 }
 
@@ -317,7 +317,7 @@ func (b *body) kneecap() {
 	}
 	b.put("knee", part{nodes: []node{{p: at(0, .085, -.50), r: .44 * w, wide: .14 * w, s: kn[1] + .085*u}, {p: at(0, .010, -.40), r: .46 * w, wide: .14 * w, s: kn[1] + .010*u}, {p: at(-.04, -.085, -.44), r: .36 * w, s: kn[1] - .085*u}}, up: &vec{0, 0, 1}, k: .030 * u}).follow(b.legAt)
 	for i, side := range []float64{1, -1} {
-		b.put([]string{"kneeDip", "kneeDipIn"}[i], part{pos: at(.80*side, .006, -.10), radii: vec{.24 * w, .60 * w, .24 * w}, cut: true, k: .022 * u})
+		b.put([]string{"kneeDip", "kneeDipIn"}[i], part{pos: at(.68*side, .006, .02), radii: vec{.20 * w, .58 * w, .20 * w}, cut: true, k: .026 * u})
 	}
 	b.put("kneecap", part{pos: at(0, .012, -.17), radii: vec{.40 * w, .48 * w, .28 * w}, k: .013 * u, bone: lowerLeg})
 	shin := b.knee[1] - b.ankle[1]
@@ -363,7 +363,7 @@ func (b *body) belly() {
 	navel := b.hip[1] + .30*(by-b.hip[1])
 	const reach = .03
 	var line []node
-	for i, in := range []float64{.016, .0085, .0070, .0080, .0105, .020} {
+	for i, in := range []float64{.018, .0110, .0090, .0085, .0105, .020} {
 		y := navel + (by-.07*u-navel)*(1-float64(i)/5)
 		_, deep, z := b.trunkRow(y)
 		// Over the breastbone the chest stands before the trunk.
