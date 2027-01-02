@@ -818,6 +818,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if e.Plate && len(p.Wrap) > 0 {
 				cp.Panel.Narrow()
 			}
+			if e.Skirt > 0 {
+				cp.Panel.Deepen(e.Skirt)
+			}
 		case "band", "beard":
 			if err := layPrim(&cp, doc, &p, xf, lay, e.Sub, op); err != nil {
 				return nil, err

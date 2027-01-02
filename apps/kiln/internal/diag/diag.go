@@ -284,6 +284,7 @@ const (
 	CodeSculptMemberCut           = "sculpt-member-cut"
 	CodeSculptOrder               = "sculpt-order"
 	CodeSculptResolutionLowered   = "sculpt-resolution-lowered"
+	CodeSculptPartLost            = "sculpt-part-lost"
 	CodeSculptFootFloats          = "sculpt-foot-floats"
 	CodeSculptCoverHidden         = "sculpt-cover-hidden"
 	CodeSculptShellEmpty          = "sculpt-shell-empty"
