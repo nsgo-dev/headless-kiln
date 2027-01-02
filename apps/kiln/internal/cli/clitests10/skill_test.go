@@ -110,8 +110,19 @@ func TestSkillStart(t *testing.T) {
 		t.Errorf("kiln skill -start of three examples: exit %d, %d bytes\nstderr: %s", code, len(stdout), stderr)
 	}
 	// A recipe alone comes with the keys of what its examples are.
-	if code, stdout, _ := clitest1.RunCapture(t, "skill", "-start", "creature"); code != clicore.ExitOK || strings.Count(stdout, "==> ") != 2 || !strings.Contains(stdout, "==> kiln spec sculpt <==") {
+	if code, stdout, _ := clitest1.RunCapture(t, "skill", "-start", "creature"); code != clicore.ExitOK || strings.Count(stdout, "==> ") != 3 || !strings.Contains(stdout, "==> kiln spec sculpt <==") {
 		t.Errorf("kiln skill -start creature: exit %d, %d bytes", code, len(stdout))
+	}
+	// What moves comes with the keys of a clip's poses, and every start stays within what an agent's tool hands on of one call.
+	for recipe, moves := range map[string]bool{"character": true, "creature": true, "hard-surface": false} {
+		files, _ := fs.Glob(skills.Kiln(), "recipes/"+recipe+"/*.sculpt.yaml")
+		more, _ := fs.Glob(skills.Kiln(), "recipes/"+recipe+"/*.cad.yaml")
+		for _, f := range append(files, more...) {
+			code, stdout, _ := clitest1.RunCapture(t, "skill", "-start", strings.TrimPrefix(f, "recipes/"))
+			if code != clicore.ExitOK || strings.Contains(stdout, "==> kiln spec tween <==") != moves || len(stdout) > 30000 {
+				t.Errorf("kiln skill -start %s: exit %d, %d bytes, keys of a clip's poses wanted: %v", f, code, len(stdout), moves)
+			}
+		}
 	}
 	for _, args := range [][]string{{"-start"}, {"-start", "hard-surface/nothing"}, {"-start", "-install", "agents"}} {
 		if code, stdout, _ := clitest1.RunCapture(t, append([]string{"skill"}, args...)...); code != clicore.ExitUsage || stdout != "" {

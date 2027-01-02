@@ -61,6 +61,8 @@ const (
 	draftZoom = 4
 	// reviewTopMaterials is how many materials it names with their triangles.
 	reviewTopMaterials = 4
+	// reviewManyMaterials is how many materials a model may have before it is told what they cost an engine.
+	reviewManyMaterials = 24
 	// reviewErrors is how many errors of a check it prints.
 	reviewErrors = 3
 	// reviewCols lays the sheet out: the large picture takes two by two tiles, four views stand beside it, and the rows below hold the close-ups and then the clips.
@@ -627,7 +629,11 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		lines = append(lines, fmt.Sprintf("%d. %s: %s", i+1, f.Code, f.Message), "   fix: "+f.Fix)
 	}
 	if len(doc.Findings) == 0 && errs == 0 {
-		lines = append(lines, "no measurable fault; likeness, proportion, colour, feeling, wear and light are for you to judge: improve the two or three plainest things once, then hand it in")
+		said := "no measurable fault, so judge it before you hand it in: look with -at at the face or main feature and wherever two things join, and at the outline; write down the three things a strict judge would mark down in likeness, feeling, detail, wear or light, fix them in one edit and look once more"
+		if doc.Model != "" {
+			said = "no measurable fault; hand it in once the three things a strict judge would mark down are fixed"
+		}
+		lines = append(lines, said)
 	}
 	if errs == 0 {
 		lines = append(lines, reviewPlain(doc.Plainest)...)
@@ -671,7 +677,11 @@ func reviewMaterials(ms []review.MaterialTriangles) string {
 		}
 		said = append(said, fmt.Sprintf("%d more %d", len(rest), n))
 	}
-	return "triangles by material: " + strings.Join(said, ", ")
+	line := "triangles by material: " + strings.Join(said, ", ")
+	if len(ms) > reviewManyMaterials {
+		line += fmt.Sprintf("; %d materials are as many draw calls, so let what looks alike share one", len(ms))
+	}
+	return line
 }
 
 // reviewPlain says where the model is plainest, for the one round of improvements after the repairs.
@@ -679,7 +689,7 @@ func reviewPlain(plain []review.Finding) []string {
 	if len(plain) == 0 {
 		return nil
 	}
-	lines := []string{"plainest that can be measured, for that one pass:"}
+	lines := []string{"plainest that can be measured, for that pass:"}
 	for _, f := range plain {
 		lines = append(lines, fmt.Sprintf("- %s: %s; %s", f.Code, f.Message, f.Fix))
 	}

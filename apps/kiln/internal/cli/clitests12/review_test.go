@@ -196,7 +196,7 @@ parts:
 	}
 	args := []string{"review", wall, "-o", filepath.Join(dir, "look.png"), "-size", "40", "-device", "cpu"}
 	code, stdout, stderr := clitest1.RunCapture(t, args...)
-	if code != clicore.ExitOK || !strings.Contains(stdout, "plainest") || !strings.Contains(stdout, "- bare-side: ") || !strings.Contains(stdout, "of the back, mostly plaster, is bare") || !strings.Contains(stdout, wall) {
+	if code != clicore.ExitOK || !strings.Contains(stdout, "plainest") || !strings.Contains(stdout, "three things a strict judge would mark down") || !strings.Contains(stdout, "- bare-side: ") || !strings.Contains(stdout, "of the back, mostly plaster, is bare") || !strings.Contains(stdout, wall) {
 		t.Errorf("exit %d\n%s%s", code, stdout, stderr)
 	}
 	code, stdout, stderr = clitest1.RunCapture(t, append(args, "-json")...)

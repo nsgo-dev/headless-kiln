@@ -42,13 +42,15 @@ Look at `weights.png`: every limb its own colours, left and right different, han
 
 ## 3. Clips
 
-Several in one call, each added to the same file; the arms hang relaxed beside the body and its clothes whatever pose the mesh was modelled in:
+Several in one call, each added to the same file; the arms hang relaxed beside the body and its clothes whatever the modelled pose:
 
 ```sh
 kiln clip idle,walk,run,attack,jump rig.glb -sheet clips.png -o rig.glb
 ```
 
-Also `hit death cast block dodge crouch wave cheer talk sit strafe_l strafe_r climb interact pickup_ground stun knockdown getup guard swim crawl carry push turn start stop`. Walk and run move the body forward; `-in-place` keeps it on the spot, for engines that move it themselves. `wave` holds the hand beside the head, palm to the front, whatever the size of either; do not key one by hand. One clip by itself takes its own flags: `-stride 0.6`, `-travel-speed 1.4`, `-intensity 1.3` (actions), `-duration`, `-side left`, `-name`. Attack over a walk: `kiln clip layer rig.glb -clip walk -overlay attack -mask upper_body -name walk_attack -o rig.glb`.
+Also `hit death cast block dodge crouch wave cheer talk sit strafe_l strafe_r climb interact pickup_ground stun knockdown getup guard swim crawl carry push turn start stop`. Walk and run move the body forward; `-in-place` keeps it on the spot, for engines that move it themselves. `wave` raises the hand beside the head by itself. One clip by itself takes its own flags: `-cadence 115` steps a minute, `-stride .5` metres a cycle, `-travel-speed 1.4`, `-duration 2`, `-intensity 1.3`, `-side left`, `-name patrol`. Attack over a walk: `kiln clip layer rig.glb -clip walk -overlay attack -mask upper_body -name walk_attack -o rig.glb`.
+
+A motion of your own, keys in a `bow.tween.yaml`: `kiln clip tween rig.glb -spec bow.tween.yaml -o rig.glb`. The bones of `kiln rig` turn in degrees about the model's own axes from the pose it was modelled in: x -60 swings LeftUpperArm or LeftUpperLeg forward, LeftLowerArm x -90 bends the elbow, LeftLowerLeg x 60 the knee, Head x 20 nods and y 30 looks to its left; from an A-pose LeftUpperArm z -40 hangs the arm, z 45 levels and z 120 raises it, RightUpperArm with the other sign. End on the keys of t 0 to loop.
 
 Clips from elsewhere, Mixamo .fbx or .bvh included: `kiln retarget -from dance.fbx -to rig.glb -ik feet -o rig.glb`.
 
@@ -67,13 +69,11 @@ The hand takes the weapon by its `socket_grip` node, which every weapon of `kiln
 
 ## 5. Look at the motion
 
-`-sheet clips.png` on any `kiln clip` call writes each clip's moments as labelled tiles from the side, the front and three quarters; for an attack its guard, wind-up, cut, hit and recovery. Read one for every kind of clip. The call's own line says how near the blade comes to the body and the ground. A closer look at the hand or the skirt:
+`-sheet clips.png` on any `kiln clip` call writes each clip's moments as labelled tiles from the side, the front and three quarters; for an attack its guard, wind-up, cut, hit and recovery. Read one for every kind of clip. The call's own line says how near the blade comes to the body and the ground. All clips on one sheet, with moments from close by, whether each loops and its steps a minute:
 
 ```sh
-kiln frames armed.glb -clip attack -only 5 -fps 8 -orbit 40,10,2.6 -size 1000x1000 -o f 2>/dev/null
+kiln review armed.glb -o look.png -at 'clip=attack t=40% on=right hand' -at 'clip=walk t=0.3 on=knee'
 ```
-
-`-orbit 90` is the character's left side. `-gif` or `-mp4` for a preview file.
 
 ## 6. Ship
 
@@ -95,8 +95,7 @@ Plant error 0 m, walk 110 to 120 steps a minute, at most 4 influences, `kiln rig
 - The hand holds the blade or the air beside the handle: give the weapon a `socket_grip`, step 4.
 - Skin stretched from the hand to the hip or thigh, with a `skin-weight-bleed` warning: the hand is fused with the leg in the mesh; give the arm's landmarks, or part the two in the model.
 - Trousers through a short skirt: `-chains skirt`.
-- A shoulder or elbow turns about the wrong place: landmarks.
 - The hilt lies on the back of the hand: the thumb is not on +Z in the rest pose; the hands are turned palm forward.
 - Blade through a leg or a coat in a clip from elsewhere: `kiln clip depenetrate armed.glb -clip dance -o armed.glb` moves the arm that holds it.
 
-Stop when one sheet per kind of clip and one big frame show nothing broken; do not polish further than that.
+Stop when one sheet per kind of clip and one big frame show nothing broken.

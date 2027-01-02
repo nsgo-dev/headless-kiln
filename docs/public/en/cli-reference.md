@@ -8695,7 +8695,7 @@ kiln skill [flags] [recipe | recipe/file]...
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-install dirs` |  | install the skill as a directory named kiln in each of the comma-separated skills dirs, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE\_CONFIG\_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX\_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln |
-| `-start` |  | print all that a first model needs in one go, for each recipe/example: the recipe, the example and the keys of the example's file format; for a recipe alone, the recipe and the keys of the format its examples have |
+| `-start` |  | print all that a first model needs in one go, for each recipe/example: the recipe, the example and the keys of the example's file format, with those of a clip's poses for what moves; for a recipe alone, the recipe and the keys of the format its examples have |
 
 ## kiln version
 
