@@ -137,11 +137,13 @@ func newPattern(o Options, stride float64) *strands {
 
 const (
 	// tickedDeep is how much of the light a dark hair of ticked fur throws back beside a pale one, and tickedBand how much darker the root and the tip of every hair are than the band between them where all hairs are dark ones.
-	tickedDeep = 0.2
+	tickedDeep = 0.28
 	tickedBand = 0.6
 	// tickedShort and tickedLong are the lengths, as shares of Options.Length, between which hair gains its full contrast, and tickedLeast how much of it the shortest has: on the face and the paws the hairs of one place are nearly alike.
 	tickedShort, tickedLong = 0.25, 0.8
 	tickedLeast             = 0.3
+	// tickedPale and tickedWhite are the luminances of the coat's colour between which its dark hairs vanish: a white bib or paw has none.
+	tickedPale, tickedWhite = 0.55, 0.8
 )
 
 // contrast is how much of their difference the hairs of ticked fur show where their length is share of Options.Length.
@@ -150,12 +152,18 @@ func contrast(share float64) float64 {
 	return tickedLeast + (1-tickedLeast)*t*t*(3-2*t)
 }
 
-// ticks is how bright the own colour of strand texel i is, in sRGB, where the hairs show so much of their difference. What they lose of it leaves the coat as bright as it was.
-func (p *strands) ticks(i int, contrast float64) float64 {
+// ticks is how bright the own colour of strand texel i is, in sRGB, in fur of a linear colour whose hairs show so much of their difference. What they lose of it leaves the coat as bright as it was, and white fur as white.
+func (p *strands) ticks(i int, albedo [3]float64, contrast float64) float64 {
 	if p.tick == nil {
 		return 1
 	}
-	return p.mean + (p.tick[i]-p.mean)*contrast
+	return 1 - (1-p.mean-(p.tick[i]-p.mean)*contrast)*ticking(albedo)
+}
+
+// ticking is how much of the ticking fur of a linear colour has: all, or less the nearer it is to white.
+func ticking(albedo [3]float64) float64 {
+	t := min(max((luminance(albedo)-tickedPale)/(tickedWhite-tickedPale), 0), 1)
+	return 1 - t*t*(3-2*t)
 }
 
 // banded is how bright a hair of fur with so many dark hairs is at height h: its root and its tip are darker than the band between them.
@@ -191,7 +199,7 @@ func shone(deep, dark float64, albedo [3]float64) [3]float64 {
 func (p *strands) tile(albedo [3]float64) image.Image {
 	img := image.NewNRGBA(image.Rect(0, 0, patternSize, patternSize))
 	for i, h := range p.high {
-		g := scale(p.shine(i, albedo), p.ticks(i, 1))
+		g := scale(p.shine(i, albedo), p.ticks(i, albedo, 1))
 		img.SetNRGBA(i%patternSize, i/patternSize, color.NRGBA{R: byte8(g[0]), G: byte8(g[1]), B: byte8(g[2]), A: uint8(math.Round(255 * (patternCutoff + (1-patternCutoff)*h)))})
 	}
 	return img
