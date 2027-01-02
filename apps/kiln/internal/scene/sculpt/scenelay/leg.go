@@ -199,8 +199,8 @@ func smoothSections(rows []legSection) []legSection {
 	return append(out, rows[len(rows)-1])
 }
 
-// curve is the points of a tube with more laid between them on a smooth curve through them.
-func curve(points ...[5]float64) [][5]float64 {
+// tubeCurve is the points of a tube with more laid between them on a smooth curve through them.
+func tubeCurve(points ...[5]float64) [][5]float64 {
 	var out [][5]float64
 	for i := range len(points) - 1 {
 		a, b, c, d := points[max(i-1, 0)], points[i], points[i+1], points[min(i+2, len(points)-1)]
@@ -449,7 +449,7 @@ func (m *legMaker) softPaw() {
 func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64) {
 	long, flat := front-back, [3]float64{0, 1, 0}
 	at := func(f, y, r, half float64) [5]float64 { return [5]float64{f, y, 0, r, math.Max(half-r, 0)} }
-	m.put(LegFoot, .05, flat, curve(at(back+.030, .034, .028, .56*wide), at(back+.055, .039, .033, .76*wide), at(back+.42*long, .6*high+.005, .6*high, .84*wide), at(back+.66*long, .041, .033, .92*wide), at(front-.066, .032, .024, .90*wide))...)
+	m.put(LegFoot, .05, flat, tubeCurve(at(back+.030, .034, .028, .56*wide), at(back+.055, .039, .033, .76*wide), at(back+.42*long, .6*high+.005, .6*high, .84*wide), at(back+.66*long, .041, .033, .92*wide), at(front-.066, .032, .024, .90*wide))...)
 	side := m.p.Aside
 	for i := range n {
 		u := 2*float64(i)/float64(n-1) - 1
