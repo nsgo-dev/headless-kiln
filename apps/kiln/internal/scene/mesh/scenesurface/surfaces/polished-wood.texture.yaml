@@ -1,13 +1,14 @@
 version: 1
 name: polished-wood
-size: 512
+size: 1024
 color: '#ffffff'
 roughness: 0.8
 metallic: 1
 bump: 0.08
 occlusion: 0
 layers:
-  - {name: warp, pattern: fbm, period: [5, 2], octaves: 2}
-  - {name: figure, pattern: fbm, period: [7, 2], octaves: 2, warp: warp, warpAmount: 2, levels: [0.25, 0.75], color: ['#dccfc6', '#ffffff'], blend: multiply, opacity: 0.45}
-  - {name: grain, pattern: fbm, period: [64, 2], octaves: 2, warp: warp, warpAmount: 2.5, levels: [0.3, 0.7], height: 0.3, color: ['#b39c8e', '#ffffff'], blend: multiply, opacity: 0.42, roughness: [0.84, 0.77]}
-  - {name: fibre, pattern: fbm, period: [160, 6], octaves: 2, warp: warp, warpAmount: 2.5, levels: [0.3, 0.7], height: 0.15, color: ['#bfaea2', '#ffffff'], blend: multiply, opacity: 0.3}
+  - {name: warp, pattern: fbm, period: [3, 1], octaves: 3}
+  - {name: figure, pattern: fbm, period: [5, 1], octaves: 2, warp: warp, warpAmount: 1, levels: [0.25, 0.75], color: ['#d8c8bd', '#ffffff'], blend: multiply, opacity: 0.5}
+  - {name: rings, pattern: fbm, period: [34, 1], octaves: 2, warp: warp, warpAmount: 1.6, levels: [0.38, 0.56], color: ['#a98d7c', '#ffffff'], blend: multiply, opacity: 0.5, roughness: [0.83, 0.77]}
+  - {name: fibre, pattern: fbm, period: [210, 5], octaves: 2, warp: warp, warpAmount: 1.6, levels: [0.3, 0.7], height: 0.15, color: ['#b9a598', '#ffffff'], blend: multiply, opacity: 0.4}
+  - {name: pores, pattern: scratches, period: [64, 16], count: 2, length: 0.6, width: 0.07, angle: 1.5708, jitter: 0.02, height: -0.3, color: '#5e4538', opacity: 0.55}
