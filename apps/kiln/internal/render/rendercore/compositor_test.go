@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -48,6 +50,28 @@ func TestCompositorBloomGlowsIntoDarkNeighbors(t *testing.T) {
 	after := img.RGBAAt(12, 8).R
 	if after <= before {
 		t.Fatalf("expected bloom to brighten neighbor of bright square: before=%d after=%d", before, after)
+	}
+}
+
+// TestBloomIsTheSameOnEveryProcessorCount holds the blurred rows to the same bits however they are shared out, with fewer rows than processors too.
+func TestBloomIsTheSameOnEveryProcessorCount(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(0))
+	for _, size := range []image.Point{{37, 29}, {24, 5}} {
+		bloom := func(procs int) [][3]float64 {
+			runtime.GOMAXPROCS(procs)
+			buf := make([][3]float64, size.X*size.Y)
+			for i := range buf {
+				buf[i] = [3]float64{float64(i*7%97) / 96, float64(i*31%89) / 88, float64(i*13%101) / 100}
+			}
+			applyBloom(buf, size.X, size.Y, 0.6, 0.5, 4)
+			return buf
+		}
+		one := bloom(1)
+		for _, procs := range []int{2, 3, 7} {
+			if !slices.Equal(bloom(procs), one) {
+				t.Errorf("%v: the bloom of %d processors differs from that of one", size, procs)
+			}
+		}
 	}
 }
 

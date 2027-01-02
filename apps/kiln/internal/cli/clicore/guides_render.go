@@ -41,6 +41,7 @@ var renderGuides = map[string]*clikit.Guide{
 			"kiln render goblin.glb -orbit 30,15 -size 800 -o goblin.png",
 			"kiln render level.scene.yaml -size 1280x720 -o level.png",
 			"kiln render ring.glb -renderer pathtrace -spp 256 -denoise -hdri studio.hdr -o ring.png  # offline quality",
+			"kiln render level.scene.yaml -renderer pathtrace -spp 16 -size 720x480 -denoise -o light.png  # the same light in seconds, to set lamps by",
 			"kiln render level.scene.yaml -anim intro.cutscene.yaml -t 1.5 -o at-1.5s.png",
 		},
 		Common: append([]string{"o"}, append(lookCommon,

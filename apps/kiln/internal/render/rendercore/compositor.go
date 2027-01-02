@@ -3,6 +3,8 @@ package rendercore
 import (
 	"image"
 	"math"
+	"runtime"
+	"sync"
 )
 
 const (
@@ -225,63 +227,80 @@ func applyBloom(buf [][3]float64, w, h int, intensity, threshold, radius float64
 	lin := make([][3]float64, w*h)
 	bright := make([][3]float64, w*h)
 	knee := threshold * 0.15
-	for i, c := range buf {
-		lr, lg, lb := srgbToLinearF64(c[0]), srgbToLinearF64(c[1]), srgbToLinearF64(c[2])
-		lin[i] = [3]float64{lr, lg, lb}
-		luma := 0.2126*lr + 0.7152*lg + 0.0722*lb
-		var contrib float64
-		if knee > 0 {
-			soft := luma - threshold + knee
-			soft = math.Max(0, math.Min(2*knee, soft))
-			soft = (soft * soft) / (4 * knee)
-			contrib = math.Max(soft, luma-threshold)
-		} else {
-			contrib = math.Max(0, luma-threshold)
+	parallelRows(h, func(y0, y1 int) {
+		for i := y0 * w; i < y1*w; i++ {
+			c := buf[i]
+			lr, lg, lb := srgbToLinearF64(c[0]), srgbToLinearF64(c[1]), srgbToLinearF64(c[2])
+			lin[i] = [3]float64{lr, lg, lb}
+			luma := 0.2126*lr + 0.7152*lg + 0.0722*lb
+			var contrib float64
+			if knee > 0 {
+				soft := luma - threshold + knee
+				soft = math.Max(0, math.Min(2*knee, soft))
+				soft = (soft * soft) / (4 * knee)
+				contrib = math.Max(soft, luma-threshold)
+			} else {
+				contrib = math.Max(0, luma-threshold)
+			}
+			if contrib > 0 && luma > 1e-6 {
+				s := contrib / luma
+				bright[i] = [3]float64{lr * s, lg * s, lb * s}
+			}
 		}
-		if contrib > 0 && luma > 1e-6 {
-			s := contrib / luma
-			bright[i] = [3]float64{lr * s, lg * s, lb * s}
-		}
-	}
+	})
 
 	kernel, rad := gaussianKernel1D(radius)
 	tmp := make([][3]float64, w*h)
 	// Horizontal pass.
-	for y := range h {
-		rowOff := y * w
-		for x := range w {
-			var sr, sg, sb float64
-			for k := -rad; k <= rad; k++ {
-				sx := min(max(x+k, 0), w-1)
-				kw := kernel[k+rad]
-				p := bright[rowOff+sx]
-				sr += p[0] * kw
-				sg += p[1] * kw
-				sb += p[2] * kw
+	parallelRows(h, func(y0, y1 int) {
+		for y := y0; y < y1; y++ {
+			rowOff := y * w
+			for x := range w {
+				var sr, sg, sb float64
+				for k := -rad; k <= rad; k++ {
+					sx := min(max(x+k, 0), w-1)
+					kw := kernel[k+rad]
+					p := bright[rowOff+sx]
+					sr += p[0] * kw
+					sg += p[1] * kw
+					sb += p[2] * kw
+				}
+				tmp[rowOff+x] = [3]float64{sr, sg, sb}
 			}
-			tmp[rowOff+x] = [3]float64{sr, sg, sb}
 		}
-	}
+	})
 	// Vertical pass + composite back into linear then sRGB.
-	for y := range h {
-		for x := range w {
-			var sr, sg, sb float64
-			for k := -rad; k <= rad; k++ {
-				sy := min(max(y+k, 0), h-1)
-				kw := kernel[k+rad]
-				p := tmp[sy*w+x]
-				sr += p[0] * kw
-				sg += p[1] * kw
-				sb += p[2] * kw
-			}
-			idx := y*w + x
-			buf[idx] = [3]float64{
-				linearToSRGBF64(lin[idx][0] + sr*intensity),
-				linearToSRGBF64(lin[idx][1] + sg*intensity),
-				linearToSRGBF64(lin[idx][2] + sb*intensity),
+	parallelRows(h, func(y0, y1 int) {
+		for y := y0; y < y1; y++ {
+			for x := range w {
+				var sr, sg, sb float64
+				for k := -rad; k <= rad; k++ {
+					sy := min(max(y+k, 0), h-1)
+					kw := kernel[k+rad]
+					p := tmp[sy*w+x]
+					sr += p[0] * kw
+					sg += p[1] * kw
+					sb += p[2] * kw
+				}
+				idx := y*w + x
+				buf[idx] = [3]float64{
+					linearToSRGBF64(lin[idx][0] + sr*intensity),
+					linearToSRGBF64(lin[idx][1] + sg*intensity),
+					linearToSRGBF64(lin[idx][2] + sb*intensity),
+				}
 			}
 		}
+	})
+}
+
+// parallelRows splits the rows 0 to h among the processors, calls fn for each share and returns when all are done.
+func parallelRows(h int, fn func(y0, y1 int)) {
+	n := min(h, runtime.GOMAXPROCS(0))
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { fn(i*h/n, (i+1)*h/n) })
 	}
+	wg.Wait()
 }
 
 func sampleBilinearChannel(src [][3]float64, w, h int, fx, fy float64, ch int) float64 {
