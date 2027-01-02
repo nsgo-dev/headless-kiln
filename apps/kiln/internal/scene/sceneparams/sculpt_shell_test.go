@@ -896,6 +896,7 @@ primitives:
 				}
 				if back == 3 {
 					turned++
+					t.Logf("turned %v %v %v, area %.3g, at %.3g", a, b, c, w/2, at(mid))
 				}
 			}
 			return mean / area, worst, turned
