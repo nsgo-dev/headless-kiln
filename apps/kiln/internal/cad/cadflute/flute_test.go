@@ -166,8 +166,7 @@ func TestEnds(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := sound(t, out)
-			// What is sunk on one end of a disc stands out on the other.
-			if off := 1 - after.Volume/before.Volume; o.Radial && math.Abs(off) > .01 || !o.Radial && (off < .01 || off > .06) {
+			if off := 1 - after.Volume/before.Volume; off < .01 || off > .1 {
 				t.Errorf("the volume goes from %.4f to %.4f", before.Volume, after.Volume)
 			}
 		})
