@@ -82,6 +82,9 @@ func TestPlates(t *testing.T) {
 		{"parts that move apart", []Part{base(Wood), {Mesh: box(t, .3, .01, .1, 0, .005, 0), Stuff: Steel, Moves: 1}}, Options{All: true}, "", 0, 0},
 		{"one thing asked for", []Part{base(Steel), {Mesh: box(t, .3, .01, .1, 0, .005, 0), Stuff: Loose, Want: &Want{Kind: Bolt, Count: 2}}}, Options{}, Bolt, 2, 0},
 		{"one that wants none", []Part{base(Wood), {Mesh: box(t, .3, .01, .1, 0, .005, 0), Stuff: Steel, Want: &Want{Off: true}}}, Options{All: true}, "", 0, 0},
+		{"a sill with a wall on its back", []Part{base(Wood), {Mesh: box(t, .9, .06, .1, 0, .03, 0), Stuff: Wood}, {Mesh: box(t, .9, .5, .06, 0, .31, -.02), Stuff: Loose}}, Options{All: true}, "", 0, 0},
+		{"a sill a wall goes through", []Part{base(Wood), {Mesh: box(t, .9, .06, .1, 0, .03, 0), Stuff: Wood}, {Mesh: box(t, .9, .5, .06, 0, .251, -.03), Stuff: Loose}}, Options{All: true}, "", 0, 0},
+		{"a foot with a post on it", []Part{base(Wood), {Mesh: box(t, .3, .02, .3, 0, .01, 0), Stuff: Steel}, {Mesh: box(t, .19, .5, .19, 0, .27, 0), Stuff: Loose}}, Options{All: true}, Screw, 4, 1},
 		{"a flange", []Part{base(Steel), {Mesh: rod(t, .2, .02, cadcore.Mat4Identity(), 0, .01, 0), Stuff: Steel}}, Options{All: true}, Rivet, 6, 1},
 	}
 	for _, c := range cases {

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
@@ -197,15 +198,17 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 			}
 		}
 	}
-	e := extent(b)
-	surface = split(b, surface, &o, e, pick, name)
-	ends, courses := map[*scenemodel.Part]*sawn{}, coursesOf(b, surface, &o, e, pick, name)
+	e, straight := extent(b), newStraightener(b)
+	surface = split(b, surface, &o, e, pick, straight, name)
+	ends, courses := map[*scenemodel.Part]*sawn{}, coursesOf(b, surface, &o, e, pick, straight, name)
+	on := map[*scenemodel.Part]*scene3d.Node{}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		for i := range d.Parts {
 			p := &d.Parts[i]
+			on[p] = d.Node
 			if s := surface[p]; (s == Wood || s == planks || s == Bark) && sawable(d, i) {
 				ends[p] = &sawn{cuts: map[[3]vec]Surface{}}
 			}
@@ -218,7 +221,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 		if s == Plain || s == Kept {
 			return lightbake.UnwrapResult{}, false
 		}
-		pos, tri, n := corners(m, world)
+		pos, tri, n := straight.corners(on[p], m, world)
 		repeat := o.repeat(s, e)
 		res.note(name(p), s, repeat)
 		shells := layOut(pos, tri, n, uint64(o.Seed)+part<<20)
@@ -265,7 +268,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 	if err := shade(ctx, b, surface, o.Strength); err != nil {
 		return nil, err
 	}
-	return res, partEnds(b, ends, name, func(s Surface, base *math3d.Vec4) (*tile, error) {
+	return res, partEnds(b, ends, straight, name, func(s Surface, base *math3d.Vec4) (*tile, error) {
 		key := keyOf(s, base)
 		if tiles[key] == nil {
 			t, err := tileOf(ctx, key, o)

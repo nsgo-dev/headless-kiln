@@ -493,11 +493,12 @@ func buildCADScene(asm *cadcompile.CompiledAssembly, srcPath string) *scenecloth
 	var nextMeshID uint32
 
 	for _, cp := range asm.Parts {
-		tris := cp.Mesh.Triangulate(cp.Material)
+		tris := cp.Triangulate()
 		if len(tris) == 0 {
 			continue
 		}
 		n := scene3d.NewNode(cp.Name)
+		scenesurface.MarkWarp(n, cp.Warp)
 		_ = root.AddChild(n)
 		b.Objects[cp.Name] = n
 

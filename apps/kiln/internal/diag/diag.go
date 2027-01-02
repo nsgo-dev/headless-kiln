@@ -347,6 +347,7 @@ const (
 	CodeCADBevelClamped = "cad-bevel-clamped"
 	CodeCADEdgesSkipped = "cad-edges-skipped"
 	CodeCADJointsBare   = "cad-joints-bare"
+	CodeCADCovered      = "cad-covered"
 
 	// localized text
 	CodeLocalizeOverflow      = "localize-overflow"
