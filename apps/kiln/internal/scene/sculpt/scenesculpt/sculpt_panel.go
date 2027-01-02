@@ -27,9 +27,22 @@ type compiledPanel struct {
 	// body is the solid a conforming panel lies on (sculpt_conform.go), nil for none, and roll the radius of the bead its rim rolls into, 0 for none.
 	Body *PanelBody `json:"-" yaml:"-" xml:"-"`
 	roll float64
+	// skirt is how far the solid of a cover's plate goes on along the normal under its sheet, whose rim keeps its rounding: negative where the underside is at negative offsets, 0 for none.
+	skirt float64
 	// narrow tells a small piece of a wide wrap, such as a plate of a cover.
 	narrow bool
 }
+
+// Deepen has the panel's solid go on by, in its frame's units, on its underside, which is the side towards the axis when it wraps up the way a cover's plates do.
+func (pn *compiledPanel) Deepen(by float64) {
+	if pn.skirt = -by; pn.Wrap != nil {
+		pn.skirt = by
+	}
+	pn.Bounds()
+}
+
+// Skirted reports whether the primitive is a plate that closes the space under it.
+func (cp *CompiledPrim) Skirted() bool { return cp.Panel != nil && cp.Panel.skirt != 0 }
 
 // Narrow fits the panel's box to what it fills of its wrap, which for a small piece of a wide one is far less than the pad of a sheet that goes all the way round.
 func (pn *compiledPanel) Narrow() {
@@ -212,7 +225,8 @@ func (pn *compiledPanel) outline(u, v float64) float64 {
 func (pn *compiledPanel) meridian(rho, y float64) (v, n, r float64) {
 	w := pn.Wrap
 	best := math.Inf(1)
-	last := len(w) - 2
+	// corner is the wrap's point the nearest place is, 0 for a place between two.
+	corner, last := 0, len(w)-2
 	for k := 0; k <= last; k++ {
 		a, b := w[k], w[k+1]
 		dr, dy := b[0]-a[0], b[1]-a[1]
@@ -230,6 +244,23 @@ func (pn *compiledPanel) meridian(rho, y float64) (v, n, r float64) {
 		if d < best {
 			// The outward normal is the direction turned a right angle clockwise in (r, y): down the meridian it points away from the axis.
 			best, v, n, r = d, pn.wcum[k]+s, (rho-px)*(-ty)+(y-py)*tr, px
+			switch {
+			case k > 0 && s == 0:
+				corner = k
+			case k < last && s == l:
+				corner = k + 1
+			default:
+				corner = 0
+			}
+		}
+	}
+	if pn.skirt != 0 && corner > 0 {
+		// Around a sharp corner the normal of neither edge says how far off it is or on which side, and a skirt would grow out of the wrong one.
+		a, b, c := w[corner-1], w[corner], w[corner+1]
+		l0, l1 := math.Hypot(b[0]-a[0], b[1]-a[1]), math.Hypot(c[0]-b[0], c[1]-b[1])
+		tr, ty := (b[0]-a[0])/l0+(c[0]-b[0])/l1, (b[1]-a[1])/l0+(c[1]-b[1])/l1
+		if n = best; (rho-b[0])*(-ty)+(y-b[1])*tr < 0 {
+			n = -best
 		}
 	}
 	return v, n, r
@@ -265,6 +296,14 @@ func (pn *compiledPanel) Dist(q [3]float64) float64 {
 		d = math.Hypot(e, n) - pn.half
 	} else {
 		d = math.Abs(n) - pn.half
+	}
+	if s := pn.skirt; s != 0 {
+		// Under it, the middle of the solid fills a rectangle from the sheet's down to the skirt's end rather than a line. A wrap has that only between its ends: where the plate hangs over a rim, the line its meridian runs on along says nothing of the body.
+		f, w := e, math.Abs(n-s/2)-math.Abs(s)/2
+		if pn.Wrap != nil {
+			f = max(f, pn.half-v, pn.half+v-pn.wcum[len(pn.wcum)-1])
+		}
+		d = min(d, math.Hypot(max(f, 0), max(w, 0))+min(max(f, w), 0)-pn.half)
 	}
 	if r := pn.roll; r > 0 {
 		// The rim rolls outwards into a bead of radius roll lying on the sheet's inner face, its centre roll inside the outline.
@@ -333,7 +372,7 @@ func (pn *compiledPanel) floor(q [3]float64) float64 {
 			best = min(best, segDist2(r, y, a, b))
 		}
 	}
-	shell := (math.Sqrt(best) - pn.half - 2*pn.roll) * pn.Lip
+	shell := (math.Sqrt(best) - pn.half - 2*pn.roll - math.Abs(pn.skirt)) * pn.Lip
 	return max(shell, box)
 }
 
@@ -407,6 +446,9 @@ func (pn *compiledPanel) Bounds() {
 			}
 			for _, s := range []float64{-1, 1} {
 				add(pn.Place(u, v, s*pn.half))
+			}
+			if pn.skirt != 0 {
+				add(pn.Place(u, v, pn.skirt+math.Copysign(pn.half, pn.skirt)))
 			}
 		}
 	}

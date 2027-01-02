@@ -45,6 +45,9 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	if err != nil {
 		return nil, rep, err
 	}
+	for k := range pieces {
+		pieces[k].Mesh = FillPockets(f.SurfaceField(pieces[k].Tag), pieces[k].Mesh)
+	}
 	tris := make([]int, len(pieces))
 	areas, weights := make([]float64, len(pieces)), make([]float64, len(pieces))
 	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
@@ -81,7 +84,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	}
 	targets := scenesculpt.ShareTriangles(budget, shared, weights)
 	// Smoothing and decimating take most of the time here, and no surface's depends on another's.
-	errs := make([]error, len(pieces))
+	errs, strays := make([]error, len(pieces)), make([]scenemeshops.Stray, len(pieces))
 	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
 		pc := &pieces[k]
 		iters, target := opts.Smooth, targets[k]
@@ -113,13 +116,13 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 			return
 		}
 		if pc.Gridded > 0 {
-			pc.Mesh, errs[k] = ThinSkin(ctx, f, pc, target)
+			pc.Mesh, errs[k] = ThinSkin(ctx, f, pc, target, &strays[k])
 			return
 		}
 		ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
 		// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 		organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
-		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: ratio, TargetTriangles: target, Organic: organic}); errs[k] == nil {
+		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: ratio, TargetTriangles: target, Organic: organic, Simplify: scenemeshops.KeepParts(&strays[k])}); errs[k] == nil {
 			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
 		}
 	}); err != nil {
@@ -148,6 +151,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		if errs[k] != nil {
 			return nil, rep, errs[k]
 		}
+		AddStray(&rep, pc.Tag, strays[k])
 		if pc.Tag > 0 {
 			rep.Shells[len(rep.Shells)-1].Triangles = len(pc.Mesh.Indices) / 3
 		} else {
@@ -165,10 +169,10 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	return sc, rep, nil
 }
 
-// ThinSkin is pc, a tube laid without a grid, in target triangles. Where it curls tighter than it is thick, decimating may turn one over, which is turned back, and a corner it leaves at a thin end gets a normal that both sides have in front of them.
-func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenesculpt.SculptPiece, target int) (render3d.Mesh, error) {
+// ThinSkin is pc, a tube laid without a grid, in target triangles, or more where those would lose a part of it, which stray tells. Where it curls tighter than it is thick, decimating may turn one over, which is turned back, and a corner it leaves at a thin end gets a normal that both sides have in front of them.
+func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenesculpt.SculptPiece, target int, stray *scenemeshops.Stray) (render3d.Mesh, error) {
 	ws := sceneclothedit2.WrapSculptAsScene("", []scenemodel.Part{{Mesh: pc.Mesh}})
-	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target}); err != nil {
+	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target, Simplify: scenemeshops.KeepParts(stray)}); err != nil {
 		return pc.Mesh, err
 	}
 	m := ws.Built.Drawables[0].Parts[0].Mesh

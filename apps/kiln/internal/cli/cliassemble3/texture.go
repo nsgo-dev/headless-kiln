@@ -976,6 +976,7 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	if strings.ToLower(filepath.Ext(out)) != ".glb" {
 		return clicore.Usagef("-o %q must end with .glb when a model input is given", out)
 	}
+	opts.Kept = clicore.KeptTiles()
 	res, err := scenesurface.Dress(context.Background(), sc.Built, opts, func(p *scenemodel.Part) string { return sceneexportmesh.MaterialName(p, nil) })
 	if err != nil {
 		return err

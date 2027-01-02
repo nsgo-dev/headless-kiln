@@ -905,7 +905,7 @@ primitives:
 			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
 				t.Fatal(err)
 			}
-			mine, err := scenefloristry.ThinSkin(t.Context(), f, &pieces[1], tris)
+			mine, err := scenefloristry.ThinSkin(t.Context(), f, &pieces[1], tris, new(scenemeshops.Stray))
 			if err != nil {
 				t.Fatal(err)
 			}

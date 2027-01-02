@@ -122,6 +122,9 @@ func LoadBytes(path string, data []byte, o scenecore2.LoadOptions) (*Scene, []di
 		fsys = os.DirFS(dir)
 	}
 	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(fsys).MaxDecodedBytes(modelfile.MaxDecodedBytes), Fsys: fsys}
+	if o.PackedImages {
+		s.Assets.KeepImagesPacked()
+	}
 	ds, err := s.load(o)
 	diag.Sort(ds)
 	if errors.Is(err, scenecore2.ErrNotBuilt) {

@@ -109,6 +109,8 @@ type Look struct {
 	drift float64
 	// grain is the width in metres of the streaks of a coat that is a process.
 	grain float64
+	// settled is set once Settle shortened a coat's reach.
+	settled bool
 }
 
 // Plain is the surface of a material that has only coats: its own flat colour.
