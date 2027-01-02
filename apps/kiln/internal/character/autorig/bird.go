@@ -18,7 +18,7 @@ var BirdLandmarkNames = []string{
 	"hip.R", "knee.R", "hock.R", "ball.R", "toe.R",
 }
 
-// BirdBones names the bones the bird template fits: a spine of hips, spine and chest, a neck of three bones and the head, a tail of a pygostyle with a fan of three feathers (middle, left and right), wings of upper arm, forearm and hand with two primary feathers, the leading one to the wing's tip and the trailing one to its rear corner, and digitigrade legs of thigh (inside the body), shank, tarsus and toe.
+// BirdBones names the bones the bird template fits: a spine of hips, spine and chest, a neck of three bones and the head, a tail of a pygostyle with a fan of three feathers (middle, left and right), wings of upper arm, forearm and hand with two primary feathers, the leading one to the wing's tip and the trailing one to its rear corner, and digitigrade legs of thigh (inside the body), shank, tarsus and toe. A spread wing of feathers gets more, one for each flight feather (quills).
 var BirdBones = birdBones()
 
 func birdBones() []BoneSpec {
