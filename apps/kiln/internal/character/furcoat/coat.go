@@ -225,7 +225,7 @@ func split(asked, budget, source int) (shells, each int) {
 			shells = max(budget/minSkin, MinShells)
 		}
 	}
-	return shells, min(max(int(float64(budget)/(float64(shells)+finTris*tryFins)), minSkin), source)
+	return shells, min(max(budget/shells, minSkin), source)
 }
 
 // part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
@@ -241,48 +241,43 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 	for i := range n {
 		lie[i] = c.lie(i, o)
 	}
-	// layer adds the corners of one layer, which stands h of the way up the fur, has the colours of fur at shown and lets the strands through that reach as high as cut.
-	layer := func(h, shown, cut float64) {
+	for k := 1; k <= shells; k++ {
 		for i := range n {
+			h := min(max((float64(k)+tryWave*swell(c.pos[i], k))/float64(shells), 0.5/float64(shells)), 1)
+			reach := h - 0.5/float64(shells)
+			if k == 1 {
+				reach = max(reach, 0)
+			}
 			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})
-			m.UV2s = append(m.UV2s, math3d.Vec2{X: float32(luminance(c.tip[i])), Y: float32(shown)})
-			col := shade(c.root[i], c.tip[i], shown)
+			m.UV2s = append(m.UV2s, math3d.Vec2{X: float32(luminance(c.tip[i])), Y: float32(reach)})
+			col := shade(c.root[i], c.tip[i], reach)
 			if colours != nil {
 				// The map has the colour itself, so the corner keeps what the height does to it.
 				own := c.root[i]
 				for k := range own {
 					own[k] = max(own[k], 0.02)
 				}
-				col = shade(own, own, shown)
+				col = shade(own, own, reach)
 				for k := range col {
 					col[k] /= own[k]
 				}
 			}
-			colors = append(colors, math3d.Vec4{X: float32(col[0]), Y: float32(col[1]), Z: float32(col[2]), W: float32(patternCutoff / (patternCutoff + (1-patternCutoff)*cut))})
+			colors = append(colors, math3d.Vec4{X: float32(col[0]), Y: float32(col[1]), Z: float32(col[2]), W: float32(patternCutoff / (patternCutoff + (1-patternCutoff)*reach))})
 		}
 		if skin != nil {
 			skin.Joints = append(skin.Joints, c.joints...)
 			skin.Weights = append(skin.Weights, c.weights...)
 		}
-	}
-	for k := 1; k <= shells; k++ {
-		reach := (float64(k) - 0.5) / float64(shells)
-		layer(float64(k)/float64(shells), reach, reach)
 		for _, i := range c.idx {
 			m.Indices = append(m.Indices, uint32((k-1)*n)+i)
 		}
 	}
-	if tryFins > 0 {
-		layer(0, tryLow, 0)
-		layer(1, tryTop, 1)
-		m.Indices = append(m.Indices, c.fins(uint32(shells*n))...)
-	}
 	var targets []scenemodel.MorphTarget
 	for t, name := range s.morphs {
 		mt := scenemodel.MorphTarget{Name: name}
-		for range len(m.Positions) / n {
+		for range shells {
 			mt.Positions = append(mt.Positions, c.morphPos[t]...)
 			if c.morphNrm[t] != nil {
 				mt.Normals = append(mt.Normals, c.morphNrm[t]...)

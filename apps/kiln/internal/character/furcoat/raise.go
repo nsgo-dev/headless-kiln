@@ -18,7 +18,7 @@ func (s *source) raise(c *coarse, limit float64, most []float64) {
 	}
 	flat, outs := make([][3][3]float64, len(c.idx)/3), make([][3]float64, len(c.idx)/3)
 	stands := make([]stand, len(s.tris))
-	for range raisePasses {
+	for pass := range raisePasses {
 		for t := range flat {
 			for k, i := range c.idx[3*t : 3*t+3] {
 				flat[t][k] = add(c.pos[i], scale(c.nrm[i], c.lift[i]))
@@ -45,6 +45,9 @@ func (s *source) raise(c *coarse, limit float64, most []float64) {
 		}
 		for i, e := range want {
 			far := most[i]
+			if pass >= raisePasses/2 {
+				far *= tryLift
+			}
 			if c.bare[i] > 0.1 {
 				// At its edge the fur runs out flat on the skin.
 				far = min(far, 0.2*limit)
