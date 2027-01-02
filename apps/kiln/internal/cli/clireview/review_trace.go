@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/beside"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -84,6 +85,7 @@ func traceBeside(id string, b *scenemodel.Built, cam *scene3d.Camera, size image
 // trace is the picture as the path tracer shows it, where metal mirrors the room, glass bends what is behind it and the hairs of a coat shade each other, or nil when the raster renderer has to draw it.
 func (t *tracedPicture) trace(b *scenemodel.Built, cam *scene3d.Camera, size image.Point, slot *clicore.BuildCache) *image.RGBA {
 	stills, err := climesh.OpenStills()
+	beside.Mark("  trace: opened")
 	if err != nil {
 		return nil
 	}
@@ -91,7 +93,9 @@ func (t *tracedPicture) trace(b *scenemodel.Built, cam *scene3d.Camera, size ima
 	if !t.state.CompareAndSwap(traceOpens, traceCompiles) {
 		return nil
 	}
-	if err := stills.Compile(b); err != nil || !t.state.CompareAndSwap(traceCompiles, traceRuns) {
+	err = stills.Compile(b)
+	beside.Mark("  trace: compiled")
+	if err != nil || !t.state.CompareAndSwap(traceCompiles, traceRuns) {
 		return nil
 	}
 	img, err := stills.Trace(b, cam, size, traceSamples)
@@ -102,6 +106,7 @@ func (t *tracedPicture) trace(b *scenemodel.Built, cam *scene3d.Camera, size ima
 	if slot != nil && img.Opaque() && png.Encode(&raw, img) == nil {
 		slot.Keep(raw.Bytes(), struct{}{})
 	}
+	beside.Mark("  trace: traced")
 	shadersCame()
 	return img
 }

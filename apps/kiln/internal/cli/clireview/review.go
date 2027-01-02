@@ -144,6 +144,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&maps, "maps", "", fmt.Sprintf("bake the colours and the fine relief of a sculpt to maps this many `texels` wide, a power of two from 64 to 4096, or auto for what kiln sculpt picks (default %d with -glb, else %d, or %d where a close-up would blur them)", reviewMaps, draftMaps, reviewMaps))
 	fs.BoolVar(&ground, "ground", false, "stand the whole on y = 0; a finished model file itself stays as it is, and -glb writes the one that stands")
 	fs.StringVar(&source, "source", "", "the finer `model` this one was reduced from, to name what the reduction lost; found by itself for a name_lod1.glb with a name_lod0.glb or name.glb beside it; none turns that off")
+	beside.Mark("commands")
 	var look func(args []string, sharp bool) error
 	// look runs the command. sharp gives the draft of a sculpt maps of reviewMaps.
 	look = func(args []string, sharp bool) error {
@@ -246,7 +247,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			defer os.RemoveAll(dir)
+			beside.Mark("before build")
 			joined, ins, ds, err := build.run(a, dir)
+			beside.Mark("build")
 			if err != nil || diag.HasErrors(ds) {
 				return failed(ds, err)
 			}
@@ -288,6 +291,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			seen.report(stdout)
 			return nil
 		}
+		beside.Mark("cache")
 		a := kept.record(a)
 		in, err := cliassemble2.LoadRenderInputs(shown, c)
 		if err != nil {
@@ -301,6 +305,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if diag.HasErrors(doc.Diagnostics) {
 			return failed(doc.Diagnostics, nil)
 		}
+		beside.Mark("load")
 		b := in.Sc.Built
 		if len(b.Lights) == 0 && b.Environment.IBLIntensity <= 0 {
 			// Nothing could be seen of a scene that has no light yet.
@@ -366,7 +371,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), written, bounds)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
+		beside.Mark("names")
 		rep, err := review.Look(b, opts)
+		beside.Mark("measure")
 		if err != nil {
 			return failed(append(doc.Diagnostics, climesh.EmptyRenderDiag(path, nil, renderlookdev.Stats{})), nil)
 		}
@@ -384,6 +391,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			doc.Model = glb
 		}
+		beside.Mark("write glb")
 		doc.Findings, doc.Plainest = append(doc.Findings, rep.Findings...), rep.Plain
 		doc.Triangles, doc.Vertices, doc.Parts, doc.Materials = rep.Triangles, rep.Vertices, rep.Parts, rep.Materials
 		var checked func() ([]diag.Diagnostic, error)
@@ -413,6 +421,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			moments = clipMoments(b, clips)
 		}
+		beside.Mark("clips")
 		view := id
 		if in.Clip != nil {
 			view = ""
@@ -421,6 +430,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if err != nil {
 			return err
 		}
+		beside.Mark("sheet done")
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		doc.TileWidth, doc.TileHeight = c.Size.W, c.Size.H
 		doc.Traced = traced
@@ -432,10 +442,12 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if f := smear(); f != nil {
 			doc.Findings = append(doc.Findings, *f)
 		}
+		beside.Mark("smear")
 		doc.Questions = reviewAsked(b, rep, doc.Findings, sheet, image.Pt(2*c.Size.W+reviewGap, 2*c.Size.H+reviewGap), moments)
 		if err := climesh.WritePNGFile(out, sheet); err != nil {
 			return err
 		}
+		beside.Mark("questions, png")
 		doc.File, doc.PixelSHA256 = out, renderanime.PixelHash(sheet)
 		if build != nil {
 			ds, err := checked()
@@ -451,7 +463,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 			}
 		}
+		beside.Mark("check")
 		doc.Motion = motion()
+		beside.Mark("motion")
 		if info, err := os.Stat(cmp.Or(doc.Model, shown)); err == nil && strings.EqualFold(filepath.Ext(shown), ".glb") && (glb != "" || shown == path) {
 			doc.Bytes = int(info.Size())
 		}
@@ -484,7 +498,9 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			compileShaders(order)
 			return nil
 		}
-		return look(args, false)
+		err := look(args, false)
+		beside.Done()
+		return err
 	}
 }
 
@@ -911,6 +927,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 			own = nil
 		}
 	}
+	beside.Mark("session")
 	w, h := c.Size.W, c.Size.H
 	sheet := image.NewRGBA(image.Rect(0, 0, reviewCols*w+(reviewCols-1)*reviewGap, rows*h+(rows-1)*reviewGap))
 	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{R: 16, G: 18, B: 24, A: 255}), image.Point{}, draw.Src)
@@ -946,10 +963,12 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 			return fmt.Errorf("%s: %w", strings.ToLower(text), err)
 		}
 		show(img, col, row, text)
+		beside.Mark("tile " + text)
 		return nil
 	}
 	bounds := rep.Bounds
 	cam := scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y))
+	beside.Mark("camera")
 	trace := traceBeside(id, b, cam, big, *c.Pinned)
 	// An error below must not leave the tracer with a model that is changed.
 	defer trace.wait(0)
@@ -984,6 +1003,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		}
 	}
 	img, late := trace.wait(shaderWait)
+	beside.Mark("waited")
 	if img != nil {
 		traced = true
 		show(img, 0, 0, "REVIEW")
