@@ -89,7 +89,7 @@ func mixed(s Surface, quarried bool) (built Surface, ok bool) {
 }
 
 // split gives each piece of wood, brick and masonry the surface that suits its size, and returns surface for the parts b then has. A part of which only some pieces are broad becomes two, and where a material ends up on both the broad ones get one of their own, named after it. A part that bends stays whole, and is drawn as broad where any piece is.
-func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options, e float64, pick *picker, name func(*scenemodel.Part) string) map[*scenemodel.Part]Surface {
+func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options, e float64, pick *picker, straight straightener, name func(*scenemodel.Part) string) map[*scenemodel.Part]Surface {
 	out := map[*scenemodel.Part]Surface{}
 	var mesh, material uint32
 	narrow := map[uint32]bool{}
@@ -121,7 +121,7 @@ func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options
 			if d.Node != nil {
 				world = d.Node.WorldMatrix()
 			}
-			pos, tri, n := corners(p.Mesh, world)
+			pos, tri, n := straight.corners(d.Node, p.Mesh, world)
 			shells := layOut(pos, tri, n, 0)
 			suits := o.suits(was[i], pick.quarried(name(p)), e, pos, tri, shells)
 			var wide, rest []int
@@ -179,7 +179,7 @@ func split(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options
 }
 
 // coursesOf finds the courses of the parts of b that are laid level in some.
-func coursesOf(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options, e float64, pick *picker, name func(*scenemodel.Part) string) map[*scenemodel.Part][]bond {
+func coursesOf(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Options, e float64, pick *picker, straight straightener, name func(*scenemodel.Part) string) map[*scenemodel.Part][]bond {
 	var parts []*scenemodel.Part
 	var of []*laying
 	for _, d := range b.Drawables {
@@ -193,7 +193,7 @@ func coursesOf(b *scenemodel.Built, surface map[*scenemodel.Part]Surface, o *Opt
 			if g := pick.turn(name(p), s); !level(s) || g != "" && g != Level {
 				continue
 			}
-			pos, tri, n := corners(p.Mesh, world)
+			pos, tri, n := straight.corners(d.Node, p.Mesh, world)
 			parts = append(parts, p)
 			of = append(of, &laying{pos: pos, tri: tri, shells: layOut(pos, tri, n, 0), s: s, repeat: o.repeat(s, e)})
 		}
