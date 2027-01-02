@@ -89,6 +89,51 @@ func TestSculptPaintLaysLines(t *testing.T) {
 	}
 }
 
+// TestSculptPaintRunsThrough checks that a line drawn from inside a head out through its skin colours only where it crosses, on the head alone and with something long beside it, which lets a line be laid from farther off.
+func TestSculptPaintRunsThrough(t *testing.T) {
+	src := func(more string) string {
+		return `version: 1
+name: face
+resolution: 64
+color: '#e0b090'
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.1}
+  - {shape: capsule, op: paint, color: '#101010', a: [0.03, 0.02, 0.085], b: [0.03, 0.02, 0.11], radius: 0.005}
+` + more
+	}
+	for name, more := range map[string]string{"alone": "", "beside a tail": "  - {shape: capsule, a: [0, 0, -0.1], b: [0, 0, -1.2], radius: 0.02}\n"} {
+		f := compilePaintSrc(t, src(more))
+		use, err := f.PaintCoverage(t.Context(), faceMesh(t, f).Positions, math3d.Mat4Identity())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if use[0].Moved != 0 || use[0].Reach != 0 {
+			t.Errorf("%s: the line moved by %.4f m with a reach of %.4f m, want it where it was drawn", name, use[0].Moved, use[0].Reach)
+		}
+	}
+}
+
+func TestSculptPaintFillsGap(t *testing.T) {
+	// The rim of an eye is drawn a little wider than the opening it lies in.
+	f := compilePaintSrc(t, `version: 1
+name: face
+resolution: 96
+color: '#e0b090'
+primitives:
+  - {shape: sphere, pos: [0, 0.02, 0], radius: 0.04}
+  - {shape: capsule, a: [0, 0.02, -0.03], b: [0, 0.02, -0.45], radius: 0.01}
+  - {shape: tube, op: paint, color: '#101010', section: lens, edge: 0.3, up: [-0.337, 0.936, 0.104], points: [{pos: [0.0157, 0.0226, 0.0204], radius: 0.0061, width: 0.0037}, {pos: [0.0225, 0.0223, 0.0445], radius: 0.0061, width: 0.0037}]}
+  - {shape: tube, op: subtract, k: 0.0008, section: lens, edge: 0.3, up: [-0.337, 0.936, 0.104], points: [{pos: [0.0158, 0.0224, 0.0204], radius: 0.0054, width: 0.003}, {pos: [0.0226, 0.0221, 0.0445], radius: 0.0054, width: 0.003}]}
+`)
+	use, err := f.PaintCoverage(t.Context(), faceMesh(t, f).Positions, math3d.Mat4Identity())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if use[0].Moved != 0 {
+		t.Errorf("the line moved by %.4f m, want it where it was drawn", use[0].Moved)
+	}
+}
+
 func faceMesh(t *testing.T, f *sceneclothedit2.SculptField) render3d.Mesh {
 	t.Helper()
 	m, _, err := f.Polygonize()

@@ -211,6 +211,16 @@ func (t *paintTarget) foot(p [3]float64, reach float64) ([3]float64, bool) {
 	return p, false
 }
 
+// fills reports whether the cross-section of a line that runs along dir reaches the solid on two opposite sides of the station st, which stands in the open between them.
+func (t *paintTarget) fills(st *scenesculpt.TubeStation, dir [3]float64) bool {
+	for _, half := range [2][3]float64{scenesculpt.Scale3(st.Side, st.R+st.W), scenesculpt.Scale3(scenesculpt.Unit3(scenecore3.Cross3(st.Side, dir)), st.R)} {
+		if t.sdf(scenecore3.Vec3Add(st.Pos, half)) < 0 && t.sdf(scenecore3.Sub3(st.Pos, half)) < 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // lobed reports whether a body near the paint has lobes, so that sdf runs short of the true distance.
 func (t *paintTarget) lobed() bool {
 	return slices.ContainsFunc(t.keep.Prims, func(i int32) bool { return t.f.Prims[i].Panels() != nil })
@@ -282,6 +292,9 @@ func (f *SculptField) paintReach(size float64) float64 {
 func (f *SculptField) paintDepth(size float64) float64 {
 	return max(0.02*f.span, min(5*size, 0.05*f.span))
 }
+
+// paintThrough is the share of its length a painted line must go inwards to be one that runs through the surface rather than along it.
+const paintThrough = 0.7
 
 // layPaints lays every paint but those with `snap: false` on the surface: a line (a tube or capsule) follows it where it was written a little in front of it or behind it, and any other shape that touches no surface moves to the nearest one. Its place in space is what an author has to guess, and a mouth a few millimetres off its lips would break or vanish.
 func (f *SculptField) layPaints(ctx context.Context) error {
@@ -375,7 +388,7 @@ func openSide(t *paintTarget, targets []*paintTarget, q [3]float64, reach float6
 
 // layLine lays the tube or capsule cp on the surface its length lies nearest, unless it is Kept, and reports how much of it colours one.
 //
-// A line whose cross-section already holds the surface within half its reach stays there; any other place moves towards the closest point of the surface until it does, so the stroke keeps its width and no kink shows where the two meet. A line that holds a whole limb inside, as a paint that rings a tail does, or that is wider than paintBrush of the sculpt, as one that colours a belly is, is a brush rather than a stroke, and is left as it is written when it colours anything.
+// A line whose cross-section already holds the surface within half its reach stays there; any other place moves towards the closest point of the surface until it does, so the stroke keeps its width and no kink shows where the two meet. A line that holds a whole limb inside, as a paint that rings a tail does, or that is wider than paintBrush of the sculpt, as one that colours a belly is, is a brush rather than a stroke, and is left as it is written when it colours anything. So is one that runs through the surface, as the rim of an eye drawn from the middle of its ball out through the lids does: laid on the surface, the part inside would come out beside it.
 func (f *SculptField) layLine(i int, cp *scenesculpt.CompiledPrim, fields []*SculptField, rough bool) paintLay {
 	tube := cp.Tube
 	if tube == nil {
@@ -420,11 +433,14 @@ func (f *SculptField) layLine(i int, cp *scenesculpt.CompiledPrim, fields []*Scu
 	// painted is whether a station colours a surface where it is, and other whether that is another one than best that is in the open there, which it then stays on.
 	painted, other := make([]bool, len(sts)), make([]bool, len(sts))
 	moved := make([][3]float64, len(sts))
-	reached, brush := 0, 0
+	// filled counts the stations that stand in a gap and reach both its walls.
+	reached, brush, filled := 0, 0, 0
+	deepest, highest := math.Inf(1), math.Inf(-1)
 	for k := range sts {
 		st := &sts[k]
 		moved[k] = st.Pos
 		d := best.sdf(st.Pos)
+		deepest, highest = min(deepest, d), max(highest, d)
 		if d > reach || d < -depth {
 			if d < 0 {
 				lay.reach = depth
@@ -436,6 +452,9 @@ func (f *SculptField) layLine(i int, cp *scenesculpt.CompiledPrim, fields []*Scu
 		if math.Abs(d) < ext {
 			painted[k] = true
 			reached++
+			if d > 0 && best.fills(st, scenecore3.Sub3(sts[min(k+1, len(sts)-1)].Pos, sts[max(k-1, 0)].Pos)) {
+				filled++
+			}
 			// The far end of the cross-section, away from open air: beyond the solid when the line holds all of it.
 			far := scenecore3.Sub3(st.Pos, scenesculpt.Scale3(n, ext))
 			if best.sdf(far) > 0 {
@@ -481,7 +500,8 @@ func (f *SculptField) layLine(i int, cp *scenesculpt.CompiledPrim, fields []*Scu
 			}
 		}
 	}
-	if size > paintBrush*f.span {
+	// A line that fills most of a gap, as the rim of an eye does the opening it lies in, colours the walls all round it, and laid on one of them it would leave the others.
+	if size > paintBrush*f.span || filled*2 > reached || reached > 0 && deepest < 0 && highest > 0 && highest-deepest > paintThrough*tube.Length() {
 		brush = reached
 	}
 	if stroke := reached == 0 || brush*4 <= reached; stroke && !cp.Kept {
