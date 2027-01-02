@@ -169,6 +169,22 @@ func (c *pleats) at(u, v, angle float64) float64 {
 	return c.Depth * cadhand.FoldAt((u-c.from)/c.pitch, .25+.75*t, c.Name, c.Seed)
 }
 
+// lay is how far over the middle of the folded sheet, half thick to each side, a place at the height n over the flat one lies. On the flank of a fold that is measured aslant, so the sheet fills more of it there to be as thick as it is anywhere.
+func (c *pleats) lay(u, v, n, angle, half float64) float64 {
+	n -= c.at(u, v, angle)
+	if math.Abs(n) > 8*half {
+		return n
+	}
+	step, turn := .02*c.pitch, 2*math.Pi*.02/float64(c.Count)
+	if c.turn && math.Abs(angle) > 1e-6 {
+		// Round an axis a fold is wider the further out it lies.
+		step = turn * u / angle
+	}
+	slope := (c.at(u+step, v, angle+turn) - c.at(u-step, v, angle-turn)) / (2 * step)
+	more := half * (math.Hypot(1, slope) - 1) * ClampF64((8-math.Abs(n)/half)/6, 0, 1)
+	return math.Copysign(max(math.Abs(n)-more, 0), n)
+}
+
 // stand is how far folds and a hem carry the sheet past its faces and its outline.
 func (pn *compiledPanel) stand() float64 {
 	if pn.pleats != nil {
@@ -217,7 +233,7 @@ func (pn *compiledPanel) Pleat(field func(parts ...any) string, o *scenelay.Fold
 	}
 	c.pitch = wide / float64(c.Count)
 	if c.Depth == 0 {
-		c.Depth = min(.2*c.pitch, .12*c.long)
+		c.Depth = min(.25*c.pitch, .12*c.long)
 	}
 	if !(c.Depth > 0) || c.Depth > .6*c.pitch {
 		return SculptFieldErrFix(field("folds"), "drop depth, or give less of them", "%d folds of %.4g m stand out by up to %.4g m each, got %v", c.Count, c.pitch, .6*c.pitch, c.Depth)
@@ -394,7 +410,7 @@ func (pn *compiledPanel) Dist(q [3]float64) float64 {
 	}
 	o := pn.outline(u, v)
 	if pn.pleats != nil {
-		n -= pn.pleats.at(u, v, math.Atan2(q[0], q[2]/pn.aspect))
+		n = pn.pleats.lay(u, v, n, math.Atan2(q[0], q[2]/pn.aspect), pn.half+pn.rise)
 	}
 	e := o + pn.half
 	var d float64
