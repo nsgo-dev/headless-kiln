@@ -61,9 +61,7 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 			if ti, d := s.bare.ClosestWithin(p, ahead, l/clearSlope+gap); ti >= 0 && d < l/clearSlope+gap {
 				l = clearSlope * max(d-gap, 0)
 				// Skin inside an eye or under a garment grows nothing into it.
-				t := &s.bare.Tris[ti]
-				q, _, _ := scenecore4.ClosestPointOnTri(p, t[0], t[1], t[2])
-				if dot(unit(cross(sub(t[1], t[0]), sub(t[2], t[0]))), sub(p, q)) < -0.5*d {
+				if covers(s.bare.Tris[ti], p, n) {
 					l = 0
 				}
 			}
@@ -114,6 +112,14 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 	for i := range c.lift {
 		c.lift[i] += 0.01 * full
 	}
+}
+
+// covers reports whether p, where the surface faces along n, lies under the triangle t of bare skin, as inside an eye. The wall of an opening beside p faces away from it too, and covers nothing.
+func covers(t [3][3]float64, p, n [3]float64) bool {
+	q, _, _ := scenecore4.ClosestPointOnTri(p, t[0], t[1], t[2])
+	way := sub(q, p)
+	d := norm(way)
+	return dot(unit(cross(sub(t[1], t[0]), sub(t[2], t[0]))), way) > 0.5*d && dot(way, n) > 0.3*d
 }
 
 // keepColours gives the vertices at the edge of the fur, whose own colour is half an eye's or a collar's, that of the furry ones beside them.
