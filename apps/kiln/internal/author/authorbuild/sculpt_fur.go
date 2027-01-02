@@ -126,6 +126,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	// The fur a material's name grows is bare where paint is, such as a painted eye, and kin grow it on the pieces the named ones are part of.
 	look := newFurLook(field)
 	features := make([][][3]float32, len(d.Parts))
+	// Hair leaves the thin lines of a face clear, whatever they are painted in. Fur with colours of its own has no picture to draw them in, so they are bare skin there.
+	lines := newFaceLines(sc, field, look, inv, scale)
+	coloured := slices.ContainsFunc(wearers, func(w furWearer) bool { return w.fur.Root != nil || w.fur.Tip != nil })
 	keeps := field.NewKeeps(scenesculpt.BlendColour, 0)
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
@@ -156,11 +159,15 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				for _, i := range keep.Prims {
 					cp := &sf.Prims[i]
 					for f, is := range look.feature[cp.Mat] {
-						if is {
+						if is && !lines.is[i] {
 							features[pi][v][f] += float32(w[i])
 						}
 					}
-					over := named && cp.Op == "paint" && w[i] > 0 && look.marks[cp.Mat]
+					line := lines.is[i] && w[i] > 0
+					if line && coloured {
+						continue
+					}
+					over := line || named && cp.Op == "paint" && w[i] > 0 && look.marks[cp.Mat]
 					if !over && (!grouped || cp.Op != "paint" || w[i] == 0 || field.Materials[cp.Mat].Fur != nil && cp.Mat > 0) {
 						wear(cp.Mat, int(cp.Group), w[i])
 						continue
@@ -239,6 +246,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			}
 			c.Bare = float64(min(max(1-sum, 0), 1))
 			c.Face = k.named && features[pi][v][0] > 0.5
+			if !coloured {
+				c.Line = lines.near(pi, v, longest[at])
+			}
 			// What a wide blend of materials leaves of the fur is bare skin.
 			if c.Share < 0.05 {
 				c.Share = 0

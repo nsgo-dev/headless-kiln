@@ -40,7 +40,7 @@ type source struct {
 	weld    [][]uint32
 	places  [][3]float64
 	floor   float64
-	// gain is how much brighter than the surface the fur's own colours are.
+	// gain is how much brighter than the surface black fur's own colours are; paler fur gains less.
 	gain    float64
 	morphs  []string
 	targets [][]scenemodel.MorphTarget
@@ -165,7 +165,9 @@ type coarse struct {
 	root, tip  [][3]float64
 	len, lift  []float64
 	bare       []float64
-	uv         [][2]float64
+	// line is how near a painted line is, as in Cover.
+	line []float64
+	uv   [][2]float64
 	// way is the way the fur flows, nil where Options.Comb says it.
 	way      [][3]float64
 	joints   [][4]uint16
@@ -206,7 +208,11 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 			}
 			s.even(&m)
 			s.points(&m)
-			added := s.refine(&m, length)
+			room := int(refineShare * float64(len(m.Indices)/3))
+			if pass == 1 {
+				room = min(room, tris-len(m.Indices)/3)
+			}
+			added := s.refine(&m, length, room)
 			if added > 0 {
 				s.points(&m)
 			}
@@ -217,7 +223,7 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 		}
 	}
 	n := len(m.Positions)
-	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
+	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
 	skinned := false
 	for pi := range s.d.Parts {
 		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
@@ -255,6 +261,7 @@ func (s *source) skin(tris int, length float64) (*coarse, error) {
 			c.nrm[i] = add(c.nrm[i], scale(s.normals[t.part][v], bc[k]))
 			cv := &s.covers[t.part][v]
 			c.len[i] += bc[k] * min(max(cv.Share, 0), 1)
+			c.line[i] += bc[k] * cv.Line
 			if cv.Share == 0 {
 				c.bare[i] += bc[k]
 			} else {
@@ -334,8 +341,8 @@ func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
 			col[k] *= tex[k]
 		}
 	}
-	// Bright fur keeps its hue rather than turning white.
-	return scale([3]float64{col[0], col[1], col[2]}, max(min(s.gain, 0.95/max(col[0], col[1], col[2], 1e-6)), 1))
+	// Dark strands take nearly nothing away from pale fur, which they light in turn.
+	return scale([3]float64{col[0], col[1], col[2]}, 1+(s.gain-1)*max(1-max(col[0], col[1], col[2]), 0))
 }
 
 func blend(vs []math3d.Vec3, v [3]int32, bc [3]float64) math3d.Vec3 {
