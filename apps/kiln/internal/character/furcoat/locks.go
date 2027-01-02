@@ -228,7 +228,7 @@ func drawLocks(h *hide, pale float64) lockMaps {
 	tint := func(v float64) byte { return byte(math.Round(255 * encode(min(v, 1)))) }
 	for i := range light {
 		// Light that has gone deeper into a lock has taken on more of its colour.
-		b := 1 - (1-min(float64(light[i])/top, 1))*(1-0.6*math.Sqrt(pale))
+		b := 1 - (1-min(float64(light[i])/top, 1))*(1-0.5*math.Sqrt(pale))
 		w := float64(warm[i]) * (1 - pale)
 		if !h.body {
 			w *= 1.6
