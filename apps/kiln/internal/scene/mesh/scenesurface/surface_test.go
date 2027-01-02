@@ -236,7 +236,10 @@ func TestOnlySkipAsStrength(t *testing.T) {
 	if res = dress(t, fresh(), Options{As: []As{{"pine", Wood}, {"steel", Brushed}}}); len(res.Unused) != 1 || res.Unused[0].Material != "pine" {
 		t.Errorf("unused pairs %v, want that of pine", res.Unused)
 	}
-	for _, o := range []Options{{Only: []string{"pine"}}, {Skip: []string{"pine"}}, {As: []As{{"steel", "cheese"}}}, {Skip: []string{"["}}} {
+	if res = dress(t, fresh(), Options{Skip: []string{"pine", "steel"}}); !slices.Equal(res.Unskipped, []string{"pine"}) || res.Slots[2].Surface != Kept {
+		t.Errorf("unskipped %v of %v, want pine alone", res.Unskipped, res.Slots)
+	}
+	for _, o := range []Options{{Only: []string{"pine"}}, {As: []As{{"steel", "cheese"}}}, {Skip: []string{"["}}} {
 		if _, err := Dress(context.Background(), fresh(), o, func(p *scenemodel.Part) string { return p.Material.Name }); err == nil {
 			t.Errorf("%+v is accepted", o)
 		}

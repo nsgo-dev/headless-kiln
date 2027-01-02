@@ -13,9 +13,10 @@ import (
 // picker tells which surface each material gets under a Dress call's Options.
 type picker struct {
 	o Options
-	// names are the model's materials and unused the pairs of o.As that none of them takes.
-	names  []string
-	unused []As
+	// names are the model's materials, unused the pairs of o.As that none of them takes and unskipped the names of o.Skip that none of them has.
+	names     []string
+	unused    []As
+	unskipped []string
 }
 
 // newPicker checks o's names against the materials of b, so that a misspelt one is an error that lists them and no silent miss.
@@ -75,12 +76,21 @@ func newPicker(b *scenemodel.Built, o Options, name func(*scenemodel.Part) strin
 			return nil, diag.Usagef("-grain %s=%s: no such direction; they are %s", t.Material, t.Grain, joinNames(Grains))
 		}
 	}
-	for _, err := range []error{check("-grain", turned, true), check("-only", o.Only, true), check("-skip", o.Skip, false), check("-as", as, true)} {
+	// As with the pairs, one list of materials to keep serves every model of a set.
+	var skip, unskipped []string
+	for _, p := range o.Skip {
+		if _, err := path.Match(p, ""); err == nil && !slices.ContainsFunc(names, func(n string) bool { return matches(p, n) }) {
+			unskipped = append(unskipped, p)
+		} else {
+			skip = append(skip, p)
+		}
+	}
+	for _, err := range []error{check("-grain", turned, true), check("-only", o.Only, true), check("-skip", skip, false), check("-as", as, true)} {
 		if err != nil {
 			return nil, err
 		}
 	}
-	return &picker{o: o, names: names, unused: unused}, nil
+	return &picker{o: o, names: names, unused: unused, unskipped: unskipped}, nil
 }
 
 func joinNames[T ~string](names []T) string {

@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -133,7 +134,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
 	fs.BoolVar(&auto, "auto", false, "give every flat-coloured material of the model input the detail its name and look call for (wood grain along each board, finer and quiet up to a roughness of 0.6, polished, brushed, cast or worn metal, stone, marble, concrete, plaster, level courses of brick, masonry and tiles, clay tiles, slates, shingles or thatch down the slopes of a roof, bark, rings on sawn ends, soil, sand, moss, cloth, twill, knit, velvet, leather, rope, foliage, paint, painted wood) in one step, at a scale that suits the model's size and with planks on each broad piece of wood, with lighter bevels and darker joints from the model's own shape, keeping its colours and the materials that have textures; -wear 0.4 makes it look used; takes -wear, -only, -skip, -as, -grain, -strict, -strength, -o, -size, -tile-size, -seed, -preview and -json")
 	fs.StringVar(&only, "only", "", "with -auto, texture only these comma-separated `materials`, by name or glob")
-	fs.StringVar(&skip, "skip", "", "with -auto, leave these comma-separated `materials` exactly as they are, by name or glob")
+	fs.StringVar(&skip, "skip", "", "with -auto, leave these comma-separated `materials` exactly as they are, by name or glob; one list serves every model, each skipping those it has")
 	fs.StringVar(&as, "as", "", "with -auto, comma-separated `material=surface` pairs that say what a material is when its name does not: "+surfaceNames()+"; one list serves every model of a set, as a pair whose material this model lacks is only a warning")
 	fs.BoolVar(&strict, "strict", false, "with -auto, fail when an -as pair names a material the model lacks")
 	fs.StringVar(&grain, "grain", "", "with -auto, comma-separated `material=direction` pairs that turn the boards, fibres or courses of a material: up, level, along (each piece's longest side) or across; by themselves brick and stone courses lie level, bark goes up a trunk and wood along each board")
@@ -982,6 +983,9 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	if err := unusedAs(inPath, res, len(opts.As), strict, &doc); err != nil {
 		return err
 	}
+	if err := unskipped(inPath, res, len(opts.Skip), strict, &doc); err != nil {
+		return err
+	}
 	raw, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
 	if err != nil {
 		return err
@@ -1059,6 +1063,32 @@ func unusedAs(in string, res *scenesurface.Result, total int, strict bool, doc *
 	doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 		Severity: diag.Warning, Code: diag.CodeTextureAsUnused, Stage: diag.StageMesh, File: in, Field: "as",
 		Message: fmt.Sprintf("-as %s: the model has no such material, so those pairs did nothing; it has %s", strings.Join(names, ", "), strings.Join(res.Materials, ", ")),
+		Fix:     "nothing to do when the list is for several models; -strict makes it an error",
+	})
+	return nil
+}
+
+// unskipped warns in doc of the names of texture -auto's -skip that no material of the model at in has, as one list often serves every model. It is an error with strict, and when the model has none of the total names but one so like one of them that it must be meant.
+func unskipped(in string, res *scenesurface.Result, total int, strict bool, doc *climesh.TextureResult) error {
+	if len(res.Unskipped) == 0 {
+		return nil
+	}
+	lacks := fmt.Sprintf("no material %s; the model has %s", strings.Join(res.Unskipped, ", "), strings.Join(res.Materials, ", "))
+	if strict {
+		return clicore.Usagef("-skip: %s; leave the name out, or -strict", lacks)
+	}
+	if len(res.Unskipped) == total {
+		for _, p := range res.Unskipped {
+			for _, name := range res.Materials {
+				if _, ok := formspec.Typo(p, name); ok && !materialBeside(in, []string{p}) {
+					return clicore.Usagef("-skip: no material %s; write -skip %s", p, name)
+				}
+			}
+		}
+	}
+	doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+		Severity: diag.Warning, Code: diag.CodeTextureAsUnused, Stage: diag.StageMesh, File: in, Field: "skip",
+		Message: fmt.Sprintf("-skip %s: the model has no such material; it has %s", strings.Join(res.Unskipped, ", "), strings.Join(res.Materials, ", ")),
 		Fix:     "nothing to do when the list is for several models; -strict makes it an error",
 	})
 	return nil

@@ -56,6 +56,19 @@ func TestTextureAsSharedList(t *testing.T) {
 	if code, _, msg := run(anvil, "-as", list, "-strict"); code != clicore.ExitUsage || !strings.Contains(msg, "no material brick_a, brick_b") {
 		t.Errorf("-strict: exit %d, %q", code, msg)
 	}
+	// -skip takes one list for every model too.
+	for in, names := range map[string]string{water: "bark, brick_a", anvil: "water_glass, brick_a"} {
+		code, res, _ := run(in, "-skip", "bark,water_glass,brick_a")
+		if code != 0 || len(res.Diagnostics) != 1 || res.Diagnostics[0].Severity != diag.Warning || !strings.Contains(res.Diagnostics[0].Message, "-skip "+names+":") || len(res.Surfaces) != 1 || res.Surfaces[0].Surface != "kept" {
+			t.Errorf("%s -skip: exit %d, %+v, %+v", filepath.Base(in), code, res.Diagnostics, res.Surfaces)
+		}
+	}
+	if code, res, msg := run(anvil, "-skip", "brick_a"); code != 0 || len(res.Diagnostics) != 1 {
+		t.Errorf("-skip of a material for another model: exit %d, %+v %s", code, res.Diagnostics, msg)
+	}
+	if code, _, msg := run(water, "-skip", "watr_glass"); code != clicore.ExitUsage || !strings.Contains(msg, "write -skip water_glass") {
+		t.Errorf("-skip of a misspelt name: exit %d, %q", code, msg)
+	}
 }
 
 // TestClipEditSheets writes the sheet of a tween and of a layer, as every generated clip has one.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshobservatory"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -69,23 +71,39 @@ type reviewInput struct {
 	ds     []diag.Diagnostic
 	use    climesh.BuildCacheUse
 	err    error
+	// rest is what is still to do once the shapes of all files are known to build, which takes longer than building them: textures, and sculpts.
+	rest func()
 }
 
-// run builds the files and joins them into one .glb, whose path it returns with the inputs. An input whose diagnostics hold an error stops it.
+// failed reports whether in did not build.
+func (in *reviewInput) failed() bool { return in.err != nil || diag.HasErrors(in.ds) }
+
+// run builds the files and joins them into one .glb, whose path it returns with the inputs. Files that do not build stop it, all of them named, before any is textured or sculpted.
 func (b *reviewBuild) run(a *cliassemble2.App, dir string) (string, []reviewInput, []diag.Diagnostic, error) {
 	inputs := make([]reviewInput, len(b.files))
 	slots := make(chan struct{}, min(reviewBuilds, runtime.GOMAXPROCS(0)))
-	var wg sync.WaitGroup
-	for i, file := range b.files {
-		in := &inputs[i]
-		in.file = file
-		wg.Go(func() {
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			b.build(a, in, filepath.Join(dir, strconv.Itoa(i)))
+	each := func(do func(i int, in *reviewInput)) {
+		var wg sync.WaitGroup
+		for i := range inputs {
+			wg.Go(func() {
+				slots <- struct{}{}
+				defer func() { <-slots }()
+				do(i, &inputs[i])
+			})
+		}
+		wg.Wait()
+	}
+	each(func(i int, in *reviewInput) {
+		in.file = b.files[i]
+		b.build(a, in, filepath.Join(dir, strconv.Itoa(i)))
+	})
+	if !slices.ContainsFunc(inputs, func(in reviewInput) bool { return in.failed() }) {
+		each(func(_ int, in *reviewInput) {
+			if in.rest != nil {
+				in.rest()
+			}
 		})
 	}
-	wg.Wait()
 	var ds []diag.Diagnostic
 	for i := range inputs {
 		ds = append(ds, inputs[i].ds...)
@@ -108,17 +126,18 @@ func (b *reviewBuild) run(a *cliassemble2.App, dir string) (string, []reviewInpu
 	return glb, inputs, ds, nil
 }
 
-// inputError is the first error of inputs, when ds do not say what failed.
+// inputError is the errors of inputs that ds do not hold.
 func inputError(inputs []reviewInput, ds []diag.Diagnostic) error {
-	if diag.HasErrors(ds) {
-		return nil
-	}
+	var errs []error
 	for i := range inputs {
 		if inputs[i].err != nil {
-			return inputs[i].err
+			errs = append(errs, inputs[i].err)
 		}
 	}
-	return nil
+	if len(errs) == 1 && !diag.HasErrors(ds) {
+		return errs[0]
+	}
+	return errors.Join(errs...)
 }
 
 // loadInputs loads the models of inputs, which are built.
@@ -198,11 +217,24 @@ func (b *reviewBuild) model(in *reviewInput, kind string) {
 	if kind == "cad" {
 		flags = append(flags, cliassemble2.PartsFlag)
 	}
+	build := func() { in.ds, in.use, in.err = cliassemble2.BuildModelFile(in.file, in.glb, b.vars, flags...) }
 	if kind == "sculpt" {
 		flags = append(flags, sculptFlags(b.maps, b.device, b.draft)...)
+		if len(b.files) == 1 {
+			build()
+			return
+		}
+		raw, err := os.ReadFile(in.file)
+		if in.err = err; err != nil {
+			return
+		}
+		if in.ds = authorbuild.CheckSculpt(context.Background(), in.file, raw, b.vars.SceneVars()); len(in.ds) == 0 {
+			in.rest = build
+		}
+		return
 	}
-	if !b.textured || kind == "sculpt" {
-		in.ds, in.use, in.err = cliassemble2.BuildModelFile(in.file, in.glb, b.vars, flags...)
+	if !b.textured {
+		build()
 		return
 	}
 	var cache *clicore.BuildCache
@@ -221,9 +253,13 @@ func (b *reviewBuild) model(in *reviewInput, kind string) {
 	if in.err = os.Mkdir(filepath.Dir(plain), 0o755); in.err != nil {
 		return
 	}
-	if in.ds, in.use, in.err = cliassemble2.BuildModelFile(in.file, plain, b.vars, flags...); in.err != nil || diag.HasErrors(in.ds) {
-		return
+	if in.ds, in.use, in.err = cliassemble2.BuildModelFile(in.file, plain, b.vars, flags...); !in.failed() {
+		in.rest = func() { b.texture(in, plain, cache) }
 	}
+}
+
+// texture gives the model at plain, built from in's file, the detail of its materials and keeps it in cache.
+func (b *reviewBuild) texture(in *reviewInput, plain string, cache *clicore.BuildCache) {
 	sc, ds, _, err := clibakemaps.LoadBakeInput(plain)
 	if err != nil || sc == nil || diag.HasErrors(ds) {
 		in.ds, in.err = append(in.ds, renamed(ds, plain, in.file)...), err

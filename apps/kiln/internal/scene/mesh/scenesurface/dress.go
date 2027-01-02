@@ -89,9 +89,10 @@ type Result struct {
 	Size int
 	// Texel is the side in metres of what one texel of a worn model's atlas covers, and 0 without Options.Wear.
 	Texel float64
-	// Materials are the model's material names and Unused the pairs of Options.As that none of them takes.
+	// Materials are the model's material names and Unused the pairs of Options.As that none of them takes, as Unskipped are the names of Options.Skip that none of them has.
 	Materials []string
 	Unused    []As
+	Unskipped []string
 }
 
 // note records that pieces of the material name are drawn with the surface s at the given repeat.
@@ -149,7 +150,7 @@ func Dress(ctx context.Context, b *scenemodel.Built, o Options, name func(*scene
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{Materials: pick.names, Unused: pick.unused}
+	res := &Result{Materials: pick.names, Unused: pick.unused, Unskipped: pick.unskipped}
 	seen := map[string]bool{}
 	surface := map[*scenemodel.Part]Surface{}
 	for _, d := range b.Drawables {
