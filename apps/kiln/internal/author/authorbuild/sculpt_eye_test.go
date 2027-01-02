@@ -150,7 +150,7 @@ func TestPaintedEyesBlink(t *testing.T) {
 				t.Errorf("%s: %s moves %d vertices", style, s.Name, s.Vertices)
 			}
 		}
-		if rep.Triangles > 3450 {
+		if rep.Triangles > 3150 {
 			t.Errorf("%s: %d triangles for a budget of 3000", style, rep.Triangles)
 		}
 		// Edges by where their ends are, which a seam of the texture does not change.
@@ -177,7 +177,7 @@ func TestPaintedEyesBlink(t *testing.T) {
 			}
 		}
 		// A natural eye is lower than the box.
-		if style != "natural" && (inside < 20 || shut > .6*open) {
+		if style != "natural" && (inside < 8 || shut > .6*open) {
 			t.Errorf("%s: %d vertices across the eye reach %.3g m from its middle open and %.3g from the lid line shut", style, inside, open, shut)
 		}
 		for e := range edges {

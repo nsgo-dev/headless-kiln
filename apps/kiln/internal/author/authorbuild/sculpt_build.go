@@ -339,12 +339,11 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		targetTris = sdoc.Triangles
 	}
 	eyes := field.Eyes()
-	// The painted eyes take up to an eighth of the budget to close with, and do with longer edges where that is too little.
-	coarse := 1.0
-	if want := sceneeyes.FoldTriangles * eyes.Painted(); !o.Draft && targetTris > 0 && want > 0 {
-		got := min(want, targetTris/8)
-		targetTris -= got
-		coarse = math.Sqrt(float64(want) / float64(max(got, 1)))
+	// The painted eyes take up to an eighth of the budget to close with.
+	folding := 0
+	if !o.Draft && targetTris > 0 {
+		folding = min(sceneeyes.FoldTriangles*eyes.Painted(), targetTris/8)
+		targetTris -= folding
 	}
 	surf, err := extractSculpt(ctx, &sdoc, field, o, info, decimate, targetTris)
 	if err != nil {
@@ -364,10 +363,11 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	extraction := surf.Extraction
 	if !o.Draft {
 		// A painted eye closes with the face under it, which needs triangles enough to fold.
-		if added := sceneeyes.Refine(&surf.Mesh, &surf.Tags, func(tag int32, p [3]float64) (float64, bool) {
-			edge, ok := eyes.FoldEdge(tag, p)
-			return coarse * edge, ok
-		}); added > 0 && surf.name != "" {
+		most := 0
+		if folding > 0 {
+			most = folding + max(targetTris, len(surf.Mesh.Indices)/3)
+		}
+		if added := sceneeyes.Refine(&surf.Mesh, &surf.Tags, most, eyes.FoldEdge); added > 0 && surf.name != "" {
 			// What is measured on the surfaces is kept under their name.
 			h := fnv.New64a()
 			_ = binary.Write(h, binary.LittleEndian, surf.Mesh.Positions[len(surf.Mesh.Positions)-added:])

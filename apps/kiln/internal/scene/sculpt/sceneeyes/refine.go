@@ -8,8 +8,23 @@ import (
 // FoldTriangles is about how many triangles of a budget each painted eye that closes takes.
 const FoldTriangles = 600
 
-// Refine splits the edges of m that are too long for the painted eyes on it to close, and gives the new vertices the surface tags of tags, which it has none of when empty. folds is how long an edge may be at a point of a surface that wears the drawing of such an eye. A new vertex lies on the edge it splits, with a normal between its ends', so the surface looks as it did. It reports how many vertices it added.
-func Refine(m *render3d.Mesh, tags *[]math3d.Vec4, folds func(tag int32, p [3]float64) (edge float64, ok bool)) int {
+// Refine splits the edges of m that are too long for the painted eyes on it to close, and gives the new vertices the surface tags of tags, which it has none of when empty. folds is how long an edge may be at a point of a surface that wears the drawing of such an eye. A new vertex lies on the edge it splits, with a normal between its ends', so the surface looks as it did. With most above 0 the edges are let longer until the mesh has no more than that many triangles. It reports how many vertices it added.
+func Refine(m *render3d.Mesh, tags *[]math3d.Vec4, most int, folds func(tag int32, p [3]float64) (edge float64, ok bool)) int {
+	for try, longer := 0, 1.0; ; try, longer = try+1, longer*1.2 {
+		mesh, worn := *m, *tags
+		added := refine(&mesh, &worn, func(tag int32, p [3]float64) (float64, bool) {
+			edge, ok := folds(tag, p)
+			return longer * edge, ok
+		})
+		if most <= 0 || len(mesh.Indices) <= 3*most || try == 12 {
+			*m, *tags = mesh, worn
+			return added
+		}
+	}
+}
+
+// refine is Refine without a limit. It leaves the slices m and tags came with as they are.
+func refine(m *render3d.Mesh, tags *[]math3d.Vec4, folds func(tag int32, p [3]float64) (edge float64, ok bool)) int {
 	n := len(m.Positions)
 	if len(m.UVs) > 0 || len(m.Normals) != 0 && len(m.Normals) != n || len(*tags) != 0 && len(*tags) != n {
 		return 0
