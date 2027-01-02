@@ -2,6 +2,7 @@ package authorbuild
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -331,5 +332,50 @@ primitives:
 	}
 	if !fingers(", fur: .01") {
 		t.Error("the fur's key grows none on the fingers")
+	}
+}
+
+// TestFootFur checks that the coat of a leg grows shorter down its foot, so that the toes show.
+func TestFootFur(t *testing.T) {
+	var rep SculptReport
+	o := DefaultSculptOptions()
+	o.Format = "glb"
+	b, err := BuildSculpt(context.Background(), "hound.sculpt.yaml", []byte(`version: 1
+name: hound
+resolution: 64
+triangles: 12000
+color: '#8a6a48'
+fur: {length: .03, clump: 0}
+primitives:
+- {shape: capsule, a: [0,.5,-.2], b: [0,.5,.2], radius: .1}
+- {shape: leg, a: [.05,.44,.15], b: [.05,0,.15]}
+`), o, &rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b == nil || len(rep.Fur) != 1 {
+		t.Fatalf("fur %+v, %v", rep.Fur, rep.Diagnostics)
+	}
+	parts := b.Scene.Built.Drawables[0].Parts
+	coat := &parts[len(parts)-1]
+	p := coat.Mesh.Positions
+	n := len(p) / furcoat.Shells(coat)
+	// long is the mean height of the outermost shell over the skin between two heights.
+	long := func(lo, hi float32) float64 {
+		sum, count := 0.0, 0
+		for i, q := range p[:n] {
+			if q.Y >= lo && q.Y < hi {
+				out := p[len(p)-n+i]
+				sum += math.Sqrt(float64((out.X-q.X)*(out.X-q.X) + (out.Y-q.Y)*(out.Y-q.Y) + (out.Z-q.Z)*(out.Z-q.Z)))
+				count++
+			}
+		}
+		if count == 0 {
+			t.Fatalf("no fur from %g to %g", lo, hi)
+		}
+		return sum / float64(count)
+	}
+	if toes, shin := long(.005, .025), long(.15, .3); toes > .35*shin || toes <= 0 {
+		t.Errorf("the fur stands %.4f off the toes and %.4f off the shin", toes, shin)
 	}
 }

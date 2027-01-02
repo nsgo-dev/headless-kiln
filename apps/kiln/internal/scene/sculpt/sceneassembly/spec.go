@@ -34,6 +34,8 @@ func buildFormats() {
 				return "Feathers"
 			case "HandSpec":
 				return "Hand"
+			case "LegSpec":
+				return "Leg"
 			case "SculptTubeGather":
 				return "Gather"
 			}
@@ -77,21 +79,22 @@ func buildFormats() {
 		{Name: "beard", Params: []formspec.Param{formspec.PReq("on"), formspec.PReq("line"), formspec.PReq("tips"), formspec.PReq("thickness"), formspec.P("tufts", "12"), formspec.P("fullness", "3.2")}},
 		{Name: "layer", Params: []formspec.Param{formspec.PReq("pos"), formspec.PReq("radii"), formspec.P("rot", ""), formspec.PReq("thickness"), formspec.P("ragged", "1"), formspec.P("on", "")}, Doc: "moss, snow, icing"},
 		{Name: "eye", Params: []formspec.Param{formspec.PReq("pos"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "half height"}, {Name: "style", Default: "cartoon", Type: formspec.Enum(scenelay.EyeStyleNames...)}, formspec.P("eye", "")}, Doc: "both, on the face nearest pos; color: iris; op: paint: flat"},
-		{Name: "garment", Params: []formspec.Param{{Name: "style", Default: "waistcoat", Type: formspec.Enum(scenelay.GarmentStyles...)}, formspec.P("cut", ""), formspec.P("on", ""), formspec.P("thickness", ""), formspec.P("roll", "0"), formspec.P("trim", "")}, Doc: "no pos"},
+		{Name: "garment", Params: []formspec.Param{{Name: "style", Default: "waistcoat", Type: formspec.Enum(scenelay.GarmentStyles...)}, formspec.P("cut", ""), formspec.P("on", ""), formspec.P("thickness", ""), formspec.P("roll", "0"), formspec.P("trim", "")}, Doc: ""},
 		{Name: "wing", Params: []formspec.Param{formspec.PDoc("pos", "shoulder"), formspec.PReq("length"), formspec.P("dir", ""), formspec.P("feathers", "")}},
 		{Name: "fan", Params: []formspec.Param{formspec.PReq("pos"), formspec.PReq("length")}, Doc: "tail"},
 		{Name: "plume", Params: []formspec.Param{formspec.P("points", ""), formspec.P("up", "")}, Doc: "crest"},
 		{Name: "plumage", Params: []formspec.Param{formspec.PReq("on")}},
 		{Name: "hand", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "style", Default: scenelay.HandStyles[0], Type: formspec.Enum(scenelay.HandStyles...)}, formspec.P("hand", "")}, Doc: "wrist to tips"},
+		{Name: "leg", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "style", Default: scenelay.LegStyles[0], Type: formspec.Enum(scenelay.LegStyles...)}, formspec.P("leg", "")}, Doc: "hip to ground"},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
 		Name:  "sculpt",
-		Title: "kiln sculpt: *.sculpt.yaml, smooth-blended SDF solids; kiln sculpt <file> -o out.glb",
+		Title: "kiln sculpt: *.sculpt.yaml, blended SDF solids; kiln sculpt <file> -o out.glb",
 		Notes: []string{
 			"Axes: +Y up, +Z front, +X right; m, rad.",
 			"Types: s str, b bool, i int, n num, v3 [n,n,n], hex '#rrggbb'. ! req, =def, a|b choice.",
 			scenemarina.ExprNote,
-			"Primitives fold in order: union/subtract/intersect blend by k; paint only colours the nearest surface.",
+			"Primitives fold in order, blending by k; paint only colours the nearest surface.",
 		},
 		Root:  root,
 		Exprs: true,

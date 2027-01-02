@@ -174,7 +174,7 @@ func sculptVertexOwnersCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sc
 	return out, nil
 }
 
-// PartNames names the connected solids of sc, the mesh AnalyzeSculptOwners read, after the groups and primitives of f they were made from, nil when none has a name.
+// PartNames names the connected solids of sc, the mesh AnalyzeSculptOwners read, after the groups and primitives of f they were made from, nil when none has a name, with the joints of its legs.
 func (o *SculptOwnership) PartNames(sc *sceneclothedit1.Scene, f *sceneclothedit2.SculptField) *autorig.PartNames {
 	var m autorig.Mesh
 	var owner []int32
@@ -189,7 +189,7 @@ func (o *SculptOwnership) PartNames(sc *sceneclothedit1.Scene, f *sceneclothedit
 		}
 		owner = append(owner, o.owner[pi]...)
 	}
-	return autorig.NameParts(m, func(v int) (group, name string) {
+	named := autorig.NameParts(m, func(v int) (group, name string) {
 		i := owner[v]
 		if i < 0 {
 			return "", ""
@@ -199,6 +199,7 @@ func (o *SculptOwnership) PartNames(sc *sceneclothedit1.Scene, f *sceneclothedit
 		}
 		return group, f.Names[f.Srcs[i]]
 	})
+	return named.WithJoints(m, f.Joints)
 }
 
 // Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, a sculpt-cut-unused warning for every subtract or intersect, a primitive in all its copies or a whole group, that shapes no vertex or face (UseShapes tells of those a shape brings to the surface), and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.
