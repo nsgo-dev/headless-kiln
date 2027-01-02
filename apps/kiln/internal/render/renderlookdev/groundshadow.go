@@ -1,6 +1,9 @@
 package renderlookdev
 
 import (
+	"fmt"
+	"os"
+	"time"
 	"math"
 	"runtime"
 	"sync"
@@ -41,6 +44,15 @@ type groundGrid struct {
 	lamp, room []float32
 }
 
+var tune = func() (t struct {
+	F, Levels           int
+	Sigma, Tan, Slope float32
+}) {
+	t.F, t.Levels, t.Sigma, t.Tan, t.Slope = 1, 0, 0.05, groundLampTan, studioKeySlope
+	fmt.Sscanf(os.Getenv("KGS"), "%d,%d,%f,%f,%f", &t.F, &t.Levels, &t.Sigma, &t.Tan, &t.Slope)
+	return t
+}()
+
 // NewGroundShadow measures the shadow of b's visible geometry on the plane at height y, with keyDir pointing to the light. detail is the longer side of the picture it is made for, in pixels. It returns nil when nothing is drawn.
 func NewGroundShadow(b *scenemodel.Built, keyDir math3d.Vec3, y float32, detail int) *GroundShadow {
 	if b == nil {
@@ -73,9 +85,15 @@ func NewGroundShadow(b *scenemodel.Built, keyDir math3d.Vec3, y float32, detail 
 	g.far = newGroundGrid(max(n/2, 32), half+groundFar)
 	bvh := buildSCBVH(tris)
 	g.bvh = bvh
-	lamp, room := groundRays(keyDir)
-	g.fine.trace(bvh, lamp, room, nil)
-	g.far.trace(bvh, lamp, room, &g.fine)
+	began := time.Now()
+	if d := math.Hypot(float64(keyDir.X), float64(keyDir.Z)); float64(keyDir.Y) < float64(tune.Slope)*d {
+		keyDir.Y = tune.Slope * float32(d)
+		keyDir = keyDir.Norm()
+	}
+	g.fine.trace(bvh, keyDir, nil)
+	mid := time.Now()
+	g.far.trace(bvh, keyDir, &g.fine)
+	fmt.Fprintf(os.Stderr, "ground %d texels: fine %v far %v\n", g.fine.n, mid.Sub(began), time.Since(mid))
 	return g
 }
 
@@ -84,7 +102,13 @@ func newGroundGrid(n int, half float32) groundGrid {
 }
 
 // trace fills the grid. Texels well inside done are left at zero, since At never reads them.
-func (g *groundGrid) trace(bvh *scBVH, lamp, room *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3, done *groundGrid) {
+func (g *groundGrid) trace(bvh *scBVH, keyDir math3d.Vec3, done *groundGrid) {
+	type share = *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3
+	var lamps, rooms []share
+	for f := range tune.F {
+		l, r := groundRaysOf(keyDir, f, tune.F)
+		lamps, rooms = append(lamps, l), append(rooms, r)
+	}
 	inside := float32(-1)
 	if done != nil {
 		inside = -done.minX - 0.4*groundNear
@@ -98,12 +122,17 @@ func (g *groundGrid) trace(bvh *scBVH, lamp, room *[groundTile * groundTile][gro
 			}
 			p := math3d.Vec3{X: x, Y: 2e-4, Z: z}
 			k := (i % groundTile) + groundTile*(j%groundTile)
-			g.lamp[j*g.n+i] = bvh.blocked(p, &lamp[k])
-			g.room[j*g.n+i] = bvh.blocked(p, &room[k])
+			for f := range lamps {
+				g.lamp[j*g.n+i] += bvh.blocked(p, &lamps[f][k]) / float32(len(lamps))
+				g.room[j*g.n+i] += bvh.blocked(p, &rooms[f][k]) / float32(len(lamps))
+			}
 		}
 	})
 	for _, v := range [][]float32{g.lamp, g.room} {
 		blurTiles(v, g.n)
+		for l := range tune.Levels {
+			calm(v, g.n, 1<<l, tune.Sigma)
+		}
 	}
 }
 
@@ -137,6 +166,32 @@ func blurTiles(v []float32, n int) {
 			v[j*n+i] = (a[i] + 2*(b[i]+c[i]+d[i]) + e[i]) / 8
 		}
 	})
+}
+
+// calm averages v with its neighbours step texels away that differ by little.
+func calm(v []float32, n, step int, sigma float32) {
+	out := make([]float32, len(v))
+	w := [5]float32{1, 4, 6, 4, 1}
+	spreadRows(n, func(j int) {
+		for i := range n {
+			c := v[j*n+i]
+			var sum, all float32
+			for b := -2; b <= 2; b++ {
+				for a := -2; a <= 2; a++ {
+					x, y := i+a*step, j+b*step
+					if x < 0 || y < 0 || x >= n || y >= n {
+						continue
+					}
+					u := v[y*n+x]
+					d := (u - c) / sigma
+					k := w[a+2] * w[b+2] / (1 + d*d*d*d)
+					sum, all = sum+k*u, all+k
+				}
+			}
+			out[j*n+i] = sum / all
+		}
+	})
+	copy(v, out)
 }
 
 // At returns the shares of the lamp's and the room's light, 0 to 1, that do not reach the plane at world x, z.
@@ -185,6 +240,10 @@ func smooth(t float32) float32 {
 
 // groundRays returns, for each texel of a tile, its share of the directions to a round lamp around keyDir and to the room above the plane, the latter spread by the cosine that a level surface receives light with. Each share covers the whole lamp and room evenly, and those of a tile lie between each other's.
 func groundRays(keyDir math3d.Vec3) (lamp, room *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3) {
+	return groundRaysOf(keyDir, 0, 1)
+}
+
+func groundRaysOf(keyDir math3d.Vec3, f, fans int) (lamp, room *[groundTile * groundTile][groundTile * groundTile]math3d.Vec3) {
 	lamp, room = new([groundTile * groundTile][groundTile * groundTile]math3d.Vec3), new([groundTile * groundTile][groundTile * groundTile]math3d.Vec3)
 	up := math3d.Vec3{Y: 1}
 	if math.Abs(float64(keyDir.Y)) > 0.95 {
@@ -193,15 +252,18 @@ func groundRays(keyDir math3d.Vec3) (lamp, room *[groundTile * groundTile][groun
 	tu := up.Cross(keyDir).Norm()
 	tv := keyDir.Cross(tu).Norm()
 	const n = groundTile
+	root := int(math.Sqrt(float64(fans)))
+	N := n * root
 	for k := range n * n {
 		// Neighbouring texels take cells far apart.
 		sx, sy := (k%n)*2%n+(k%n)/2, (k/n)*2%n+(k/n)/2
+		sx, sy = sx*root+f%root, sy*root+f/root
 		for s := range n * n {
-			u := (float64(s%n) + (float64((sx+s/n)%n)+0.5)/n) / n
-			v := (float64(s/n) + (float64((sy+s%n)%n)+0.5)/n) / n
+			u := (float64(s%n) + (float64((sx+s/n)%N)+0.5)/float64(N)) / n
+			v := (float64(s/n) + (float64((sy+s%n)%N)+0.5)/float64(N)) / n
 			r, a := math.Sqrt(u), 2*math.Pi*v
 			dx, dy := float32(r*math.Cos(a)), float32(r*math.Sin(a))
-			d := keyDir.Add(tu.Scale(dx * groundLampTan)).Add(tv.Scale(dy * groundLampTan))
+			d := keyDir.Add(tu.Scale(dx * tune.Tan)).Add(tv.Scale(dy * tune.Tan))
 			d.Y = max(d.Y, 0.02)
 			lamp[k][s] = d.Norm()
 			room[k][s] = math3d.Vec3{X: dx, Y: float32(math.Sqrt(max(1-u, 1e-4))), Z: dy}.Norm()
