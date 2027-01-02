@@ -145,7 +145,7 @@ type reviewPart struct {
 	box   math3d.AABB
 }
 
-// modelParts are the parts b draws, also those that kiln cad drew together in one node.
+// modelParts are the parts b draws, also those that kiln cad drew together in one node and the materials that review made one of.
 func modelParts(b *scenemodel.Built) []reviewPart {
 	var out []reviewPart
 	seen := map[*scene3d.Node]bool{}
@@ -170,7 +170,7 @@ func modelParts(b *scenemodel.Built) []reviewPart {
 		}
 		if !seen[d.Node] {
 			seen[d.Node] = true
-			for _, in := range partnodes.Inside(d.Node) {
+			for _, in := range slices.Concat(partnodes.Inside(d.Node), partnodes.Covered(d.Node)) {
 				out = append(out, reviewPart{names: []string{in.Name}, box: in.Box})
 			}
 		}

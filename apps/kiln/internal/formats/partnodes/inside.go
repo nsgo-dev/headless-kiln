@@ -18,12 +18,18 @@ type Inner struct {
 }
 
 // Inside are the parts that n was made of, where they now stand.
-func Inside(n *scene3d.Node) []Inner {
+func Inside(n *scene3d.Node) []Inner { return standing(n, PartsOf) }
+
+// Covered are the materials that Light made one of in n, with what each of them covers.
+func Covered(n *scene3d.Node) []Inner { return standing(n, coveredOf) }
+
+// standing are the parts that of finds in the extras of n, in the world.
+func standing(n *scene3d.Node, of func(json.RawMessage) []Part) []Inner {
 	if n == nil {
 		return nil
 	}
 	extras, _ := scene3d.AttachmentAs[json.RawMessage](n, scenemodel.ExtrasAttachmentKey)
-	parts := PartsOf(extras)
+	parts := of(extras)
 	if len(parts) == 0 {
 		return nil
 	}
