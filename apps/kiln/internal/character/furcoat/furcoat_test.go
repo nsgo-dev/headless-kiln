@@ -330,3 +330,33 @@ func TestKeptCoat(t *testing.T) {
 		}
 	}
 }
+
+// TestFurInsideAnotherPiece checks that fur on the part of a piece that lies inside another does not come out through its skin, and that the fur outside keeps its length.
+func TestFurInsideAnotherPiece(t *testing.T) {
+	b := pet(t)
+	d := b.Drawables[0]
+	// A second furry ball, half in the first.
+	paw := &d.Parts[1]
+	for i, p := range d.Parts[0].Mesh.Positions {
+		paw.Mesh.Positions[i] = math3d.Vec3{X: p.X * 0.5, Y: p.Y*0.5 - 0.5, Z: p.Z * 0.5}
+	}
+	all := func(int, int) Cover { return Cover{Share: 1} }
+	if _, err := Grow(b, d, all, Options{Length: 0.1, Triangles: 24000}); err != nil {
+		t.Fatal(err)
+	}
+	coat := &d.Parts[len(d.Parts)-1]
+	n := len(coat.Mesh.Positions) / Shells(coat)
+	out, long := 0, 0.0
+	for v := range n {
+		root, tip := coat.Mesh.Positions[v], coat.Mesh.Positions[len(coat.Mesh.Positions)-n+v]
+		if root.Len() < 0.45 && tip.Len() > 0.5 {
+			out++
+		}
+		if root.Y < -0.7 {
+			long = max(long, tip.Sub(root).Len())
+		}
+	}
+	if out > 0 || long < 0.05 {
+		t.Errorf("%d hairs of the paw come out of the body, and those outside are %.3f long", out, long)
+	}
+}
