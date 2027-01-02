@@ -2859,7 +2859,8 @@ The shoulder or thigh runs into the body over `k`, the elbow, knee, wrist and ho
 
 | `style` | Leg |
 | --- | --- |
-| `paw` | A dog's, a fox's or a cat's: on four toes, with pads, claws and a small fifth toe in front. The default. |
+| `paw` | A dog's or a fox's: on four toes, with pads, claws and a small fifth toe in front. The default. |
+| `cat` | A cat's: four round toes close together, the claws drawn in, and shoulder blades that stand up at the back. |
 | `bear` | A bear's or a badger's: on the whole sole, with five long claws. |
 | `cloven`, `hoof` | A goat's, a deer's or a cow's on two halves of a hoof, and a horse's on one. |
 | `hare` | A hare's or a rabbit's, with the long foot behind. |

@@ -46,7 +46,7 @@ func TestSculptLeg(t *testing.T) {
 
 // TestSculptLegStandsFlat cuts the sole of every style level with the ground.
 func TestSculptLegStandsFlat(t *testing.T) {
-	for _, style := range []string{"paw", "bear", "cloven", "hoof", "hare", "bird", "lizard"} {
+	for _, style := range []string{"paw", "cat", "bear", "cloven", "hoof", "hare", "bird", "lizard"} {
 		f := compileSculptYAML(t, legBody+"- {shape: leg, style: "+style+", a: [.08, .5, .25], b: [.08, 0, .25]}\n")
 		pieces, _, err := f.PolygonizeShells(scenesculpt.SculptMaxSampledTriangles)
 		if err != nil {
@@ -82,7 +82,7 @@ func TestSculptLegErrors(t *testing.T) {
 		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], radius: .1}", "radius"},
 		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], op: subtract}", "op"},
 		{"- {shape: sphere, radius: .1, leg: {foot: 1}}", "only a leg"},
-		{"- {shape: paw, a: [.1, .5, 0], b: [.1, 0, 0]}", "shape: leg"},
+		{"- {shape: paw, a: [.1, .5, 0], b: [.1, 0, 0]}", "unknown shape"},
 	} {
 		if err := compileSculptErr(t, legBody+c.line+"\n"); !strings.Contains(err, c.want) {
 			t.Errorf("%s: %v", c.line, err)

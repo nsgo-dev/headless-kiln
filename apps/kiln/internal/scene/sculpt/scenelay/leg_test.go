@@ -73,7 +73,7 @@ func TestLegStandsOnItsFoot(t *testing.T) {
 
 // TestLegBends has the elbow of a foreleg point back and the knee of a hind leg to the front over a hock that points back.
 func TestLegBends(t *testing.T) {
-	for _, style := range []string{"paw", "bear", "cloven", "hoof", "hare"} {
+	for _, style := range []string{"paw", "cat", "bear", "cloven", "hoof", "hare"} {
 		line := Leg(style, true, nil, standing(t))[0].Points
 		front, back := math.Inf(-1), math.Inf(1)
 		for _, v := range line {
