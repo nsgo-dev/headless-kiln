@@ -168,12 +168,9 @@ func between(line []node, s0, s1, gap float64) []node {
 
 // torso lays the trunk from the height lo up, as a tube of elliptic sections.
 func (b *body) torso(name string, lo float64) {
-	nodes := []node{b.seatEnd()}
-	if lo > b.trunk[0][0] {
-		nodes[0] = section3(b, lo)
-	}
+	nodes := []node{section3(b, lo)}
 	for _, r := range b.stations() {
-		if r[0] > lo+.01 || lo <= b.trunk[0][0] {
+		if r[0] > lo+.01 {
 			nodes = append(nodes, section3(b, r[0]))
 		}
 	}
@@ -376,29 +373,23 @@ func (b *body) belly() {
 	b.put("navel", part{pos: vec{0, navel, z + deep + .003*u}, radii: vec{.0065 * u, .0100 * u, .0120 * u}, single: true, cut: true, k: .012 * u})
 }
 
-// seatEnd is the lowest node of the trunk's tube, which ends inside the pelvis.
-func (b *body) seatEnd() node {
-	n := section3(b, b.trunk[0][0])
-	n.p[1] -= .35 * (b.trunk[0][0] - b.crotch)
-	n.s = n.p[1]
-	n.r, n.wide = .86*n.r, .86*n.wide
-	return n
-}
-
-// pelvis closes the trunk below its broadest place, round as no tube is that narrows so fast.
+// pelvis closes the trunk below its broadest place, where the tube ends flat and the two are one surface. It is hardly blended, since a blend of two surfaces that lie in each other stands out as a ledge.
 func (b *body) pelvis() {
 	y := b.trunk[0][0]
 	wide, deep, z := b.trunkRow(y)
-	b.put("pelvis", part{pos: vec{0, y, z}, radii: vec{wide, .85 * (y - b.crotch), deep}, single: true, k: .014 * b.u, bone: hips})
+	b.put("pelvis", part{pos: vec{0, y, z}, radii: vec{wide, .85 * (y - b.crotch), deep}, single: true, k: .002 * b.u, bone: hips})
 }
 
 // saddle fills the crease between the thighs and goes with the hips: where the thighs themselves met, each would pull its own way at every step.
 func (b *body) saddle() {
 	u, r := b.u, .026*b.u
-	_, deep, z := b.trunkRow(b.trunk[0][0])
+	_, _, z := b.trunkRow(b.trunk[0][0])
 	top, end := b.hip[1]-.01*u, b.crotch+r
+	// It reaches as far to the front as the thighs touch, or nearly do.
+	t := sideAt(b.sides, lerp(.12, []float64{0, 1}, []float64{b.hip[1], b.knee[1]}))
+	deep := t.deep * math.Sqrt(max(1-math.Pow(t.p[0]/(t.side+.034*u), 2), .1))
 	var nodes []node
-	for _, q := range [][2]float64{{0, .69}, {.6, .65}, {1, .55}} {
+	for _, q := range [][2]float64{{0, 1}, {.6, .94}, {1, .80}} {
 		nodes = append(nodes, node{p: vec{0, top + q[0]*(end-top), z}, r: r, wide: max(q[1]*deep-r, 0)})
 	}
 	b.put("crotch", part{nodes: nodes, up: &vec{1, 0, 0}, single: true, k: .024 * u, bone: hips})
