@@ -232,6 +232,15 @@ func (cp *CompiledPrim) Inset(p [3]float64) (in, off float64) {
 	return -pn.outline(u, v) * pn.Scale, n * pn.Scale
 }
 
+// Flat is where the point p lies on the outline a plate is cut from, in the outline's units, or nowhere for any other primitive.
+func (cp *CompiledPrim) Flat(p [3]float64) (uv [2]float64) {
+	if cp.Panel != nil {
+		lx, ly, lz := cp.Local(p[0], p[1], p[2])
+		uv[0], uv[1], _ = cp.Panel.Local(Scale3([3]float64{lx, ly, lz}, 1/cp.Panel.Scale))
+	}
+	return uv
+}
+
 // Inradius is the largest Inset of a plate, in its middle.
 func (cp *CompiledPrim) Inradius() float64 {
 	if cp.Panel == nil {

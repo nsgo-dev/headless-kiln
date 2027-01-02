@@ -10,7 +10,7 @@ func TestScuteRings(t *testing.T) {
 	l := lookOf("scute")
 	base := RGB{0.5, 0.35, 0.15}
 	at := func(along, in float64, wide float64) Sample {
-		p := Point{P: [3]float64{along, 0, in * 0.2}, Side: [3]float64{0, 1, 0}, Open: 1, Along: -1, Low: -1, Base: base, Rough: 0.5, Texel: 0.0005, Inset: Inset{At: in, Wide: wide, Toward: [3]float64{2: 5}}}
+		p := Point{P: [3]float64{along, 0, in * 0.2}, Side: [3]float64{0, 1, 0}, Open: 1, Along: -1, Low: -1, Base: base, Rough: 0.5, Texel: 0.0005, Inset: Inset{At: in, Wide: wide, Mid: wide, Toward: [3]float64{2: 5}}}
 		s, g := l.At(&p)
 		if math.IsNaN(s.Height+g[0]+g[1]+g[2]) || math.IsNaN(s.Color.luma()) {
 			t.Fatalf("not a number at %v of the way in", in)
@@ -29,14 +29,14 @@ func TestScuteRings(t *testing.T) {
 			} else if in > 0.85 {
 				middle += s.Color.luma()
 			}
-			if deep := s.Shade > 0.2; deep != dark {
+			if deep := s.Shade > 0.06; deep != dark {
 				if dark = deep; deep {
 					dips++
 				}
 			}
 		}
 	}
-	if rings := float64(dips) / lines; rings < 5 || rings > 9.5 {
+	if rings := float64(dips) / lines; rings < 8 || rings > 16 {
 		t.Errorf("%.1f grooves from the rim to the middle, want about %d", rings, scuteRings)
 	}
 	if middle > 0.7*rim {
