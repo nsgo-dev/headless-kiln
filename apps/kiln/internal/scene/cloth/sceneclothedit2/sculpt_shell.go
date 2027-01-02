@@ -173,6 +173,9 @@ func (f *SculptField) sizeShell(sh *sculptShell, docMirror string) {
 			if d.MinB[ax] > 0 || top < 0 {
 				sub.setGrid(d)
 				sh.Mirror = ax
+				if sub.Clip != 0 {
+					sub.clipAx = ax + 1
+				}
 				return
 			}
 		}

@@ -70,7 +70,7 @@ func (f *SculptField) prepareDraft(docMirror string, mainMinB, mainMaxB [3]float
 			// Wider draft padding crossed the mirror plane; sample both sides symmetrically.
 			lo, hi = scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, true)
 			sf.MirAx = sh.Mirror
-			sh.Mirror = -1
+			sh.Mirror, sf.clipAx = -1, 0
 			sf.setGrid(scenesculpt.SizeSculptGrid(lo, hi, padK, draftRes, sf.MirAx))
 			continue
 		}
