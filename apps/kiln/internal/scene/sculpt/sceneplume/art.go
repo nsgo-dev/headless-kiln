@@ -49,7 +49,7 @@ func (p *Plumage) run(t float64) RGB {
 func (p *Plumage) Beneath(q Vec) (RGB, float64) {
 	s := p.near(q)
 	f := p.mesh.owner[s.tri]
-	if f < 0 {
+	if f < 0 || len(p.crystals) > 0 {
 		return RGB{}, 0
 	}
 	reach := .25 * p.feathers[f].length
@@ -62,6 +62,9 @@ func (p *Plumage) Beneath(q Vec) (RGB, float64) {
 // Lie is the number of the feather at q from 1, or 0 on a wing's arm, how far q lies in under the feathers over it and how near it is to the feather's free edge, each from 0 to 1.
 func (p *Plumage) Lie(q Vec) (id int, nest, rim float64) {
 	n := p.near(q)
+	if len(p.crystals) > 0 {
+		return int(p.mesh.owner[n.tri]) + 1, 0, 0
+	}
 	f, s, _, t, top := p.place(n)
 	if f == nil {
 		return 0, 0, 0
@@ -75,6 +78,9 @@ func (p *Plumage) Lie(q Vec) (id int, nest, rim float64) {
 
 // Color is the colour at q.
 func (p *Plumage) Color(q Vec) RGB {
+	if len(p.crystals) > 0 {
+		return p.run(0)
+	}
 	f, s, y, t, top := p.place(p.near(q))
 	if f == nil {
 		return p.run(0)

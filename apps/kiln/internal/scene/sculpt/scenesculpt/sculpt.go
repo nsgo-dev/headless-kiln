@@ -769,7 +769,7 @@ func PrimThickness(cp *CompiledPrim) float64 {
 		return 2 * cp.Tube.Rmax
 	case "panel":
 		return 2 * cp.Panel.half * cp.Panel.Scale
-	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage", "crystals":
 		return cp.Lay.Thickness()
 	}
 	return math.Inf(1)
@@ -1042,7 +1042,7 @@ func primShapeBounds(cp *CompiledPrim) (lo, hi [3]float64) {
 		return tubeBounds(cp.Tube)
 	case "panel":
 		return panelBounds(cp)
-	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage", "crystals":
 		return cp.Lay.Bounds()
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
@@ -1146,7 +1146,7 @@ func evalPlain(p *CompiledPrim, x, y, z float64) float64 {
 	case "panel":
 		lx, ly, lz := p.Local(x, y, z)
 		return p.Panel.Dist([3]float64{lx, ly, lz})
-	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage":
+	case "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage", "crystals":
 		return p.Lay.Dist([3]float64{x, y, z})
 	default:
 		return 1e9

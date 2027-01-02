@@ -348,6 +348,9 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 				}
 			}
 			in.P, in.Along = g.Q, g.Along
+			if g.Times > 0 {
+				in.Texel, in.Curv = in.Texel*g.Times, g.Edge
+			}
 			if in.Own != nil {
 				along := in.Own.Along()
 				in.Own = &along
