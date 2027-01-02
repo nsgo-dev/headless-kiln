@@ -23,11 +23,13 @@ func TestGlazeNames(t *testing.T) {
 }
 
 // tube is an upright round wall of radius r and height h around the origin, open at both ends.
-func tube(r, h float64) render3d.Mesh {
-	const sides, rings = 48, 24
+func tube(r, h float64) render3d.Mesh { return pipe(r, h, 48, 24) }
+
+// pipe is an upright tube of so many sides and rings.
+func pipe(r, h float64, sides, rings int) render3d.Mesh {
 	at := func(i, j int) math3d.Vec3 {
-		s, c := math.Sincos(2 * math.Pi * float64(i%sides) / sides)
-		return math3d.Vec3{X: float32(r * c), Y: float32(h * (float64(j)/rings - 0.5)), Z: float32(-r * s)}
+		s, c := math.Sincos(2 * math.Pi * float64(i%sides) / float64(sides))
+		return math3d.Vec3{X: float32(r * c), Y: float32(h * (float64(j)/float64(rings) - 0.5)), Z: float32(-r * s)}
 	}
 	var m render3d.Mesh
 	for i := range sides {
