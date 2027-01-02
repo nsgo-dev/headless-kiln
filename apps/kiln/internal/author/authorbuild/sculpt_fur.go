@@ -200,6 +200,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 		}
 	}
 
+	onFeet, footed := shortOnFeet(sc, field)
 	var short furcoat.Options
 	if named {
 		short = look.short(sc, shares, features, wearers)
@@ -250,6 +251,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 					}
 				}
 			}
+			c.Share *= onFeet(pi, v)
 			c.Bare = float64(min(max(1-sum, 0), 1))
 			c.Face = k.named && features[pi][v][0] > 0.5
 			if !coloured {
@@ -275,6 +277,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			seed := o.Seed
 			o = short
 			o.Seed = seed
+		}
+		if footed && o.Triangles == 0 {
+			o.Triangles = footedTriangles
 		}
 		if kept != nil {
 			o.Kept = kept(fmt.Sprintf("fur %d", at))
@@ -307,6 +312,51 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 		return nil, dropped("nothing that shows wears the sculpt's fur, so the file has none", "put fur on a material the sculpt's primitives use, or on the document for the fused solid"), nil
 	}
 	return out, nil, nil
+}
+
+// footFur is how long the fur is round an animal's toes, as a share of that of its leg.
+const footFur = 0.15
+
+// footedTriangles is the budget of a coat that also covers such feet, whose toes would take the triangles of the ears.
+const footedTriangles = furcoat.DefaultTriangles * 4 / 3
+
+// shortOnFeet is the share of its coat's length that the fur has at a vertex: less and less of it down the feet kiln makes (shape: leg), whose toes the coat of the body would hide, and all of it elsewhere. footed is whether there are such feet.
+func shortOnFeet(sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptField) (share func(pi, v int) float64, footed bool) {
+	foot := func(pi, v int) int {
+		if tag := sc.ShellTag(pi, v); tag > 0 && field.Groups[field.Shells[tag-1].Group].Foot {
+			return field.Shells[tag-1].Group
+		}
+		return -1
+	}
+	parts := sc.Built.Drawables[0].Parts
+	heights := map[int][2]float64{}
+	if slices.ContainsFunc(field.Groups, func(g scenesculpt.CompiledGroup) bool { return g.Foot }) {
+		for pi := range parts {
+			for v, p := range parts[pi].Mesh.Positions {
+				g := foot(pi, v)
+				if g < 0 {
+					continue
+				}
+				y := float64(p.Y)
+				h, ok := heights[g]
+				if !ok {
+					h = [2]float64{y, y}
+				}
+				heights[g] = [2]float64{min(h[0], y), max(h[1], y)}
+			}
+		}
+	}
+	return func(pi, v int) float64 {
+		if len(heights) == 0 {
+			return 1
+		}
+		h, ok := heights[foot(pi, v)]
+		if !ok || h[1] <= h[0] {
+			return 1
+		}
+		t := min(max(((float64(parts[pi].Mesh.Positions[v].Y)-h[0])/(h[1]-h[0])-0.4)/0.6, 0), 1)
+		return footFur + (1-footFur)*t*t*(3-2*t)
+	}, len(heights) > 0
 }
 
 // strokesIn are the strokes of a comb in the space of the written model, with their reflections when the sculpt is mirrored across axis, below 0 for none.

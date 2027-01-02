@@ -63,8 +63,8 @@ func TestRigSculptedLegs(t *testing.T) {
 	at := rigged()
 	near(at["elbow.L"], [3]float64{.02, .1275, .088})
 	near(at["elbow.R"], [3]float64{-.02, .1275, .088})
-	near(at["knee.L"], [3]float64{.021, .1075, -.102})
-	near(at["hock.R"], [3]float64{-.021, .0675, -.1405})
+	near(at["knee.L"], [3]float64{.021, .0975, -.0967})
+	near(at["hock.R"], [3]float64{-.021, .0638, -.1481})
 	if at["pelvis"].Source != autorig.Detected {
 		t.Errorf("the pelvis is %s, want detected", at["pelvis"].Source)
 	}

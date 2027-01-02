@@ -35,11 +35,11 @@ type roomLamp struct {
 	toward, light math3d.Vec3
 }
 
-// tracedRoomKey tells one traced room from another: the room, its lamps, the intensity its light is scaled by and how much of the drawn room there is in it.
+// tracedRoomKey tells one traced room from another: the room, its lamps, the intensity its light is scaled by and how much of the drawn room and of the card there is in it.
 type tracedRoomKey struct {
-	room             *render3d.HDRCubemap
-	lamps            [4]roomLamp
-	intensity, drawn float32
+	room                   *render3d.HDRCubemap
+	lamps                  [4]roomLamp
+	intensity, drawn, card float32
 }
 
 // tracedRoom keeps the last room TracedStudio built, which every frame of a turntable shares.
@@ -49,13 +49,13 @@ var tracedRoom struct {
 	room, lamps *render3d.HDRCubemap
 }
 
-// TracedStudio is b and the room around it as a path tracer should see them, and the softboxes that hang there on their own, or a nil room when b is not lit by one and nil softboxes when none hang in it. Its lamps hang in the room as softboxes, which glossy surfaces show whole, instead of shining from a point each, and the room's own panels are spread out into soft light without edges. bareLamps keeps the lamps as they are, for the photons of caustics, which start from lamps alone. drawn, 0 to 1, is how much of that soft room gives way to the one drawRoom draws for polished metal.
-func TracedStudio(b *scenemodel.Built, bareLamps bool, drawn float32) (built *scenemodel.Built, room, lamps *render3d.HDRCubemap) {
+// TracedStudio is b and the room around it as a path tracer should see them, and the softboxes that hang there on their own, or a nil room when b is not lit by one and nil softboxes when none hang in it. Its lamps hang in the room as softboxes, which glossy surfaces show whole, instead of shining from a point each, and the room's own panels are spread out into soft light without edges. bareLamps keeps the lamps as they are, for the photons of caustics, which start from lamps alone. look says how much of that soft room gives way to the one drawRoom draws for polished metal, and how much of the card hangs in it.
+func TracedStudio(b *scenemodel.Built, bareLamps bool, look StudioLook) (built *scenemodel.Built, room, lamps *render3d.HDRCubemap) {
 	key, lit, ok := roomOf(b)
 	if !ok {
 		return b, nil, nil
 	}
-	tkey := tracedRoomKey{room: lit.SkyCubemap, intensity: b.Environment.IBLIntensity, drawn: drawn}
+	tkey := tracedRoomKey{room: lit.SkyCubemap, intensity: b.Environment.IBLIntensity, drawn: look.Drawn, card: look.Card}
 	if bareLamps || len(b.Lights) > len(tkey.lamps) {
 		return b, lit.SkyCubemap, nil
 	}
@@ -79,8 +79,11 @@ func TracedStudio(b *scenemodel.Built, bareLamps bool, drawn float32) (built *sc
 				addLamp(room, l, tkey.intensity, func(toward math3d.Vec3) float32 { return lobe(toward.Dot(l.toward)) })
 			}
 		}
-		if drawn > 0 {
-			mixRooms(room, drawRoom(key, hung, tkey.intensity), drawn)
+		if look.Drawn > 0 {
+			mixRooms(room, drawRoom(key, hung, tkey.intensity), look.Drawn)
+		}
+		if look.Card > 0 {
+			hangCard(room, key, look.Card)
 		}
 		lamps = hangLamps(hung, tkey.intensity)
 		for face := range room.Faces {

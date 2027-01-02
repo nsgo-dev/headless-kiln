@@ -244,7 +244,7 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDeform.phase":            {Unit: "rad", Default: "0"},
 	"SculptDeform.ribs":             {Doc: "billow: from pos"},
 	"SculptFlow":                    {Doc: "One key."},
-	"SculptFlow.tube":               {Doc: "centre; group: each tube's"},
+	"SculptFlow.tube":               {Doc: "centre; group: each"},
 	"SculptRegion.shape":            {Enum: SculptRegions, Required: true},
 	"SculptRegion.rot":              {Unit: "rad"},
 	"AssemblyDoc.version":           {Required: true, Doc: "1"},

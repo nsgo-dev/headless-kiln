@@ -33,6 +33,8 @@ type StudioLook struct {
 	Exposure StudioExposure
 	// Drawn, 0 to 1, is how much of a drawn room TracedStudio hangs around the model, for the polished metal in it.
 	Drawn float32
+	// Card, 0 to 1, is how much of the card that flat metal mirrors TracedStudio hangs there.
+	Card float32
 }
 
 // StudioExposure keeps the shading of white surfaces, which the lamps and the room of a studio light beyond what a picture can hold: it takes the light back, and rolls off what is left above a knee. The zero value leaves a picture as it is, and so does the exposure of a model without white.
@@ -105,7 +107,7 @@ func StudioLookOf(b *scenemodel.Built, bare bool) StudioLook {
 		area  float64
 	}
 	var patches []patch
-	var area, white, lit, albedo, polished, spread float64
+	var area, white, lit, albedo, metal, polished, glass, spread float64
 	var middle math3d.Vec3
 	eachSurface(b, func(s surface) {
 		area += s.area
@@ -123,12 +125,17 @@ func StudioLookOf(b *scenemodel.Built, bare bool) StudioLook {
 			lit += w * float64(light)
 			albedo += w * float64(light*s.albedo)
 		}
-		polished += s.area * float64(softStep((s.metal-0.5)/0.4)*softStep((roughMetal-s.roughness)/(roughMetal-polishedMetal)))
+		shows := s.area * float64(softStep((s.metal-0.5)/0.4))
+		metal += shows
+		polished += shows * float64(softStep((roughMetal-s.roughness)/(roughMetal-polishedMetal)))
+		glass += s.area * float64(s.glass)
 	})
 	if !(area > 0) {
 		return StudioLook{}
 	}
-	look := StudioLook{Drawn: softStep((float32(polished/area) - 0.02) / 0.1)}
+	shown := func(part float64) float32 { return softStep((float32(part/area) - 0.02) / 0.1) }
+	// The card changes nothing but metal and gloss, so a handle of brass is enough for it. Through glass it would show behind the model as a white cloud.
+	look := StudioLook{Drawn: shown(polished), Card: softStep(float32(metal/area)/0.005) * (1 - shown(glass))}
 	if lit > 0 && !scenecore5.AllToonShaded(b) && b.Environment.ToneMap.Operator == render3d.ToneMapNone {
 		slices.SortStableFunc(patches, func(a, b patch) int { return cmp.Compare(b.light, a.light) })
 		left := brightestShare * white
@@ -179,12 +186,12 @@ func lightOnSurfaces(b *scenemodel.Built, room *render3d.HDRCubemap) (on func(n 
 
 func luminance(c math3d.Vec3) float32 { return 0.2126*c.X + 0.7152*c.Y + 0.0722*c.Z }
 
-// surface is a piece of a model: its area without what alpha cuts out, its middle and normal, the luminance of the light it scatters back, and how much it is metal and how rough, and whether its back shows too.
+// surface is a piece of a model: its area without what alpha cuts out, its middle and normal, the luminance of the light it scatters back, how much it is metal, how rough and how much it lets through, and whether its back shows too.
 type surface struct {
-	area                     float64
-	at, normal               math3d.Vec3
-	albedo, metal, roughness float32
-	twoSided                 bool
+	area                            float64
+	at, normal                      math3d.Vec3
+	albedo, metal, roughness, glass float32
+	twoSided                        bool
 }
 
 // eachSurface calls f with samples of the lit surfaces of b that stand for all of them.
@@ -246,7 +253,7 @@ func eachSurface(b *scenemodel.Built, f func(surface)) {
 					color = color.Mul(math3d.Vec3{X: c.X, Y: c.Y, Z: c.Z}.Scale(1. / 3))
 					alpha *= c.W / 3
 				}
-				s.metal, s.roughness = m.Metallic, m.Roughness
+				s.metal, s.roughness, s.glass = m.Metallic, m.Roughness, m.Transmission
 				if len(p.Mesh.UVs) == len(at) {
 					uv := p.Mesh.UVs[v[0]].Add(p.Mesh.UVs[v[1]]).Add(p.Mesh.UVs[v[2]]).Scale(1. / 3)
 					if base != nil {
