@@ -60,14 +60,14 @@ func TestUnfoldCrease(t *testing.T) {
 		Indices:   []uint32{0, 1, 2, 1, 0, 3},
 	}
 	given := m.Normals[0]
-	got := Unfold(m)
-	if m.Normals[0] != given {
+	if Unfold(m); m.Normals[0] != given {
 		t.Error("the mesh it was given changed")
 	}
-	u := unfolding{m: got}
-	for i := 0; i < len(got.Indices); i += 3 {
-		if c := u.lies([3]uint32(got.Indices[i : i+3])); c < .3 {
-			t.Errorf("triangle %d lies %.2f along its normals", i/3, c)
+	u := unfolding{m: m, tris: [][3]uint32{{0, 1, 2}, {1, 0, 3}}}
+	u.settle()
+	for _, tri := range u.tris {
+		if c := u.lies(tri); c < .4 {
+			t.Errorf("triangle %v lies %.2f along its normals", tri, c)
 		}
 	}
 }

@@ -117,7 +117,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); errs[k] == nil {
 			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
 			if hand {
-				pc.Mesh = scenehand.Loops(scenehand.Unfold(pc.Mesh), scenehand.Joints(f.Prims, f.Groups[f.Shells[pc.Tag-1].Group].Members), whole)
+				pc.Mesh = scenehand.Unfold(scenehand.Loops(scenehand.Unfold(pc.Mesh), scenehand.Joints(f.Prims, f.Groups[f.Shells[pc.Tag-1].Group].Members), whole))
 			}
 		}
 	}); err != nil {

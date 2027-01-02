@@ -22,8 +22,8 @@ func TestLoops(t *testing.T) {
 		m.Indices = append(m.Indices, a, a+1, b, b, a+1, b+1)
 	}
 	joint := []Joint{{At: math3d.Vec3{X: long / 2}, Along: math3d.Vec3{X: 1}, R: r}}
-	got := Loops(m, joint, 400)
-	if n := len(got.Indices) / 3; n <= 40 || n > 400 {
+	got := Loops(m, joint, 800)
+	if n := len(got.Indices) / 3; n <= 40 || n > 800 {
 		t.Fatalf("%d triangles", n)
 	}
 	if len(m.Indices) != 6*round {
@@ -57,5 +57,29 @@ func TestLoops(t *testing.T) {
 	}
 	if n := len(Loops(m, joint, 24).Indices) / 3; n > 24 {
 		t.Errorf("%d triangles of at most 24", n)
+	}
+}
+
+// TestEven turns the diagonal of a flat kite to the short one and leaves that of a roof along its ridge.
+func TestEven(t *testing.T) {
+	for _, c := range []struct {
+		lift  float32
+		turns bool
+	}{{0, true}, {1.5, false}} {
+		m := render3d.Mesh{
+			Positions: []math3d.Vec3{{X: -2, Z: c.lift}, {X: 2, Z: c.lift}, {Y: 1}, {Y: -1}},
+			Indices:   []uint32{0, 1, 2, 1, 0, 3},
+		}
+		for _, p := range m.Positions {
+			m.Normals = append(m.Normals, math3d.Vec3{Y: p.Y * c.lift, Z: 1}.Norm())
+		}
+		even(&m, func(math3d.Vec3) bool { return true })
+		ridge := false
+		for i, a := range m.Indices {
+			ridge = ridge || a == 0 && m.Indices[i-i%3+(i+1)%3] == 1
+		}
+		if ridge == c.turns {
+			t.Errorf("lifted by %g: the diagonal turned is %v, want %v", c.lift, !ridge, c.turns)
+		}
 	}
 }

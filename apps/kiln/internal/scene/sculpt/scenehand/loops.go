@@ -17,6 +17,8 @@ const (
 	// loopEvery is how far apart, in radii of a finger, the rings round a joint lie, and loopReach how far from the joint they go.
 	loopEvery, loopReach = .6, 1.2
 	loopPasses           = 12
+	// evenPasses turn the edges round the joints until none is left to turn, and evenLies is how much of a turned triangle's normal has to run along those at its corners.
+	evenPasses, evenLies = 8, .9
 )
 
 // Joint is a place a finger bends at: where it lies, the way the finger runs through it and its radius.
@@ -92,6 +94,15 @@ func Loops(m render3d.Mesh, joints []Joint, most int) render3d.Mesh {
 		}
 		return worst
 	}
+	near := func(p math3d.Vec3) bool {
+		for i := range joints {
+			if p.Sub(joints[i].At).Len() < 2*loopReach*joints[i].R {
+				return true
+			}
+		}
+		return false
+	}
+	even(&m, near)
 	type edge struct {
 		a, b uint32
 		by   float32
@@ -135,8 +146,60 @@ func Loops(m render3d.Mesh, joints []Joint, most int) render3d.Mesh {
 		if len(long) == 0 {
 			break
 		}
+		even(&m, near)
 	}
 	return m
+}
+
+// even turns the edges between two triangles of m near a joint that make them slivers, as long as the surface keeps its shape: an edge is turned where the two angles across it come to more than a half turn and the triangles then lie along the normals at their corners.
+func even(m *render3d.Mesh, near func(math3d.Vec3) bool) {
+	u := unfolding{m: *m}
+	across := make(map[[2]uint32]int, len(m.Indices))
+	next := func(i int) uint32 { return m.Indices[i-i%3+(i+1)%3] }
+	for i, a := range m.Indices {
+		across[[2]uint32{a, next(i)}] = i
+	}
+	cot := func(at, a, b uint32) float32 {
+		p, q := m.Positions[a].Sub(m.Positions[at]), m.Positions[b].Sub(m.Positions[at])
+		return p.Dot(q) / max(p.Cross(q).Len(), 1e-20)
+	}
+	for range evenPasses {
+		turned := false
+		for i := range m.Indices {
+			a, b := m.Indices[i], next(i)
+			o, ok := across[[2]uint32{b, a}]
+			if !ok || a > b || !near(m.Positions[a]) || !near(m.Positions[b]) {
+				continue
+			}
+			c, d := m.Indices[i-i%3+(i+2)%3], m.Indices[o-o%3+(o+2)%3]
+			if c == d || cot(c, a, b)+cot(d, a, b) >= -1e-3 {
+				continue
+			}
+			if _, ok := across[[2]uint32{c, d}]; ok {
+				continue
+			}
+			if _, ok := across[[2]uint32{d, c}]; ok {
+				continue
+			}
+			one, two := [3]uint32{a, d, c}, [3]uint32{d, b, c}
+			now := min(u.lies(one), u.lies(two))
+			if now < evenLies && now < min(u.lies([3]uint32{a, b, c}), u.lies([3]uint32{b, a, d})) {
+				continue
+			}
+			s, t := i-i%3, o-o%3
+			delete(across, [2]uint32{a, b})
+			delete(across, [2]uint32{b, a})
+			copy(m.Indices[s:], one[:])
+			copy(m.Indices[t:], two[:])
+			for k := range 3 {
+				across[[2]uint32{one[k], one[(k+1)%3]}], across[[2]uint32{two[k], two[(k+1)%3]}] = s+k, t+k
+			}
+			turned = true
+		}
+		if !turned {
+			return
+		}
+	}
 }
 
 // between is the middle of the surface from a to b, which bulges as far as their normals say, and its normal.
