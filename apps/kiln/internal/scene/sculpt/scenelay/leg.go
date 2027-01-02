@@ -45,10 +45,10 @@ type legShape struct {
 // The measures follow photographs and mounted skeletons of a red fox, a house cat, a goat, a horse and a brown bear, and for the others the same bones at their own lengths.
 var legShapes = map[string][2]legShape{
 	"paw": {
-		{joint: .72, lean: -.02, split: .225, at: .05, elbow: [3]float64{-.088, .535, .022}, joints: [4][3]float64{{.045, .68, 0}, {-.066, .535, 0}, {.006, .205, 0}, {.040, .065, 0}}, sections: []legSection{
-			{-.01, .80, .055, .085, .040, -.01}, {.03, .70, .080, .125, .060, 0}, {.005, .60, .074, .118, .058, 0}, {-.022, .52, .062, .078, .048, 0}, {-.012, .45, .053, .052, .040, 0}, {0, .36, .040, .037, .031, 0}, {.004, .27, .030, .029, .0255, 0}, {.007, .205, .031, .034, .029, 0}, {.016, .145, .0265, .029, .0275, 0}, {.031, .09, .0275, .034, .034, 0}, {.043, .06, .024, .034, .036, 0}, {.047, .045, .021, .030, .032, 0}, {.049, .034, .012, .018, .021, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.032, .440, .022}, cord: .0095, joints: [4][3]float64{{0, .80, 0}, {.095, .55, 0}, {-.095, .305, 0}, {-.030, .060, 0}}, sections: []legSection{
-			{-.005, .87, .090, .090, .050, -.01}, {.015, .75, .140, .122, .074, 0}, {.045, .63, .125, .108, .068, 0}, {.07, .535, .078, .112, .054, 0}, {.038, .46, .056, .088, .043, 0}, {-.010, .385, .036, .045, .030, 0}, {-.055, .325, .026, .026, .022, 0}, {-.083, .27, .029, .032, .026, 0}, {-.078, .205, .024, .027, .0225, 0}, {-.062, .14, .0235, .027, .0245, 0}, {-.043, .09, .0265, .034, .032, 0}, {-.029, .06, .024, .034, .035, 0}, {-.025, .045, .021, .030, .031, 0}, {-.023, .034, .012, .018, .020, 0}}},
+		{joint: .72, lean: 0, split: .135, at: .05, elbow: [3]float64{-.072, .505, .024}, joints: [4][3]float64{{.08, .68, 0}, {-.035, .5, 0}, {-.005, .15, 0}, {.026, .045, 0}}, sections: []legSection{
+			{.05, .8, .07, .09, .042, -.01}, {.06, .7, .1, .13, .066, 0}, {.03, .6, .092, .118, .066, 0}, {-.005, .52, .072, .078, .056, 0}, {-.008, .45, .058, .058, .047, 0}, {-.005, .39, .048, .048, .04, 0}, {-.006, .3, .0435, .0435, .034, 0}, {-.007, .235, .039, .04, .0315, 0}, {-.007, .185, .0355, .037, .031, 0}, {-.007, .148, .034, .037, .031, 0}, {-.003, .115, .031, .034, .03, 0}, {.008, .078, .03, .032, .034, 0}, {.024, .055, .026, .034, .036, 0}, {.04, .044, .021, .03, .032, 0}, {.046, .034, .012, .018, .021, 0}}},
+		{joint: .8, lean: .05, split: .135, at: -.022, heel: [3]float64{-.067, .247, .0195}, calf: [3]float64{.038, .405, .024}, cord: .0105, joints: [4][3]float64{{.028, .8, 0}, {.143, .49, 0}, {-.044, .235, 0}, {-.048, .045, 0}}, sections: []legSection{
+			{.038, .86, .1, .1, .05, -.01}, {.058, .75, .16, .14, .078, 0}, {.103, .63, .145, .14, .076, 0}, {.138, .53, .105, .125, .064, 0}, {.123, .445, .078, .085, .05, 0}, {.083, .378, .06, .06, .04, 0}, {.04, .325, .046, .046, .032, 0}, {.006, .285, .037, .037, .0285, 0}, {-.025, .25, .036, .034, .029, 0}, {-.044, .215, .034, .032, .0285, 0}, {-.052, .17, .029, .03, .0255, 0}, {-.053, .125, .0285, .03, .0255, 0}, {-.052, .085, .03, .033, .031, 0}, {-.042, .058, .027, .035, .035, 0}, {-.028, .043, .021, .03, .031, 0}, {-.024, .034, .012, .018, .02, 0}}},
 	},
 	"cat": {
 		{joint: .72, lean: 0, split: .135, at: .05, elbow: [3]float64{-.085, .495, .026}, joints: [4][3]float64{{.07, .67, 0}, {-.05, .5, 0}, {.002, .165, 0}, {.035, .045, 0}}, sections: []legSection{
@@ -411,7 +411,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	m.limb(LegFoot, m.split+dip, 0)
 	switch style {
 	case "paw":
-		m.paw(hind, 1)
+		m.paw(hind, 1, .122)
 	case "cat":
 		if hind {
 			m.toes(-.056, .98, 1.14, 0)
@@ -424,7 +424,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 		} else if hind {
 			m.sole(4, -.215, .265, .050, .043, .013, .0036, false)
 		} else {
-			m.paw(false, .88)
+			m.paw(false, .88, .186)
 		}
 	case "bear":
 		if hind {
@@ -447,14 +447,15 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	return m.parts
 }
 
-// paw adds a dog's foot: a cat's, drawn out long and narrow, with blunt claws that show, and the small fifth toe on the inside of a foreleg.
-func (m *legMaker) paw(hind bool, slim float64) {
+// paw adds a dog's foot: a cat's, drawn out long and narrow, with blunt claws that show, and the small fifth toe on the inside of a foreleg, which grows at the height thumb.
+func (m *legMaker) paw(hind bool, slim, thumb float64) {
 	m.toes(-.046, 1.10, .96*slim, .0052)
 	if side := m.p.Aside; !hind {
-		o := m.at - .05
-		m.put(LegFoot, .006, side, [5]float64{o + .002, .186, -.017, .0100, 0}, [5]float64{o + .008, .163, -.0300, .0088, 0})
-		m.put(LegClaw, 0, side, [5]float64{o + .012, .158, -.0340, .0046, 0}, [5]float64{o + .019, .149, -.0360, .0034, 0}, [5]float64{o + .020, .140, -.0355, .0008, 0})
+		o := m.line(thumb) - .009
+		m.put(LegFoot, .006, side, [5]float64{o, thumb, -.017, .0100, 0}, [5]float64{o + .006, thumb - .023, -.0300, .0088, 0})
+		m.put(LegClaw, 0, side, [5]float64{o + .010, thumb - .028, -.0340, .0046, 0}, [5]float64{o + .017, thumb - .037, -.0360, .0034, 0}, [5]float64{o + .018, thumb - .046, -.0355, .0008, 0})
 	}
+
 }
 
 // toes adds the front of a paw, back from the middle of the foot: four round toes close together, the outer two a little back, long times a cat's length and size times its width and height, with claws of a radius that come out of their tips, or none where they are drawn in.
