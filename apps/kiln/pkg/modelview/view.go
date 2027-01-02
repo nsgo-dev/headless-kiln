@@ -724,7 +724,7 @@ func View(cx *core.Scope, props Props) core.Node {
 			stillSceneRev == sceneRev &&
 			stillRenderRev == renderRev &&
 			stillW >= pw && stillH >= ph &&
-			stillMSAA == msaa {
+			stillMSAA >= msaa { // a live frame can have more samples than a still of a host without a GPU
 			return true
 		}
 		if !schedDraft &&

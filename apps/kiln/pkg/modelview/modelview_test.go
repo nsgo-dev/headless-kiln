@@ -1042,6 +1042,19 @@ parts:
 			t.Fatalf("expected still canvas to draw again after drag ends, ops=%d img=%v", afterOps, afterImg)
 		}
 		assertImagesClose(t, "still after drag vs last live frame", afterImg, lastLiveImg, 3, (64*64)/200)
+		// The captured frame is the still now: no later one of fewer samples takes its place.
+		mu.Lock()
+		captured := len(images)
+		mu.Unlock()
+		for range 50 {
+			time.Sleep(10 * time.Millisecond)
+			app.Settle()
+		}
+		mu.Lock()
+		if n := len(images) - captured; n != 0 {
+			t.Errorf("%d stills replaced the captured live frame, want none", n)
+		}
+		mu.Unlock()
 		if imagesMostlyEqual(initialStill, afterImg, 8, (64*64)/50) {
 			t.Fatal("still after drag still matches initial angle instead of last dragged angle")
 		}
