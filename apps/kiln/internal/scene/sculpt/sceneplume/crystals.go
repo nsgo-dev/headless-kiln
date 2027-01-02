@@ -8,12 +8,14 @@ import (
 // Crystals is the shape of the crystals that grow on a body. They are no feathers, but lie on a body and bring their own mesh as those do.
 const Crystals = "crystals"
 
-// Druse is how crystals grow over a body: Length is how far the longest stands out, At and Radius the stretch of the body they grow on, all of it when At is nil, and Dir the way they lean towards, nil for straight out.
+// Druse is how crystals grow over a body: Length is how far the longest stands out, At and Radius the stretch of the body they grow on, all of it when At is nil, and Dir the way they lean towards, nil for straight out. Least is the shortest as a share of the longest, leastCrystal when it is 0, and Most the most triangles they have, mostFacets when it is 0.
 type Druse struct {
 	Length float64
 	At     *Vec
 	Radius float64
 	Dir    *Vec
+	Least  float64
+	Most   int
 }
 
 // DruseBody is a solid that crystals grow on, within Lo and Hi. Blocked and Bare are as those of CoatBody.
@@ -104,7 +106,7 @@ func grow(d Druse, bodies []DruseBody, seed int64, by float64) (*Plumage, error)
 			low[k] = min(low[k], p[1])
 			border := 0.0
 			if d.At != nil {
-				if border = d.border(p, seed); border > 1 && (norm(sub(p, c)) > r || rnd(seed, i, 501+k) > .06) {
+				if border = d.border(p, seed); border > 1 && (norm(sub(p, c)) > r || rnd(seed, i, 501+k) > .04) {
 					continue
 				}
 			}
@@ -125,9 +127,17 @@ func grow(d Druse, bodies []DruseBody, seed int64, by float64) (*Plumage, error)
 	p := &Plumage{Shape: Crystals, size: d.Length}
 	// Of the largest there are as many as the body has room for, and the length falls with the number of those before.
 	few := max(area/(2.5*d.Length*d.Length*by), 1)
-	least := min(leastCrystal*by, .8)
+	least := leastCrystal
+	if d.Least > 0 {
+		least = d.Least
+	}
+	least = min(least*by, .8)
 	// Crystals by times as large fill a budget that is smaller by as much as they are seen better.
-	facets, most := 0, int(mostFacets/(by*by))
+	facets, most := 0, d.Most
+	if most <= 0 {
+		most = mostFacets
+	}
+	most = int(float64(most) / (by * by))
 	for k := range 5000 {
 		size := max(math.Pow(1+float64(k)/few, -.45)*(1+.16*(rnd(seed, k, 11)-.5)), least)
 		long := size * d.Length
@@ -161,7 +171,7 @@ func grow(d Druse, bodies []DruseBody, seed int64, by float64) (*Plumage, error)
 				break
 			}
 			q = places[best]
-			if g = d.crystal(q.p, q.n, long, half, &bodies[q.body], low[q.body], seed, k); g != nil {
+			if g = d.crystal(q.p, q.n, min(q.out, 1), long, half, &bodies[q.body], low[q.body], seed, k); g != nil {
 				break
 			}
 			// A smaller one may still fit there, unless this is among the smallest.
@@ -236,20 +246,20 @@ func (b *DruseBody) foot() float64 {
 	return low
 }
 
-// crystal is number k, which stands at p on b, whose way out is n, or nil where it would reach into something else or under the body's foot.
-func (d *Druse) crystal(p, n Vec, long, half float64, b *DruseBody, low float64, seed int64, k int) *crystal {
+// crystal is number k, which stands at p on b, whose way out is n and where the clump thins out by out, or nil where it would reach into something else or under the body's foot.
+func (d *Druse) crystal(p, n Vec, out, long, half float64, b *DruseBody, low float64, seed int64, k int) *crystal {
 	r := func(i int) float64 { return rnd(seed, k, 20+i) }
 	way := n
 	if d.At != nil {
-		// A clump opens like a fan.
-		way = unit(add(n, mul(sub(p, *d.At), .5/d.Radius)), n)
+		// A clump opens like a fan, and the short ones at its border stand up again, or they would look like grains lying there.
+		way = unit(add(n, mul(sub(p, *d.At), .5*(1-.8*out)/d.Radius)), n)
 	}
 	if d.Dir != nil {
 		way = unit(add(way, mul(*d.Dir, .9)), way)
 	}
 	u := off(Vec{0.36, 0.48, 0.8}, way, off(Vec{1, 0, 0}, way, Vec{0, 1, 0}))
 	v := cross(way, u)
-	lean, a := leanMost*math.Sqrt(r(0))*(1-.4*long/d.Length), 2*math.Pi*r(1)
+	lean, a := leanMost*math.Sqrt(r(0))*(1-.4*long/d.Length)*(1-.6*out), 2*math.Pi*r(1)
 	ax := unit(add(mul(way, math.Cos(lean)), mul(add(mul(u, math.Cos(a)), mul(v, math.Sin(a))), math.Sin(lean))), way)
 	sunk := .1*long + .7*half
 	g := &crystal{root: sub(p, mul(ax, sunk)), long: long + sunk, half: half, seed: uint64(seed)*31 + uint64(k)}

@@ -3072,7 +3072,7 @@ primitives:
 | `material` | By default a violet one with `surface: crystal`, which makes each of them milky at its root and clear at its tip. |
 
 - They keep clear of every other part that stands out of the body and of the ground under it, so write those parts first.
-- Each is a closed body with sharp edges, of some 20 to 40 triangles, and no grid samples it: at most 20000 triangles, some 700 crystals. `triangles` leaves out small ones first.
+- Each is a closed body with sharp edges, of some 20 to 40 triangles, and no grid samples it: at most 20000 triangles, some 700 crystals. The `triangles` of the sculpt leave out small ones first.
 - Each moves as one piece with the bones of the body under its root.
 - Two or three clumps of unlike `length` look more natural than one even cover. Name them: the name picks where each crystal stands.
 

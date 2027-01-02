@@ -4761,6 +4761,7 @@ kiln gen mesh crystal [flags]
 | `-seed seed` | `1` | deterministic RNG seed for shard angles, heights and rock facets |
 | `-shards prisms` | `7` | number of crystal prisms or ore nuggets (1..24) |
 | `-sides sides` | `6` | prism cross-section sides (4..8) |
+| `-small` | `true` | grow many small crystals about the large ones of a cluster, spire or geode that has its base |
 | `-style style` | `cluster` | crystal style: cluster, spire, geode, ore or floating; kiln gen kit crystal makes a cluster and a hollow geode in named mineral colors, and runestones, portals and lanterns, with an optional cavern scene |
 | `-textured` | `true` | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
