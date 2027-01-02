@@ -32,9 +32,29 @@ func (in *Point) groove() float64 {
 	return g
 }
 
-// Reaches are the distances the look's coats see the model from, 0 for that of the sculpt's own occlusion.
+// settles reports whether the coat gathers in the cavities as far as the model's own occlusion looks.
+func (c *Coat) settles() bool { return c.kind.process == nil && c.kind.on == "cavity" && c.Reach == 0 }
+
+// Settles reports whether a coat of the look gathers in the cavities without a reach of its own.
+func (l *Look) Settles() bool {
+	return slices.ContainsFunc(l.Coats, func(c Coat) bool { return c.settles() })
+}
+
+// Settle gives reach to the coats for which Settles holds.
+func (l *Look) Settle(reach float64) {
+	for i := range l.Coats {
+		if c := &l.Coats[i]; c.settles() {
+			c.Reach, l.settled = reach, true
+		}
+	}
+}
+
+// Reaches are the distances the look's coats see the model from, 0 for that of the sculpt's own occlusion. That one stays among them when Settle shortened a coat's, since the occlusion map is as dark as it finds the gaps.
 func (l *Look) Reaches() []float64 {
 	var out []float64
+	if l.settled {
+		out = append(out, 0)
+	}
 	for i := range l.Coats {
 		if c := &l.Coats[i]; c.looksAround() && !slices.Contains(out, c.Reach) {
 			out = append(out, c.Reach)

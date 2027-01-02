@@ -1079,6 +1079,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	f.Draft = draft
 	f.solid.lo, f.solid.hi, f.solid.k = minB, maxB, maxK
 	f.setGrid(dims)
+	if aoRadius == 0 {
+		scenesculpt.BoundCavities(f.Materials, f.Prims, f.Srcs, f.InternalVoxel, f.AORadius())
+	}
 	f.compileShells(res, docMirror)
 	if err := f.layPaints(ctx); err != nil {
 		return nil, err
