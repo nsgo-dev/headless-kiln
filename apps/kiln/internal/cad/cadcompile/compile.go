@@ -48,6 +48,10 @@ type CompiledPart struct {
 	fasten *fastenSpec
 	// rims are the faces whose edges a row of its heads goes along.
 	rims []cadlay.Outline
+	// hand is the part's own say on how far it is out of true, or the nearest one above it, cloth the folds and the hem it has, and joint says that it holds others together (join).
+	hand  handSpec
+	cloth *clothSpec
+	joint bool
 	// lapped is whether the part is one of many that show nothing of what holds them, such as a shingle, a letter or a lump in a heap, or a gear, which turns and is held by its shaft.
 	lapped bool
 	// edges is the part's own say on its edges, or the nearest one above it.
@@ -125,6 +129,8 @@ type CompileOptions struct {
 	SynthesizeTexture TextureSynthesizer
 	// Stuff tells what a material is made of, which decides what holds a part of it; without it a metallic one is steel and nothing holds the others.
 	Stuff func(*scenemodel.Material) cadjoin.Stuff
+	// Planks tells where the seams are of the boards that a piece with the triangle corners tri, in metres, is drawn as in a model whose longest side is extent, if its material is wood and it is too broad for one.
+	Planks func(m *scenemodel.Material, tri []cadcore.Vec3, extent float64) *cadjoin.Planks
 	// Context, when non-nil, stops CAD compilation promptly when cancelled.
 	Context context.Context
 }
@@ -235,7 +241,12 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	if c.cancelled() {
 		return nil, nil
 	}
-	built = c.join(built, plan)
+	built = c.drape(built, plan)
+	built = c.join(built, plan, unitScale)
+	c.handmade(built, plan, unitScale)
+	if diag.HasErrors(c.diags) {
+		return nil, c.sortedDiags()
+	}
 
 	// Convert all parts to metres and verify watertight manifold topology.
 	scaleMat := cadcore.Mat4Scale(cadcore.Vec3{X: unitScale, Y: unitScale, Z: unitScale})
@@ -698,6 +709,10 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 
 	if pd.Fasten.Set && !c.partFasten(items, &pd, vars, namePrefix, fullName) {
+		return nil
+	}
+
+	if !c.partFinish(items, &pd, vars, fullName) {
 		return nil
 	}
 

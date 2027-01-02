@@ -135,7 +135,7 @@ func (g grained) sawn(u, v, texel float64, sound bool) endSpot {
 
 // boards is the end of a row of boards, whose seams lie where the tile of planks has them.
 func (g grained) boards(u, v, texel float64) endSpot {
-	const n = 8
+	const n = tileBoards
 	i := math.Floor(u * n)
 	x := u*n - i
 	side := 1.0
@@ -149,7 +149,7 @@ func (g grained) boards(u, v, texel float64) endSpot {
 	tone := (1 - 0.5*line) * (0.82 + 0.3*g.hash(int(i), 36)) * (1 + 0.5*fine)
 	saw := g.noise(u, v, 3, 90, 2, 37) - 0.5
 	s := cutSpot(tone*(1+0.3*saw), line, fine, saw, 0)
-	gap := 1 - ease(0.01, 0.01+max(0.02, n*texel), min(math.Abs(x-0.97), x+0.03))
+	gap := 1 - ease(0.01, 0.01+max(0.02, n*texel), min(math.Abs(x-tileSeam), x+1-tileSeam))
 	for k := range s.c {
 		s.c[k] *= 1 - 0.85*gap
 	}

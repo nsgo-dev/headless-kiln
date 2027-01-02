@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
@@ -138,6 +140,7 @@ func (c *compiler) joinParts(built []CompiledPart, plan *partnodes.Plan, stuff m
 			continue
 		}
 		w := p.fasten.Want
+		w.Round = stuff[p.fasten.material] == cadjoin.Brass
 		if len(p.fasten.to) > 0 {
 			w.To = make([]bool, len(built))
 			for k := range built {
@@ -147,6 +150,45 @@ func (c *compiler) joinParts(built []CompiledPart, plan *partnodes.Plan, stuff m
 		out[i].Want = &w
 	}
 	return out
+}
+
+// planks tells the parts that are drawn as several boards where those meet, so that no head stands on a seam.
+func (c *compiler) planks(built []CompiledPart, parts []cadjoin.Part, unitScale float64) {
+	if c.opts.Planks == nil {
+		return
+	}
+	look := map[string]*scenemodel.Material{}
+	for i := range c.materials {
+		m := c.materials[i].Material
+		m.Name = c.materials[i].Name
+		look[m.Name] = &m
+	}
+	for _, md := range c.doc.Materials {
+		if md.Texture != nil {
+			delete(look, md.Name)
+		}
+	}
+	all := cadcore.EmptyBBox()
+	for i := range built {
+		all.ExpandBox(built[i].Mesh.Bounds())
+	}
+	size := all.Size()
+	for i := range parts {
+		m := look[built[i].Material]
+		if m == nil || parts[i].Stuff != cadjoin.Wood {
+			continue
+		}
+		var tri []cadcore.Vec3
+		for _, t := range parts[i].Mesh.Triangles() {
+			for _, v := range t {
+				tri = append(tri, v.Scale(unitScale))
+			}
+		}
+		if p := c.opts.Planks(m, tri, unitScale*max(size.X, size.Y, size.Z)); p != nil {
+			p.At, p.Width = p.At/unitScale, p.Width/unitScale
+			parts[i].Planks = p
+		}
+	}
 }
 
 // isCalled reports whether p is, or is in, the part that the group from calls name.
@@ -165,7 +207,7 @@ func (p *CompiledPart) isCalled(name, from string) bool {
 }
 
 // join lays what holds the parts together, each kind on a node as a part of its own.
-func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan) []CompiledPart {
+func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan, unitScale float64) []CompiledPart {
 	asked := slices.ContainsFunc(built, func(p CompiledPart) bool { return p.fasten != nil && !p.fasten.Off })
 	if !c.doc.Joints && !asked {
 		return built
@@ -173,7 +215,8 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan) []CompiledPa
 	stuff := c.stuffs()
 	steel, brass := c.metals(built, stuff)
 	parts := c.joinParts(built, plan, stuff, true)
-	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != ""})
+	c.planks(built, parts, unitScale)
+	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != "", Round: stuff[steel] == cadjoin.Brass})
 	nodeOf := map[string]int{}
 	names := map[string]bool{}
 	for i, n := range plan.Nodes {
@@ -222,7 +265,7 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan) []CompiledPa
 				name = base + "_" + strconv.Itoa(n)
 			}
 			names[name] = true
-			built = append(built, CompiledPart{Name: name, Material: mat, Mesh: cadcore.NewPolyMesh(), Span: built[jt.A].Span})
+			built = append(built, CompiledPart{Name: name, Material: mat, Mesh: cadcore.NewPolyMesh(), Span: built[jt.A].Span, joint: true})
 			plan.Nodes[k.node].Parts = append(plan.Nodes[k.node].Parts, name)
 		}
 		built[i].Mesh.Merge(jt.Mesh)

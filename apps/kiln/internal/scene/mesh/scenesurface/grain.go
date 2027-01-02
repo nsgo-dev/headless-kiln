@@ -68,7 +68,7 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 	if turn == "" && s != Bark && !coursed(s) {
 		for t, n := range face {
 			o := &shells[tri[t]]
-			out.put(pos, t, o, repeat, n)
+			out.put(pos, t, o, repeat, n, s == planks)
 		}
 		return out
 	}
@@ -90,12 +90,16 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 	return out
 }
 
-// put lays the triangle t boxed: from the side of the shell it faces most.
-func (l *laid) put(pos []vec, t int, o *shell, repeat float64, n vec) {
+// put lays the triangle t boxed: from the side of the shell it faces most. Boards set the seams of planks out from its middle.
+func (l *laid) put(pos []vec, t int, o *shell, repeat float64, n vec, boards bool) {
 	u, v := o.side(n)
+	off := o.offset
+	if boards {
+		off[0] = o.seamed(u, repeat)
+	}
 	l.u[t], l.v[t] = u, v
 	for k := range 3 {
-		l.uv[3*t+k] = [2]float64{dot(pos[3*t+k], u)/repeat + o.offset[0], dot(pos[3*t+k], v)/repeat + o.offset[1]}
+		l.uv[3*t+k] = [2]float64{dot(pos[3*t+k], u)/repeat + off[0], dot(pos[3*t+k], v)/repeat + off[1]}
 	}
 }
 
@@ -414,13 +418,65 @@ func (w *wrap) meridian(sides []int, centre vec) meridian {
 		for ; j < len(cs) && cs[j].height-cs[i].height <= near; j++ {
 			r = max(r, cs[j].radius)
 		}
-		at := struct{ height, radius, length float64 }{cs[i].height, r, cs[i].height}
-		if k := len(m) - 1; k >= 0 {
-			at.length = m[k].length + math.Hypot(at.height-m[k].height, at.radius-m[k].radius)
+		m, i = append(m, struct{ height, radius, length float64 }{cs[i].height, r, cs[i].height}), j
+	}
+	steep := w.steepest(sides, m)
+	for i := 1; i < len(m); i++ {
+		up := m[i].height - m[i-1].height
+		way := math.Hypot(up, m[i].radius-m[i-1].radius)
+		// On a trunk that is a little crooked the corners of one ring lie at many heights, each at a radius of its own, and going from one to the next would zigzag. The corners of a six-sided spire climb up to 1.155 times as far as its faces.
+		if most := up * steep[i]; way > 1.16*most {
+			way = most
 		}
-		m, i = append(m, at), j
+		m[i].length = m[i-1].length + way
 	}
 	return m
+}
+
+// steepest is, for each height of m, how much longer than the height below it is the way up the face that leans most of those between the two.
+func (w *wrap) steepest(sides []int, m meridian) []float64 {
+	type face struct {
+		lo, hi int
+		way    float64
+	}
+	at := func(h float64) int {
+		i := sort.Search(len(m), func(i int) bool { return m[i].height > h })
+		return max(i-1, 0)
+	}
+	faces := make([]face, len(sides))
+	for i, t := range sides {
+		lo, hi := math.Inf(1), math.Inf(-1)
+		for _, p := range w.pos[3*t : 3*t+3] {
+			lo, hi = min(lo, dot(p, w.axis)), max(hi, dot(p, w.axis))
+		}
+		lean := dot(unit(w.face[t]), w.axis)
+		faces[i] = face{at(lo), at(hi), 1 / math.Sqrt(max(1-lean*lean, 1e-4))}
+	}
+	slices.SortStableFunc(faces, func(a, b face) int { return cmp.Compare(b.way, a.way) })
+	out := make([]float64, len(m))
+	// next leads from each height to the first above it that no face has reached yet.
+	next := make([]int, len(m)+1)
+	for i := range next {
+		next[i] = i
+	}
+	find := func(i int) int {
+		for next[i] != i {
+			next[i] = next[next[i]]
+			i = next[i]
+		}
+		return i
+	}
+	for _, f := range faces {
+		for i := find(f.lo + 1); i <= f.hi; i = find(i) {
+			out[i], next[i] = f.way, i+1
+		}
+	}
+	for i, v := range out {
+		if v == 0 {
+			out[i] = math.Inf(1)
+		}
+	}
+	return out
 }
 
 // bare lays the face t within the middle of one tile, so that it has the colour of the roof and no courses.
