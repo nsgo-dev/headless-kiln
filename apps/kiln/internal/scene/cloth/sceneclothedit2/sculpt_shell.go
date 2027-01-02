@@ -551,6 +551,7 @@ func (f *SculptField) TurnedOver(tag int32, m render3d.Mesh) int {
 	for i := 0; i < len(m.Indices); i += 3 {
 		if turned(m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]) {
 			n++
+			println("DBGT", len(m.Indices)/3, i/3, int(1e5*m.Positions[m.Indices[i]].X), int(1e5*m.Positions[m.Indices[i]].Y), int(1e5*m.Positions[m.Indices[i]].Z), int(1e5*m.Positions[m.Indices[i+1]].Y), int(1e5*m.Positions[m.Indices[i+2]].Y), m.Indices[i], m.Indices[i+1], m.Indices[i+2], len(m.Positions))
 		}
 	}
 	return n

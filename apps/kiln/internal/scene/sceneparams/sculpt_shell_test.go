@@ -900,6 +900,7 @@ primitives:
 			t.Errorf("%s: takes the grid of %.2g m, its skin is %.2g m off", c.name, field.InternalVoxel, off)
 			continue
 		}
+		t.Logf("%s: %d turned in the skin", c.name, f.TurnedOver(1, pieces[1].Mesh))
 		// cut is how deep a notch m has in the two lines along the tube that are its outline, short of its ends.
 		var rim []math3d.Vec3
 		first := 0
