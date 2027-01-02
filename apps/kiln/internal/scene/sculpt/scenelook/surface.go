@@ -245,13 +245,14 @@ func (l *Look) At(in *Point) (Sample, [3]float64) {
 	e := max(in.Texel, l.Scale*0.004)
 	u, v := tangents(in.Side)
 	var g [3]float64
-	o := *in
+	p := in.P
 	for _, t := range [2][3]float64{u, v} {
-		o.P = [3]float64{in.P[0] + e*t[0], in.P[1] + e*t[1], in.P[2] + e*t[2]}
-		h := l.eval(&o, true)
+		in.P = [3]float64{p[0] + e*t[0], p[1] + e*t[1], p[2] + e*t[2]}
+		h := l.eval(in, true)
 		d := (h.Height - s.Height) / e
 		g = [3]float64{g[0] + d*t[0], g[1] + d*t[1], g[2] + d*t[2]}
 	}
+	in.P = p
 	if n := math.Sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); n > maxSlope {
 		g = scaled(g, maxSlope/n)
 	}
