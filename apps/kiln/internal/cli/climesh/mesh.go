@@ -130,7 +130,7 @@ var MeshSkipFix = map[string]string{
 
 // LoadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it. The coarser levels of a LOD chain are in the Part.LODs of their finest one; the meshes below a level, such as the face decals of a coarser body, which NSGo Game loads as drawables of that level alone, are left out, as a mesh tool works on the finest level. LoadLODInput keeps them.
 func LoadMeshInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return FinestLevels(loadMeshInput(path, false))
+	return FinestLevels(loadMeshInput(path, scenecore2.LoadOptions{}))
 }
 
 // FinestLevels returns sc without the drawables that are drawn at a coarser level of a LOD chain only (Drawable.LODLevel).
@@ -143,12 +143,17 @@ func FinestLevels(sc *sceneclothedit1.Scene, ds []diag.Diagnostic, err error) (*
 
 // LoadMeshInputVariants is LoadMeshInput keeping the model's KHR_materials_variants on its built parts, for a command that writes the result as a .glb.
 func LoadMeshInputVariants(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return FinestLevels(loadMeshInput(path, true))
+	return FinestLevels(loadMeshInput(path, scenecore2.LoadOptions{MaterialVariants: true}))
 }
 
-func loadMeshInput(path string, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+// LoadMeshInputPacked is LoadMeshInput leaving the model's pictures as they lie in its file, for a command that only passes them on.
+func LoadMeshInputPacked(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	return FinestLevels(loadMeshInput(path, scenecore2.LoadOptions{PackedImages: true}))
+}
+
+func loadMeshInput(path string, o scenecore2.LoadOptions) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if !clicore.IsMeshModel(path) {
-		return sceneclothedit1.Load(path, scenecore2.LoadOptions{MaterialVariants: variants})
+		return sceneclothedit1.Load(path, o)
 	}
 	absModel, err := filepath.Abs(path)
 	if err != nil {
@@ -163,8 +168,9 @@ func loadMeshInput(path string, variants bool) (*sceneclothedit1.Scene, []diag.D
 	if err != nil {
 		return nil, nil, err
 	}
+	o.FS = fsys
 	wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), scenecore2.LoadOptions{FS: fsys, MaterialVariants: variants})
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), o)
 	sc.MatteWithoutMaterial()
 	return sc, scenecore4.WrappedModelDiagnostics(wrapper, path, ds), err
 }

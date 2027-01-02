@@ -130,11 +130,13 @@ func (j *joiner) row(i int) []Joint {
 	}
 	out := cadcore.NewPolyMesh()
 	heads := 0
+	var feet [][2]cadcore.Vec3
 	row := &face{}
+	scale := j.scale(i)
 	for _, o := range p.Edges {
 		size := want.Size
 		if size == 0 {
-			size = max(min(.025*math.Sqrt(o.Area), .45*o.Wide, mostHead*j.diag), seenHead*j.diag)
+			size = max(min(.025*math.Sqrt(o.Area), .45*o.Wide, mostHead*scale), seenHead*scale)
 		}
 		if size > .9*o.Wide {
 			continue
@@ -149,26 +151,28 @@ func (j *joiner) row(i int) []Joint {
 			}
 			out.Merge(stand(headMesh(look, size/2, .25*size, 0, len(j.heads)), s.A, s.B))
 			j.heads = append(j.heads, taken{s.A, size / 2, row})
+			feet = append(feet, [2]cadcore.Vec3{s.A, s.B})
 			heads++
 		}
 	}
 	if heads == 0 {
 		return nil
 	}
-	return []Joint{{A: i, B: i, Kind: kind, Heads: heads, Mesh: out, Like: like}}
+	return []Joint{{A: i, B: i, Kind: kind, Heads: heads, Mesh: out, Feet: feet, Like: like}}
 }
 
 // hidden reports whether another part lies over p, a place on part i that faces n, or around it.
 func (j *joiner) hidden(i int, p, n cadcore.Vec3) bool {
+	room := clearOf * j.scale(i)
 	over := cadcore.EmptyBBox()
 	over.Expand(p)
-	over.Expand(p.Add(n.Scale(clearOf * j.diag)))
+	over.Expand(p.Add(n.Scale(room)))
 	for k := range j.parts {
 		if k == i || !cadcore.BoxesOverlap(j.boxes[k], over, 0) {
 			continue
 		}
 		// A ray that leaves the part began inside it.
-		if h := j.tree(k).Raycast(p, n, 0, 2*j.diag); h.Hit && (h.Normal.Dot(n) > 0 || h.Dist < clearOf*j.diag) {
+		if h := j.tree(k).Raycast(p, n, 0, 2*j.diag); h.Hit && (h.Normal.Dot(n) > 0 || h.Dist < room) {
 			return true
 		}
 	}

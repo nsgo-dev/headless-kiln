@@ -81,13 +81,16 @@ func newSculptSurfaces(ctx context.Context, name string, field *sceneclothedit2.
 		if err != nil {
 			return nil, err
 		}
+		mesh = scenefloristry.FillPockets(field, mesh)
 		s.Extraction, s.SampledTriangles = ext, len(mesh.Indices)/3
 		sc = sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: mesh}})
 		s.Edge = shippedEdge(sc.Built, ratio, target)
 		// A sharp primitive's creases come out as split normals, which smoothing keeps; the surfaces of a sculpt with shells keep their creases the same way.
-		if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, sc.Built, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio), TargetTriangles: target, Organic: scenemesh.OrganicDeformOptions{SmoothIterations: smooth, KeepCreases: field.HasSharp()}}); err != nil {
+		var stray scenemeshops.Stray
+		if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, sc.Built, scenemesh.MeshProcessOptions{DecimateRatio: float32(ratio), TargetTriangles: target, Organic: scenemesh.OrganicDeformOptions{SmoothIterations: smooth, KeepCreases: field.HasSharp()}, Simplify: scenemeshops.KeepParts(&stray)}); err != nil {
 			return nil, err
 		}
+		scenefloristry.AddStray(&s.SculptSurfaces, 0, stray)
 	}
 	p := &sc.Built.Drawables[0].Parts[0]
 	s.Mesh, s.Tags, s.MeshID = p.Mesh, p.VertexColors, p.MeshID

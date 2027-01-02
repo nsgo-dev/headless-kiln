@@ -147,7 +147,7 @@ func loadInputs(inputs []reviewInput) ([]diag.Diagnostic, error) {
 	for i := range inputs {
 		in := &inputs[i]
 		wg.Go(func() {
-			sc, ds, err := climesh.LoadMeshInput(in.glb)
+			sc, ds, err := climesh.LoadMeshInputPacked(in.glb)
 			if in.err = err; sc == nil || sc.Built == nil || diag.HasErrors(ds) {
 				said[i] = renamed(ds, in.glb, in.file)
 				if in.err == nil && !diag.HasErrors(ds) {
@@ -288,7 +288,11 @@ func (b *reviewBuild) texture(in *reviewInput, plain string, cache *clicore.Buil
 			unused = append(unused, "-skip "+p)
 		}
 	}
-	res, err := scenesurface.Dress(context.Background(), sc.Built, scenesurface.Options{Strength: 1, Wear: b.wear, As: b.as, Skip: skip}, named)
+	o := scenesurface.Options{Strength: 1, Wear: b.wear, As: b.as, Skip: skip}
+	if !b.vars.NoCache {
+		o.Kept = clicore.KeptTiles()
+	}
+	res, err := scenesurface.Dress(context.Background(), sc.Built, o, named)
 	if err != nil {
 		in.err = fmt.Errorf("%s: %w", in.file, err)
 		return

@@ -166,7 +166,7 @@ func (pn *compiledPanel) PackGPU(recs []uint32) ([]uint32, uint32, bool) {
 	recs = append(recs,
 		f32Bits(pn.half), f32Bits(pn.aspect), f32Bits(pn.Lip), f32Bits(pn.Scale),
 		uint32(len(pn.Poly)), uint32(max(len(pn.Wrap)-1, 0)), uint32(max(len(pn.reach)-1, 0)), f32Bits(pn.roll),
-		f32Bits(pn.Lo[0]), f32Bits(pn.Lo[1]), f32Bits(pn.Lo[2]), 0,
+		f32Bits(pn.Lo[0]), f32Bits(pn.Lo[1]), f32Bits(pn.Lo[2]), f32Bits(pn.skirt),
 		f32Bits(pn.Hi[0]), f32Bits(pn.Hi[1]), f32Bits(pn.Hi[2]), 0)
 	edge := func(a, b [2]float64) {
 		recs = append(recs, f32Bits(a[0]), f32Bits(a[1]), f32Bits(b[0]), f32Bits(b[1]))

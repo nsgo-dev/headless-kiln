@@ -55,7 +55,7 @@ func (j *joiner) regions(i int) []region {
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(size[b], size[a]) })
 	in := make([]int, len(m.Faces))
-	least := math.Pow(leastHead*j.diag, 2)
+	least := math.Pow(leastHead*j.scale(i), 2)
 	var out []region
 	groups := 0
 	for _, seed := range order {
@@ -139,6 +139,8 @@ type face struct {
 	*region
 	j           *joiner
 	plate, base int
+	// scale is the joint's (joiner.scale).
+	scale float64
 	// near are the parts that may stand in the way of a head.
 	near []int
 	// slant is the least cosine between the face and what lies behind it.
@@ -147,6 +149,8 @@ type face struct {
 	held  region
 	full  float64
 	thick float64
+	// ledge is whether the face is what other parts leave free of a top they stand on.
+	ledge bool
 	// line is the number of the boards it shares its lines of nails with, 0 for none.
 	line int
 }
@@ -158,25 +162,25 @@ type spot struct {
 	deep float64
 }
 
-// clearOf is how much room a head needs over it, as a share of the model's diagonal: nobody sees one closer under another part, nor could drive it.
+// clearOf is how much room a head needs over it, as a share of the joint's scale: nobody sees one closer under another part, nor could drive it.
 const clearOf = .012
 
 // on finds the surface of the plate at q and says whether a head there would be seen and go through the plate into what lies behind.
 func (f *face) on(q cadcore.Vec2) (spot, bool) {
 	j := f.j
-	skin := 1e-6 * j.diag
-	top := f.solid(q).Add(f.n.Scale(f.high + j.eps))
-	hit := j.tree(f.plate).Raycast(top, f.n.Neg(), 0, f.high+f.low+2*j.eps)
+	skin, eps, room := 1e-6*j.diag, bearGap*f.scale, clearOf*f.scale
+	top := f.solid(q).Add(f.n.Scale(f.high + eps))
+	hit := j.tree(f.plate).Raycast(top, f.n.Neg(), 0, f.high+f.low+2*eps)
 	if !hit.Hit || hit.Normal.Dot(f.n) < .9 {
 		return spot{}, false
 	}
 	p := hit.Point
 	for _, k := range f.near {
-		if j.tree(k).Raycast(p, f.n, -skin/1000, clearOf*j.diag).Hit {
+		if j.tree(k).Raycast(p, f.n, -skin/1000, room).Hit {
 			return spot{}, false
 		}
 	}
-	if j.tree(f.plate).Raycast(p, f.n, skin, clearOf*j.diag).Hit {
+	if j.tree(f.plate).Raycast(p, f.n, skin, room).Hit {
 		return spot{}, false
 	}
 	down := f.n.Neg()
@@ -184,7 +188,7 @@ func (f *face) on(q cadcore.Vec2) (spot, bool) {
 	if !back.Hit {
 		return spot{}, false
 	}
-	into := j.tree(f.base).Raycast(p, down, skin, back.Dist+j.eps)
+	into := j.tree(f.base).Raycast(p, down, skin, back.Dist+eps)
 	if !into.Hit || into.Normal.Dot(f.n) < f.slant {
 		return spot{}, false
 	}
@@ -196,9 +200,24 @@ func (f *face) on(q cadcore.Vec2) (spot, bool) {
 	return spot{p, into.Dist}, true
 }
 
+// covered reports whether another part stands on the plate at q, or goes through it there.
+func (f *face) covered(q cadcore.Vec2) bool {
+	j, eps := f.j, bearGap*f.scale
+	top := f.solid(q).Add(f.n.Scale(f.high + eps))
+	hit := j.tree(f.plate).Raycast(top, f.n.Neg(), 0, f.high+f.low+2*eps)
+	if !hit.Hit {
+		return false
+	}
+	return slices.ContainsFunc(f.near, func(k int) bool {
+		// The way up from inside a part first meets it from within.
+		up := j.tree(k).Raycast(hit.Point, f.n, -1e-9*j.diag, 2*j.diag)
+		return up.Hit && (up.Dist < clearOf*f.scale || up.Normal.Dot(f.n) > 0)
+	})
+}
+
 // try looks for the places of region r of plate that base bears on from behind.
 func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
-	f := &face{region: r, j: j, plate: plate, base: base, slant: slant, held: region{lo: noBox, hi: noBox.Scale(-1)}}
+	f := &face{region: r, j: j, plate: plate, base: base, scale: j.scale(plate, base), slant: slant, held: region{lo: noBox, hi: noBox.Scale(-1)}}
 	// The window is where the base lies behind the region.
 	win, back := region{lo: noBox, hi: noBox.Scale(-1)}, math.Inf(1)
 	bb := j.boxes[base]
@@ -220,7 +239,7 @@ func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
 	box := cadcore.EmptyBBox()
 	for _, q := range []cadcore.Vec2{lo, {X: lo.X, Y: hi.Y}, {X: hi.X, Y: lo.Y}, hi} {
 		p := r.solid(q)
-		box.Expand(p.Add(r.n.Scale(r.high + clearOf*j.diag)))
+		box.Expand(p.Add(r.n.Scale(r.high + clearOf*f.scale)))
 		box.Expand(p.Sub(r.n.Scale(r.low)))
 	}
 	for k := range j.parts {
@@ -229,14 +248,17 @@ func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
 		}
 	}
 	size := hi.Sub(lo)
-	cell := .006 * j.diag
+	cell := .006 * f.scale
 	nu, nv := min(max(int(size.X/cell), leastCells), mostCells), min(max(int(size.Y/cell), leastCells), mostCells)
 	half := cadcore.Vec2{X: size.X / float64(nu) / 2, Y: size.Y / float64(nv) / 2}
 	var deep []float64
+	covered := 0
 	for a := range nu {
 		for b := range nv {
 			q := cadcore.Vec2{X: lo.X + float64(2*a+1)*half.X, Y: lo.Y + float64(2*b+1)*half.Y}
-			if s, ok := f.on(q); ok {
+			if r.n.Y > .5 && f.covered(q) {
+				covered++
+			} else if s, ok := f.on(q); ok {
 				deep = append(deep, s.deep)
 				f.held.widen(q.Sub(half))
 				f.held.widen(q.Add(half))
@@ -250,6 +272,12 @@ func (j *joiner) try(plate, base int, r *region, slant float64) (*face, bool) {
 	f.thick = deep[len(deep)/2]
 	ext := f.held.hi.Sub(f.held.lo)
 	f.full = float64(4*len(deep)) * half.X * half.Y / (ext.X * ext.Y)
+	if free, wide := ext.X, r.hi.X-r.lo.X; 3*covered > nu*nv {
+		if w := r.hi.Y - r.lo.Y; w < wide {
+			free, wide = ext.Y, w
+		}
+		f.ledge = free < .6*wide
+	}
 	return f, true
 }
 
@@ -281,8 +309,11 @@ func (j *joiner) plate(a, b int, want *Want) *face {
 	return best
 }
 
-// sound reports whether a plate is one to fasten unasked: thinner than it is wide, no block that only lies on something and without heads of its own.
+// sound reports whether a plate is one to fasten unasked: thinner than it is wide, no block that only lies on something, no sill that what stands on it holds down, and without heads of its own.
 func (f *face) sound() bool {
+	if f.ledge {
+		return false
+	}
 	ext := f.hi.Sub(f.lo)
 	wide := min(ext.X, ext.Y)
 	if f.low+f.high > .03*wide {
@@ -361,7 +392,7 @@ func (f *face) heading(want *Want) heading {
 		return heading{}
 	}
 	s := sizes[kind]
-	space := leastSpace * j.diag
+	space := leastSpace * f.scale
 	if kind == Rivet {
 		space = 0
 	}
@@ -371,7 +402,7 @@ func (f *face) heading(want *Want) heading {
 	}
 	if size == 0 {
 		share := s.wide
-		if long < 2.2*wide && wide < .03*j.diag {
+		if long < 2.2*wide && wide < .03*f.scale {
 			// The only one, in the middle, may be wider.
 			share *= 1.7
 		}
@@ -384,13 +415,13 @@ func (f *face) heading(want *Want) heading {
 			}
 		case Rivet, Bolt:
 			// A thin sheet still takes a head wide enough to be seen.
-			thick = max(thick, 2*leastHead*j.diag)
+			thick = max(thick, 2*leastHead*f.scale)
 		}
-		if size = min(share*wide, thick, mostHead*j.diag); size < leastHead*j.diag {
+		if size = min(share*wide, thick, mostHead*f.scale); size < leastHead*f.scale {
 			return heading{}
 		}
 		// A head as small as the real one would be lost in a picture of the whole.
-		size = max(snap(size), min(seenHead*j.diag, .28*wide))
+		size = max(snap(size), min(seenHead*f.scale, .28*wide))
 	}
 	if size > .9*wide {
 		return heading{}
@@ -412,6 +443,7 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 	}
 	out := cadcore.NewPolyMesh()
 	heads := 0
+	var feet [][2]cadcore.Vec3
 	for i, q := range at {
 		s, ok := f.fits(q, h.size/2)
 		if !ok {
@@ -425,12 +457,13 @@ func (f *face) lay(h heading, at []cadcore.Vec2) []Joint {
 		turn := 2 * math.Pi * unit("turn", f.plate, i+97*f.base)
 		out.Merge(stand(headMesh(look, h.size/2, sink, turn, len(j.heads)), s.p, f.n))
 		j.heads = append(j.heads, taken{s.p, h.size / 2, f})
+		feet = append(feet, [2]cadcore.Vec3{s.p, f.n})
 		heads++
 	}
 	if heads == 0 {
 		return nil
 	}
-	return []Joint{{A: f.plate, B: f.base, Kind: h.kind, Heads: heads, Mesh: out, Like: h.like}}
+	return []Joint{{A: f.plate, B: f.base, Kind: h.kind, Heads: heads, Mesh: out, Feet: feet, Like: h.like}}
 }
 
 // onPlanks moves the heads at the places at to the middle of the planks they are on, and leaves out those on one too narrow for a head. A number that is asked for is kept, clear of the seams.
@@ -514,7 +547,7 @@ func (f *face) fits(q cadcore.Vec2, r float64) (spot, bool) {
 	return s, true
 }
 
-// leastSpace is how far heads stand apart at least, as a share of the model's diagonal, so that a model of many boards is not all nails.
+// leastSpace is how far heads stand apart at least, as a share of the joint's scale, so that a model of many boards is not all nails.
 const leastSpace = .16
 
 // places are where heads of width d go, about pitch apart: one in the middle of a small face, a row along a narrow one, and else round its rim.

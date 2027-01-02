@@ -1,7 +1,9 @@
 package cadcompile
 
 import (
+	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -216,7 +218,7 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan, unitScale fl
 	steel, brass := c.metals(built, stuff)
 	parts := c.joinParts(built, plan, stuff, true)
 	c.planks(built, parts, unitScale)
-	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != "", Round: stuff[steel] == cadjoin.Brass})
+	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != "", Round: stuff[steel] == cadjoin.Brass, Metre: 1 / unitScale})
 	nodeOf := map[string]int{}
 	names := map[string]bool{}
 	for i, n := range plan.Nodes {
@@ -268,6 +270,9 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan, unitScale fl
 			built = append(built, CompiledPart{Name: name, Material: mat, Mesh: cadcore.NewPolyMesh(), Span: built[jt.A].Span, joint: true})
 			plan.Nodes[k.node].Parts = append(plan.Nodes[k.node].Parts, name)
 		}
+		if a.bend != nil {
+			built[i].heads = append(built[i].heads, head{len(built[i].Mesh.Verts), built[jt.A].bend, jt.Feet})
+		}
 		built[i].Mesh.Merge(jt.Mesh)
 	}
 	for i := range parts {
@@ -279,6 +284,67 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan, unitScale fl
 		c.warnUnjoined(built[:len(parts)], parts, i, f)
 	}
 	return built
+}
+
+// head is one joint in the mesh of those of its kind, from the vertex from on, the warps on what it holds and where its heads stand, facing which way.
+type head struct {
+	from int
+	bend *mover
+	feet [][2]cadcore.Vec3
+}
+
+// heads takes the joints along with the warps: each keeps its shape and goes with what it holds.
+func (c *compiler) heads(built []CompiledPart) {
+	for i := range built {
+		hs := built[i].heads
+		if len(hs) == 0 {
+			continue
+		}
+		m := built[i].Mesh
+		// The pieces of the mesh, by their first vertex: what bent it by hand may have added vertices at the end.
+		first := make([]int, len(m.Verts))
+		for v := range first {
+			first[v] = v
+		}
+		find := func(v int) int {
+			for first[v] != v {
+				first[v] = first[first[v]]
+				v = first[v]
+			}
+			return v
+		}
+		for _, f := range m.Faces {
+			for _, v := range f.Verts[1:] {
+				a, b := find(f.Verts[0]), find(v)
+				first[max(a, b)] = min(a, b)
+			}
+		}
+		box := map[int]*cadcore.BBox{}
+		for v, p := range m.Verts {
+			r := find(v)
+			if box[r] == nil {
+				e := cadcore.EmptyBBox()
+				box[r] = &e
+			}
+			box[r].Expand(p)
+		}
+		put := map[int]func(cadcore.Vec3) cadcore.Vec3{}
+		for v, p := range m.Verts {
+			r := find(v)
+			if put[r] == nil {
+				k, _ := slices.BinarySearchFunc(hs, r+1, func(h head, v int) int { return cmp.Compare(h.from, v) })
+				h, mid := &hs[max(k-1, 0)], box[r].Center()
+				out, near := cadcore.Vec3{}, math.Inf(1)
+				for _, f := range h.feet {
+					if d := f[0].Sub(mid).LenSq(); d < near {
+						out, near = f[1], d
+					}
+				}
+				put[r] = stiff(h.bend.at, mid, box[r].Size().Len(), out)
+			}
+			m.Verts[v] = put[r](p)
+		}
+	}
 }
 
 // warnUnjoined says why the fasten entry f, which part i has, holds nothing.

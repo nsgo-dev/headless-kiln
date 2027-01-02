@@ -82,6 +82,9 @@ func TestPlates(t *testing.T) {
 		{"parts that move apart", []Part{base(Wood), {Mesh: box(t, .3, .01, .1, 0, .005, 0), Stuff: Steel, Moves: 1}}, Options{All: true}, "", 0, 0},
 		{"one thing asked for", []Part{base(Steel), {Mesh: box(t, .3, .01, .1, 0, .005, 0), Stuff: Loose, Want: &Want{Kind: Bolt, Count: 2}}}, Options{}, Bolt, 2, 0},
 		{"one that wants none", []Part{base(Wood), {Mesh: box(t, .3, .01, .1, 0, .005, 0), Stuff: Steel, Want: &Want{Off: true}}}, Options{All: true}, "", 0, 0},
+		{"a sill with a wall on its back", []Part{base(Wood), {Mesh: box(t, .9, .06, .1, 0, .03, 0), Stuff: Wood}, {Mesh: box(t, .9, .5, .06, 0, .31, -.02), Stuff: Loose}}, Options{All: true}, "", 0, 0},
+		{"a sill a wall goes through", []Part{base(Wood), {Mesh: box(t, .9, .06, .1, 0, .03, 0), Stuff: Wood}, {Mesh: box(t, .9, .5, .06, 0, .251, -.03), Stuff: Loose}}, Options{All: true}, "", 0, 0},
+		{"a foot with a post on it", []Part{base(Wood), {Mesh: box(t, .3, .02, .3, 0, .01, 0), Stuff: Steel}, {Mesh: box(t, .19, .5, .19, 0, .27, 0), Stuff: Loose}}, Options{All: true}, Screw, 4, 1},
 		{"a flange", []Part{base(Steel), {Mesh: rod(t, .2, .02, cadcore.Mat4Identity(), 0, .01, 0), Stuff: Steel}}, Options{All: true}, Rivet, 6, 1},
 	}
 	for _, c := range cases {
@@ -287,5 +290,48 @@ func TestRoundNails(t *testing.T) {
 	got := Join([]Part{hide, board(&Want{Along: true, Size: .01, Gap: .05})}, Options{All: true, Metal: true})
 	if len(got) != 1 || got[0].A != got[0].B {
 		t.Errorf("a board with a row of its own: %d joints", len(got))
+	}
+}
+
+// TestJoinInWideFile checks that two parts at the end of a wide file get the heads and the bead they get by themselves, in metres and in centimetres, and that parts 4 cm apart do not count as touching there.
+func TestJoinInWideFile(t *testing.T) {
+	laid := func(wide, gap, metre float64) []Joint {
+		at := func(m *cadcore.PolyMesh) *cadcore.PolyMesh {
+			m.Transform(cadcore.Mat4Scale(cadcore.Vec3{X: metre, Y: metre, Z: metre}))
+			return m
+		}
+		parts := []Part{
+			{Mesh: at(box(t, .4, .3, .4, 0, 0, 0)), Stuff: Steel},
+			{Mesh: at(box(t, .3, .01, .3, 0, .155+gap, 0)), Stuff: Steel},
+			{Mesh: at(box(t, .4, .3, .4, 1, 0, 0)), Stuff: Steel},
+			{Mesh: at(rod(t, .03, .6, cadcore.Mat4Identity(), 1, .3, 0)), Stuff: Steel},
+			{Mesh: at(box(t, .1, .1, .1, wide, 0, 0)), Stuff: Steel},
+		}
+		return Join(parts, Options{All: true, Metal: true, Metre: metre})
+	}
+	// The sizes of heads go by steps of the file's unit (snap), so each unit has its own.
+	wants := map[float64][]Joint{1: laid(2, 0, 1), 100: laid(2, 0, 100)}
+	for metre, want := range wants {
+		if len(want) != 2 || want[0].Kind != Rivet || want[1].Kind != Weld {
+			t.Fatalf("%g units to the metre: the plate and the rod get %v", metre, want)
+		}
+	}
+	for _, wide := range []float64{10, 50, 250} {
+		for _, metre := range []float64{1, 100} {
+			got, want := laid(wide, 0, metre), wants[metre]
+			if len(got) != len(want) {
+				t.Errorf("%g m wide, %g units to the metre: %d joints, want %d", wide, metre, len(got), len(want))
+				continue
+			}
+			for i, g := range got {
+				size, full := g.Mesh.Bounds().Size().Len()/metre, want[i].Mesh.Bounds().Size().Len()/metre
+				if g.Kind != want[i].Kind || g.Heads != want[i].Heads || math.Abs(size-full) > .01*full {
+					t.Errorf("%g m wide, %g units to the metre: %d %s over %.3f m, want %d %s over %.3f", wide, metre, g.Heads, g.Kind, size, want[i].Heads, want[i].Kind, full)
+				}
+			}
+		}
+		if got := laid(wide, .04, 1); len(got) != 1 {
+			t.Errorf("%g m wide: a plate 4 cm over the block is held by %d joints", wide, len(got)-1)
+		}
 	}
 }

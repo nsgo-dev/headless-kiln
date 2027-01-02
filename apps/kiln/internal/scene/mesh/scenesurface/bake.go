@@ -191,10 +191,11 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 	if len(tris) == 0 {
 		return nil
 	}
+	straight := newStraightener(b)
 	pieces := make([]*pieced, len(parts))
 	courses := make([]*laying, len(parts))
 	for i, q := range parts {
-		pieces[i] = q.pieces(worlds[i], o, pick, e, uint64(i+1))
+		pieces[i] = q.pieces(q.straight(worlds[i], straight), o, pick, e, uint64(i+1))
 		courses[i] = pieces[i].courses(q.skin.surface, pick.turn(q.skin.name, q.skin.surface), &o, e)
 	}
 	level := bonds(courses)
@@ -252,11 +253,13 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		if tiles[key] != nil {
 			continue
 		}
-		t, err := draw(ctx, key, Options{Seed: o.Seed, Strength: o.Strength})
+		t, err := tileOf(ctx, key, Options{Seed: o.Seed, Strength: o.Strength, Kept: o.Kept})
 		if err != nil {
 			return err
 		}
-		tiles[key] = newTileMips(t, facets[i].skin.base)
+		if tiles[key], err = newTileMips(t, facets[i].skin.base); err != nil {
+			return err
+		}
 	}
 	for _, f := range facets {
 		if coats == nil && f.skin.bodies[f.tile] == nil {
@@ -312,6 +315,18 @@ func (q *baked) triangles() [][3]vec {
 		out[t] = [3]vec{pos[a], pos[b], pos[c]}
 	}
 	return out
+}
+
+// straight is world, the part's triangles, as they were before what the file says bent them.
+func (q *baked) straight(world [][3]vec, s straightener) [][3]vec {
+	if q.perVtx != nil || s[q.d.Node] == nil {
+		return world
+	}
+	p := *q.p
+	p.Mesh = s.mesh(q.d.Node, p.Mesh)
+	w := *q
+	w.p = &p
+	return w.triangles()
 }
 
 func (q *baked) mirrored() bool {
@@ -419,6 +434,10 @@ func (q *baked) facets(world [][3]vec, c *pieced, o Options, turn Grain, e float
 		}
 		f.u, f.v = l.u[t], l.v[t]
 		copy(f.uv[:], l.uv[3*t:])
+		if c.pos[3*t] != world[t][0] || c.pos[3*t+1] != world[t][1] || c.pos[3*t+2] != world[t][2] {
+			// It was laid while it was straight and runs along with the bend.
+			f.u, f.v = uvAxes(world[t], f.uv)
+		}
 	}
 	return out
 }

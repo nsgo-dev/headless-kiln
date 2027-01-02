@@ -32,6 +32,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -348,6 +349,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		doc.Diagnostics = append(doc.Diagnostics, sceneclothedit2.LoweredDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scenesculpt.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
 	}
+	doc.Diagnostics = append(doc.Diagnostics, scenefloristry.StrayDiagnostics(inPath, raw, field, surf.Strays)...)
 	extraction := surf.Extraction
 	b.Scene = surf.scene(sdoc.Name, field)
 	sc := b.Scene
