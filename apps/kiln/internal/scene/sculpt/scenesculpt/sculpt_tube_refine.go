@@ -219,8 +219,8 @@ const (
 	skinTriangles, skinAround = 12000, 40
 	// skinDomes is how many rings round off an end as thick as the tube's widest place.
 	skinDomes = 8
-	// pointShare is how thin the last end of a tube is at most, as a share of its widest place, for Skin to draw it out to a point as Sweep does. A thicker one ends round, as the field has it.
-	pointShare = 0.15
+	// pointShare is how thin the last end of a tube is at most, as a share of its widest place, for Skin to draw it out to a point as Sweep does: one that has no thickness there. Any other ends round, as the field has it.
+	pointShare = 1e-3
 )
 
 // Skin is the surface of p, a tube Thinnest knows, without a grid: a fine Sweep with each corner moved onto the surface its distance field has, and how far the middles of its triangles then lie off that at most, leaving out an end drawn out to a point. That is +Inf where a triangle is turned over, as in a bend tighter than the tube is wide.
@@ -354,7 +354,7 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 		for _, share := range tip {
 			rings = append(rings, dome(place(long), out, share))
 		}
-		over = rings[len(rings)-1].Pos
+		over = scenecore3.Sub3(last.Pos, Scale3(out, -last.R))
 	}
 	m := render3d.Mesh{}
 	vertex := func(v [3]float64) uint32 {
@@ -431,6 +431,27 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 		before = int(first) + around*(len(rings)-len(points))
 	}
 	return m, before
+}
+
+// RightNormals gives each corner of m, a smooth closed surface, that has a normal which a triangle there faces away from the mean of its triangles' instead: decimating a thin end leaves it a corner of one side with that side's normal, and the other side would be lit from behind.
+func RightNormals(m render3d.Mesh) {
+	if len(m.Normals) != len(m.Positions) {
+		return
+	}
+	var mean []math3d.Vec3
+	for i := 0; i < len(m.Indices); i += 3 {
+		a := m.Positions[m.Indices[i]]
+		face := m.Positions[m.Indices[i+1]].Sub(a).Cross(m.Positions[m.Indices[i+2]].Sub(a)).Norm()
+		for _, v := range m.Indices[i : i+3] {
+			if face.Dot(m.Normals[v]) >= 0.05 || face.Len() == 0 {
+				continue
+			}
+			if mean == nil {
+				mean = cornerNormals(m.Positions, m.Indices)
+			}
+			m.Normals[v] = mean[v]
+		}
+	}
 }
 
 // cornerNormals are the normals of a smooth closed surface at its corners.

@@ -165,7 +165,7 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	return sc, rep, nil
 }
 
-// ThinSkin is pc, a tube laid without a grid, in target triangles. Where it curls tighter than it is thick, decimating may turn one over, which is turned back.
+// ThinSkin is pc, a tube laid without a grid, in target triangles. Where it curls tighter than it is thick, decimating may turn one over, which is turned back, and a corner it leaves at a thin end gets a normal that both sides have in front of them.
 func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenesculpt.SculptPiece, target int) (render3d.Mesh, error) {
 	ws := sceneclothedit2.WrapSculptAsScene("", []scenemodel.Part{{Mesh: pc.Mesh}})
 	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target}); err != nil {
@@ -173,6 +173,7 @@ func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenescul
 	}
 	m := ws.Built.Drawables[0].Parts[0].Mesh
 	f.TurnBack(pc.Tag, m)
+	scenesculpt.RightNormals(m)
 	return m, nil
 }
 
