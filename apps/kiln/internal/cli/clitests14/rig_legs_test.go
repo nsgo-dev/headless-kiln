@@ -25,7 +25,7 @@ primitives:
 - {name: head, shape: ellipsoid, mirror: false, pos: [0,.285,.20], radii: [.04,.04,.05]}
 - {name: tail, shape: capsule, mirror: false, a: [0,.21,-.14], b: [0,.12,-.28], radius: .013}
 - {name: foreleg, shape: leg, style: cat, a: [.02,.18,.111], b: [.02,0,.116]}
-- {name: hindleg, shape: leg, style: cat, a: [.021,.20,-.102], b: [.021,0,-.107]}
+- {name: hindleg, shape: leg, style: cat, a: [.021,.20,-.137], b: [.021,0,-.107]}
 `
 
 // TestRigSculptedLegs rigs a cat on sculpted legs: the joints come from the legs themselves, the elbow behind the line from the shoulder to the wrist, unless the caller places one.
@@ -63,8 +63,8 @@ func TestRigSculptedLegs(t *testing.T) {
 	at := rigged()
 	near(at["elbow.L"], [3]float64{.02, .1275, .088})
 	near(at["elbow.R"], [3]float64{-.02, .1275, .088})
-	near(at["knee.L"], [3]float64{.021, .14, -.075})
-	near(at["hock.R"], [3]float64{-.021, .07, -.1215})
+	near(at["knee.L"], [3]float64{.021, .1075, -.102})
+	near(at["hock.R"], [3]float64{-.021, .0675, -.1405})
 	if at["pelvis"].Source != autorig.Detected {
 		t.Errorf("the pelvis is %s, want detected", at["pelvis"].Source)
 	}
