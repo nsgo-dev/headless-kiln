@@ -1,0 +1,36 @@
+name: Mac time (throwaway)
+on:
+  push:
+    branches: [wip/mac-time-ae77b]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with: {go-version-file: apps/kiln/go.mod, cache: false}
+      - run: |
+          cd apps/kiln; export CGO_ENABLED=0
+          GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/out/kiln" ./cmd/kiln
+          go build -o "$RUNNER_TEMP/bin/kiln" ./cmd/kiln
+          cp -R skills/kiln/recipes/scene "$RUNNER_TEMP/out/scene" && cd "$RUNNER_TEMP/out/scene" && PATH="$RUNNER_TEMP/bin:$PATH" bash living.sh > living.log 2>&1 || true
+          awk '{print} /id: lampglow,/{for(i=0;i<LAMPS;i++) printf "      - {id: more%d, x: %.2f, \"y\": %.2f, posZ: %.2f, light: {kind: point, color: '"'"'#ffb070'"'"', intensity: 0.4, range: 5}}\n", i, -1.8+0.6*i, 1+0.2*(i%3), (i%2)?0.8:-0.9}' LAMPS=7 living.scene.yaml > lamps8.scene.yaml
+          awk '{print} /id: lampglow,/{for(i=0;i<LAMPS;i++) printf "      - {id: more%d, x: %.2f, \"y\": %.2f, posZ: %.2f, light: {kind: point, color: '"'"'#ffb070'"'"', intensity: 0.4, range: 5}}\n", i, -1.8+0.6*i, 1+0.2*(i%3), (i%2)?0.8:-0.9}' LAMPS=6 living.scene.yaml > lamps6.scene.yaml
+          grep -c 'id: more' lamps8.scene.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: out, path: "${{ runner.temp }}/out/", retention-days: 1}
+  time:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: out, path: out}
+      - run: |
+          chmod +x out/kiln; codesign -s - -f out/kiln; cd out/scene
+          r() { s=$1 t=$2 n=$3; shift 3; env "$@" LB_RAW=$PWD/$s-$t-$n.raw ../kiln render $s.scene.yaml -renderer pathtrace -device gpu -bounces 4 -size 320x180 -spp $n -seed 7 -o x.png 2>&1 >/dev/null | grep -E 'LB|cannot|error' | sed "s/^/== $s $t $n /" || true; }
+          for k in 1 2 3; do for s in lamps6 lamps8; do for n in 16 80; do r $s all $n LB_MIN=99; r $s one $n LB_MIN=3; done; done; done
