@@ -73,7 +73,7 @@ func TestEven(t *testing.T) {
 		for _, p := range m.Positions {
 			m.Normals = append(m.Normals, math3d.Vec3{Y: p.Y * c.lift, Z: 1}.Norm())
 		}
-		even(&m, func(math3d.Vec3) bool { return true })
+		even(&m)
 		ridge := false
 		for i, a := range m.Indices {
 			ridge = ridge || a == 0 && m.Indices[i-i%3+(i+1)%3] == 1

@@ -17,7 +17,7 @@ const (
 	// loopEvery is how far apart, in radii of a finger, the rings round a joint lie, and loopReach how far from the joint they go.
 	loopEvery, loopReach = .6, 1.2
 	loopPasses           = 12
-	// evenPasses turn the edges round the joints until none is left to turn, and evenLies is how much of a turned triangle's normal has to run along those at its corners.
+	// evenPasses turn the edges until none is left to turn, and evenLies is how much of a turned triangle's normal has to run along those at its corners.
 	evenPasses, evenLies = 8, .9
 )
 
@@ -94,15 +94,7 @@ func Loops(m render3d.Mesh, joints []Joint, most int) render3d.Mesh {
 		}
 		return worst
 	}
-	near := func(p math3d.Vec3) bool {
-		for i := range joints {
-			if p.Sub(joints[i].At).Len() < 2*loopReach*joints[i].R {
-				return true
-			}
-		}
-		return false
-	}
-	even(&m, near)
+	even(&m)
 	type edge struct {
 		a, b uint32
 		by   float32
@@ -146,13 +138,13 @@ func Loops(m render3d.Mesh, joints []Joint, most int) render3d.Mesh {
 		if len(long) == 0 {
 			break
 		}
-		even(&m, near)
+		even(&m)
 	}
 	return m
 }
 
-// even turns the edges between two triangles of m near a joint that make them slivers, as long as the surface keeps its shape: an edge is turned where the two angles across it come to more than a half turn and the triangles then lie along the normals at their corners.
-func even(m *render3d.Mesh, near func(math3d.Vec3) bool) {
+// even turns the edges between two triangles of m that make them slivers, which bend into nicks and have no room on a texture, as long as the surface keeps its shape: an edge is turned where the two angles across it come to more than a half turn and the triangles then lie along the normals at their corners.
+func even(m *render3d.Mesh) {
 	u := unfolding{m: *m}
 	across := make(map[[2]uint32]int, len(m.Indices))
 	next := func(i int) uint32 { return m.Indices[i-i%3+(i+1)%3] }
@@ -168,7 +160,7 @@ func even(m *render3d.Mesh, near func(math3d.Vec3) bool) {
 		for i := range m.Indices {
 			a, b := m.Indices[i], next(i)
 			o, ok := across[[2]uint32{b, a}]
-			if !ok || a > b || !near(m.Positions[a]) || !near(m.Positions[b]) {
+			if !ok || a > b {
 				continue
 			}
 			c, d := m.Indices[i-i%3+(i+2)%3], m.Indices[o-o%3+(o+2)%3]
