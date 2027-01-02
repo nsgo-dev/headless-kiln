@@ -26,6 +26,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -88,6 +89,8 @@ type ReviewResult struct {
 	Triangles int      `json:"triangles"`
 	Vertices  int      `json:"vertices"`
 	Parts     int      `json:"parts"`
+	// Nodes are the nodes and draw calls of the .glb that -glb wrote of a CAD file.
+	Nodes *partnodes.Count `json:"nodes,omitempty"`
 	// Materials are the triangles of each material, the most first.
 	Materials  []review.MaterialTriangles `json:"materials,omitempty"`
 	TileWidth  int                        `json:"tileWidth"`
@@ -259,7 +262,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		kept := openLook(a, fs, args, id, out, source, built, doc.BuildCache)
 		if sheet, report, ok := kept.kept(a); ok {
 			if glb != "" {
-				if err := build.write(made); err != nil {
+				if _, err := build.write(made); err != nil {
 					return err
 				}
 			}
@@ -361,7 +364,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		// Only a model that loads and shows something replaces the one of an earlier run.
 		if glb != "" {
-			if err := build.write(made); err != nil {
+			if doc.Nodes, err = build.write(made); err != nil {
 				return err
 			}
 			doc.Model = glb
@@ -422,7 +425,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 		doc.Motion = motion()
-		if info, err := os.Stat(shown); err == nil && strings.EqualFold(filepath.Ext(shown), ".glb") && (glb != "" || shown == path) {
+		if info, err := os.Stat(cmp.Or(doc.Model, shown)); err == nil && strings.EqualFold(filepath.Ext(shown), ".glb") && (glb != "" || shown == path) {
 			doc.Bytes = int(info.Size())
 		}
 		if c.Json {
@@ -580,9 +583,13 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	} else if len(doc.Files) > 0 {
 		name = strings.Join(doc.Files, " + ")
 	}
+	parts := fmt.Sprintf("%d parts", doc.Parts)
+	if doc.Nodes != nil {
+		parts += " in " + doc.Nodes.String()
+	}
 	lines := []string{
 		doc.File,
-		fmt.Sprintf("%s: %d triangles, %d parts, %.3g x %.3g x %.3g m", name, doc.Triangles, doc.Parts, size.X, size.Y, size.Z),
+		fmt.Sprintf("%s: %d triangles, %s, %.3g x %.3g x %.3g m", name, doc.Triangles, parts, size.X, size.Y, size.Z),
 	}
 	if doc.Bytes > 0 {
 		lines[1] += fmt.Sprintf(", %.3g MB", float64(doc.Bytes)/1e6)
@@ -601,6 +608,9 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	}
 	if doc.StudioLit {
 		lines[1] += ", without a light of its own, so shown in a studio"
+	}
+	if doc.Nodes != nil && doc.Nodes.Advice() != "" {
+		lines = append(lines, doc.Nodes.Advice())
 	}
 	if len(doc.Materials) > 1 {
 		lines = append(lines, reviewMaterials(doc.Materials))

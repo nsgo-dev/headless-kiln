@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
@@ -60,6 +61,8 @@ type CadResult struct {
 	Craftsmanship *cadcore.CraftsmanshipReport          `json:"craftsmanship,omitempty"`
 	Collision     *CollisionReport                      `json:"collision,omitempty"`
 	BakedAO       *sceneproject.CADBakeAOResult         `json:"bakedAO,omitempty"`
+	// Nodes are the nodes and draw calls of a .glb.
+	Nodes *partnodes.Count `json:"nodes,omitempty"`
 }
 
 func IsCADFile(path string) bool {

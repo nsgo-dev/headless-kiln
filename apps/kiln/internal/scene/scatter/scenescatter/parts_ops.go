@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -32,6 +33,14 @@ type PartInfo struct {
 	Islands   int             `json:"islands"`
 	Bounds    *scenecore4.Box `json:"bounds,omitempty"`
 	Skinned   bool            `json:"skinned"`
+	// Inside are the parts that kiln cad drew together in the node of this one, listed with the first of its parts.
+	Inside []InnerPart `json:"inside,omitempty"`
+}
+
+// InnerPart is a part that is one with others of its node.
+type InnerPart struct {
+	Name   string          `json:"name"`
+	Bounds *scenecore4.Box `json:"bounds"`
 }
 
 // PartsListReport summarizes every part in a model.
@@ -168,6 +177,12 @@ func ListParts(b *scenemodel.Built) PartsListReport {
 				Bounds:    bBox,
 				Skinned:   skinned,
 			})
+			if pi == 0 {
+				last := &rep.Parts[len(rep.Parts)-1]
+				for _, in := range partnodes.Inside(d.Node) {
+					last.Inside = append(last.Inside, InnerPart{in.Name, InternalBox(in.Box)})
+				}
+			}
 			rep.TotalVertices += verts
 			rep.TotalTriangles += tris
 			rep.TotalIslands += islands

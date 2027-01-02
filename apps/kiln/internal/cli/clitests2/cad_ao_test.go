@@ -177,7 +177,11 @@ parts:
 	byNode := map[string]gltf.Primitive{}
 	for _, n := range doc.Nodes {
 		if n.Mesh >= 0 && n.Mesh < len(doc.Meshes) && len(doc.Meshes[n.Mesh].Primitives) > 0 {
-			byNode[n.Name] = doc.Meshes[n.Mesh].Primitives[0]
+			p := doc.Meshes[n.Mesh].Primitives[0]
+			for i := range p.Positions {
+				p.Positions[i] = p.Positions[i].Add(n.Translation)
+			}
+			byNode[n.Name] = p
 		}
 	}
 

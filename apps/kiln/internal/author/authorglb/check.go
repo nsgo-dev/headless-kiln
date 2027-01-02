@@ -635,7 +635,9 @@ func loadAssemblyForCheck(env *authorbuild.SourceEnv, inPath string, raw []byte,
 			if rerr != nil {
 				return nil, nil, ds, fmt.Errorf("part %q: %w", part.ID, rerr)
 			}
-			sc, _, pdiags, err = authorbuild.CompileCADWithEnv(env, partPath, partRaw, part.Params, inPath, fmt.Sprintf("parts[%d].params", i), raw)
+			var asm *cadcompile.CompiledAssembly
+			sc, asm, pdiags, err = authorbuild.CompileCADWithEnv(env, partPath, partRaw, part.Params, inPath, fmt.Sprintf("parts[%d].params", i), raw)
+			pdiags = append(pdiags, asm.MotionLost(partPath)...)
 		default:
 			partPath, rerr := env.ResolveRel(inPath, part.Model)
 			if rerr != nil {

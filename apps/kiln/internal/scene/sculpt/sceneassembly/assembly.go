@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -42,6 +43,19 @@ type AssemblyDoc struct {
 	Palette   string                      `yaml:"palette,omitempty"`
 	Materials map[string]AssemblyMaterial `yaml:"materials,omitempty"`
 	Parts     []AssemblyPart              `yaml:"parts"`
+	// Motion are clips of whole parts, by id, which turn and move about the part's pos along its own axes.
+	Motion partnodes.Motions `yaml:"motion,omitempty"`
+}
+
+// Clips are the clips of the file's motion, whose tracks name the nodes of the parts.
+func (d *AssemblyDoc) Clips() ([]partnodes.Clip, []error) {
+	var ids []string
+	for _, p := range d.Parts {
+		if !p.ReferenceOnly {
+			ids = append(ids, strings.TrimSpace(p.ID))
+		}
+	}
+	return d.Motion.Clips(ids)
 }
 
 // AssemblyMaterial declares a deterministic procedural PBR material, a preset or a *.texture.yaml layer stack, reusable across assembly parts.
@@ -378,6 +392,11 @@ func ParseAssemblyVars(path string, raw []byte, v scenecore3.Vars) (*AssemblyDoc
 				addErr(fmt.Sprintf("parts[%d] (%s): cannot combine transferSkinFrom with attachTo", i, id), "use attachTo for rigid single-bone attachments or transferSkinFrom for multi-bone skinned garments")
 			}
 		}
+	}
+
+	_, errs := doc.Clips()
+	for _, err := range errs {
+		addErr(err.Error(), "see motion in kiln spec assembly")
 	}
 
 	if len(ds) > 0 {

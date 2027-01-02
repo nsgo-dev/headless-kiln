@@ -40,6 +40,8 @@ type PolyMesh struct {
 	Faces      []Face
 	SharpEdges map[EdgeKey]float64 // crease weight in (0, 1]; 1.0 = hard crease
 	Finished   bool                // whether Triangulate shades m as Finish leaves it (finishedNormals) and not by each face's Smooth
+	// Marks are points that move with m and belong to none of its faces, such as where a part turns. An operator that makes a new mesh drops them.
+	Marks []Vec3
 }
 
 // NewPolyMesh creates an empty PolyMesh.
@@ -127,6 +129,7 @@ func (m *PolyMesh) Clone() *PolyMesh {
 		Faces:      make([]Face, len(m.Faces)),
 		SharpEdges: make(map[EdgeKey]float64, len(m.SharpEdges)),
 		Finished:   m.Finished,
+		Marks:      slices.Clone(m.Marks),
 	}
 	var corners cornerPool
 	for i, f := range m.Faces {
@@ -160,6 +163,9 @@ func (m *PolyMesh) Translate(delta Vec3) {
 	for i := range m.Verts {
 		m.Verts[i] = m.Verts[i].Add(delta)
 	}
+	for i := range m.Marks {
+		m.Marks[i] = m.Marks[i].Add(delta)
+	}
 	m.transformSurfaces(Mat4Translate(delta))
 }
 
@@ -169,6 +175,9 @@ func (m *PolyMesh) Translate(delta Vec3) {
 func (m *PolyMesh) Transform(mat Mat4) {
 	for i := range m.Verts {
 		m.Verts[i] = mat.TransformPoint(m.Verts[i])
+	}
+	for i := range m.Marks {
+		m.Marks[i] = mat.TransformPoint(m.Marks[i])
 	}
 	m.transformSurfaces(mat)
 	if mat.Det3() < 0 {

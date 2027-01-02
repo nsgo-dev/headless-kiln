@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -46,6 +47,8 @@ type CompiledPart struct {
 	piece bool
 	// strip is whether the part is a loft or a sweep as it was built, which no op has touched.
 	strip bool
+	// path are the group, the template and the parts within that the part is in, the outermost first, and the part itself. The marks of its mesh hold where each stands, markCount points a level (nodes.go).
+	path []level
 }
 
 // CompiledAssembly is the complete compiled output of a *.cad.yaml document.
@@ -66,6 +69,8 @@ type CompiledAssembly struct {
 	Crossing []string
 	// FinishedEdges is whether the file has an edges entry of its own.
 	FinishedEdges bool
+	// Nodes are the nodes the parts make and the motion the file gives them, in metres.
+	Nodes *partnodes.Plan
 }
 
 const maxTemplateDepth = 16
@@ -198,6 +203,10 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		return nil, c.sortedDiags()
 	}
 
+	plan := c.nodes(built, unitScale)
+	if diag.HasErrors(c.diags) {
+		return nil, c.sortedDiags()
+	}
 	if !doc.BareEdges {
 		c.finish(built, all, unitScale)
 	}
@@ -217,6 +226,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		Watertight:  len(built) > 0,
 
 		FinishedEdges: doc.Edges.Set,
+		Nodes:         plan,
 	}
 	if asm.Units == "" {
 		asm.Units = "m"
@@ -596,7 +606,7 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 		items = c.buildHeap(pd, vars, scope, matName, fullName)
 	}
 
-	if len(items) == 0 {
+	if len(items) == 0 || !c.mark(items, pd, vars, localName, fullName) {
 		return nil
 	}
 
@@ -610,9 +620,11 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	}
 	c.bareGears = bare || bevels(worldOps)
 	if len(localOps) > 0 {
+		marks := marksOf(items)
 		if !c.applyOps(items, localOps, 0, false, vars, scope, matName, fullName, depth) {
 			return nil
 		}
+		setMarks(items, marks)
 	}
 
 	// 1. Apply local transforms: scale -> mirror -> rot/rotDeg -> move/pos.
@@ -638,9 +650,11 @@ func (c *compiler) buildPart(pd cadcore.PartDecl, vars map[string]float64, scope
 	// 3. Ops in the world frame run on the placed part, before it is repeated.
 	c.bareGears = bare
 	if len(worldOps) > 0 {
+		marks := marksOf(items)
 		if !c.applyOps(items, worldOps, len(localOps), true, vars, scope, matName, fullName, depth) {
 			return nil
 		}
+		setMarks(items, marks)
 	}
 
 	if pd.Edges.Set {
@@ -1158,6 +1172,15 @@ func combinedBounds(items []CompiledPart) cadcore.BBox {
 		bb.ExpandBox(it.Mesh.Bounds())
 	}
 	return bb
+}
+
+// wholeOf is the box around items, which a group is bent, twisted, tapered or sheared in, or nil for a single part, which is deformed by itself.
+func wholeOf(items []CompiledPart) *cadcore.BBox {
+	if len(items) < 2 {
+		return nil
+	}
+	b := combinedBounds(items)
+	return &b
 }
 
 func (c *compiler) applyOn(items []CompiledPart, on cadcore.OnSpec, vars map[string]float64, scope map[string]placed, obj string) bool {

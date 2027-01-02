@@ -1,0 +1,80 @@
+version: 1
+name: skeleton_clock
+units: mm
+# m is the module of all wheels: two mesh when their axes stand (teeth + teeth) * m / 2 apart
+params: {m: 1.2, y0: 150, far: 50 * 1.2}
+materials:
+  walnut_wood: {color: '#4a2d1b', roughness: 0.45}
+  brass: {color: '#c9a04a', roughness: 0.28, metallic: 1}
+  dark_steel: {color: '#6d7278', roughness: 0.35, metallic: 1}
+  white_enamel: {color: '#f1ede2', roughness: 0.25}
+  black_enamel: {color: '#23262a', roughness: 0.3}
+  clear_glass: {color: '#dfeef2', roughness: 0.03, alpha: 0.14}
+templates:
+  # a wheel with round windows, standing, its axis along Z
+  wheel:
+    params: {teeth: 60, holes: 6, hole: 10, at: 22}
+    parts:
+      - {name: rim, material: brass, primitive: gear, teeth: teeth, module: m, thickness: 3, flankSegments: 2, rootFillet: 0, rotDeg: [90, 0, 0], ops: [{op: subtract, part: {primitive: cylinder, radius: hole, height: 9, segments: 28, move: [at, 0, 0], pattern: {kind: radial, axis: y, count: holes}}}]}
+      - {name: hub, material: brass, primitive: cylinder, axis: z, radius: 5, height: 7, segments: 40, ops: [{op: bevel, width: 0.8, segments: 2}]}
+      - {name: arbor, material: dark_steel, primitive: cylinder, axis: z, radius: 1.8, height: 32, segments: 24}
+  # an arch with two bars that carry the arbors
+  plate:
+    parts:
+      - {name: arch, material: brass, primitive: extrude2d, profile: {arch: [150, 216], center: [0, 108]}, holes: [{arch: [128, 196], center: [0, 107]}], height: 3, rotDeg: [90, 0, 0], ops: [{op: bevel, width: 0.6, segments: 2}]}
+      - {name: bar, material: brass, primitive: box, size: [8, 212, 3], move: [0, 106, 0], ops: [{op: bevel, width: 0.6, segments: 2}]}
+      - {name: cross, material: brass, primitive: box, size: [140, 8, 2.6], move: [0, y0 - 24, 0], ops: [{op: bevel, width: 0.6, segments: 2}]}
+      - {name: screw, material: dark_steel, primitive: sphere, radius: 3.4, segments: 20, rings: 8, scale: [1, 1, 0.5], move: [0, 0, 1.5], pattern: {kind: points, points: [[-69, 10, 0], [69, 10, 0], [-69, 90, 0], [69, 90, 0], [0, 208, 0]]}}
+parts:
+  - name: plinth
+    parts:
+      - {name: body, material: walnut_wood, primitive: revolve, segments: 96, profile: [[0, 0], [104, 0], [104, 7], {fillet: 3}, [98, 10], {fillet: 3}, [96, 18], {fillet: 5}, [90, 24], {fillet: 3}, [0, 24]]}
+      - {name: ring, material: brass, primitive: torus, majorRadius: 88, minorRadius: 2.4, majorSegments: 96, minorSegments: 10, move: [0, 24, 0]}
+      - {name: foot, material: brass, primitive: sphere, radius: 9, scale: [1, 0.7, 1], move: [82, -3, 0], pattern: {kind: radial, axis: y, count: 3, startAngleDeg: 30}}
+  - name: frame
+    move: [0, 24, 0]
+    parts:
+      - {name: front, use: plate, move: [0, 0, 12]}
+      - {name: back, use: plate, move: [0, 0, -12], mirror: z}
+      - {name: pillar, material: brass, primitive: cylinder, axis: z, radius: 4, height: 22, segments: 32, pattern: {kind: points, points: [[-69, 10, 0], [69, 10, 0], [-69, 90, 0], [69, 90, 0], [0, 208, 0]]}}
+  - name: dial
+    move: [0, y0, 21]
+    parts:
+      - {name: face, material: white_enamel, primitive: extrude2d, profile: {circle: 46}, holes: [{circle: 29}], height: 2, rotDeg: [90, 0, 0]}
+      - {name: bezel, material: brass, primitive: torus, majorRadius: 46, minorRadius: 1.8, majorSegments: 80, minorSegments: 10, rotDeg: [90, 0, 0], pattern: {kind: points, points: [[0, 0, 0], [0, 0, 0, 0.64]]}}
+      - {name: hour, material: black_enamel, primitive: box, size: [2.6, 10, 1], move: [0, 37.5, 1], pattern: {kind: radial, axis: z, count: 12}}
+      - {name: minute, material: black_enamel, primitive: box, size: [0.7, 2.4, 1], move: [0, 42, 1], pattern: {kind: radial, axis: z, count: 60}}
+      - {name: post, material: dark_steel, primitive: cylinder, axis: z, radius: 1.8, height: 9, segments: 20, pattern: {kind: points, points: [[-38, -24, -4], [38, -24, -4], [0, 44, -4]]}}
+  # What turns or swings is a group whose origin lies on its axis.
+  - name: minute_wheel
+    move: [0, y0, 0]
+    parts:
+      - {name: wheel, use: wheel, with: {teeth: 60}}
+      - {name: pinion, material: dark_steel, primitive: gear, teeth: 12, module: m, thickness: 6, flankSegments: 2, rootFillet: 0, rotDeg: [90, 0, 15], move: [0, 0, -5]}
+      - {name: arbor, material: dark_steel, primitive: cylinder, axis: z, radius: 1.6, height: 30, segments: 24, move: [0, 0, 14]}
+      - {name: hand, material: black_enamel, primitive: extrude2d, profile: [[-1.8, -12], [1.8, -12], [1.1, 30], [2.4, 34], [0, 43], [-2.4, 34], [-1.1, 30]], height: 1, rotDeg: [90, 0, -48], move: [0, 0, 27]}
+      - {name: cap, material: brass, primitive: sphere, radius: 3.2, segments: 24, rings: 10, scale: [1, 1, 0.6], move: [0, 0, 28]}
+  - name: hour_hand
+    move: [0, y0, 25]
+    parts:
+      - {name: hand, material: black_enamel, primitive: extrude2d, profile: [[-2, -8], [2, -8], [1.4, 15], [4, 20], [0, 29], [-4, 20], [-1.4, 15]], height: 1, rotDeg: [90, 0, 56]}
+      - {name: hub, material: black_enamel, primitive: cylinder, axis: z, radius: 3.6, height: 1.6, segments: 32}
+  - {name: great_wheel, use: wheel, with: {teeth: 72, hole: 11, at: 26}, move: [0, y0 - 42 * m, -5]}
+  - {name: third_wheel, use: wheel, with: {teeth: 40, holes: 5, hole: 5.5, at: 13.5}, move: [-far * sin(pi / 4), y0 + far * cos(pi / 4), 0], pattern: {kind: mirror, axis: x}}
+  - name: pendulum
+    move: [0, 222, -20]
+    parts:
+      - {name: rod, material: dark_steel, primitive: cylinder, radius: 1.3, height: 176, segments: 20, move: [0, -88, 0]}
+      - {name: bob, material: brass, primitive: sphere, radius: 17, segments: 44, rings: 16, scale: [1, 1, 0.28], move: [0, -174, 0]}
+      - {name: crutch, material: dark_steel, primitive: cylinder, axis: z, radius: 1.6, height: 34, segments: 20, move: [0, 0, 12]}
+      - {name: anchor, material: dark_steel, primitive: extrude2d, profile: [[-4, 3], [-19, -7], [-21, -17], [-15, -8], [0, -4], [15, -8], [21, -17], [19, -7], [4, 3]], height: 3, rotDeg: [90, 0, 0], move: [0, 0, 20]}
+  - {name: dome, material: clear_glass, primitive: revolve, segments: 96, profile: [[87, 24], [87, 196], {arc: [0, 283], radius: 87}, [0, 281], {arc: [85, 196], radius: 85, cw: true}, [85, 24], [87, 24]]}
+motion:
+  name: run
+  seconds: 24
+  tracks:
+    - {part: minute_wheel, spin: -z, turns: 12}
+    - {part: hour_hand, spin: -z, turns: 1}
+    - {part: great_wheel, spin: z, turns: 12 * 12 / 72}
+    - {part: third_wheel_*, spin: z, turns: 12 * 60 / 40}
+    - {part: pendulum, swing: z, by: 8, times: 24}

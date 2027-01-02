@@ -275,6 +275,11 @@ func TestTextOntoSurfaces(t *testing.T) {
 	if b := part("lantern_ink").Bounds(); b.Max.Y-b.Min.Y < 2*(b.Max.X-b.Min.X) {
 		t.Errorf("the lantern's column is %+v", b)
 	}
+	for _, n := range asm.Nodes.Nodes {
+		if o := n.Origin; n.Name == "words" && (math.Abs(o[0]) > .1 || math.Abs(o[1]-1.2) > .2 || math.Abs(o[2]-.02) > .002) {
+			t.Errorf("the node of the words has its origin at %v, want it on the front of the board", o)
+		}
+	}
 }
 
 func TestTextOntoErrors(t *testing.T) {

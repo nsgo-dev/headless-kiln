@@ -19,10 +19,14 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		{"Parse", cadDocObj}, {"parseEdges", cadEdgesObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", CadPartObj},
 		{"parseOn", cadOnObj}, {"parseSheen", cadSheenObj}, {"parseSubsurface", cadSubsurfaceObj}, {"parseTexture", cadTextureObj}, {"parseCoats", cadCoatObj}, {"parseAlign", cadAlignObj}, {"parseAxisAlign", cadAxisAlignObj}, {"parsePattern", cadPatternObj}, {"parseJitter", cadJitterObj}, {"parseCover", cadCoverObj}, {"parseHeap", cadHeapObj}, {"parseCurve", cadCurveObj},
 		{"parseOp", cadOpObj}, {"parseRegion", cadRegionObj}, {"parseEdgeSelector", cadEdgeSelObj}, {"parseFaceSelector", cadFaceSelObj},
-		{"parseProfileEntry", cadSegObj}, {"parseProfileShape", cadShapeObj},
+		{"parseProfileEntry", cadSegObj}, {"parseProfileShape", cadShapeObj}, {"parseMotion", cadMotionObj}, {"parseTrack", cadTrackObj},
 	}
 	for _, k := range keyed {
-		got, err := formspectest.SwitchCases("parse.go", k.fn, "key")
+		file := "parse.go"
+		if k.obj == cadMotionObj || k.obj == cadTrackObj {
+			file = "motion.go"
+		}
+		got, err := formspectest.SwitchCases(file, k.fn, "key")
 		if err != nil {
 			t.Fatal(err)
 		}

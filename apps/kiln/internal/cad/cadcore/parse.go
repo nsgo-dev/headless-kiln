@@ -314,6 +314,9 @@ type PartDecl struct {
 	// From, To and Dir stand the part between two points or along a direction instead of upright.
 	From, To, Dir Vec3Expr
 
+	// Pivot is the origin of the part's node, in the part's own coordinates.
+	Pivot Vec3Expr
+
 	// Transforms.
 	Move   Vec3Expr
 	Rot    Vec3Expr
@@ -496,6 +499,8 @@ type Doc struct {
 	Materials []MaterialDecl
 	Templates []TemplateDecl
 	Parts     []PartDecl
+	// Motions are the clips of the model.
+	Motions []MotionDecl
 }
 
 // UnitScale returns the multiplier converting document units to metres.
@@ -645,7 +650,7 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 		kNode, vNode := top.Content[i], top.Content[i+1]
 		key := kNode.Value
 		if !cadDocObj.Has(key) {
-			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, edges, palette, params, materials, templates, parts")
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, edges, palette, params, materials, templates, parts, motion")
 			continue
 		}
 		if cadDocObj.Off(key, vNode) {
@@ -693,6 +698,8 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			doc.Templates = p.parseTemplates(vNode, "templates")
 		case "parts":
 			doc.Parts = p.parseParts(vNode, "parts")
+		case "motion":
+			doc.Motions = p.parseMotions(vNode, "motion")
 		}
 	}
 
@@ -1721,6 +1728,8 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.File, _ = p.parseString(vn, kf)
 		case "repair":
 			part.Repair, _ = p.parseBool(vn, kf)
+		case "pivot":
+			part.Pivot, _ = p.parseVec3Expr(vn, kf)
 		case "move":
 			hasMove = true
 			part.Move, _ = p.parseVec3Expr(vn, kf)

@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 )
 
 const (
@@ -89,7 +90,7 @@ func TestReviewBuildsOneModel(t *testing.T) {
 	plain, dressed, one := filepath.Join(dir, "plain", "plinth.glb"), filepath.Join(dir, "dressed.glb"), filepath.Join(dir, "one.glb")
 	hatched, alone := filepath.Join(dir, "hatched.glb"), filepath.Join(dir, "alone.glb")
 	for _, args := range [][]string{
-		{"cad", plinth, "-o", plain},
+		{"cad", plinth, "-parts", "-o", plain},
 		{"texture", "-auto", plain, "-wear", "0.3", "-o", dressed},
 		{"review", plinth, "-glb", one, "-wear", "0.3", "-o", sheet, "-size", "40", "-device", "cpu"},
 		{"sculpt", egg, "-o", hatched},
@@ -101,6 +102,10 @@ func TestReviewBuildsOneModel(t *testing.T) {
 	}
 	for _, pair := range [][2]string{{dressed, one}, {hatched, alone}} {
 		a, errA := os.ReadFile(pair[0])
+		if errA == nil {
+			// Review textures the single parts of a CAD file, too, before it puts them in their nodes.
+			a, _, errA = partnodes.Group(a)
+		}
 		b, errB := os.ReadFile(pair[1])
 		if errA != nil || errB != nil || !bytes.Equal(a, b) {
 			t.Errorf("%s has %d bytes and %s %d (%v, %v), want the same", filepath.Base(pair[0]), len(a), filepath.Base(pair[1]), len(b), errA, errB)

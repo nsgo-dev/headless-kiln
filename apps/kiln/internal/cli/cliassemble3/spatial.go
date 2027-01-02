@@ -100,7 +100,7 @@ func writeSpatialSummary(w io.Writer, doc *InspectResult) {
 // budgetScene is the scene a model's game-asset budget is measured on. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles, the bones its skin and the textures its baked maps; an imported model is measured as loaded, in sc. The scene is nil, with the build's diagnostics, when that build fails.
 func budgetScene(path string, sc *sceneclothedit1.Scene, vars clicore.ModelVars) (*sceneclothedit1.Scene, []diag.Diagnostic, climesh.BuildCacheUse, error) {
 	if name, _ := cliassemble2.ModelBuilder(path); name != "" {
-		return cliassemble2.LoadModelGLB(path, vars)
+		return cliassemble2.LoadShippedGLB(path, vars)
 	}
 	return sc, nil, "", nil
 }

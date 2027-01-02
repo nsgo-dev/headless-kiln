@@ -76,6 +76,13 @@ func NewSurface(meshes []*cadcore.PolyMesh, face string, at cadcore.Vec2, turn f
 	return s, nil
 }
 
+// Place is where v, a point of what Wrap bends, stands on the plane that touches the surface where it is measured from.
+func (s *Surface) Place(v cadcore.Vec3, base float64) cadcore.Vec3 {
+	n := s.start.n.Norm()
+	right := s.right.Sub(n.Scale(s.right.Dot(n))).Norm()
+	return s.start.p.Add(right.Scale(v.X)).Add(n.Scale(v.Y - base)).Add(right.Cross(n).Scale(v.Z))
+}
+
 // step goes straight for d along way, a unit, and comes down on the surface from the side that p faces, so that it never ends up on the back of a thin sheet.
 func (s *Surface) step(p spot, way cadcore.Vec3, d float64) (spot, bool) {
 	high := 2 * s.pace

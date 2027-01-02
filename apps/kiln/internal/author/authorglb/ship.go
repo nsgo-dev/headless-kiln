@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -47,10 +48,19 @@ func EncodeSculptGLB(sc *sceneclothedit1.Scene, names *autorig.PartNames) ([]byt
 	return sceneautorig.SetPartNames(buf.Bytes(), names)
 }
 
-// EncodeAssemblyGLB is the .glb kiln assemble writes of a merged assembly.
-func EncodeAssemblyGLB(sc *sceneclothedit1.Scene) ([]byte, error) {
+// EncodeAssemblyGLB is the .glb kiln assemble writes of a merged assembly, with the clips its file gives its parts.
+func EncodeAssemblyGLB(sc *sceneclothedit1.Scene, clips []partnodes.Clip) ([]byte, error) {
 	scenelod.NameMaterials(sc.Built, sc.MaterialNames)
-	return sceneexportglb.EncodeGLBFull(sc.Built, nil)
+	glb, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
+	if err != nil || len(clips) == 0 {
+		return glb, err
+	}
+	for _, c := range clips {
+		for i := range c.Tracks {
+			c.Tracks[i].Node = scenecore8.PartNodeName(c.Tracks[i].Node)
+		}
+	}
+	return partnodes.Animate(glb, clips)
 }
 
 // shippedScene builds the sculpt or assembly file entryPath, whose contents are raw, as kiln sculpt or kiln assemble writes it, and loads back the .glb they write, so a budget measures what ships. It returns a nil scene with the build's diagnostics when one is an error.
@@ -70,7 +80,11 @@ func shippedScene(env *authorbuild.SourceEnv, kind authorbuild.Kind, entryPath s
 		return nil, ds, err
 	}
 	if kind == authorbuild.KindAssembly {
-		glb, err = EncodeAssemblyGLB(sc)
+		var clips []partnodes.Clip
+		if doc, _ := sceneassembly.ParseAssemblyVars(entryPath, raw, vars); doc != nil {
+			clips, _ = doc.Clips()
+		}
+		glb, err = EncodeAssemblyGLB(sc, clips)
 	} else {
 		glb, err = EncodeSculptGLB(sc, nil)
 	}

@@ -8,10 +8,12 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/review"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -143,9 +145,10 @@ type reviewPart struct {
 	box   math3d.AABB
 }
 
-// modelParts are the parts b draws.
+// modelParts are the parts b draws, also those that kiln cad drew together in one node.
 func modelParts(b *scenemodel.Built) []reviewPart {
 	var out []reviewPart
+	seen := map[*scene3d.Node]bool{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || d.LODLevel() > 0 || !scenecore4.NodeChainVisible(d.Node) {
 			continue
@@ -163,6 +166,12 @@ func modelParts(b *scenemodel.Built) []reviewPart {
 			}
 			if !p.box.Empty() {
 				out = append(out, p)
+			}
+		}
+		if !seen[d.Node] {
+			seen[d.Node] = true
+			for _, in := range partnodes.Inside(d.Node) {
+				out = append(out, reviewPart{names: []string{in.Name}, box: in.Box})
 			}
 		}
 	}

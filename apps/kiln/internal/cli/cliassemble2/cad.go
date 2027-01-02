@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
@@ -68,6 +69,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		ground       bool
 		critique     bool
 		colStr       string
+		single       bool
 		device       string
 		asJSON       bool
 	)
@@ -90,6 +92,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
 	fs.BoolVar(&critique, "critique", false, "emit craftsmanship warnings for intersecting parts, near-gaps and thin walls")
+	fs.BoolVar(&single, "parts", false, "write each part as a node and draw call of its own in the .glb, called after its groups and itself (lid.handle), instead of one node for each entry of the file's parts with one primitive a material")
 	fs.StringVar(&colStr, "collision", "", clicore.CollisionUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	params := clicore.DefineParam(fs)
@@ -241,6 +244,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc.UVCharts = rep.UVCharts
 			doc.UVCoverage = rep.UVCoverage
 			sceneexportstep.TransformSurfaces(surfaces, rep.Transform)
+			asm.Nodes.Shift([3]float64{float64(rep.Transform[12]), float64(rep.Transform[13]), float64(rep.Transform[14])})
 			if err := scenemeshops.EnsureNormalTangents(sc.Built); err != nil {
 				return err
 			}
@@ -287,8 +291,30 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 				mesh := built.Drawables[0].Parts[0].Mesh
 				doc.Triangles, doc.Vertices = len(mesh.Indices)/3, len(mesh.Positions)
 			}
+			if !paletteAtlas {
+				// A node with the name of a socket draws nothing in NSGo Game.
+				asm.Nodes.Rename(scenecore8.PartNodeName)
+				for _, d := range built.Drawables {
+					d.Node.Name = scenecore8.PartNodeName(d.Node.Name)
+				}
+			}
 			if outBytes, err = sceneexportglb.EncodeGLBFull(built, nil); err != nil {
 				return err
+			}
+			if !paletteAtlas {
+				if outBytes, err = partnodes.Stage(outBytes, asm.Nodes); err != nil {
+					return err
+				}
+				if !single {
+					if outBytes, _, err = partnodes.Group(outBytes); err != nil {
+						return err
+					}
+				}
+				count, err := partnodes.CountOf(outBytes)
+				if err != nil {
+					return err
+				}
+				doc.Nodes = &count
 			}
 			if colMode != nil {
 				col, err := clicore.FitCollision(sc, *colMode, parsed.Name)
@@ -436,7 +462,14 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%d parts, %d triangles, %d bytes)\n", out, len(asm.Parts), doc.Triangles, doc.Bytes)
+			parts := fmt.Sprintf("%d parts", len(asm.Parts))
+			if doc.Nodes != nil {
+				parts += ", " + doc.Nodes.String()
+			}
+			fmt.Fprintf(a.Stdout, "%s (%s, %d triangles, %d bytes)\n", out, parts, doc.Triangles, doc.Bytes)
+			if doc.Nodes != nil && !single && doc.Nodes.Advice() != "" {
+				fmt.Fprintln(a.Stdout, doc.Nodes.Advice())
+			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.Stdout, doc.Preview)
 			}
