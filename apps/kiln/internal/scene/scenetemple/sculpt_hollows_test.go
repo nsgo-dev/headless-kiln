@@ -374,11 +374,10 @@ func TestCoatsBesideChartBorders(t *testing.T) {
 	if h.finer() == nil {
 		t.Fatalf("a bake that looks round at every %dth texel has no closer looks", h.step)
 	}
-	fine, coarse := h.view(), h.view()
-	coarse.fine = nil
+	v, direct := h.view(), h.view()
 	s := scenepagoda.Samplers().Get().(*scenepagoda.Sampler)
 	ground := make([]float64, 16)
-	n, was, is := 0, 0.0, 0.0
+	n, far := 0, 0
 	for y := range size {
 		for x := range size {
 			b, ok := at.Place(x, y)
@@ -387,18 +386,31 @@ func TestCoatsBesideChartBorders(t *testing.T) {
 			}
 			at.Settle(s, &b)
 			normal := at.ShadingAt(s, &b)
-			c, g := coarse.at(x, y, &b, normal, 1, ground), 0.0
-			if len(c) != 1 {
-				t.Fatalf("the coat looks %d ways", len(c))
+			got := v.at(x, y, &b, normal, 1, ground)
+			if len(got) != 1 {
+				t.Fatalf("the coat looks %d ways", len(got))
 			}
-			g = c[0].Open
-			if d := fine.at(x, y, &b, normal, 1, ground)[0].Open; d != g {
-				want := float64(fine.look(0, &b, normal).others)
-				n, was, is = n+1, was+math.Abs(g-want), is+math.Abs(d-want)
+			if n++; math.Abs(got[0].Open-float64(direct.look(0, &b, normal).others)) > 0.15 {
+				far++
 			}
 		}
 	}
-	if n == 0 || is > 0.6*was {
-		t.Errorf("at %d texels beside borders the coat is off by %.4f on average, and by %.4f without the closer looks", n, is/float64(max(n, 1)), was/float64(max(n, 1)))
+	if n == 0 || far > n/200 {
+		t.Errorf("at %d of %d texels the coat sees something else than from the texel itself", far, n)
+	}
+	// Across a rim a triangle of the mesh has a normal of its own, by which the coat does not go.
+	var b scenepagoda.BakeTexel
+	for o := range size * size {
+		if q, ok := at.Place(o%size, o/size); ok && h.near()[0] != nil && !h.near()[0].Alone(q.Point, q.Tag) {
+			b = q
+			break
+		}
+	}
+	at.Settle(s, &b)
+	normal := at.ShadingAt(s, &b)
+	was := direct.look(0, &b, normal)
+	b.Normal = [3]float64{-b.Normal[1], b.Normal[2], b.Normal[0]}
+	if now := direct.look(0, &b, normal); now != was {
+		t.Errorf("with another triangle the coat sees %v instead of %v", now, was)
 	}
 }
