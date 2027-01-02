@@ -458,7 +458,12 @@ func (m *legMaker) toes(back, long, size, claw float64) {
 // sole adds a foot that stands on all of itself, from back to front, high at the ankle and half as wide as wide, with n toes that end in claws of a length and a radius. A hare's has fur where others have pads.
 func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64, pads bool) {
 	long, flat := front-back, [3]float64{0, 1, 0}
-	at := func(f, y, r, half float64) [5]float64 { return [5]float64{f, y, 0, r, math.Max(half-r, 0)} }
+	low := 0.0
+	if !pads {
+		// Without pads under it the foot itself stands on the ground.
+		low = .004
+	}
+	at := func(f, y, r, half float64) [5]float64 { return [5]float64{f, y - low, 0, r, math.Max(half-r, 0)} }
 	m.put(LegFoot, .05, flat, tubeCurve(at(back+.030, .031, .0275, .56*wide), at(back+.055, .036, .0325, .76*wide), at(back+.42*long, .6*high+.005, .6*high, .84*wide), at(back+.66*long, .038, .033, .92*wide), at(front-.066, .029, .0245, .90*wide))...)
 	side := m.p.Aside
 	for i := range n {
@@ -472,9 +477,9 @@ func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64, pad
 		if u*u == 1 {
 			r *= .9
 		}
-		m.put(LegFoot, .007, side, tubeCurve([5]float64{tip - .083, .038, .88 * x, .90 * r, 0}, [5]float64{tip - .042, .0345, 1.02 * x, 1.06 * r, .002}, [5]float64{tip - .014, .0265, 1.07 * x, 1.06 * r, 0}, [5]float64{tip, .0215, 1.07 * x, .92 * r, 0})...)
+		m.put(LegFoot, .007, side, tubeCurve([5]float64{tip - .083, .038 - low, .88 * x, .90 * r, 0}, [5]float64{tip - .042, .0345 - low, 1.02 * x, 1.06 * r, .002}, [5]float64{tip - .014, .0265 - low, 1.07 * x, 1.06 * r, 0}, [5]float64{tip, .0215 - low, 1.07 * x, .92 * r, 0})...)
 		l := claw * (1 - .12*math.Abs(u))
-		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0320, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0370, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0300, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .009, 1.07 * x, .15 * clawR, 0})
+		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0320 - low, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0370 - low, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0300 - low, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .009, 1.07 * x, .15 * clawR, 0})
 		if !pads {
 			continue
 		}
