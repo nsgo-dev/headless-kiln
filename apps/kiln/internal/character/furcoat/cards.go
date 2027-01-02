@@ -946,7 +946,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	lean, tousled := 0.0, 1.0
 	if !h.body {
 		// No two locks end level or hang side by side all the way.
-		long *= 1 - 0.25*rnd(i, 43)
+		long *= 1.08 - 0.25*rnd(i, 43)
 		// In pale hair each turned or crossing lock casts a shade that shows.
 		tousled = 1 - 0.7*math.Sqrt(pale(h.s.color(h.s.tris[r.tri], r.bc)))
 		if lean = evenLean * bell(i, 44); rnd(i, 47) < strayShare {
@@ -971,7 +971,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		_, n = h.over(p)
 	}
 	comb := o.Comb
-	ahead := false
+	ahead, crest := false, false
 	if !h.body && comb == scenesculpt.SculptFurComb {
 		comb = scale(comb, maneComb)
 		if d, _ := h.over(add(r.pos, [3]float64{0, 0, 0.5 * long})); n[1] > 0.3 && h.front-r.pos[2] < fringe*long && d > 0.2*long {
@@ -1021,7 +1021,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 			if ahead {
 				up /= 4
 			}
-			rise += up * top
+			rise, crest = rise+up*top, true
 			// Combed hair lies side by side, and no lock shows its inside.
 			stray -= 0.1 * top
 		}
@@ -1059,6 +1059,11 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	p = sub(p, scale(m, out))
 	way = unit(along(way, m))
 	way = unit(add(way, scale(m, loose*rise*(0.5+rnd(i, 22)))))
+	if !h.body && !crest && way[1] > 0.1 {
+		// Only a crest throws its hair up: at the root of a tail it would stand in arches.
+		way[1] = 0.1
+		way = unit(way)
+	}
 	layer, turn, curl := 0.5+rnd(i, 23), 2*math.Pi*rnd(i, 28), 0.25*bell(i, 36)/hangSteps
 	top := even && layer-0.5 > topFrom
 	var path, lit [][3]float64
@@ -1102,7 +1107,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		// A short lock is a small one, not a plate.
 		broad := lockBroad * long
 		if !h.body {
-			broad = max(combedBroad*long, 0.9*h.gap)
+			broad = max(combedBroad*long*(2-tousled)*(2-tousled), 0.9*h.gap)
 		}
 		if half = min(half, broad); top {
 			// What lies on top is fine, over wide locks that leave nothing bare.
@@ -1393,6 +1398,14 @@ func (s *source) reach(o *Options) float64 {
 	return max(far, 1e-3)
 }
 
+// stands is how far hair drawn to a tie stands off a head that faces up by up, as a share of what it does on its top: at the nape it stays on the head.
+func stands(up float64) float64 {
+	if up < 0 {
+		return max(tiedLevel*(1+2*up), 0)
+	}
+	return tiedLevel + (1-tiedLevel)*up
+}
+
 // draw is the way a lock runs from p, whose surface faces m, flat over what it grows on to where it is tied, step by step, and the way the coat faces there. layer is which of the locks over one another it is, and it strays by sway from the straight way, from turn on.
 func (h *hide) draw(p, m, tie [3]float64, long, layer, sway, turn float64) (path, lit [][3]float64) {
 	// It starts on the short fur, which would hide its first stretch.
@@ -1405,11 +1418,7 @@ func (h *hide) draw(p, m, tie [3]float64, long, layer, sway, turn float64) (path
 		q := add(p, scale(left, step))
 		q = add(q, scale(unit(cross(left, m)), 6*sway*norm(left)*step*math.Sin(turn+5*t)))
 		d, n := h.over(q)
-		lift := (tiedShare + tiedLie*max(tiedLeast, (0.88+0.12*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
-		// Where the hairline runs along it, as at the nape, it stays on the head.
-		if ti, off := h.s.bare.ClosestWithin(sub(q, scale(n, d)), nil, 2*lift); ti >= 0 {
-			lift = max(min(lift, 0.5*off), (tiedShare+tiedLeast*tiedLie)*h.o.Length)
-		}
+		lift := (tiedShare + tiedLie*max(tiedLeast, (0.88+0.12*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*stands(n[1]))) * h.o.Length
 		if t < 0.85 || d < lift {
 			q = add(q, scale(n, lift-d))
 		}
