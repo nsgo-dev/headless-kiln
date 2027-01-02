@@ -20,7 +20,7 @@ const (
 	// least and most bound an animal's height at the withers, in metres.
 	least, most = .01, 20
 	// bends are the points kiln puts along each stretch between two sections of a table, so that the thickness runs as smoothly as the centre line.
-	trunkBends, limbBends, muscleBends = 8, 6, 8
+	trunkBends, limbBends = 8, 6
 )
 
 func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
@@ -50,7 +50,11 @@ func heightOf(a *scenesculpt.SculptAnimal, k *kind) float64 {
 
 // parts are the names of the primitives of k, in the order they fold.
 func (k *kind) parts() []string {
-	out := []string{"trunk", "neck", "tail", "haunch"}
+	out := []string{"trunk", "neck", "tail"}
+	for _, m := range k.muscles {
+		out = append(out, m.name)
+	}
+	out = append(out, "spine")
 	for _, l := range k.lumps {
 		out = append(out, l.name)
 	}
@@ -149,9 +153,9 @@ func dress(d *scenesculpt.SculptDoc, k *kind, h float64) {
 func (k *kind) lay(h float64) []scenesculpt.SculptPrimitive {
 	size := func(v float64) *float64 { v *= h; return &v }
 	middle := new(bool)
-	// tube is a tube along rows of half width x's share, y, z and half depth, flattened where half is set.
+	// tube is a tube along rows of x, y, z, half depth and half width, round where the width is 0.
 	tube := func(name string, rows [][5]float64, seam float64, n int) scenesculpt.SculptPrimitive {
-		p := scenesculpt.SculptPrimitive{Name: name, Shape: "tube", Section: "ellipse", Edge: new(float64), K: size(seam)}
+		p := scenesculpt.SculptPrimitive{Name: name, Shape: "tube", Section: "ellipse", Edge: new(float64), Up: &[3]float64{1, 0, 0}, K: size(seam)}
 		for _, r := range smooth(rows, n) {
 			q := scenesculpt.SculptTubePoint{Pos: [3]float64{r[0] * h, r[1] * h, r[2] * h}, Radius: r[3] * h}
 			if r[4] > 0 && r[4] < r[3] {
@@ -163,9 +167,6 @@ func (k *kind) lay(h float64) []scenesculpt.SculptPrimitive {
 	}
 	central := func(p scenesculpt.SculptPrimitive) scenesculpt.SculptPrimitive {
 		p.Mirror = middle
-		if p.Shape == "tube" {
-			p.Up = &[3]float64{1, 0, 0}
-		}
 		return p
 	}
 	var trunk [][5]float64
@@ -178,16 +179,15 @@ func (k *kind) lay(h float64) []scenesculpt.SculptPrimitive {
 		}
 		return out
 	}
-	var haunch [][5]float64
-	for _, m := range k.haunch {
-		haunch = append(haunch, [5]float64{m.x, m.y, m.z, m.r, 0})
-	}
 	out := []scenesculpt.SculptPrimitive{
 		central(tube("trunk", trunk, k.trunkK, trunkBends)),
 		central(tube("neck", limbs(k.neck), k.neckK, limbBends)),
 		central(tube("tail", limbs(k.tail), k.tailK, limbBends)),
-		tube("haunch", haunch, k.haunchK, muscleBends),
 	}
+	for _, m := range k.muscles {
+		out = append(out, tube(m.name, m.rows, m.seam, limbBends))
+	}
+	out = append(out, central(tube("spine", limbs(k.spine), k.spineK, limbBends)))
 	for _, l := range k.lumps {
 		out = append(out, central(scenesculpt.SculptPrimitive{Name: l.name, Shape: "ellipsoid", Pos: [3]float64{0, l.y * h, l.z * h},
 			Radii: [3]float64{l.radii[0] * h, l.radii[1] * h, l.radii[2] * h}, Rot: [3]float64{l.pitch, 0, 0}, K: size(l.seam)}))

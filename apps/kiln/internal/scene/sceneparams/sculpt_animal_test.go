@@ -52,13 +52,13 @@ func TestSculptAnimalParts(t *testing.T) {
 	}
 	src := `color: "#ffffff"
 fur: false
-animal: {kind: cat, without: [breast, seat]}
+animal: {kind: cat, without: [breast, spine]}
 primitives:
 - {name: bell, shape: sphere, pos: [.01, .2, .1], radius: .01}
 - {name: tail, shape: capsule, a: [0, .2, -.12], b: [0, .2, -.2], radius: .01}
 `
 	doc := animalDoc(t, src)
-	if got := strings.Join(names(doc), " "); got != "bell tail trunk neck haunch fore hind" || doc.Written() != 2 {
+	if got := strings.Join(names(doc), " "); got != "bell tail trunk neck shoulder haunch hip fore hind" || doc.Written() != 2 {
 		t.Errorf("the sculpt is made of %s", got)
 	}
 	if doc.Color != "#ffffff" || !doc.Fur.Bare {

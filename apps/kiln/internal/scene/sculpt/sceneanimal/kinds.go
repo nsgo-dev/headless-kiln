@@ -9,12 +9,13 @@ type kind struct {
 	trunk []section
 	neck  []limb
 	tail  []limb
-	// haunch is the thigh's flesh down the outside of the hind leg, and lumps are what fills the breast and the seat.
-	haunch []muscle
-	lumps  []lump
-	legs   []leg
+	// muscles are the flat planes of flesh and bone that show on each side of the trunk, spine is the ridge along its back, and lumps are what fills the breast.
+	muscles []muscle
+	spine   []limb
+	lumps   []lump
+	legs    []leg
 	// The blends of the parts into what stands before them.
-	trunkK, neckK, tailK, haunchK float64
+	trunkK, neckK, tailK, spineK float64
 	// joints are where the bones of the trunk meet, by kiln rig's names.
 	joints map[string][2]float64
 	coat   coat
@@ -25,9 +26,13 @@ type (
 	section struct{ z, back, belly, half float64 }
 	// limb is a neck or a tail at z and y: half its depth, and half its width, 0 for a round one.
 	limb struct{ z, y, deep, half float64 }
-	// muscle is a round section of a limb of the animal's left side.
-	muscle struct{ x, y, z, r float64 }
-	lump   struct {
+	// muscle is one plane of the animal's left side, its rows running down it: where each stands, half its length from front to back and half its thickness.
+	muscle struct {
+		name string
+		rows [][5]float64
+		seam float64
+	}
+	lump struct {
 		name        string
 		y, z        float64
 		radii       [3]float64
@@ -47,35 +52,52 @@ type (
 	}
 )
 
-// kinds are measured from photographs of animals standing side on.
+// kinds are fitted to landmarks on photographs of standing animals, each through the camera it was taken with. They are measured on the fur, which is the surface of an animal without a coat.
 var kinds = []kind{{
 	name:   "cat",
 	height: .25,
 	trunk: []section{
-		{-.515, .785, .700, .043}, {-.475, .833, .668, .080}, {-.405, .890, .645, .106}, {-.31, .942, .632, .117}, {-.19, .992, .604, .123},
-		{-.05, 1.010, .566, .132}, {.08, 1, .533, .140}, {.19, .982, .516, .142}, {.27, .955, .530, .130}, {.33, .905, .575, .100},
+		{-.628, .7892, .665, .0466}, {-.593, .8497, .605, .0746}, {-.528, .922, .54, .111}, {-.45, .9695, .4903, .1331}, {-.33, .9897, .4511, .136},
+		{-.19, .9852, .4464, .162}, {-.06, .9849, .4549, .181}, {.06, .9895, .4701, .1661}, {.19, .9872, .4682, .139}, {.3, .9643, .462, .1276},
+		{.38, .9128, .49, .1194}, {.45, .866, .545, .106}, {.49, .8207, .61, .094},
 	},
-	trunkK: .02,
-	neck:   []limb{{.15, .785, .140, .105}, {.28, .835, .160, .116}, {.385, .895, .158, .112}, {.475, .965, .147, .104}, {.545, 1.035, .138, .099}},
-	neckK:  .10,
+	trunkK: .03,
+	neck: []limb{
+		{.18, .72, .17, .11}, {.27, .77, .18, .118}, {.355, .835, .182, .12}, {.425, .9, .163, .116}, {.465, .95, .138, .108},
+	},
+	neckK: .1,
 	tail: []limb{
-		{-.38, .800, .058, 0}, {-.49, .762, .050, 0}, {-.60, .680, .039, 0}, {-.68, .565, .033, 0}, {-.745, .450, .030, 0}, {-.825, .350, .028, 0},
-		{-.925, .285, .026, 0}, {-1.03, .265, .024, 0}, {-1.13, .290, .020, 0}, {-1.205, .335, .016, 0}, {-1.225, .352, .007, 0},
+		{-.513, .783, .066, 0}, {-.613, .758, .06, 0}, {-.718, .668, .05, 0}, {-.793, .553, .045, 0}, {-.858, .438, .041, 0}, {-.938, .35, .039, 0},
+		{-1.038, .285, .037, 0}, {-1.143, .265, .034, 0}, {-1.243, .285, .03, 0}, {-1.318, .33, .025, 0}, {-1.338, .347, .014, 0},
 	},
-	tailK:   .09,
-	haunch:  []muscle{{.045, .765, -.435, .052}, {.060, .71, -.448, .084}, {.074, .62, -.438, .080}, {.076, .54, -.405, .055}, {.076, .47, -.375, .022}},
-	haunchK: .06,
+	tailK: .08,
+	muscles: []muscle{
+		{name: "shoulder", seam: .065, rows: [][5]float64{
+			{.045, .9, .205, .04, .022}, {.101, .845, .235, .084, .038}, {.134, .745, .3, .118, .046}, {.139, .655, .325, .112, .048},
+			{.13, .575, .3, .092, .046}, {.113, .5, .262, .078, .044}, {.105, .425, .275, .045, .034},
+		}},
+		{name: "haunch", seam: .07, rows: [][5]float64{
+			{.075, .85, -.455, .085, .045}, {.108, .745, -.47, .138, .058}, {.124, .64, -.465, .158, .06}, {.126, .54, -.43, .142, .056},
+			{.119, .46, -.41, .088, .044}, {.115, .395, -.42, .046, .034},
+		}},
+		{name: "hip", seam: .09, rows: [][5]float64{
+			{.055, .905, -.34, .026, .02}, {.075, .88, -.4, .03, .022}, {.082, .83, -.46, .026, .02},
+		}},
+	},
+	spine: []limb{
+		{.2, .925, .02, .014}, {.08, .95, .03, .022}, {-.1, .948, .032, .024}, {-.28, .952, .032, .024}, {-.4, .94, .03, .022}, {-.5, .88, .02, .014},
+	},
+	spineK: .06,
 	lumps: []lump{
-		{name: "breast", y: .700, z: .315, radii: [3]float64{.100, .170, .085}, pitch: -.5, seam: .10},
-		{name: "seat", y: .665, z: -.43, radii: [3]float64{.050, .110, .055}, seam: .07},
+		{name: "breast", y: .7145, z: .4134, radii: [3]float64{.108, .165, .2}, pitch: .1, seam: .12},
 	},
 	legs: []leg{
-		{name: "fore", style: "cat", a: [3]float64{.072, .72, .350}, b: [3]float64{.072, 0, .375}, seam: .055},
-		{name: "hind", style: "cat", hind: true, a: [3]float64{.067, .79, -.397}, b: [3]float64{.067, 0, -.440}, seam: .065},
+		{name: "fore", style: "cat", a: [3]float64{.1, .67, .35}, b: [3]float64{.1, 0, .35}, seam: .06},
+		{name: "hind", style: "cat", hind: true, a: [3]float64{.115, .79, -.49}, b: [3]float64{.115, 0, -.37}, seam: .06},
 	},
 	joints: map[string][2]float64{
-		"pelvis": {.845, -.36}, "spine": {.90, -.13}, "chest": {.86, .17}, "neck": {.87, .33}, "head": {1.025, .640},
-		"tailBase": {.762, -.49}, "tail1": {.565, -.68}, "tail2": {.285, -.925}, "tailTip": {.352, -1.225},
+		"pelvis": {.86, -.42}, "spine": {.88, -.10}, "chest": {.80, .22}, "neck": {.835, .33}, "head": {.93, .55},
+		"tailBase": {.783, -.513}, "tail1": {.553, -.793}, "tail2": {.285, -1.038}, "tailTip": {.347, -1.338},
 	},
 	coat: coat{color: "#a58a68", length: .03, clump: .3},
 }}
