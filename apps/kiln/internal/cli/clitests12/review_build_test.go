@@ -151,6 +151,31 @@ func TestReviewFailedBuild(t *testing.T) {
 	}
 }
 
+// TestReviewNamesEveryFailedFile reviews a good file with three that do not build, one of them a sculpt: one answer names all three. So it is with files that are not there.
+func TestReviewNamesEveryFailedFile(t *testing.T) {
+	dir := t.TempDir()
+	good, size, lacks, egg := filepath.Join(dir, "good.cad.yaml"), filepath.Join(dir, "size.cad.yaml"), filepath.Join(dir, "lacks.cad.yaml"), filepath.Join(dir, "egg.sculpt.yaml")
+	clitest2.WriteFile(t, good, reviewPlinth)
+	clitest2.WriteFile(t, size, strings.Replace(reviewPlinth, "size: [0.4, 0.2, 0.4]", "size: [0.4, -0.2, 0.4]", 1))
+	clitest2.WriteFile(t, lacks, strings.Replace(reviewPlinth, "material: body, primitive", "material: brass, primitive", 1))
+	clitest2.WriteFile(t, egg, strings.Replace(reviewEgg, "material: shell}", "material: yolk}", 1))
+	code, _, stderr := clitest1.RunCapture(t, "review", good, size, lacks, egg, "-o", filepath.Join(dir, "look.png"), "-size", "40", "-device", "cpu")
+	if code == clicore.ExitOK {
+		t.Fatal("files that do not build passed")
+	}
+	for _, f := range []string{size, lacks, egg} {
+		if !strings.Contains(stderr, f) {
+			t.Errorf("the answer does not name %s:\n%s", filepath.Base(f), stderr)
+		}
+	}
+	if strings.Contains(stderr, good) {
+		t.Errorf("the answer names the file that builds:\n%s", stderr)
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "review", filepath.Join(dir, "gone.cad.yaml"), good, filepath.Join(dir, "lost.cad.yaml")); !strings.Contains(stderr, "gone.cad.yaml") || !strings.Contains(stderr, "lost.cad.yaml") {
+		t.Errorf("the answer does not name both files that are not there:\n%s", stderr)
+	}
+}
+
 func fileThere(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil

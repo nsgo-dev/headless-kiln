@@ -137,6 +137,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		zUp:       doc.ZUp,
 		opts:      opts,
 		tight:     make(map[cadcore.Span]string),
+		lofts:     make(map[cadcore.Span][][]cadcore.Vec3),
 	}
 
 	unitScale, ok := cadcore.UnitScale(doc.Units)
@@ -256,14 +257,18 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 			asm.Watertight = false
 			at = at.Scale(1 / unitScale)
 			msg := fmt.Sprintf("part %q passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs)", bp.Name, at.X, at.Y, at.Z, cmp.Or(doc.Units, "m"), n)
+			tight := c.tight[bp.Span]
+			if tight == "" {
+				tight = loftFold(c.lofts[bp.Span])
+			}
 			if bp.strip {
 				// A brush stroke or a fold of cloth that doubles back in a bend looks right, and nothing here takes it for a solid.
 				asm.Crossing = append(asm.Crossing, bp.Name)
 				// Its edges stayed sharp because of the same crossing.
 				c.diags = slices.DeleteFunc(c.diags, func(d diag.Diagnostic) bool { return d.Code == diag.CodeCADEdgesSkipped && d.Object == bp.Name })
-				c.warn(diag.CodeCADGeometry, bp.Span, "parts", bp.Name, msg+": it is built and renders, but bounds no solid to cut, print or measure", crossingFix(c.tight[bp.Span], bp))
+				c.warn(diag.CodeCADGeometry, bp.Span, "parts", bp.Name, msg+": it is built and renders, but bounds no solid to cut, print or measure", crossingFix(tight, bp))
 			} else {
-				c.err(diag.CodeCADGeometry, bp.Span, "parts", bp.Name, msg+", so it bounds no solid", crossingFix(c.tight[bp.Span], bp))
+				c.err(diag.CodeCADGeometry, bp.Span, "parts", bp.Name, msg+", so it bounds no solid", crossingFix(tight, bp))
 			}
 		}
 		asm.Parts = append(asm.Parts, bp)
@@ -279,7 +284,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 	return asm, c.sortedDiags()
 }
 
-// crossingFix is what to do about a part that passes through itself, tight being what easeSweep said of it.
+// crossingFix is what to do about a part that passes through itself, tight being what easeSweep or loftFold said of it.
 func crossingFix(tight string, p CompiledPart) string {
 	switch {
 	case tight != "":
@@ -327,8 +332,9 @@ type compiler struct {
 	bareGears bool
 	// toolEdges holds the edges entries on tools that were reported (warnToolEdges).
 	toolEdges map[cadcore.Span]bool
-	// tight says of the sweeps that cross themselves in a bend which one it is.
+	// tight says of the sweeps that cross themselves in a bend which one it is, and lofts are the sections of the lofts, to find where one of them does.
 	tight map[cadcore.Span]string
+	lofts map[cadcore.Span][][]cadcore.Vec3
 	// sealed holds the materials that are no glass for all their name says (sealGlass).
 	sealed map[string]bool
 }
@@ -825,6 +831,9 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 			secs = append(secs, pts)
 		}
 		mesh, err = cadcore.Loft(secs, pd.Closed)
+		if !c.rough {
+			c.lofts[pd.Span] = secs
+		}
 
 	case "sweep":
 		prof, okP := c.evalProfile(pd.Profile, true, vars, "profile", obj)

@@ -182,10 +182,14 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		} else if maps != "" {
 			return clicore.Usagef("-maps goes with -glb or several files")
 		}
+		var absent []error
 		for _, p := range args {
 			if _, err := os.Stat(p); err != nil {
-				return err
+				absent = append(absent, err)
 			}
+		}
+		if err := errors.Join(absent...); err != nil {
+			return err
 		}
 		if out == "" {
 			out = filepath.Join("out", clicore.SceneBase(cmp.Or(glb, path))+"-review.png")

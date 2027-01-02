@@ -52,7 +52,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-seam-blend fraction` | `0.5` | with -from, the fraction of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges) |
 | `-seed seed` |  | deterministic random seed |
 | `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a \*.texture.yaml's size when not given; with -auto -wear, the whole model's atlas, 1024 to 4096 by its surface when not given) |
-| `-skip materials` |  | with -auto, leave these comma-separated materials exactly as they are, by name or glob |
+| `-skip materials` |  | with -auto, leave these comma-separated materials exactly as they are, by name or glob; one list serves every model, each skipping those it has |
 | `-smart-material preset` |  | built-in 3D smart material preset for -bake-3d: worn-metal, mossy-stone, snowy-rock, muddy-prop |
 | `-strength factor` | `1` | with -auto, how strongly the detail shows, by factor: 0 (not at all) to 2 |
 | `-strict` |  | with -auto, fail when an -as pair names a material the model lacks |

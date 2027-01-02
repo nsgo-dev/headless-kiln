@@ -73,3 +73,24 @@ func easeSweep(mesh *cadcore.PolyMesh, prof []cadcore.Vec2, path []cadcore.Vec3,
 	p := path[worst]
 	return mesh, fmt.Sprintf("its path turns within a radius of %.3g near [%.4g, %.4g, %.4g], and it reaches %.3g from it: make it thinner there or spread the points of the bend", bend(path, worst), p.X, p.Y, p.Z, thick[worst])
 }
+
+// loftFold says which of a loft's sections it passes through itself at, or "" when no three neighbours do.
+func loftFold(secs [][]cadcore.Vec3) string {
+	crosses := func(secs [][]cadcore.Vec3) bool {
+		m, err := cadcore.Loft(secs, false)
+		if err != nil {
+			return false
+		}
+		n, _ := m.SelfIntersections()
+		return n > 0
+	}
+	for i := range len(secs) - 1 {
+		if crosses(secs[i : i+2]) {
+			return fmt.Sprintf("sections[%d] and sections[%d] cut into each other there: narrow the sections or move them apart", i, i+1)
+		}
+		if i+3 <= len(secs) && crosses(secs[i:i+3]) {
+			return fmt.Sprintf("where it bends at sections[%d], its points on the inside of the bend reach past sections[%d] or sections[%d]: draw those points back until they lie short of both, narrow the sections there or spread them", i+1, i, i+2)
+		}
+	}
+	return ""
+}

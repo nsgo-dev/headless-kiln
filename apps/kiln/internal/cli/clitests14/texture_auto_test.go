@@ -136,7 +136,7 @@ func TestTextureAuto(t *testing.T) {
 		{"-auto", flat, "-size", "128x64"},
 		{"-auto", flat, "-tile-size", "0"},
 		{"-auto", flat, "-o", filepath.Join(dir, "maps")},
-		{"-auto", flat, "-skip", "brass"},
+		{"-auto", flat, "-skip", "brass", "-strict"},
 		{"-auto", flat, "-as", "iron"},
 		{"-auto", flat, "-as", "iron=cheese"},
 		{"-auto", flat, "-grain", "oak"},
