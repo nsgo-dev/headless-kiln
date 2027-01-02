@@ -6,6 +6,7 @@ import (
 	"math/bits"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenewall"
 )
 
 // primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union. For a tube it also appends to segs, when not nil, the sub-segments that can be nearest in the ball or its reflection.
@@ -48,6 +49,7 @@ func (f *SculptField) Nearer(x, y, z, r float64, keep *scenesculpt.SculptKeep) {
 			return
 		}
 	}
+	r += f.facingReach(-1)
 	segs := keep.Segs[:0]
 	for n, i := range keep.Prims {
 		cp := &f.Prims[i]
@@ -57,6 +59,7 @@ func (f *SculptField) Nearer(x, y, z, r float64, keep *scenesculpt.SculptKeep) {
 			if cp.Group >= 0 {
 				if gdef := f.Groups[cp.Group].Deform; gdef != nil {
 					c[0], c[1], c[2], cr, ok = gdef.InvBound(x, y, z, r)
+					cr += f.facingReach(int(cp.Group))
 				}
 			}
 			if ok {
@@ -145,10 +148,12 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		}
 		x, y, z, r = qx, qy, qz, qr
 	}
+	r += f.facingReach(-1)
 	// The fold starts from the same far-away solid sdfOf starts from, which the first operand replaces exactly when it is not the first primitive, as in a separate shell's field or a main solid whose first primitives make shells.
 	lo, hi = 1e9, 1e9
 	// clo and chi bound the field of the group a blend shell is cut to.
 	clo, chi := 1e9, 1e9
+	var wall scenewall.Span
 	for n := 0; n < len(f.order); {
 		i := int(f.order[n])
 		cp := &f.Prims[i]
@@ -170,7 +175,8 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		}
 		if cp.Group < 0 {
 			n++
-			if i != 0 && f.tubeDrops(i, x, y, z, r, hi, bands.drop(cp.K, cp.Cb, cp.Paints)) {
+			lo, hi = wall.Next(f.wallPrim(i), lo, hi)
+			if i != 0 && f.tubeDrops(i, x, y, z, r, hi, bands.drop(cp.K, max(cp.Cb, f.holdPrim(i)), cp.Paints)) {
 				continue
 			}
 			start := int32(len(keep.Segs))
@@ -182,7 +188,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 				continue
 			}
 			var drop bool
-			if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, plo, phi, cp.Op, cp.K, bands.drop(cp.K, cp.Cb, cp.Paints)); drop {
+			if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, plo, phi, cp.Op, cp.K, bands.drop(cp.K, max(cp.Cb, f.holdPrim(i)), cp.Paints)); !wall.Joins(lo, plo, phi, cp.Op) && drop {
 				keep.Segs = keep.Segs[:start]
 				continue
 			}
@@ -197,8 +203,10 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		groupOK := true
 		if g.Deform != nil {
 			gx, gy, gz, gr, groupOK = g.Deform.InvBound(x, y, z, r)
+			gr += f.facingReach(int(cp.Group))
 		}
 		var glo, ghi float64
+		var gwall scenewall.Span
 		if !groupOK {
 			for _, m := range g.Members {
 				keep.Prims = append(keep.Prims, m)
@@ -208,7 +216,10 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 		} else {
 			for mi, m := range g.Members {
 				mcp := &f.Prims[m]
-				if mi != 0 && f.tubeDrops(int(m), gx, gy, gz, gr, ghi, bands.drop(mcp.K, mcp.Cb, mcp.Paints || mcp.Op == "union")) {
+				if mi != 0 {
+					glo, ghi = gwall.Next(f.wallPrim(int(m)), glo, ghi)
+				}
+				if mi != 0 && f.tubeDrops(int(m), gx, gy, gz, gr, ghi, bands.drop(mcp.K, max(mcp.Cb, f.holdPrim(int(m))), mcp.Paints || mcp.Op == "union")) {
 					continue
 				}
 				start := int32(len(keep.Segs))
@@ -217,7 +228,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 					glo, ghi = plo, phi
 				} else {
 					var drop bool
-					if drop, glo, ghi = scenesculpt.FoldInterval(glo, ghi, plo, phi, mcp.Op, mcp.K, bands.drop(mcp.K, mcp.Cb, mcp.Paints || mcp.Op == "union")); drop {
+					if drop, glo, ghi = scenesculpt.FoldInterval(glo, ghi, plo, phi, mcp.Op, mcp.K, bands.drop(mcp.K, max(mcp.Cb, f.holdPrim(int(m))), mcp.Paints || mcp.Op == "union")); !gwall.Joins(glo, plo, phi, mcp.Op) && drop {
 						keep.Segs = keep.Segs[:start]
 						continue
 					}
@@ -225,6 +236,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 				keep.Prims = append(keep.Prims, m)
 				keep.Span = append(keep.Span, [2]int32{start, int32(len(keep.Segs))})
 			}
+			glo, ghi = gwall.Next(scenewall.Run{}, glo, ghi)
 			if a := f.groupDetailReach(g, gx, gy, gz, gr); a > 0 {
 				glo, ghi = glo-a, ghi+a
 			}
@@ -241,12 +253,14 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *scenesculpt.SculptKee
 			lo, hi = glo, ghi
 			continue
 		}
+		lo, hi = wall.Next(f.wallGroup(int(cp.Group)), lo, hi)
 		var drop bool
 		// A blend shell keeps its own group wherever the group cannot change the fold, since the cut still reads its field.
-		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, glo, ghi, g.Op, g.K, bands.drop(g.K, g.Cb, g.Paints)); drop && !clip {
+		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, glo, ghi, g.Op, g.K, bands.drop(g.K, max(g.Cb, f.holdGroup(int(f.Prims[g.Members[0]].Group))), g.Paints)); !wall.Joins(lo, glo, ghi, g.Op) && drop && !clip {
 			keep.Prims, keep.Span, keep.Segs = keep.Prims[:prims], keep.Span[:prims], keep.Segs[:segs]
 		}
 	}
+	lo, hi = wall.Next(scenewall.Run{}, lo, hi)
 	if a := f.docDetailReach(x, y, z, r); a > 0 {
 		lo, hi = lo-a, hi+a
 	}
@@ -272,6 +286,8 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 	d, gd := 1e9, 0.0
 	// cd is the field of the group a blend shell is cut to (clipTo); every keep the bounds give keeps that group.
 	cd := 1e9
+	// wall and gwall are the cuts whose walls are held, in the sculpt's fold and in the group's.
+	var wall, gwall scenewall.Cuts
 	n := f.foldLen(keep)
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
@@ -288,9 +304,18 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 		}
 		// Most primitives lose to the solid so far by more than their detail can make up, and the detail's noise costs far more than the shape.
 		lose := math.Inf(1)
-		if cp.Group < 0 && i > 0 {
+		if f.HoldsWalls() {
+			if cp.Group < 0 {
+				d = nextCut(&wall, f.wallPrim(i), kn, d)
+			} else if int32(i) == f.Groups[cp.Group].Members[0] {
+				gwall.ID = 0
+			} else {
+				gd = nextCut(&gwall, f.wallPrim(i), kn, gd)
+			}
+		}
+		if cp.Group < 0 && i > 0 && wall.ID == 0 {
 			lose = losesAbove(d, cp.Op, cp.K)
-		} else if cp.Group >= 0 && int32(i) != f.Groups[cp.Group].Members[0] {
+		} else if cp.Group >= 0 && int32(i) != f.Groups[cp.Group].Members[0] && gwall.ID == 0 {
 			lose = losesAbove(gd, cp.Op, cp.K)
 		}
 		dp, _ := f.primDistanceSegs(i, segs, lose, px, py, pz, false)
@@ -300,11 +325,20 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 				gd = dp
 			} else {
 				gd = scenesculpt.SculptCombine(gd, dp, cp.Op, f.joinK(cp, gd, px, py, pz))
+				if gwall.ID != 0 {
+					f.joinCut(keep, &gwall, kn, kn+1, true, dp, cp.Op, [3]float64{px, py, pz})
+				}
 			}
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
-			if g.Members[0] == 0 || g.Deform != nil || int(cp.Group) == f.Clip-1 || !f.detailLoses(g.Detail, gd, losesAbove(d, g.Op, g.K)) {
+			if f.HoldsWalls() {
+				gd = nextCut(&gwall, scenewall.Run{}, 0, gd)
+				if g.Members[0] != 0 {
+					d = nextCut(&wall, f.wallGroup(int(cp.Group)), f.groupStarts(keep, kn), d)
+				}
+			}
+			if wall.ID != 0 || g.Members[0] == 0 || g.Deform != nil || int(cp.Group) == f.Clip-1 || !f.detailLoses(g.Detail, gd, losesAbove(d, g.Op, g.K)) {
 				gd = f.groupDetail(g, gd, px, py, pz)
 			}
 			if g.Deform != nil {
@@ -317,6 +351,9 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 				d = gd
 			} else {
 				d = scenesculpt.SculptCombine(d, gd, g.Op, g.K)
+				if wall.ID != 0 {
+					f.joinCut(keep, &wall, f.groupStarts(keep, kn), kn+1, false, gd, g.Op, [3]float64{x, y, z})
+				}
 			}
 			continue
 		}
@@ -325,7 +362,11 @@ func (f *SculptField) SdfOf(keep *scenesculpt.SculptKeep, x, y, z float64) float
 			continue
 		}
 		d = scenesculpt.SculptCombine(d, dp, cp.Op, f.joinK(cp, d, x, y, z))
+		if wall.ID != 0 {
+			f.joinCut(keep, &wall, kn, kn+1, false, dp, cp.Op, [3]float64{x, y, z})
+		}
 	}
+	d = nextCut(&wall, scenewall.Run{}, 0, d)
 	d = f.docDetail(d, x, y, z)
 	if f.deform != nil {
 		d *= f.deform.Scale
@@ -698,8 +739,10 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 		}
 		x, y, z, r = qx, qy, qz, qr
 	}
+	r += f.facingReach(-1)
 	lo, hi = 1e9, 1e9
 	clo, chi := 1e9, 1e9
+	var wall scenewall.Span
 	n := len(parent.Prims)
 	for kn := 0; kn < n; {
 		i := int(parent.Prims[kn])
@@ -708,6 +751,7 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 			start := int32(len(keep.Segs))
 			plo, phi := f.primIntervalIn(i, parent.TubeSegs(kn), x, y, z, r, &keep.Segs, &keep.Los)
 			kn++
+			lo, hi = wall.Next(f.wallPrim(i), lo, hi)
 			if i == 0 {
 				lo, hi = plo, phi
 				keep.Prims = append(keep.Prims, 0)
@@ -715,7 +759,7 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 				continue
 			}
 			var drop bool
-			if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, plo, phi, cp.Op, cp.K, scenesculpt.SminTerm(cp.K)); drop {
+			if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, plo, phi, cp.Op, cp.K, scenesculpt.SminTerm(cp.K)); !wall.Joins(lo, plo, phi, cp.Op) && drop {
 				keep.Segs = keep.Segs[:start]
 				continue
 			}
@@ -729,8 +773,10 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 		groupOK := true
 		if g.Deform != nil {
 			gx, gy, gz, gr, groupOK = g.Deform.InvBound(x, y, z, r)
+			gr += f.facingReach(int(cp.Group))
 		}
 		var glo, ghi float64
+		var gwall scenewall.Span
 		if !groupOK {
 			for kn < n && f.Prims[parent.Prims[kn]].Group == cp.Group {
 				start := int32(len(keep.Segs))
@@ -753,8 +799,9 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 				if first {
 					glo, ghi = plo, phi
 				} else {
+					glo, ghi = gwall.Next(f.wallPrim(int(m)), glo, ghi)
 					var drop bool
-					if drop, glo, ghi = scenesculpt.FoldInterval(glo, ghi, plo, phi, mcp.Op, mcp.K, scenesculpt.SminTerm(mcp.K)); drop {
+					if drop, glo, ghi = scenesculpt.FoldInterval(glo, ghi, plo, phi, mcp.Op, mcp.K, scenesculpt.SminTerm(mcp.K)); !gwall.Joins(glo, plo, phi, mcp.Op) && drop {
 						keep.Segs = keep.Segs[:start]
 						continue
 					}
@@ -762,6 +809,7 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 				keep.Prims = append(keep.Prims, m)
 				keep.Span = append(keep.Span, [2]int32{start, int32(len(keep.Segs))})
 			}
+			glo, ghi = gwall.Next(scenewall.Run{}, glo, ghi)
 			if a := f.groupDetailReach(g, gx, gy, gz, gr); a > 0 {
 				glo, ghi = glo-a, ghi+a
 			}
@@ -778,11 +826,13 @@ func (f *SculptField) boundIn(parent *scenesculpt.SculptKeep, x, y, z, r float64
 			lo, hi = glo, ghi
 			continue
 		}
+		lo, hi = wall.Next(f.wallGroup(int(cp.Group)), lo, hi)
 		var drop bool
-		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, glo, ghi, g.Op, g.K, scenesculpt.SminTerm(g.K)); drop && !clip {
+		if drop, lo, hi = scenesculpt.FoldInterval(lo, hi, glo, ghi, g.Op, g.K, scenesculpt.SminTerm(g.K)); !wall.Joins(lo, glo, ghi, g.Op) && drop && !clip {
 			keep.Prims, keep.Span, keep.Segs = keep.Prims[:prims], keep.Span[:prims], keep.Segs[:segs]
 		}
 	}
+	lo, hi = wall.Next(scenewall.Run{}, lo, hi)
 	if a := f.docDetailReach(x, y, z, r); a > 0 {
 		lo, hi = lo-a, hi+a
 	}

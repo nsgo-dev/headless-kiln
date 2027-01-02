@@ -93,6 +93,15 @@ type SculptField struct {
 	hasORMSettings bool
 	// draft enables fast draft extraction and painting (no sharp QEF, no Newton projection, brick-pruned single-pass painting).
 	Draft bool `json:"-" yaml:"-" xml:"-"`
+	// edges and groupEdges are how thin the wall gets that each cut, by primitive and by group, leaves of the solid (measureWalls), +Inf for none and nil when no cut leaves one.
+	edges, groupEdges []float64
+	// runs and groupRuns number the runs of cuts those walls are held by, all of one run cutting the same solid one after another, 0 for none, and cutK is the widest blend of a cut.
+	runs, groupRuns []int32
+	cutK            float64
+	// slots and groupSlots mark the cuts whose own walls are not held, as they are too narrow for the grid themselves.
+	slots, groupSlots []bool
+	// held is set when the grid is too coarse for one of those walls.
+	held bool
 	// sampler samples the grid's corners on a hardware GPU (SetGPU), nil on the CPU.
 	sampler *SculptGPU
 }
@@ -1075,12 +1084,16 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if draft {
 		f.prepareDraft(docMirror, minB, maxB, maxK)
 	}
+	if err := f.holdWalls(ctx); err != nil {
+		return nil, err
+	}
 	return f, nil
 }
 
 // setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel: a shell's grid has its own.
 func (f *SculptField) setGrid(d scenesculpt.SculptGridDims) {
 	f.MinB, f.InternalVoxel, f.Nx, f.Ny, f.Nz, f.Half, f.span, f.inflation = d.MinB, d.Voxel, d.Nx, d.Ny, d.Nz, d.Half, d.Span, d.Inflation
+	f.held = f.thinWall()
 	if f.Draft {
 		f.Sharp = nil
 		return
@@ -1538,6 +1551,13 @@ func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK fl
 	if mode == scenesculpt.BlendLook {
 		lip = scenesculpt.CutLip * f.InternalVoxel
 	}
+	// The round rim of a held wall keeps the colour of what was cut, so the two meet on the smooth inside of it.
+	behind := func(hold float64) float64 {
+		if !mode.Colour() || mode == scenesculpt.BlendColour {
+			return lip
+		}
+		return max(lip, rimLip*hold)
+	}
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
 		cp := &f.Prims[i]
@@ -1549,7 +1569,7 @@ func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK fl
 		}
 		// A primitive that loses by more than the widest band its weight or its distance blends over takes no share and leaves the solid as it is, however far it is; mirrored alone asks for the exact distances.
 		lose := math.Inf(1)
-		if band := max(cp.K, cp.Cb, paintK); mirrored != nil {
+		if band := max(cp.K, cp.Cb, paintK, f.holdPrim(i)); mirrored != nil {
 		} else if cp.Op == "paint" {
 			lose = band + scenesculpt.SculptMargin(band)
 		} else if cp.Group < 0 && i > 0 {
@@ -1582,16 +1602,18 @@ func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK fl
 			} else {
 				a, b := gd, dp
 				if cp.Op == "subtract" {
-					b = -dp - lip
+					b = -dp - behind(f.holdPrim(i))
 				}
 				k := f.joinK(cp, gd, px, py, pz)
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
 				if cp.Op == "union" || contributes(cp) {
-					band := cp.Cb
+					band, hold := cp.Cb, 0.0
 					if !mode.Colour() {
 						band = k
+					} else if mode == scenesculpt.BlendColour && cp.Op == "subtract" {
+						hold = f.holdPrim(i)
 					}
-					if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), cp.Op != "union"); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
+					if own := rimShare(a, b, math.Max(band, minK), cp.Op != "union", hold); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
 						for _, m := range g.Members {
 							if int(m) == i {
 								break
@@ -1629,15 +1651,17 @@ func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK fl
 		a, b := d, dp
 		isMax := cp.Op != "union"
 		if cp.Op == "subtract" {
-			b = -dp - lip
+			b = -dp - behind(f.holdPrim(i))
 		}
 		k := f.joinK(cp, d, x, y, z)
 		if contributes(cp) {
-			band := cp.Cb
+			band, hold := cp.Cb, 0.0
 			if !mode.Colour() {
 				band = k
+			} else if mode == scenesculpt.BlendColour && isMax {
+				hold = f.holdPrim(i)
 			}
-			if own := scenesculpt.BlendShare(a, b, math.Max(band, minK), isMax); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
+			if own := rimShare(a, b, math.Max(band, minK), isMax, hold); own != 0 && (facing == nil || cp.Op != "subtract" || f.facesCut(i, segs, dp, sx, sy, sz, facing)) {
 				// Without groups top is i-1; a group's later members can lie beyond i.
 				for j := 0; j <= top; j++ {
 					w[j] *= 1 - own
@@ -1648,6 +1672,14 @@ func (f *SculptField) blendFacing(keep *scenesculpt.SculptKeep, x, y, z, minK fl
 		top = max(top, i)
 		d = scenesculpt.SculptCombine(a, dp, cp.Op, k)
 	}
+}
+
+// rimShare is the share scenesculpt.BlendShare gives a cut, or, for the colours of a mesh's vertices on a wall that is held hold thick, one that grows evenly from the outer side of the wall to the inner one: only what is even between two vertices shows none of them, where a border narrower than the rim comes out toothed.
+func rimShare(a, b, band float64, isMax bool, hold float64) float64 {
+	if hold <= band {
+		return scenesculpt.BlendShare(a, b, band, isMax)
+	}
+	return scenesculpt.ClampF64(.5+.5*(b-a)/hold, 0, 1)
 }
 
 // joinGroup turns the weights the group's members hold within the group into their shares of the sculpt as the group's field gd joins the solid d: own, the share gd wins over the group's band, is split among the members that paint (or weigh) by their shares, and the weights of the primitives the sculpt's fold already holds, up to index top, keep the rest.
@@ -1666,15 +1698,21 @@ func (f *SculptField) joinGroup(g *scenesculpt.CompiledGroup, d, gd float64, top
 	own := 0.0
 	// A group holds no paint, so in the shape fold it always takes its share.
 	if (mode == scenesculpt.BlendBones && g.Weighs) || (mode.Colour() && g.Paints) || mode == scenesculpt.BlendShape {
-		band := g.Cb
+		band, hold := g.Cb, 0.0
 		if !mode.Colour() {
 			band = g.K
 		}
 		b := gd
 		if g.Op == "subtract" {
 			b = -gd
+			if mode.Colour() {
+				hold = f.holdGroup(int(f.Prims[g.Members[0]].Group))
+			}
+			if mode != scenesculpt.BlendColour {
+				b, hold = b-rimLip*hold, 0
+			}
 		}
-		own = scenesculpt.BlendShare(d, b, math.Max(band, minK), g.Op != "union")
+		own = rimShare(d, b, math.Max(band, minK), g.Op != "union", hold)
 	}
 	if own == 0 || held == 0 {
 		for _, m := range g.Members {
