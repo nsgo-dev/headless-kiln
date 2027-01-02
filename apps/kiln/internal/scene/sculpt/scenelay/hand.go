@@ -190,11 +190,11 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 				l.put(HandPalm, .03, hv{f.x - .17, f.y + .5*r, .97 * f.z, .6 * r}, hv{f.x + .15*r, f.y + (.5+.36*curl)*r, f.z, .82 * r})
 				continue
 			}
-			l.put(HandPalm, .018, hv{f.x - .055, f.y + (.55+.3*curl)*r, .98 * f.z, .58 * r}, hv{f.x + .1*r, f.y + (.82+.45*curl)*r, f.z, .62 * r})
+			l.put(HandPalm, .026, hv{f.x - .07, f.y + (.5+.15*curl)*r, .98 * f.z, .62 * r}, hv{f.x + (.1+.2*curl)*r, f.y + (.56+.3*curl)*r, f.z, .76 * r})
 			// The tendon runs from the head back to the wrist, where it sinks in.
 			const thick = .02
-			rise := .007 + .005*curl - thick
-			l.put(HandPalm, .012, hv{.13, .088 - thick, .42 * f.z, thick}, hv{.28, .5*f.y + .083 + rise, .82 * f.z, thick}, hv{.4, f.y + .072 + rise, .95 * f.z, thick}, hv{f.x - .03, f.y + (.8+.35*curl)*r, .99 * f.z, .45 * r})
+			rise := .004 + .003*curl - thick
+			l.put(HandPalm, .016, hv{.13, .086 - thick, .42 * f.z, thick}, hv{.28, .5*f.y + .083 + rise, .82 * f.z, thick}, hv{.4, f.y + .072 + rise, .95 * f.z, thick}, hv{f.x - .03, f.y + (.72+.25*curl)*r, .99 * f.z, .5 * r})
 		}
 	}
 	// The ball of the thumb and the pad on the other side, with the hollow of the palm between them, and the pad under the knuckles.
@@ -356,7 +356,7 @@ func (l *handLay) finger(s *handStyle, f handFinger, curl, spread float64, nails
 	// flat is how much less thick than broad the finger is, so that its front is flat where it is bent; bone is how far its joints stand out between the bones.
 	flat, bone := 0.0, 0.0
 	if s.bones {
-		flat, bone = .08, .06
+		flat, bone = .08, .06*(1-.7*curl)
 	}
 	var flesh [][2]hv
 	var nail [2]hv
@@ -429,7 +429,7 @@ func (l *handLay) thumb(s *handStyle, fingers []bentFinger, curl float64, nails 
 	dir := unit(sub(at[3], at[2]))
 	r := j[3][3]
 	end := sub(at[3], mul(dir, r))
-	l.put(HandThumb, .035, hvAt(at[0], j[0][3]), hvAt(at[1], j[1][3]), hvAt(lerp(at[1], at[2], .5), (.95-s.folds)*(j[1][3]+j[2][3])/2), hvAt(at[2], j[2][3]), hvAt(lerp(at[2], end, .5), (.98-s.folds)*j[2][3]), hvAt(end, r))
+	l.put(HandThumb, .035, hvAt(at[0], j[0][3]), hvAt(at[1], j[1][3]), hvAt(lerp(at[1], at[2], .5), (.95-s.folds*(1-curl))*(j[1][3]+j[2][3])/2), hvAt(at[2], j[2][3]), hvAt(lerp(at[2], end, .5), (.98-s.folds*(1-curl))*j[2][3]), hvAt(end, r))
 	// Its nail looks half to the back of the hand and half to the side, and in a fist away from the fingers.
 	side := unit(cross(dir, lerp([3]float64{0, .62, .78}, [3]float64{.2, -1, 0}, curl)))
 	up := cross(side, dir)
