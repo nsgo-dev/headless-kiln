@@ -43,6 +43,7 @@ func buildFormats() {
 			reflect.TypeFor[scenesculpt.SculptRepeatColor](): formspec.AnyOf(formspec.Str(), formspec.List(formspec.Tuple(formspec.Num(), formspec.Str()))).Labeled("hex|[[t,hex]]"),
 			reflect.TypeFor[scenesculpt.SculptRepeatAlong](): formspec.AnyOf(formspec.Str(), formspec.List(v3)).Labeled("s|[v3]"),
 			reflect.TypeFor[scenesculpt.SculptSnap]():        formspec.AnyOf(formspec.Ref(scenemarina.SculptSnapObj), formspec.Bool()).Labeled("Snap|false"),
+			reflect.TypeFor[scenesculpt.FurComb]():           formspec.AnyOf(formspec.Vec(formspec.Num(), 3), formspec.List(formspec.List(formspec.Vec(formspec.Num(), 3)))).Labeled("v3|[[v3]]"),
 			reflect.TypeFor[scenesculpt.SculptFur]():         formspec.AnyOf(formspec.Num(), formspec.Bool(), formspec.Ref(scenemarina.SculptFurObj)).Labeled("m|bool|Fur"),
 			reflect.TypeFor[scenesculpt.SculptCoat]():        formspec.AnyOf(formspec.Str(), formspec.Ref(scenemarina.SculptCoatObj)).Labeled("name|Coat"),
 			reflect.TypeFor[scenesculpt.SculptKeys]():        formspec.List(formspec.Tuple(formspec.Num(), formspec.Str())).Labeled("[[t,s]]"),

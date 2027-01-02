@@ -84,6 +84,15 @@ func CpuRasterShading(shading string) bool {
 	return false
 }
 
+// BareShading reports whether shading shows a model's surface rather than its look, and so leaves out a coat of fur, whose shells would stand there as solid skins.
+func BareShading(shading string) bool {
+	switch shading {
+	case ShadingClay, ShadingMatcap, ShadingNormal, ShadingUV, ShadingAO, ShadingWeights, ShadingTexelDensity, ShadingFaceOrientation:
+		return true
+	}
+	return false
+}
+
 // surfaceImage reads t's surface. The software renderer returns its own buffer, as Session always did; the hardware renderer reads it back into a new image.
 func SurfaceImage(t RenderTarget) (*image.RGBA, error) {
 	switch r := t.(type) {

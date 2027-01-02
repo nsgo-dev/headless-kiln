@@ -1,101 +1,85 @@
 package clitests13
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
-// TestFurOptimized packs a furry model as small as it goes: its coat comes out as it went in, a primitive of shells that later commands know.
-func TestFurOptimized(t *testing.T) {
+// furBall is a ball of fur on a foot of stone, KEY standing for the fur key of its material.
+const furBall = `version: 1
+name: ball
+resolution: 40
+triangles: 4000
+materials:
+- {name: fur, color: '#b07030' KEY}
+- {name: stone, color: '#808080', roughness: .9}
+primitives:
+- {shape: sphere, pos: [0,.5,0], radius: .4, material: fur}
+- {shape: box, pos: [0,.06,0], size: [.5,.12,.5], material: stone, k: .02, colorBlend: 0}
+`
+
+// TestFurredSculpt follows the fur a material's name grows through kiln: a render wears it, clay and matcap ones are those of the bare model, and decimation takes whole shells of it until too few are left.
+func TestFurredSculpt(t *testing.T) {
 	dir := t.TempDir()
-	in := filepath.Join(dir, "pup.sculpt.yaml")
-	if err := os.WriteFile(in, []byte("version: 1\nname: pup\nresolution: 40\ntriangles: 2000\nfur: {length: .03, triangles: 20000}\nprimitives:\n- {shape: sphere, pos: [0,.3,0], radius: .3}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	glb := filepath.Join(dir, "pup.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "sculpt", in, "-o", glb); code != clicore.ExitOK {
-		t.Fatalf("sculpt: exit %d\n%s", code, stderr)
-	}
-	coats := func(path string) (shells []int) {
-		sc, _, err := climesh.LoadMeshInput(path)
-		if err != nil {
+	build := func(name, key string) string {
+		t.Helper()
+		src, out := filepath.Join(dir, name+".sculpt.yaml"), filepath.Join(dir, name+".glb")
+		if err := os.WriteFile(src, []byte(strings.Replace(furBall, " KEY", key, 1)), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		for _, d := range sc.Built.Drawables {
-			for pi := range d.Parts {
-				if n := furcoat.Shells(&d.Parts[pi]); n > 0 {
-					shells = append(shells, n)
-				}
+		code, stdout, stderr := clitest1.RunCapture(t, "sculpt", src, "-o", out, "-device", "cpu")
+		if code != clicore.ExitOK || strings.Contains(stdout, "fur on fur: ") != (key == "") {
+			t.Fatalf("sculpt %s: exit %d\n%s%s", name, code, stdout, stderr)
+		}
+		return out
+	}
+	furry, bare := build("furry", ""), build("bare", ", fur: none")
+	for _, shading := range []string{"lit", "clay", "matcap"} {
+		var pix [2][]byte
+		for i, glb := range []string{furry, bare} {
+			png := filepath.Join(dir, shading+filepath.Base(glb)+".png")
+			if code, _, stderr := clitest1.RunCapture(t, "render", glb, "-shading", shading, "-size", "64x64", "-device", "cpu", "-o", png); code != clicore.ExitOK {
+				t.Fatalf("render %s: exit %d\n%s", shading, code, stderr)
+			}
+			pix[i] = clitest2.DecodePNGFile(t, png).Pix
+		}
+		// The fur moves the camera's near and far planes, which rounds a pixel of a crease the other way.
+		off := 0
+		for i := 0; i < len(pix[0]); i += 4 {
+			if max(pix[0][i], pix[1][i])-min(pix[0][i], pix[1][i]) > 8 {
+				off++
 			}
 		}
-		return shells
-	}
-	was := coats(glb)
-	if len(was) != 1 {
-		t.Fatalf("the sculpt has coats of %v shells, want one", was)
-	}
-	for _, args := range [][]string{{"glbopt", glb}, {"glbopt", glb, "-strip-colors"}, {"optimize", glb}, {"glbopt", glb, "-max-verts", "4000"}} {
-		out := filepath.Join(dir, "small.glb")
-		if code, _, stderr := clitest1.RunCapture(t, append(args, "-o", out)...); code != clicore.ExitOK {
-			t.Fatalf("%v: exit %d\n%s", args, code, stderr)
-		}
-		got, total := coats(out), 0
-		for _, n := range got {
-			total += n
-		}
-		if total != was[0] || len(got) != 1 && args[len(args)-1] != "4000" {
-			t.Errorf("%v leaves coats of %v shells of %v", args[1:], got, was)
+		if alike := off <= 4; alike != (shading != "lit") {
+			t.Errorf("%s: the furry model and the bare one differ in %d pixels", shading, off)
 		}
 	}
-}
-
-// TestFurLODs takes a furry, rigged sculpt down a chain of levels: each coarser one wears fewer shells of the same coat, and the farthest none, without a primitive for them.
-func TestFurLODs(t *testing.T) {
-	dir := t.TempDir()
-	in := filepath.Join(dir, "pup.sculpt.yaml")
-	if err := os.WriteFile(in, []byte("version: 1\nname: pup\nresolution: 40\ntriangles: 2000\nfur: {length: .03, triangles: 20000}\nmaterials:\n- {name: nose, color: '#201010'}\nbones:\n- {name: body, head: [0,0,0], tail: [0,.3,0]}\nprimitives:\n- {shape: sphere, pos: [0,.3,0], radius: .3, bone: body}\n- {op: paint, shape: sphere, pos: [0,.3,.3], radius: .1, material: nose, colorBlend: 0}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	glb := filepath.Join(dir, "pup.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "sculpt", in, "-o", glb); code != clicore.ExitOK {
-		t.Fatalf("sculpt: exit %d\n%s", code, stderr)
-	}
-	if _, stdout, stderr := clitest1.RunCapture(t, "check", glb); strings.Contains(stdout+stderr, "coplanar-overlap") {
-		t.Errorf("fur that runs out on the skin counts as z-fighting:\n%s%s", stdout, stderr)
-	}
-	out := filepath.Join(dir, "lods", "pup.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "mesh", glb, "-lods", "1,0.5,0.1", "-o", out); code != clicore.ExitOK {
-		t.Fatalf("mesh -lods: exit %d\n%s", code, stderr)
-	}
-	data, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := gltf.Load(data, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fur := map[string]int{}
-	for _, n := range m.Nodes {
-		if n.Mesh < 0 {
-			continue
+	decimate := func(flag, amount string) (*scenemesh.DecimationReport, string) {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, "mesh", furry, flag, amount, "-o", filepath.Join(dir, "less.glb"), "-json")
+		var doc struct {
+			Decimation *scenemesh.DecimationReport `json:"decimation"`
 		}
-		fur[n.Name] = 0
-		for _, p := range m.Meshes[n.Mesh].Primitives {
-			if p.Material >= 0 && strings.Contains(m.Materials[p.Material].Name, "fur_shells") {
-				fur[n.Name] = len(p.Indices) / 3
-			}
+		if err := json.Unmarshal([]byte(stdout), &doc); err != nil || code != clicore.ExitOK || doc.Decimation == nil || doc.Decimation.Fur == nil {
+			t.Fatalf("mesh %s %s: exit %d %v\n%s%s", flag, amount, code, err, stdout, stderr)
 		}
+		return doc.Decimation, stdout
 	}
-	if len(fur) != 3 || fur["pup"] < 10000 || fur["pup_LOD1"] < fur["pup"]*4/10 || fur["pup_LOD1"] > fur["pup"]*6/10 || fur["pup_LOD2"] != 0 {
-		t.Errorf("triangles of fur by level: %v", fur)
+	half, stdout := decimate("-decimate", "0.5")
+	if half.Fur.Shells != half.Fur.SourceShells/2 || strings.Contains(stdout, string(diag.CodeMeshFurDropped)) || float64(half.Triangles) > .6*float64(half.SourceTriangles) {
+		t.Errorf("half the triangles: %+v, fur %+v\n%s", half, half.Fur, stdout)
+	}
+	few, stdout := decimate("-target-tris", "400")
+	if few.Fur.Shells != 0 || !strings.Contains(stdout, string(diag.CodeMeshFurDropped)) || few.Triangles > 450 {
+		t.Errorf("400 triangles: %+v, fur %+v\n%s", few, few.Fur, stdout)
 	}
 }

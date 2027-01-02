@@ -110,6 +110,7 @@ func TestSculptFurErrors(t *testing.T) {
 		"fur: {clump: 2}":                "fur.clump",
 		"fur: {comb: [0,0,9]}":           "fur.comb",
 		"fur: {colors: [red]}":           "fur.colors[0]",
+		"fur: {comb: [[[0,0,0]]]}":       "fur.comb[0]",
 		"fur: {triangles: 3}":            "fur.triangles",
 		"fur: {lenght: .1}":              "fur.lenght",
 		"fur: {colors: ['#fff','#000']}": "fur.colors[0]",
@@ -118,6 +119,140 @@ func TestSculptFurErrors(t *testing.T) {
 		if !slices.ContainsFunc(rep.Diagnostics, func(d diag.Diagnostic) bool { return d.Severity == diag.Error && d.Field == field }) {
 			t.Errorf("%s: %+v, want an error at %s", fur, rep.Diagnostics, field)
 		}
+	}
+}
+
+// otterish is an animal whose body is named fur but is as glossy as lacquer, with a cream belly, a painted nose, an eye, arms and a shirt in groups of their own.
+const otterish = `version: 1
+name: animal
+resolution: 64
+triangles: 9000
+materials:
+- {name: fur, color: '#6e4830', roughness: .3, clearcoat: .2 FUR}
+- {name: cream, color: '#f3e2c4', roughness: .42, clearcoat: .3}
+- {name: nose, color: '#201010', roughness: .2}
+- {name: eye, color: '#101010', roughness: .1}
+- {name: white, color: '#ffffff', roughness: .8}
+- {name: KIND, color: '#c02020', roughness: .9}
+groups:
+- {name: hard, surface: separate}
+- {name: arm, surface: separate}
+- {name: shirt, surface: separate}
+primitives:
+- {shape: ellipsoid, pos: [0,.4,0], radii: [.2,.4,.2]}
+- {shape: sphere, pos: [0,.9,0], radius: .22, k: .05, material: fur}
+- {shape: ellipsoid, pos: [0,.4,.05], radii: [.15,.3,.18], material: cream, k: .02}
+- {shape: ellipsoid, pos: [0,.4,-.05], radii: [.21,.39,.18], material: fur, k: .02}
+- {op: paint, shape: sphere, pos: [0,.88,.22], radius: .05, material: nose, colorBlend: 0}
+- {shape: sphere, pos: [.08,.97,.19], radius: .03, material: eye, group: hard}
+- {shape: capsule, a: [.2,.6,0], b: [.45,.4,0], radius: .05, material: fur, group: arm}
+- {shape: sphere, pos: [.47,.38,0], radius: .06, material: white, group: arm}
+- {shape: torus, pos: [0,.6,0], radius: .24, tubeRadius: .03, material: white, group: shirt}
+`
+
+// TestNamedFur checks the fur a material's name grows: short fur on the animal and its markings, whose gloss goes, not on its nose, its eye or its shirt, and none where the file says so, a person wears it or the model is low-poly.
+func TestNamedFur(t *testing.T) {
+	build := func(fur, kind, format string, edit ...string) (*SculptBuild, *SculptReport) {
+		t.Helper()
+		var rep SculptReport
+		o := DefaultSculptOptions()
+		o.Format = format
+		src := strings.NewReplacer(append(edit, " FUR", fur, "KIND", kind)...).Replace(otterish)
+		b, err := BuildSculpt(context.Background(), "animal.sculpt.yaml", []byte(src), o, &rep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b == nil {
+			t.Fatalf("%+v", rep.Diagnostics)
+		}
+		return b, &rep
+	}
+	b, rep := build("", "red", "glb")
+	if len(rep.Fur) != 1 || !rep.Fur[0].Named || !slices.Equal(rep.Fur[0].Materials, []string{"fur", "cream", "white"}) || rep.Fur[0].Triangles > rep.Triangles {
+		t.Fatalf("fur %+v on %d triangles, %v", rep.Fur, rep.Triangles, rep.Diagnostics)
+	}
+	d := b.Scene.Built.Drawables[0]
+	coat := &d.Parts[len(d.Parts)-1]
+	n := len(coat.Mesh.Positions) / furcoat.Shells(coat)
+	arm := false
+	for v := range n {
+		root := coat.Mesh.Positions[v]
+		stands := coat.Mesh.Positions[len(coat.Mesh.Positions)-n+v].Sub(root).Len()
+		arm = arm || root.Sub(vec(.35, .48, 0)).Len() < .07
+		if root.Sub(vec(0, .88, .22)).Len() < .03 && stands > .006 {
+			t.Fatalf("fur of %.3f m stands on the painted nose", stands)
+		}
+		// The arm starts inside the shirt on one side.
+		if at := root.Sub(vec(0, .6, 0)); at.X < 0 && at.Y > -.02 && at.Y < .02 && at.Len() > .255 && at.Len() < .28 {
+			t.Fatalf("fur on the shirt at %v", root)
+		}
+	}
+	if !arm {
+		t.Error("no fur on the arm")
+	}
+	for _, s := range b.Field.Materials {
+		if (s.Name == "fur" || s.Name == "cream") && (s.Mat.Roughness < dryRoughness || s.Mat.Clearcoat > 0) {
+			t.Errorf("%s keeps its gloss under the fur: %g, %g", s.Name, s.Mat.Roughness, s.Mat.Clearcoat)
+		}
+	}
+
+	if _, rep = build("", "skin", "glb"); len(rep.Fur) != 1 || !slices.Equal(rep.Fur[0].Materials, []string{"fur"}) {
+		t.Errorf("fur a person wears: %+v", rep.Fur)
+	}
+	for what, r := range map[string]*SculptReport{
+		"fur: none on the material": second(build(", fur: none", "red", "glb")),
+		"fur: none on the document": second(build("", "red", "glb", "name: animal", "name: animal\nfur: none")),
+		"a low-poly sculpt":         second(build("", "red", "glb", "triangles: 9000", "triangles: 2000")),
+		"an .fbx":                   second(build("", "red", "fbx")),
+	} {
+		if len(r.Fur) != 0 || slices.ContainsFunc(r.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeSculptFurDropped }) {
+			t.Errorf("%s: fur %+v, %v", what, r.Fur, r.Diagnostics)
+		}
+	}
+	// A key on the document is the document's fur, on the glossy body too.
+	if _, rep = build("", "red", "glb", "name: animal", "name: animal\nfur: .03"); len(rep.Fur) != 1 || rep.Fur[0].Named || rep.Fur[0].Length != .03 || !slices.Contains(rep.Fur[0].Materials, "fur") {
+		t.Errorf("the document's fur: %+v", rep.Fur)
+	}
+}
+
+func second[A, B any](_ A, b B) B { return b }
+
+// TestGroupFur checks fur on a group: a mane longer than the body's fur in the body's own colour, the coat of a separate group, and false for a bare one.
+func TestGroupFur(t *testing.T) {
+	build := func(doc, mane string) *SculptReport {
+		t.Helper()
+		var rep SculptReport
+		o := DefaultSculptOptions()
+		o.Format = "glb"
+		src := strings.NewReplacer("FUR", doc, "MANE", mane).Replace(`version: 1
+name: lion
+resolution: 48
+triangles: 4000
+color: '#c89050'
+FUR
+groups:
+- {name: mane, fur: MANE}
+primitives:
+- {shape: ellipsoid, pos: [0,.4,0], radii: [.2,.2,.4]}
+- {shape: sphere, pos: [0,.6,.4], radius: .2, group: mane}
+`)
+		if _, err := BuildSculpt(context.Background(), "lion.sculpt.yaml", []byte(src), o, &rep); err != nil {
+			t.Fatal(err)
+		}
+		return &rep
+	}
+	if rep := build("fur: .02", "{length: .12}"); len(rep.Fur) != 1 || rep.Fur[0].Length != .12 || !slices.Equal(rep.Fur[0].Groups, []string{"mane"}) || rep.Fur[0].MeanLength > .08 {
+		t.Errorf("a mane on a furry body: %+v %v", rep.Fur, rep.Diagnostics)
+	}
+	alone, both := build("", ".05"), build("fur: .05", ".05")
+	if len(alone.Fur) != 1 || len(both.Fur) != 1 || alone.Fur[0].Area > .7*both.Fur[0].Area {
+		t.Errorf("a mane on a bare body: %+v, on a furry one %+v", alone.Fur, both.Fur)
+	}
+	if rep := build("fur: .05", "none"); len(rep.Fur) != 1 || rep.Fur[0].Area > .8*both.Fur[0].Area {
+		t.Errorf("a bare group on a furry body: %+v", rep.Fur)
+	}
+	if rep := build("", "{clump: 3}"); !slices.ContainsFunc(rep.Diagnostics, func(d diag.Diagnostic) bool { return d.Field == "groups[0].fur.clump" }) {
+		t.Errorf("a wrong key on a group: %+v", rep.Diagnostics)
 	}
 }
 

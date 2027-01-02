@@ -32,12 +32,16 @@ type source struct {
 	furry *scenecore7.SurfaceBVH
 	// all holds the furry triangles and the bare ones of the same mesh, which give a part its thickness, and bare everything fur keeps clear of.
 	all, bare *scenecore7.SurfaceBVH
+	// face holds the eyes, the nose, the claws and the like, nil without any.
+	face *scenecore7.SurfaceBVH
 	// normals, covers and weld are per part and vertex: the smooth normals, the fur asked for and a number shared by the vertices at one place.
 	normals [][][3]float64
 	covers  [][]Cover
 	weld    [][]uint32
 	places  [][3]float64
 	floor   float64
+	// gain is how much brighter than the surface the fur's own colours are.
+	gain    float64
 	morphs  []string
 	targets [][]scenemodel.MorphTarget
 	colors  []*texsample.Sampler
@@ -50,7 +54,7 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 	s.normals, s.covers, s.weld = make([][][3]float64, n), make([][]Cover, n), make([][]uint32, n)
 	s.targets, s.colors = make([][]scenemodel.MorphTarget, n), make([]*texsample.Sampler, n)
 	index := map[[3]int64]uint32{}
-	var all, bare [][3][3]float64
+	var all, bare, face [][3][3]float64
 	var sums [][3]float64
 	for _, o := range b.Drawables {
 		if o == nil || o.Node == nil || !scenecore4.NodeChainVisible(o.Node) {
@@ -100,6 +104,9 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 				for _, v := range [3]int32{i, j, k} {
 					sums[w[v]] = add(sums[w[v]], a)
 				}
+				if c[i].Face && c[j].Face && c[k].Face {
+					face = append(face, tri)
+				}
 				if c[i].Share <= 0 && c[j].Share <= 0 && c[k].Share <= 0 {
 					if c[i].Share == 0 || c[j].Share == 0 || c[k].Share == 0 {
 						bare = append(bare, tri)
@@ -122,6 +129,9 @@ func gather(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) C
 		s.jm = d.Skin.JointMatrices(nil, nil)
 	}
 	s.furry, s.all, s.bare = scenecore8.NewSurfaceBVH(s.world), scenecore8.NewSurfaceBVH(all), scenecore8.NewSurfaceBVH(bare)
+	if len(face) > 0 {
+		s.face = scenecore8.NewSurfaceBVH(face)
+	}
 	return s, nil
 }
 
@@ -156,15 +166,17 @@ type coarse struct {
 	len, lift  []float64
 	bare       []float64
 	uv         [][2]float64
-	joints     [][4]uint16
-	weights    []math3d.Vec4
-	morphPos   [][]math3d.Vec3
-	morphNrm   [][]math3d.Vec3
-	idx        []uint32
+	// way is the way the fur flows, nil where Options.Comb says it.
+	way      [][3]float64
+	joints   [][4]uint16
+	weights  []math3d.Vec4
+	morphPos [][]math3d.Vec3
+	morphNrm [][]math3d.Vec3
+	idx      []uint32
 }
 
 // skin is the furry surface welded and simplified to about tris triangles, each vertex taking what it needs from the nearest place of the surface itself, so no sliver of the simplification stretches it.
-func (s *source) skin(tris int) (*coarse, error) {
+func (s *source) skin(tris int, length float64) (*coarse, error) {
 	m := render3d.Mesh{}
 	remap := make([]int32, len(s.places))
 	for i := range remap {
@@ -185,12 +197,24 @@ func (s *source) skin(tris int) (*coarse, error) {
 		}
 	}
 	if len(m.Indices)/3 > tris {
-		var err error
-		if m, err = render3d.SimplifyMesh(m, render3d.SimplifyOptions{TargetTriangles: tris}); err != nil {
-			return nil, err
+		// What thin parts need on top comes out of the rest, so a second pass starts lower.
+		whole, target := m, tris
+		for pass := range 2 {
+			var err error
+			if m, err = render3d.SimplifyMesh(whole, render3d.SimplifyOptions{TargetTriangles: target}); err != nil {
+				return nil, err
+			}
+			s.even(&m)
+			s.points(&m)
+			added := s.refine(&m, length)
+			if added > 0 {
+				s.points(&m)
+			}
+			if pass == 1 || added <= tris/20 {
+				break
+			}
+			target = tris * tris / (tris + added)
 		}
-		s.even(&m)
-		s.points(&m)
 	}
 	n := len(m.Positions)
 	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
@@ -275,6 +299,13 @@ func (s *source) nearest(p [3]float64) (int32, [3]float64, [3]float64) {
 	return ti, [3]float64{1 - u - v, u, v}, q
 }
 
+// onto is the place on the furry triangle ti nearest p.
+func (s *source) onto(ti int32, p [3]float64) [3]float64 {
+	t := &s.world[ti]
+	q, _, _ := scenecore4.ClosestPointOnTri(p, t[0], t[1], t[2])
+	return q
+}
+
 // color is the linear base colour of the surface at a place of triangle t.
 func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
 	p := &s.d.Parts[t.part]
@@ -303,7 +334,8 @@ func (s *source) color(t srcTri, bc [3]float64) [3]float64 {
 			col[k] *= tex[k]
 		}
 	}
-	return [3]float64{col[0], col[1], col[2]}
+	// Bright fur keeps its hue rather than turning white.
+	return scale([3]float64{col[0], col[1], col[2]}, max(min(s.gain, 0.95/max(col[0], col[1], col[2], 1e-6)), 1))
 }
 
 func blend(vs []math3d.Vec3, v [3]int32, bc [3]float64) math3d.Vec3 {

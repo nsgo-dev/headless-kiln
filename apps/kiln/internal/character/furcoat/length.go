@@ -38,6 +38,11 @@ func (s *source) lengths(c *coarse, full float64) {
 					l = 0
 				}
 			}
+			if s.face != nil {
+				if ti, d := s.face.ClosestWithin(p, nil, faceReach*full); ti >= 0 && d < faceReach*full {
+					l = min(l, full*(faceShort+(1-faceShort)*d/(faceReach*full)))
+				}
+			}
 			if n[1] < 0 {
 				l = min(l, max(p[1]-s.floor, 0)/-n[1])
 			}
@@ -167,6 +172,7 @@ func (c *coarse) dropBare() {
 func (c *coarse) pick(from []uint32) {
 	c.pos, c.local, c.toLocal, c.nrm, c.root, c.tip = taken(c.pos, from), taken(c.local, from), taken(c.toLocal, from), taken(c.nrm, from), taken(c.root, from), taken(c.tip, from)
 	c.len, c.bare, c.lift, c.uv, c.joints, c.weights = taken(c.len, from), taken(c.bare, from), taken(c.lift, from), taken(c.uv, from), taken(c.joints, from), taken(c.weights, from)
+	c.way = taken(c.way, from)
 	for t := range c.morphPos {
 		c.morphPos[t], c.morphNrm[t] = taken(c.morphPos[t], from), taken(c.morphNrm[t], from)
 	}
@@ -183,8 +189,8 @@ func taken[T any](s []T, from []uint32) []T {
 	return out
 }
 
-// unfold gives c the coordinates, in metres, that lay the strand pattern on it: each triangle is seen along the world axis it faces most, so the strands are as dense everywhere whatever UVs the model has. A triangle whose neighbours agree on another axis joins them, which keeps the seams short.
-func (c *coarse) unfold() {
+// unfold gives c the coordinates, in metres, that lay the strand pattern on it, those facing opposite ways apart when sided: each triangle is seen along the world axis it faces most, so the strands are as dense everywhere whatever UVs the model has. A triangle whose neighbours agree on another axis joins them, which keeps the seams short.
+func (c *coarse) unfold(sided bool) {
 	tris := len(c.idx) / 3
 	axis := make([]int, tris)
 	facing := make([][3]float64, tris)
@@ -226,13 +232,19 @@ func (c *coarse) unfold() {
 	type corner struct {
 		v    uint32
 		axis int
+		back bool
 	}
 	at := map[corner]uint32{}
 	var from []uint32
 	var uv [][2]float64
 	for t := range tris {
+		back := false
+		if sided {
+			v := c.idx[3*t : 3*t+3]
+			back = c.nrm[v[0]][axis[t]]+c.nrm[v[1]][axis[t]]+c.nrm[v[2]][axis[t]] < 0
+		}
 		for k := range 3 {
-			key := corner{c.idx[3*t+k], axis[t]}
+			key := corner{c.idx[3*t+k], axis[t], back}
 			to, ok := at[key]
 			if !ok {
 				to = uint32(len(from))

@@ -300,6 +300,7 @@ const (
 	CodeSculptShapeSelfIntersect  = "sculpt-shape-self-intersect"
 	CodeSculptShapeDropped        = "sculpt-shape-dropped"
 	CodeSculptFurDropped          = "sculpt-fur-dropped"
+	CodeMeshFurDropped            = "mesh-fur-dropped"
 
 	// lip sync
 	CodeLipUnreadText = "lip-unread-text"

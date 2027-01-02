@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
@@ -121,6 +122,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 		}
 	}
 	lit := shading == rendercore.ShadingLit || shading == rendercore.ShadingAnime
+	bare := rendercore.BareShading(shading)
 	w, h := region.Dx(), region.Dy()
 	var out *image.RGBA
 	if target == nil {
@@ -268,6 +270,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			if bare && furcoat.Shells(p) > 0 {
+				stats.CulledItems++
+				continue
+			}
 			if target != nil && p.Material.AlphaMode == render3d.AlphaBlend {
 				continue
 			}

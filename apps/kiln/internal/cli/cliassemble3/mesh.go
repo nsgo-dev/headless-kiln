@@ -1017,6 +1017,9 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			if d := climesh.DecimationMissed(inPath, "the model", r.Triangles, r.TargetTriangles, freeSeams, maxError); d != nil {
 				doc.Diagnostics = append(doc.Diagnostics, *d)
 			}
+			if d := climesh.FurDropped(inPath, r); d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
 		}
 		if procRep.Cleanup != nil {
 			doc.Diagnostics = append(doc.Diagnostics, climesh.VisibleDiagnostics(inPath, "the model", procRep.Cleanup.Visible)...)

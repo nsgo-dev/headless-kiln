@@ -4,6 +4,7 @@ package furcoat
 import (
 	"errors"
 	"fmt"
+	"image"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -38,10 +39,16 @@ type Options struct {
 	Variation float64
 	// Comb is the world direction the fur is laid in; its length, up to MaxComb, is how far the tips lean as a share of Length. Only its part along the surface counts.
 	Comb [3]float64
+	// Strokes are strokes of a comb over the body in world space, each through two or more points: fur near one lies along it, and Comb holds away from them.
+	Strokes [][][3]float64
+	// From is an animal's nose in world space: its fur flows away from there over the whole body instead of along Comb. Nil uses Comb.
+	From *[3]float64
 	// Shells is the number of layers, 0 to let Triangles choose it.
 	Shells int
 	// Triangles is the budget of the coat; 0 means DefaultTriangles.
 	Triangles int
+	// Mottle, from 0 to 1, is how much the strands differ in brightness, which is what tells them apart from far away; 0 is an even coat. The fur is as much brighter as its dark strands take away.
+	Mottle float64
 	// Seed seeds the strands.
 	Seed int64
 }
@@ -88,6 +95,9 @@ type Stats struct {
 	Area       float64 `json:"area"`
 	MeanLength float64 `json:"meanLength"`
 	Density    float64 `json:"density"`
+	// MapWidth and MapHeight are the size in texels of the colour map of fur whose markings are finer than its shells' corners, which carry the colours otherwise.
+	MapWidth  int `json:"mapWidth,omitempty"`
+	MapHeight int `json:"mapHeight,omitempty"`
 }
 
 // ErrBare is returned for a drawable with no triangle to grow fur on.
@@ -100,6 +110,8 @@ type Cover struct {
 	Share     float64
 	Bare      float64
 	Root, Tip *[3]float64
+	// Face marks an eye, a nose, a claw or the like, round which the fur of an animal is short.
+	Face bool
 }
 
 // Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.
@@ -113,22 +125,37 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if err != nil {
 		return Stats{}, err
 	}
+	s.gain = 1 + o.Mottle
 	budget := o.Triangles
 	if budget == 0 {
 		budget = DefaultTriangles
 	}
 	shells, each := split(o.Shells, budget, len(s.tris))
-	c, err := s.skin(each)
+	c, err := s.skin(each, o.Length)
 	if err != nil {
 		return Stats{}, err
 	}
 	s.lengths(c, o.Length)
+	if o.From != nil {
+		c.way = c.flow(*o.From)
+	}
 	c.untangle(o)
 	c.dropBare()
 	if len(c.idx) == 0 {
 		return Stats{}, ErrBare
 	}
-	c.unfold()
+	marked := s.blurs(c, o)
+	c.unfold(marked)
+	var colours image.Image
+	if marked {
+		colours = s.colourMap(c, o)
+	}
+	if colours == nil {
+		tile := patternCells * o.cell()
+		for i := range c.uv {
+			c.uv[i] = [2]float64{c.uv[i][0] / tile, c.uv[i][1] / tile}
+		}
+	}
 	st := Stats{Shells: shells, SkinTriangles: len(c.idx) / 3, SourceTriangles: len(s.tris), Density: 1e-4 / (o.cell() * o.cell())}
 	for t := 0; t < len(c.idx); t += 3 {
 		i, j, k := c.idx[t], c.idx[t+1], c.idx[t+2]
@@ -137,7 +164,10 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 		st.MeanLength += a * (c.len[i] + c.len[j] + c.len[k]) / 3
 	}
 	st.MeanLength /= max(st.Area, 1e-12)
-	part, targets := c.part(s, shells, o)
+	if colours != nil {
+		st.MapWidth, st.MapHeight = colours.Bounds().Dx(), colours.Bounds().Dy()
+	}
+	part, targets := c.part(s, shells, o, colours)
 	st.Vertices, st.Triangles = len(part.Mesh.Positions), len(part.Mesh.Indices)/3
 	weights := d.MorphWeights()
 	d.Parts = append(d.Parts, part)
@@ -164,8 +194,8 @@ func split(asked, budget, source int) (shells, each int) {
 	return shells, min(max(budget/shells, minSkin), source)
 }
 
-// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material.
-func (c *coarse) part(s *source, shells int, o Options) (scenemodel.Part, []scenemodel.MorphTarget) {
+// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern under the colours of the corners.
+func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
 	n := len(c.pos)
 	m := render3d.Mesh{}
 	var colors []math3d.Vec4
@@ -173,7 +203,6 @@ func (c *coarse) part(s *source, shells int, o Options) (scenemodel.Part, []scen
 	if c.joints != nil {
 		skin = &scenemodel.PartSkin{}
 	}
-	tile := patternCells * o.cell()
 	lie := make([][3]float64, n)
 	for i := range n {
 		lie[i] = c.lie(i, o)
@@ -184,8 +213,19 @@ func (c *coarse) part(s *source, shells int, o Options) (scenemodel.Part, []scen
 		for i := range n {
 			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
-			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0] / tile), Y: float32(c.uv[i][1] / tile)})
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})
 			col := shade(c.root[i], c.tip[i], reach)
+			if colours != nil {
+				// The map has the colour itself, so the corner keeps what the height does to it.
+				own := c.root[i]
+				for k := range own {
+					own[k] = max(own[k], 0.02)
+				}
+				col = shade(own, own, reach)
+				for k := range col {
+					col[k] /= own[k]
+				}
+			}
 			colors = append(colors, math3d.Vec4{X: float32(col[0]), Y: float32(col[1]), Z: float32(col[2]), W: float32(patternCutoff / (patternCutoff + (1-patternCutoff)*reach))})
 		}
 		if skin != nil {
@@ -211,6 +251,9 @@ func (c *coarse) part(s *source, shells int, o Options) (scenemodel.Part, []scen
 	for i := range n {
 		mean = add(mean, scale(c.tip[i], 1/float64(n)))
 	}
+	if colours == nil {
+		colours = pattern(o)
+	}
 	mat := scenemodel.Material{
 		Name:        PartName,
 		BaseColor:   math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
@@ -218,7 +261,7 @@ func (c *coarse) part(s *source, shells int, o Options) (scenemodel.Part, []scen
 		AlphaMode:   render3d.AlphaMask,
 		AlphaCutoff: patternCutoff,
 		// The pattern's alpha is a height, so its mips average to shorter, denser fur instead of thinning it to nothing as a mask's would.
-		BaseColorTexture: &scenemodel.Texture{Name: PartName, Image: pattern(o), Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true},
+		BaseColorTexture: &scenemodel.Texture{Name: PartName, Image: colours, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true},
 		Sheen:            render3d.SheenFeature{Color: [3]float32{float32(0.25 * mean[0]), float32(0.25 * mean[1]), float32(0.25 * mean[2])}, Roughness: 0.6},
 	}
 	id := uint32(0)
@@ -247,11 +290,55 @@ func shade(root, tip [3]float64, h float64) [3]float64 {
 // lie is how the tip of the fur at vertex i moves along the surface, as a share of its length: along the comb, and a little to a side that changes over about three lengths, so the coat is not laid by a machine.
 func (c *coarse) lie(i int, o Options) [3]float64 {
 	n := c.nrm[i]
-	v := o.Comb
+	rest := o.Comb
+	if c.way != nil {
+		rest = add(scale(c.way[i], shortLean), [3]float64{0, -sag, 0})
+	}
+	v := o.CombAt(c.pos[i], rest)
 	size := 3 * o.Length
 	p := scale(c.pos[i], 1/size)
 	v = add(v, scale([3]float64{noise(p, o.Seed, 1), noise(p, o.Seed, 2), noise(p, o.Seed, 3)}, 0.6*(0.4+0.6*o.Clump)))
 	return sub(v, scale(n, scenecore3.Dot3(v, n)))
+}
+
+// CombAt is the direction the fur is combed in at p: along the strokes near it, by how near they are, and otherwise rest.
+func (o *Options) CombAt(p, rest [3]float64) [3]float64 {
+	if len(o.Strokes) == 0 {
+		return rest
+	}
+	var sum [3]float64
+	weight, free := 0.0, 1.0
+	for _, s := range o.Strokes {
+		near, long := math.Inf(1), 0.0
+		var way [3]float64
+		for i := range len(s) - 1 {
+			d := sub(s[i+1], s[i])
+			l := norm(d)
+			t := min(max(dot(sub(p, s[i]), d)/max(l*l, 1e-30), 0), 1)
+			long += l
+			if far := norm(sub(p, add(s[i], scale(d, t)))); far < near {
+				near = far
+				// It turns from corner to corner rather than at each.
+				way = unit(add(scale(tangent(s, i), 1-t), scale(tangent(s, i+1), t)))
+			}
+		}
+		r := near / max(0.5*long, 2*o.Length)
+		w := math.Exp(-2 * r * r)
+		free *= 1 - w
+		sum, weight = add(sum, scale(way, w*w)), weight+w*w
+	}
+	if weight < 1e-12 {
+		return rest
+	}
+	return add(scale(rest, free), scale(sum, (1-free)*max(norm(rest), strokeLean)/weight))
+}
+
+// strokeLean is the least the tips lean along a stroke as a share of their length, however upright the fur is elsewhere.
+const strokeLean = 0.8
+
+// tangent is the direction of the stroke s at its point i.
+func tangent(s [][3]float64, i int) [3]float64 {
+	return unit(sub(s[min(i+1, len(s)-1)], s[max(i-1, 0)]))
 }
 
 // noise is smooth value noise from -1 to 1 over the unit lattice.

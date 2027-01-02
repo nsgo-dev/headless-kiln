@@ -395,14 +395,37 @@ func (c *CompiledDetail) Relief(x, y, z float64) float64 {
 
 // SculptFur is the fur key of a material or of the document: fur of shells, grown on the finished mesh over everything that wears the material, or for the document over the fused solid except what looks bare. It is written as a length alone, as true for a length that suits the model, as a mapping, or as false for bare skin.
 type SculptFur struct {
-	Length    *float64    `yaml:"length"`    // metres; 3 % of the model's longest side when nil
-	Density   *float64    `yaml:"density"`   // strands per square centimetre; suits the length when nil
-	Clump     *float64    `yaml:"clump"`     // 0 for an even plush to 1 for shaggy tufts
-	Colors    []string    `yaml:"colors"`    // one sRGB #rrggbb, or the root's and the tip's; the surface's own when empty
-	Comb      *[3]float64 `yaml:"comb"`      // the direction the fur lies in, as long as its tips lean as a share of the length
-	Triangles *int        `yaml:"triangles"` // the budget of the coat, which picks the number of shells
+	Length    *float64 `yaml:"length"`    // metres; 3 % of the model's longest side when nil
+	Density   *float64 `yaml:"density"`   // strands per square centimetre; suits the length when nil
+	Clump     *float64 `yaml:"clump"`     // 0 for an even plush to 1 for shaggy tufts
+	Colors    []string `yaml:"colors"`    // one sRGB #rrggbb, or the root's and the tip's; the surface's own when empty
+	Comb      *FurComb `yaml:"comb"`      // the direction the fur lies in, as long as its tips lean as a share of the length, or strokes of a comb over the body
+	Triangles *int     `yaml:"triangles"` // the budget of the coat, which picks the number of shells
 	// Bare is whether the key says there is no fur.
 	Bare bool `yaml:"-"`
+}
+
+// FurComb is a fur's comb key: one direction, or a list of strokes, each two or more points in the order the comb passes them, near which the fur lies along them.
+type FurComb struct {
+	Dir     *[3]float64
+	Strokes [][][3]float64
+}
+
+// UnmarshalYAML reads the direction or the strokes.
+func (c *FurComb) UnmarshalYAML(n *yaml.Node) error {
+	n = yamlDeref(n)
+	*c = FurComb{}
+	if n.Kind == yaml.SequenceNode && len(n.Content) > 0 && yamlDeref(n.Content[0]).Kind == yaml.SequenceNode {
+		if n.Decode(&c.Strokes) == nil {
+			return nil
+		}
+	} else if n.Kind == yaml.SequenceNode && len(n.Content) == 3 {
+		c.Dir = new([3]float64)
+		if n.Decode(c.Dir) == nil {
+			return nil
+		}
+	}
+	return &yaml.TypeError{Errors: []string{fmt.Sprintf("line %d: comb is a direction such as [0, -0.4, -0.7], or a list of strokes over the body, such as [[[0, 0.5, 0.2], [0.1, 0.4, 0.1]]]", n.Line)}}
 }
 
 // SculptFurKeys are the keys a fur mapping takes.
@@ -440,15 +463,49 @@ type FurCoat struct {
 	Bare                   bool
 	Length, Density, Clump float64
 	Comb                   [3]float64
-	Root, Tip              *[3]float64
-	Triangles              int
+	// Strokes are the comb's strokes in sculpt space, nil for none; coats with the same ones share the pointer.
+	Strokes   *[][][3]float64
+	Root, Tip *[3]float64
+	Triangles int
+	// Named is whether no key asks for it but the material's name, which gives it the short fur of an animal, and Kin whether only the name of another material does: such fur grows nowhere but on the same piece as that one's.
+	Named, Kin bool
+}
+
+// maxFurStrokes is the most strokes a comb takes, and maxFurStrokePoints the most points of one.
+const (
+	maxFurStrokes      = 128
+	maxFurStrokePoints = 64
+)
+
+// strokes checks the strokes of the comb at field.
+func (c *FurComb) strokes(field string) error {
+	if len(c.Strokes) > maxFurStrokes {
+		return SculptFieldErr(field, "takes at most %d strokes, got %d", maxFurStrokes, len(c.Strokes))
+	}
+	for i, s := range c.Strokes {
+		at := loaderr.Join(field, i)
+		if len(s) < 2 || len(s) > maxFurStrokePoints {
+			return SculptFieldErr(at, "a stroke runs through 2 to %d points, got %d", maxFurStrokePoints, len(s))
+		}
+		for j, p := range s {
+			for _, v := range p {
+				if err := CheckFinite(loaderr.Join(at, j), v); err != nil {
+					return err
+				}
+			}
+			if j > 0 && p == s[j-1] {
+				return SculptFieldErr(loaderr.Join(at, j), "is the same point as the one before it")
+			}
+		}
+	}
+	return nil
 }
 
 // SculptFurComb is how fur lies unless its comb says otherwise: back from the face, which looks along +Z, and down.
 var SculptFurComb = [3]float64{0, -0.4, -0.7}
 
-// compileFur checks the fur key at field, taking what it leaves out from the document's fur, base; nil without the key.
-func compileFur(field func(key string) string, f *SculptFur, base *FurCoat) (*FurCoat, error) {
+// CompileFur checks the fur key at field, taking what it leaves out from the document's fur, base; nil without the key.
+func CompileFur(field func(key string) string, f *SculptFur, base *FurCoat) (*FurCoat, error) {
 	if f == nil {
 		return nil, nil
 	}
@@ -478,15 +535,22 @@ func compileFur(field func(key string) string, f *SculptFur, base *FurCoat) (*Fu
 		*kv.dst = *kv.v
 	}
 	if f.Comb != nil {
-		for _, v := range f.Comb {
-			if err := CheckFinite(at("comb"), v); err != nil {
+		if d := f.Comb.Dir; d != nil {
+			for _, v := range d {
+				if err := CheckFinite(at("comb"), v); err != nil {
+					return nil, err
+				}
+			}
+			if Norm3(*d) > 2 {
+				return nil, SculptFieldErr(at("comb"), "must be a direction no longer than 2, got %v", *d)
+			}
+			out.Comb, out.Strokes = *d, nil
+		} else {
+			if err := f.Comb.strokes(at("comb")); err != nil {
 				return nil, err
 			}
+			out.Strokes = &f.Comb.Strokes
 		}
-		if Norm3(*f.Comb) > 2 {
-			return nil, SculptFieldErr(at("comb"), "must be a direction no longer than 2, got %v", *f.Comb)
-		}
-		out.Comb = *f.Comb
 	}
 	if f.Triangles != nil {
 		if *f.Triangles < 1000 || *f.Triangles > 2_000_000 {

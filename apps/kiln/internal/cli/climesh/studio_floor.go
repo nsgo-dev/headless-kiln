@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
@@ -43,6 +44,8 @@ type StudioFloor struct {
 	Paper core.Color
 	// Occlude darkens the creases of the model and where its parts meet, which the path tracer does by itself and toon shading does without.
 	Occlude bool
+	// bare is whether the frames leave the model's fur out, which then touches the floor and shades it no more than it shows.
+	bare bool
 }
 
 // stage is what OutputFlags.SetStage measures once for all the frames of a run.
@@ -76,8 +79,9 @@ func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *Stu
 	if !scenecore7.StudioLit(b) || b.Environment.Doc.Sky != nil || len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 || rendercore.AnyCameraHasDOF(b) {
 		return nil
 	}
-	bounds, ok, err := scenecore8.TargetBounds(b, "")
-	if err != nil || !ok {
+	f := &StudioFloor{Occlude: !scenecore5.AllToonShaded(b), bare: rendercore.BareShading(shading)}
+	var ok bool
+	if f.Y, ok = f.lowest(b); !ok {
 		return nil
 	}
 	sheet := scenecore7.StudioPaper(b)
@@ -85,7 +89,17 @@ func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *Stu
 		sheet = core.RGB(uint32(paper.R)<<16 | uint32(paper.G)<<8 | uint32(paper.B))
 	}
 	scenecore7.StandOnPaper(b, renderlookdev.LinearColor(sheet))
-	return &StudioFloor{Y: bounds.Min.Y, Paper: sheet, Occlude: !scenecore5.AllToonShaded(b)}
+	f.Paper = sheet
+	return f
+}
+
+// lowest is the height of the lowest point the frames show of b as posed now, false when there is none.
+func (f *StudioFloor) lowest(b *scenemodel.Built) (float32, bool) {
+	if f.bare {
+		defer furcoat.Undress(b)()
+	}
+	bounds, ok, err := scenecore8.TargetBounds(b, "")
+	return bounds.Min.Y, ok && err == nil
 }
 
 // standReplica lights b, a replica of the scene SetStage prepared, from the paper that scene stands on.
@@ -97,6 +111,9 @@ func (o *OutputFlags) standReplica(b *scenemodel.Built) {
 
 // Shadow measures the shadow b leaves on the floor in its present pose, for pictures of w x h pixels.
 func (f *StudioFloor) Shadow(b *scenemodel.Built, w, h int) *renderlookdev.GroundShadow {
+	if f.bare {
+		defer furcoat.Undress(b)()
+	}
 	return renderlookdev.NewGroundShadow(b, renderlookdev.StudioKeyDir(b), f.Y, max(w, h))
 }
 
@@ -141,8 +158,8 @@ func (o *OutputFlags) SetStage(sc *sceneclothedit1.Scene, clip *animimport.Clip,
 	for _, t := range times {
 		clip.Pose(t)
 		if f := o.stage.floor; f != nil {
-			if all, ok, err := scenecore8.TargetBounds(b, ""); err == nil && ok {
-				f.Y = min(f.Y, all.Min.Y)
+			if y, ok := f.lowest(b); ok {
+				f.Y = min(f.Y, y)
 			}
 		}
 		if bounds, ok, err := scenecore8.TargetBounds(b, o.FrameObject); err == nil && ok {
