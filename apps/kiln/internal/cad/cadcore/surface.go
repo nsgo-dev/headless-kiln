@@ -12,6 +12,8 @@ const (
 	SurfaceCone
 	SurfaceSphere
 	SurfaceTorus
+	// SurfaceWorked is one an op worked into a part, such as its flutes, which has no formula: it is known at the corners of its face only.
+	SurfaceWorked
 )
 
 // Surface is the exact surface of revolution that a face's vertices lie on, so an exporter that writes analytic geometry, such as STEP, can replace the facets with it. Faces share one *Surface per primitive, and every operator that copies a face unchanged keeps it; an exporter must still check that the vertices lie on it, since some operators move vertices of faces they keep.
@@ -27,10 +29,45 @@ type Surface struct {
 	Minor float64
 	// Slope is how much a cone's radius grows per unit along Axis.
 	Slope float64
+	// Points are the corners of a worked face and Normals the ways out of the surface there.
+	Points, Normals []Vec3
+}
+
+// worked returns s, a worked surface, moved by mat.
+func (s *Surface) worked(mat Mat4) *Surface {
+	out := &Surface{Kind: s.Kind, Points: make([]Vec3, len(s.Points)), Normals: make([]Vec3, len(s.Normals))}
+	for i, p := range s.Points {
+		out.Points[i] = mat.TransformPoint(p)
+	}
+	// A normal goes by the cofactors of mat.
+	x, y, z := Vec3{mat[0][0], mat[0][1], mat[0][2]}, Vec3{mat[1][0], mat[1][1], mat[1][2]}, Vec3{mat[2][0], mat[2][1], mat[2][2]}
+	a, b, c := y.Cross(z), z.Cross(x), x.Cross(y)
+	way := 1.0
+	if mat.Det3() < 0 {
+		way = -1
+	}
+	for i, n := range s.Normals {
+		out.Normals[i] = Vec3{a.Dot(n), b.Dot(n), c.Dot(n)}.Norm().Scale(way)
+	}
+	return out
+}
+
+// known returns the normal of a worked surface at the corner nearest to p.
+func (s *Surface) known(p Vec3) Vec3 {
+	best, near := 0, math.Inf(1)
+	for i, q := range s.Points {
+		if d := q.Sub(p).LenSq(); d < near {
+			best, near = i, d
+		}
+	}
+	return s.Normals[best]
 }
 
 // transformed returns s moved by mat, or nil when mat is not a similarity (a rotation, mirror and uniform scale with a translation), which would make the surface something else.
 func (s *Surface) transformed(mat Mat4) *Surface {
+	if s.Kind == SurfaceWorked {
+		return s.worked(mat)
+	}
 	cols := [3]Vec3{{mat[0][0], mat[1][0], mat[2][0]}, {mat[0][1], mat[1][1], mat[2][1]}, {mat[0][2], mat[1][2], mat[2][2]}}
 	scale := cols[0].Len()
 	for i := range 3 {
