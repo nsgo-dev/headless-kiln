@@ -901,6 +901,11 @@ primitives:
 			continue
 		}
 		t.Logf("%s: %d turned in the skin", c.name, f.TurnedOver(1, pieces[1].Mesh))
+		for i, m := 0, pieces[1].Mesh; i < len(m.Indices); i += 3 {
+			if t3 := m.Indices[i : i+3]; f.TurnedOver(1, render3d.Mesh{Positions: m.Positions, Indices: t3}) > 0 {
+				t.Logf("sculpt_shell_test.go DBGT %d of %d: %v of %d at %.5f %.5f %.5f", i/3, len(m.Indices)/3, t3, len(m.Positions), m.Positions[t3[0]], m.Positions[t3[1]], m.Positions[t3[2]])
+			}
+		}
 		// cut is how deep a notch m has in the two lines along the tube that are its outline, short of its ends.
 		var rim []math3d.Vec3
 		first := 0
