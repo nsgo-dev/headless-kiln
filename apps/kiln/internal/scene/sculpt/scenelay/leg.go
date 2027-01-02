@@ -163,6 +163,37 @@ func (m *legMaker) put(kind LegKind, k float64, up [3]float64, points ...[5]floa
 	m.parts = append(m.parts, q)
 }
 
+// sectionSteps is how many rows smoothSections lays from one section to the next: a tube runs straight between its points where its thickness changes little, and the creases of fewer show as rings round a smooth leg.
+const sectionSteps = 5
+
+// smoothSections is the sections with rows laid between them on a smooth curve through them.
+func smoothSections(rows []legSection) []legSection {
+	out := make([]legSection, 0, sectionSteps*len(rows))
+	for i := range len(rows) - 1 {
+		a, b, c, d := rows[max(i-1, 0)], rows[i], rows[i+1], rows[min(i+2, len(rows)-1)]
+		for k := range sectionSteps {
+			t := float64(k) / sectionSteps
+			curve := func(get func(s *legSection) float64) float64 {
+				// The slope at a section is that from the one before it to the one after, by height.
+				y0, y1, y2, y3 := a.y, b.y, c.y, d.y
+				u, v := (get(&c)-get(&a))/(y2-y0)*(y2-y1), (get(&d)-get(&b))/(y3-y1)*(y2-y1)
+				return (2*t*t*t-3*t*t+1)*get(&b) + (t*t*t-2*t*t+t)*u + (3*t*t-2*t*t*t)*get(&c) + (t*t*t-t*t)*v
+			}
+			out = append(out, legSection{
+				curve(func(s *legSection) float64 { return s.f }), b.y + t*(c.y-b.y), curve(func(s *legSection) float64 { return s.front }),
+				curve(func(s *legSection) float64 { return s.back }), curve(func(s *legSection) float64 { return s.half }), curve(func(s *legSection) float64 { return s.out }),
+			})
+		}
+	}
+	return append(out, rows[len(rows)-1])
+}
+
+// mixSections is the section t of the way from a to b.
+func mixSections(a, b legSection, t float64) legSection {
+	mix := func(u, v float64) float64 { return u + t*(v-u) }
+	return legSection{mix(a.f, b.f), mix(a.y, b.y), mix(a.front, b.front), mix(a.back, b.back), mix(a.half, b.half), mix(a.out, b.out)}
+}
+
 // FootFillet is how far, as a share of the leg, the surface of a foot runs over into the leg's, and sunk how deep in each other the ends of the two lie: over the stretch they share, one sinks as the other comes up, so that the fillet, which adds a quarter of its reach where both are level, leaves the leg as thick there as above and below.
 const (
 	FootFillet = .012
@@ -180,36 +211,33 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 		}
 		return sunk * t
 	}
-	for i := range m.sections {
-		s := m.sections[i]
-		if i == 0 && kind == LegSkin {
-			// The top of the leg is round, for where the body is thin over it.
-			s.y += .03
-			s.front, s.back, s.half = .45*s.front, .45*s.back, .5*s.half
+	at := func(s legSection) {
+		depth, half := m.broad*(s.front+s.back)/2, m.broad*s.half
+		if y := s.y; y < .2 {
+			// A leg that was made slimmer or fatter still fits its foot.
+			t := min((.2-y)/.12, 1)
+			depth, half = depth*(1+t*(m.foot/m.broad-1)), half*(1+t*(m.foot/m.broad-1))
 		}
-		at := func(s legSection) {
-			depth, half := m.broad*(s.front+s.back)/2, m.broad*s.half
-			if y := s.y; y < .2 {
-				// A leg that was made slimmer or fatter still fits its foot.
-				t := math.Min(math.Max((.2-y)/.12, 0), 1)
-				depth, half = depth*(1+t*(m.foot/m.broad-1)), half*(1+t*(m.foot/m.broad-1))
-			}
-			c := m.place(s.f+(s.front-s.back)/2*m.broad, s.y, s.out)
-			depth, half = depth-deep(s.y), half-deep(s.y)
-			r, w := half, depth-half
-			if w < 0 {
-				r, w = (half+depth)/2, 0
-			}
-			q.Points = append(q.Points, [5]float64{c[0], c[1], c[2], r * m.size, w * m.size})
+		c := m.place(s.f+(s.front-s.back)/2*m.broad, s.y, s.out)
+		depth, half = depth-deep(s.y), half-deep(s.y)
+		r, w := half, depth-half
+		if w < 0 {
+			r, w = (half+depth)/2, 0
 		}
+		q.Points = append(q.Points, [5]float64{c[0], c[1], c[2], r * m.size, w * m.size})
+	}
+	if kind == LegSkin {
+		// The top of the leg is round, for where the body is thin over it.
+		s := m.sections[0]
+		at(legSection{s.f, s.y + .03, .45 * s.front, .45 * s.back, .5 * s.half, s.out})
+	}
+	rows := smoothSections(m.sections)
+	for i, s := range rows {
 		if i > 0 {
 			// Where the leg is cut, the section between two is their mean by height.
-			b := m.sections[i-1]
-			for _, y := range []float64{from, m.split - .5*shared, to} {
-				if b.y > y && s.y < y {
-					t := (b.y - y) / (b.y - s.y)
-					mix := func(u, v float64) float64 { return u + t*(v-u) }
-					at(legSection{mix(b.f, s.f), y, mix(b.front, s.front), mix(b.back, s.back), mix(b.half, s.half), mix(b.out, s.out)})
+			for _, y := range []float64{from, to} {
+				if b := rows[i-1]; b.y > y && s.y < y {
+					at(mixSections(b, s, (b.y-y)/(b.y-s.y)))
 				}
 			}
 		}
@@ -218,6 +246,12 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 		}
 	}
 	m.parts = append(m.parts, q)
+}
+
+// oval is put for a solid as round across as an ellipse, sharp at its ends.
+func (m *legMaker) oval(kind LegKind, up [3]float64, points ...[5]float64) {
+	m.put(kind, 0, up, points...)
+	m.parts[len(m.parts)-1].Oval = true
 }
 
 // SockAt is how much of the sock's colour a leg standing as p does has at the height of q: 1 at the foot and 0 from below the elbow up.
@@ -276,7 +310,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	case "cloven":
 		m.cloven()
 	case "hoof":
-		m.put(LegHoof, 0, side, [5]float64{m.at - .010, .060, 0, .029, .003}, [5]float64{m.at, .034, 0, .035, .005}, [5]float64{m.at + .014, -.006, 0, .043, .007})
+		m.oval(LegHoof, side, [5]float64{m.at - .010, .066, 0, .0285, .003}, [5]float64{m.at + .012, -.006, 0, .043, .010})
 	case "bird":
 		m.talons([]float64{-.48, 0, .48}, []float64{.185, .235, .175}, .0155, .034, .12)
 	case "lizard":
@@ -336,7 +370,7 @@ func (m *legMaker) cloven() {
 	o, side := m.at, m.p.Aside
 	for _, s := range []float64{-1, 1} {
 		m.put(LegFoot, .010, side, [5]float64{o - .028, .084, s * .008, .0185, 0}, [5]float64{o - .018, .060, s * .0125, .0175, 0}, [5]float64{o - .012, .050, s * .0140, .0160, 0})
-		m.put(LegHoof, 0, side, [5]float64{o - .011, .046, s * .0135, .0120, .0110}, [5]float64{o - .001, .026, s * .0160, .0142, .0165}, [5]float64{o + .012, -.006, s * .0172, .0155, .0250})
+		m.oval(LegHoof, side, [5]float64{o - .011, .052, s * .0130, .0135, .0120}, [5]float64{o + .009, -.006, s * .0178, .0172, .0270})
 		m.put(LegFoot, .007, side, [5]float64{o - .042, .096, s * .010, .0130, 0}, [5]float64{o - .060, .088, s * .0150, .0108, 0})
 		m.put(LegHoof, 0, side, [5]float64{o - .060, .086, s * .0155, .0098, 0}, [5]float64{o - .065, .073, s * .0160, .0070, 0})
 	}
