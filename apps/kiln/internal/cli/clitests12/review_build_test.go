@@ -259,9 +259,12 @@ materials:
   blue_paint: {color: '#1c3c90', roughness: .6}
   chrome: {color: '#c8c8c8', metallic: 1, roughness: .1}
 parts:
-  - {name: crate, material: red_paint, primitive: box, size: [.4, .3, .4]}
-  - {name: lid, material: blue_paint, primitive: box, size: [.4, .05, .4], move: [0, .2, 0]}
-  - {name: knob, material: chrome, primitive: box, size: [.05, .05, .05], move: [0, .26, 0]}
+  - name: box
+    parts:
+      - {name: crate, material: red_paint, primitive: box, size: [.4, .3, .4]}
+      - {name: lid, material: blue_paint, primitive: box, size: [.4, .05, .4], move: [0, .2, 0]}
+      - {name: knob, material: chrome, primitive: box, size: [.05, .05, .05], move: [0, .26, 0]}
+      - {name: label, material: blue_paint, primitive: box, size: [.1, .1, .02], move: [0, 0, .19]}
 `)
 	code, doc := reviewJSON(t, file, "-texture", "off", "-glb", glb, "-o", filepath.Join(dir, "look.png"))
 	if code != clicore.ExitOK || doc.Weight == nil {
@@ -270,8 +273,12 @@ parts:
 	if doc.Weight.Materials != 2 || doc.Weight.Shared != 1 {
 		t.Errorf("the model has %d materials, %d of them shared away, want 2 and 1", doc.Weight.Materials, doc.Weight.Shared)
 	}
+	// The front of the blue label lies in the front of the red crate, which flickers in one material as in two.
+	if _, stdout, stderr := clitest1.RunCapture(t, "check", glb); !strings.Contains(stdout+stderr, diag.CodeCoplanarOverlap) || !strings.Contains(stdout+stderr, `(material "red_paint")`) || !strings.Contains(stdout+stderr, `(material "blue_paint")`) {
+		t.Errorf("check does not see the label in the crate's side:\n%s%s", stdout, stderr)
+	}
 	args := []string{glb, "-o", filepath.Join(dir, "again.png")}
-	for _, name := range []string{"red_paint", "blue_paint", "chrome", "crate", "lid", "knob"} {
+	for _, name := range []string{"red_paint", "blue_paint", "chrome", "box", "crate", "lid", "knob"} {
 		args = append(args, "-at", name)
 	}
 	code, doc = reviewJSON(t, args...)

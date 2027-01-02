@@ -32,7 +32,7 @@ const (
 	underReach = 0.02
 )
 
-// coplanarPart is one drawn primitive: its object, the name of its material and the material's NSGo Game depth layer.
+// coplanarPart is one drawn primitive, or what one of the materials that became one covers of it: its object, the name of its material and the material's NSGo Game depth layer.
 type coplanarPart struct {
 	object, material string
 	layer            float32
@@ -129,13 +129,36 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 		layer, _ := mat.DepthLayer()
 		fromGLTF[p] = gltfInfo{name: name, layer: layer}
 	})
-	meshes, triParts := sceneclothedit3.WorldMeshesParts(sc, "", true)
+	// Materials that were made one still fight where their colours differ.
+	tints := map[*scenemodel.Part][]partnodes.Tint{}
+	for _, d := range sc.Built.Drawables {
+		if d == nil {
+			continue
+		}
+		if of := partnodes.Tints(d.Node); len(of) > 0 {
+			for i := range d.Parts {
+				p := &d.Parts[i]
+				name := fromGLTF[p].name
+				tints[p] = slices.DeleteFunc(slices.Clone(of), func(t partnodes.Tint) bool { return t.In != name })
+			}
+		}
+	}
+	tintOf := func(p *scenemodel.Part, corners [3]int32) int {
+		return slices.IndexFunc(tints[p], func(t partnodes.Tint) bool {
+			return !slices.ContainsFunc(corners[:], func(v int32) bool { return int(v) >= len(p.VertexColors) || !t.Has(p.VertexColors[v]) })
+		})
+	}
+	meshes, triParts, triCorners := sceneclothedit3.WorldMeshesCorners(sc)
 	var (
 		parts  []coplanarPart
 		tris   []coplanarTri
 		bounds = cadcore.EmptyBBox()
 	)
-	index := map[*scenemodel.Part]int{}
+	type tinted struct {
+		p    *scenemodel.Part
+		tint int
+	}
+	index := map[tinted]int{}
 	coats := map[*scenemodel.Part]bool{}
 	for mi, m := range meshes {
 		for ti, t := range m.Tris {
@@ -149,7 +172,8 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 			if coat {
 				continue
 			}
-			pi, ok := index[p]
+			key := tinted{p, tintOf(p, triCorners[mi][ti])}
+			pi, ok := index[key]
 			if !ok {
 				cp := coplanarPart{object: m.Object, material: p.Material.Name}
 				if g, ok := fromGLTF[p]; ok {
@@ -162,8 +186,11 @@ func coplanarGeometry(sc *sceneclothedit1.Scene) ([]coplanarPart, []coplanarTri,
 				if cp.material == "" {
 					cp.material = fmt.Sprintf("material_%d", p.MaterialID)
 				}
+				if key.tint >= 0 {
+					cp.material = tints[p][key.tint].Name
+				}
 				pi = len(parts)
-				index[p] = pi
+				index[key] = pi
 				parts = append(parts, cp)
 			}
 			var tri coplanarTri

@@ -622,7 +622,7 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		lines = append(lines, doc.Nodes.Advice())
 	}
 	if len(doc.Materials) > 1 {
-		lines = append(lines, reviewMaterials(doc.Materials))
+		lines = append(lines, reviewMaterials(doc.Materials, doc.Weight))
 	}
 	lines = append(lines, doc.Motion.lines(cmp.Or(doc.Model, doc.Scene))...)
 	if len(unseen) > 0 {
@@ -683,7 +683,7 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 }
 
 // reviewMaterials says in a line which materials have the most triangles.
-func reviewMaterials(ms []review.MaterialTriangles) string {
+func reviewMaterials(ms []review.MaterialTriangles, written *partnodes.Weight) string {
 	top := ms[:min(len(ms), reviewTopMaterials)]
 	said := make([]string, len(top), len(top)+1)
 	for i, m := range top {
@@ -697,8 +697,12 @@ func reviewMaterials(ms []review.MaterialTriangles) string {
 		said = append(said, fmt.Sprintf("%d more %d", len(rest), n))
 	}
 	line := "triangles by material: " + strings.Join(said, ", ")
-	if len(ms) > reviewManyMaterials {
-		line += fmt.Sprintf("; %d materials are as many draw calls, so let what looks alike share one", len(ms))
+	n := len(ms)
+	if written != nil {
+		n = written.Materials
+	}
+	if n > reviewManyMaterials {
+		line += fmt.Sprintf("; %d materials are as many draw calls, so let what looks alike share one", n)
 	}
 	return line
 }

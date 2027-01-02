@@ -54,6 +54,17 @@ func WorldMeshesParts(s *sceneclothedit1.Scene, only string, parts bool) ([]scen
 	return out, outParts
 }
 
+// WorldMeshesCorners is WorldMeshesParts of every object that also tells which vertices of its part each triangle joins.
+func WorldMeshesCorners(s *sceneclothedit1.Scene) (meshes []sceneworldmesh.WorldMesh, parts [][]*scenemodel.Part, corners [][][3]int32) {
+	if s == nil || s.Built == nil {
+		return nil, nil, nil
+	}
+	for _, b := range worldMeshBuilders(s, "", true) {
+		meshes, parts, corners = append(meshes, b.M), append(parts, *b.TriParts), append(corners, *b.TriVerts)
+	}
+	return meshes, parts, corners
+}
+
 // worldMeshBuilders welds the meshes of WorldMeshes, tracing where each triangle comes from when trace is set.
 func worldMeshBuilders(s *sceneclothedit1.Scene, only string, trace bool) []*sceneworldmesh.WorldMeshBuilder {
 	var order []string

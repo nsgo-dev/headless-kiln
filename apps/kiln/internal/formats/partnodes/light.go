@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// materialsKey is the key of the node extras that name the materials Light made one of, each with the bounds of what it covered in the space of the node.
+// materialsKey is the key of the node extras that name the materials Light made one of, each with the bounds of what it covered in the space of the node, and with its colour.
 const materialsKey = "kiln_materials"
 
 // Weight is what Light found and left of a model.
@@ -28,15 +28,33 @@ type Weight struct {
 	Saved int `json:"savedBytes,omitempty"`
 }
 
-// coveredOf are the materials the extras of a node name.
-func coveredOf(extras json.RawMessage) []Part {
+// covered is a material that Light made one of with others, with what it covers.
+type covered struct {
+	Part
+	// In is the name of the material it became.
+	In string `json:"in"`
+	// Colour is what the vertices it covers took on, or nil when all of In have one colour.
+	Colour []float64 `json:"colour,omitempty"`
+}
+
+// materialsOf are the materials the extras of a node name.
+func materialsOf(extras json.RawMessage) []covered {
 	var has struct {
-		Materials []Part `json:"kiln_materials"`
+		Materials []covered `json:"kiln_materials"`
 	}
 	if len(extras) == 0 || json.Unmarshal(extras, &has) != nil {
 		return nil
 	}
 	return has.Materials
+}
+
+// coveredOf are the names and bounds of materialsOf.
+func coveredOf(extras json.RawMessage) []Part {
+	var parts []Part
+	for _, c := range materialsOf(extras) {
+		parts = append(parts, c.Part)
+	}
+	return parts
 }
 
 // errStrange says that a file holds something Light does not know how to keep.
@@ -276,7 +294,7 @@ func (l *lighter) share() (int, error) {
 	if shared == 0 {
 		return 0, nil
 	}
-	boxes := make([][]Part, len(l.meshes))
+	boxes := make([][]covered, len(l.meshes))
 	for i := range l.meshes {
 		m := &l.meshes[i]
 		groups, index := [][]primitive{}, map[string]int{}
@@ -287,7 +305,11 @@ func (l *lighter) share() (int, error) {
 				continue
 			}
 			if old.name != "" && len(old.into.names) > 1 {
-				boxes[i] = l.cover(boxes[i], old.name, &p)
+				c := covered{Part: Part{Name: old.name}, In: sharedName(old.into.names)}
+				if old.into.differ {
+					c.Colour = old.colour[:3]
+				}
+				boxes[i] = l.cover(boxes[i], c, &p)
 			}
 			if old.into.differ {
 				if err := l.tint(&p, old.colour); err != nil {
@@ -412,16 +434,17 @@ func (l *lighter) unite(sets func(func(to int, of []int, name string, white bool
 	return l.set("materials", kept, len(kept))
 }
 
-// cover adds the bounds of p to those of the material called name.
-func (l *lighter) cover(boxes []Part, name string, p *primitive) []Part {
+// cover adds the bounds of p to those of the material c.
+func (l *lighter) cover(boxes []covered, c covered, p *primitive) []covered {
 	a := &l.b.accessors[p.Attributes["POSITION"]]
 	if len(a.Min) != 3 || len(a.Max) != 3 {
 		return boxes
 	}
-	i := slices.IndexFunc(boxes, func(b Part) bool { return b.Name == name })
+	i := slices.IndexFunc(boxes, func(b covered) bool { return b.Name == c.Name && b.In == c.In && slices.Equal(b.Colour, c.Colour) })
 	if i < 0 {
 		i = len(boxes)
-		boxes = append(boxes, Part{Name: name, Min: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, Max: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}})
+		c.Min, c.Max = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+		boxes = append(boxes, c)
 	}
 	for k := range 3 {
 		boxes[i].Min[k], boxes[i].Max[k] = min(boxes[i].Min[k], round(a.Min[k])), max(boxes[i].Max[k], round(a.Max[k]))
