@@ -36,6 +36,59 @@ func assertEventOnFrame(t *testing.T, name string, ev animcore.GaitEvent, fps in
 	return idx
 }
 
+func TestAmbientActionStand(t *testing.T) {
+	doc := vrmRig(t)
+	rig, err := anim3d.NewRigAllSkins(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := animclipedit.NewRigPose(rig)
+	for _, side := range []string{"", "left", "right"} {
+		an, rep, err := animbvh.Gait(doc, animcore.GaitOptions{Kind: animbvh.GaitStand, FPS: 30, Side: side})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.PlantError > 1e-5 || len(rep.Events) != 0 {
+			t.Errorf("stand %q report = %+v, want planted feet and no events", side, rep)
+		}
+		if want := map[string]string{"": "right", "left": "left", "right": "right"}[side]; rep.Side != want {
+			t.Errorf("stand %q side = %q, want %q", side, rep.Side, want)
+		}
+		frames, err := animbvh.ClipFrames(rp, an)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLoopSeam(t, "stand "+side, rp, frames)
+		on, off, s := "Right", "Left", float32(-1)
+		if side == "left" {
+			on, off, s = "Left", "Right", 1
+		}
+		at := func(gl []math3d.Transform, name string) math3d.Vec3 { return gl[boneOf(t, rp, name)].Pos }
+		angle := func(gl []math3d.Transform, side string) float64 {
+			u, k, f := at(gl, side+"UpperLeg"), at(gl, side+"LowerLeg"), at(gl, side+"Foot")
+			return math.Acos(min(1, float64(k.Sub(u).Norm().Dot(f.Sub(k).Norm())))) * 180 / math.Pi
+		}
+		for i, frame := range frames {
+			gl := rp.Globals(frame)
+			if d := s * (at(gl, "Hips").X - rp.RestG[boneOf(t, rp, "Hips")].Pos.X); d < 0.02 {
+				t.Errorf("stand %q frame %d: hips are %.3f m over the leg the weight is on, want at least 0.02", side, i, d)
+			}
+			if a, b := angle(gl, on), angle(gl, off); a > 12 || b < a+4 {
+				t.Errorf("stand %q frame %d: knees bend %.1f degrees under the weight and %.1f loose, want nearly straight and more", side, i, a, b)
+			}
+			if at(gl, on+"UpperLeg").Y <= at(gl, off+"UpperLeg").Y || at(gl, on+"UpperArm").Y >= at(gl, off+"UpperArm").Y {
+				t.Errorf("stand %q frame %d: want the hip up and the shoulder down on the side of the weight", side, i)
+			}
+			if !(at(gl, off+"Foot").Z > at(gl, on+"Foot").Z+0.03) {
+				t.Errorf("stand %q frame %d: want the loose foot ahead", side, i)
+			}
+		}
+	}
+	if _, _, err := animbvh.Gait(doc, animcore.GaitOptions{Kind: animbvh.GaitStand, FPS: 30, Side: "both"}); err == nil {
+		t.Error("stand on side both: want an error")
+	}
+}
+
 func TestAmbientActionSit(t *testing.T) {
 	doc := vrmRig(t)
 	_, rep, rp, frames := gaitFrames(t, doc, animbvh.GaitSit)
@@ -329,7 +382,7 @@ func TestAmbientActionPickupGround(t *testing.T) {
 
 func TestAmbientActionDeterminism(t *testing.T) {
 	doc := vrmRig(t)
-	kinds := []string{animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround}
+	kinds := []string{animbvh.GaitStand, animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround}
 	for _, kind := range kinds {
 		a1, r1, err := animbvh.Gait(doc, animcore.GaitOptions{Kind: kind, FPS: 30})
 		if err != nil {

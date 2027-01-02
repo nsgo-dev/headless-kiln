@@ -11,7 +11,7 @@ import (
 )
 
 // carryKinds are the clips whose hands carry what they hold rather than use it: a sword points ahead and down beside the leg, a spear stands upright and a two-handed sword is held low in both hands, instead of swinging about with the bare hand.
-var carryKinds = []string{animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animcore.GaitHit, animcore.GaitJump, GaitStrafeL, GaitStrafeR, GaitStagger, GaitPatrolLook, GaitTalk}
+var carryKinds = []string{animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, GaitStand, animcore.GaitHit, animcore.GaitJump, GaitStrafeL, GaitStrafeR, GaitStagger, GaitPatrolLook, GaitTalk}
 
 // carryStyle is how a kind of weapon is carried, in degrees: the blade first at pitch above level and out to the hand's side, tried in steps toward last where that would touch the body or the ground, the elbow bent elbow, the arm lifted lift ahead, and swinging swing of a bare arm's way.
 type carryStyle struct {

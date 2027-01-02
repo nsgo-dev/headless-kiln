@@ -185,7 +185,7 @@ type SculptSubsurface struct {
 type SculptPrimitive struct {
 	// Name is an optional identifier, unique among the primitives and made of A-Z, a-z, 0-9, _, . and -, that diagnostics and the -json reports print after the primitive's path, "primitives[i](name)", so a finding can be traced back to the part it is about; copy j of a repeated primitive is "name#j".
 	Name       string     `yaml:"name"`
-	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard, eye, garment or hand
+	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard, eye, garment, hand or body
 	Op         string     `yaml:"op"`         // union (default), subtract, intersect, paint
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
 	ColorBlend *float64   `yaml:"colorBlend"` // colour and material blend radius (metres); nil uses doc ColorBlend, then K
@@ -274,6 +274,9 @@ type SculptPrimitive struct {
 	Feathers *sceneplume.Spec `yaml:"feathers"`
 	// Hand is what a hand, which runs from its wrist A to its fingertips B, changes of its Style (scenelay.HandSpec).
 	Hand *scenelay.HandSpec `yaml:"hand"`
+	// Body is what a body changes of its Style (scenelay.BodySpec), and Laid is set on each part kiln lays for it (scenebody).
+	Body *scenelay.BodySpec `yaml:"body"`
+	Laid bool               `json:"-" yaml:"-" xml:"-"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`

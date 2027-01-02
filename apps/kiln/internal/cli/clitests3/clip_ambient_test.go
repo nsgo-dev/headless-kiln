@@ -22,6 +22,8 @@ func TestClipAmbientActions(t *testing.T) {
 		args   []string
 		events []string
 	}{
+		{"stand", nil, nil},
+		{"stand", []string{"-side", "left", "-name", "stand_left"}, nil},
 		{"sit", nil, nil},
 		{"wave", nil, []string{"wave_peak"}},
 		{"wave", []string{"-side", "left", "-name", "wave_left"}, []string{"wave_peak"}},

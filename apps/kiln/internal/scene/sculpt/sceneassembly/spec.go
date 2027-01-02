@@ -34,6 +34,8 @@ func buildFormats() {
 				return "Feathers"
 			case "HandSpec":
 				return "Hand"
+			case "BodySpec":
+				return "Body"
 			case "SculptTubeGather":
 				return "Gather"
 			}
@@ -83,6 +85,7 @@ func buildFormats() {
 		{Name: "plume", Params: []formspec.Param{formspec.P("points", ""), formspec.P("up", "")}, Doc: "crest"},
 		{Name: "plumage", Params: []formspec.Param{formspec.PReq("on")}},
 		{Name: "hand", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "style", Default: scenelay.HandStyles[0], Type: formspec.Enum(scenelay.HandStyles...)}, formspec.P("hand", "")}, Doc: "wrist to tips"},
+		{Name: "body", Params: []formspec.Param{{Name: "style", Default: scenelay.BodyStyles[0], Type: formspec.Enum(scenelay.BodyStyles...)}, formspec.P("body", "")}, Doc: "a person, rigged"},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
 		Name:  "sculpt",

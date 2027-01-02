@@ -9,13 +9,22 @@ import (
 
 // tubeParam is the fraction of prim i's tube length nearest (x, y, z), on the tube or, for a mirrored primitive, on whichever of it and its reflection is nearer.
 func (f *SculptField) tubeParam(i int, x, y, z float64) float64 {
+	return f.along(i, f.Prims[i].Tube.ParamAt, x, y, z)
+}
+
+// boneParam is tubeParam for the tube's bones.
+func (f *SculptField) boneParam(i int, x, y, z float64) float64 {
+	return f.along(i, f.Prims[i].Tube.BoneAt, x, y, z)
+}
+
+func (f *SculptField) along(i int, at func(x, y, z float64) (t, d float64), x, y, z float64) float64 {
 	p := &f.Prims[i]
-	t, d := p.Tube.ParamAt(x, y, z)
+	t, d := at(x, y, z)
 	if p.MirrorAxis != "" {
 		q := [3]float64{x, y, z}
 		ax := scenesculpt.AxisIdx(p.MirrorAxis)
 		q[ax] = -q[ax]
-		if tm, dm := p.Tube.ParamAt(q[0], q[1], q[2]); dm < d {
+		if tm, dm := at(q[0], q[1], q[2]); dm < d {
 			t = tm
 		}
 	}

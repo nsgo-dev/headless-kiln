@@ -15,7 +15,7 @@ import (
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
 var (
-	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage", "hand"}
+	SculptShapes           = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "layer", "eye", "garment", "wing", "fan", "plume", "plumage", "hand", "body"}
 	SculptPrimOps          = []string{"union", "subtract", "intersect", "paint"}
 	sculptGroupOps         = []string{"union", "subtract", "intersect"}
 	SculptAxes             = []string{"x", "y", "z"}
@@ -345,6 +345,15 @@ var SculptNotes = map[string]formspec.Note{
 	"HandSpec.curl":                   {Doc: "1: fist"},
 	"HandSpec.spread":                 {Default: "1"},
 	"HandSpec.broad":                  {Default: "1"},
+	"BodySpec.height":                 {Doc: "m; its style's"},
+	"BodySpec.heads":                  {Doc: "height in heads"},
+	"BodySpec.build":                  {Enum: scenelay.BodyBuilds},
+	"BodySpec.shirt":                  {Doc: "material or hex"},
+	"BodySpec.trousers":               {Doc: "the same"},
+	"BodySpec.shoes":                  {Doc: "the same"},
+	"BodySpec.sole":                   {Default: "shoes"},
+	"BodySpec.sleeves":                {Doc: "0-1 of the arm"},
+	"BodySpec.legs":                   {Default: "1"},
 	"HandSpec.side":                   {Enum: scenelay.HandSides},
 	"CutSpec":                         {Doc: "hem, top, waist: heights."},
 	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},
