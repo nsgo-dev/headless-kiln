@@ -1,7 +1,6 @@
 package scenelook
 
 import (
-	"fmt"
 	"math"
 	"testing"
 )
@@ -90,27 +89,36 @@ func TestSurfacesFadeWithTexels(t *testing.T) {
 	}
 }
 
-// TestPatternsKeepTheirMean checks that a surface is as light and as shaded in a map whose texels hold half of its pattern, or none, as in one that holds all.
+// TestPatternsKeepTheirMean checks that a surface with a fine pattern is as light and as shaded in a map whose texels hold half of the pattern, or none, as in one that holds all.
 func TestPatternsKeepTheirMean(t *testing.T) {
-	for _, name := range Names() {
-		l := lookOf(name)
-		l.Coats = nil
-		const n = 400
+	for _, c := range []struct {
+		name string
+		// half and none are texels, in the surface's scale, that hold half of its pattern and nothing of it.
+		half, none, limit float64
+	}{
+		{"cloth", 0.377, 0.8, 0.01}, {"skin", 0.09, 0.2, 0.02}, {"horn", 0.377, 0.8, 0.02}, {"wood", 0.45, 1, 0.02}, {"leather", 0.264, 0.6, 0.02}, {"straw", 0.264, 1, 0.02}, {"wicker", 0.377, 0.8, 0.02},
+	} {
+		l := lookOf(c.name)
+		// A square patch of 60 by 60 on each of two sides.
 		means := func(texel float64) (light, shade float64) {
-			for i := range n * n {
-				in := Point{P: [3]float64{float64(i%n) * 30 * l.Scale / n, float64(i/n) * 30 * l.Scale / n, 0.31}, Side: [3]float64{0, 0, 1}, Open: 1, Along: 0.6, Low: -1, Base: RGB{0.25, 0.22, 0.18}, Rough: l.Kind.Roughness, Metal: l.Kind.Metallic, Texel: texel * l.Scale}
+			const n = 300
+			for i := range 2 * n * n {
+				a, b := float64(i%n)*60*l.Scale/n, float64(i/n%n)*60*l.Scale/n
+				in := Point{P: [3]float64{a, b, 0.31}, Side: [3]float64{0, 0, 1}, Open: 1, Along: 0.6, Low: -1, Base: RGB{0.25, 0.22, 0.18}, Rough: l.Kind.Roughness, Metal: l.Kind.Metallic, Texel: texel * l.Scale}
+				if i >= n*n {
+					in.P, in.Side = [3]float64{a, 0.31, b}, [3]float64{0, 1, 0}
+				}
 				s, _ := l.At(&in)
-				light, shade = light+s.Color.luma()/(n*n), shade+s.Shade/(n*n)
+				light, shade = light+s.Color.luma()/(2*n*n), shade+s.Shade/(2*n*n)
 			}
 			return light, shade
 		}
 		light, shade := means(1e-6)
-		out := ""
-		for _, texel := range []float64{.05, .1, .2, .3, .5, .8, 1.5} {
-			a, b := means(texel)
-			out += fmt.Sprintf("  %.2f: %+.3f %+.3f", texel, a/light-1, b-shade)
+		for _, texel := range []float64{c.half, c.none} {
+			if y, dark := means(texel); math.Abs(y/light-1) > c.limit || math.Abs(dark-shade) > c.limit {
+				t.Errorf("%s in texels of %g: %.2f %% lighter than in the finest ones, and %.3f shaded instead of %.3f", c.name, texel, 100*(y/light-1), dark, shade)
+			}
 		}
-		t.Errorf("PATTERN %-14s %.3f %.3f %s", name, light, shade, out)
 	}
 }
 

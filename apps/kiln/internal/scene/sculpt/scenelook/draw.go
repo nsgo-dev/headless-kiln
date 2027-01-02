@@ -255,7 +255,7 @@ func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
 	quiet := lerp(1, 0.5, gloss)
 	late := held(step(0.30, 0.92, t)*step(1.0, 0.95, t), 0.365, see)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.035}, 5.5, 3, 82)
-	pore := lerp(0.15, 1, side) * step(0.24, 0.46, l.see(in, 0.09)*noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83))
+	pore := lerp(0.15, 1, side) * held(step(0.24, 0.46, noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83)), 0.107, l.see(in, 0.09))
 	h := 0.030*late + 0.035*fibre - 0.045*pore
 	s.Height += h * l.Scale * lerp(1, 0.15, gloss)
 	s.Shade = 0.4 * quiet * pore

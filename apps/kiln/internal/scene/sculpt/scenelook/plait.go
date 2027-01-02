@@ -130,12 +130,12 @@ func drawWicker(s *Sample, in *Point, q [3]float64, l *Look) {
 	p.f += 0.07 * noise(scaled(q, 0.4), l.Seed+521)
 	row, y := p.row()
 	over := 0.5 + 0.5*math.Cos(math.Pi*(p.u+float64(row&1)))
-	// What the rods come to where the texels are too coarse for them: how high, how shaded and how brown.
-	high, dark, brown := 0.557, 0.372, 0.147
+	// What the rods come to where the texels are too coarse for them: how high, how shaded and how brown, the last weighed by the light of the rods since the brown lies in their shade.
+	high, dark, brown := 0.557, 0.372, 0.117
 	if p.n > 0 && p.n < 6 {
 		// On a rim or a handle the rods only wind round.
 		over = 1
-		high, dark, brown = 0.795, 0.156, 0.038
+		high, dark, brown = 0.795, 0.156, 0.025
 	}
 	see := l.see(in, 0.5)
 	round := math.Sqrt(max(0, 1-y*y))
