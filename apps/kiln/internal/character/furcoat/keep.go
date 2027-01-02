@@ -54,8 +54,8 @@ func (s *source) name(tris int, o Options) string {
 	}
 	ints(tris, len(s.places), len(s.d.Parts))
 	floats(o.Length, s.floor)
-	if o.Flat > 0 {
-		// How long flat fur is goes by the way it lies.
+	if o.Flat > 0 || s.pieces() != nil {
+		// How long flat fur is, and fur inside another piece, goes by the way it lies.
 		floats(o.Flat, o.Clump)
 		floats(o.Comb[:]...)
 		ints(int(o.Seed), len(o.Strokes))

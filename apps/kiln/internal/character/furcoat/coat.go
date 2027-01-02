@@ -343,8 +343,10 @@ func lit(open, albedo float64) float64 {
 }
 
 // lie is how the tip of the fur at vertex i moves along the surface, as a share of its length: along the comb, and a little to a side that changes over about three lengths, so the coat is not laid by a machine.
-func (c *coarse) lie(i int, o Options) [3]float64 {
-	n := c.nrm[i]
+func (c *coarse) lie(i int, o Options) [3]float64 { return c.lieOn(c.nrm[i], i, o) }
+
+// lieOn is the same on a surface that faces along n there.
+func (c *coarse) lieOn(n [3]float64, i int, o Options) [3]float64 {
 	rest := o.Comb
 	if c.way != nil {
 		rest = add(scale(c.way[i], shortLean), [3]float64{0, -sag, 0})

@@ -116,7 +116,7 @@ func (s *source) lengths(c *coarse, near [][]uint32, o Options) {
 	for i := range c.lift {
 		c.lift[i] += 0.01 * full
 	}
-	s.tuck(c)
+	s.tuck(c, o)
 }
 
 // slopes is how fast the fur may grow from the neighbour k of vertex i to i. Flat fur reaches so far over what it leans to that it would end in a cuff there, as above a paw, if that were much shorter.
