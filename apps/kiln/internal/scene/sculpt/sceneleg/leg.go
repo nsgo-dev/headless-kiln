@@ -2,13 +2,16 @@
 package sceneleg
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 // Shape is the shape of a leg.
@@ -179,6 +182,10 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 	if doc.Materials[m].Color == hornColor {
 		pad = padColor
 	}
+	sock, err := sockOf(doc, p, strings.TrimSpace(o.Sock), e.Sub)
+	if err != nil {
+		return nil, err
+	}
 	var out []scenesculpt.ExpandedPrim
 	for k, part := range scenelay.Leg(style, o.Hind != nil && *o.Hind, &o, pose) {
 		blend, up := e.Scale()*part.K, part.Up
@@ -204,6 +211,9 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 		q.Points = make([]scenesculpt.SculptTubePoint, len(part.Points))
 		for i, v := range part.Points {
 			q.Points[i] = scenesculpt.SculptTubePoint{Pos: [3]float64{v[0], v[1], v[2]}, Radius: v[3], Width: v[4]}
+			if sock != nil && (part.Kind == scenelay.LegSkin || part.Kind == scenelay.LegFoot) {
+				q.Points[i].Color = sock(scenelay.SockAt(pose, q.Points[i].Pos))
+			}
 		}
 		out = append(out, e.Made(q))
 	}
@@ -217,6 +227,37 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 		out = append(out, e.Made(q))
 	}
 	return out, nil
+}
+
+// sockOf gives the colour of the leg p by how much of its sock's it has, nil for a leg without a sock.
+func sockOf(doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, sock string, field func(parts ...any) string) (func(t float64) string, error) {
+	if sock == "" {
+		return nil, nil
+	}
+	to, err := scenesculpt.ParseSculptColor(field("leg", "sock"), sock)
+	if err != nil {
+		return nil, err
+	}
+	own, from := p.Color, math3d.Vec4{X: 1, Y: 1, Z: 1}
+	if i := slices.IndexFunc(doc.Materials, func(m scenesculpt.SculptMaterial) bool {
+		return strings.TrimSpace(m.Name) == strings.TrimSpace(p.Material)
+	}); own == "" && i >= 0 {
+		own = doc.Materials[i].Color
+	}
+	if own == "" {
+		own = doc.Color
+	}
+	if own != "" {
+		if from, err = scenesculpt.ParseSculptColor(field("color"), own); err != nil {
+			return nil, err
+		}
+	}
+	return func(t float64) string {
+		mix := func(a, b float32) uint8 {
+			return scenecore1.Unit8(scenecore1.InternalLinearToSRGB(float64(a) + t*float64(b-a)))
+		}
+		return fmt.Sprintf("#%02x%02x%02x", mix(from.X, to.X), mix(from.Y, to.Y), mix(from.Z, to.Z))
+	}, nil
 }
 
 // refuse is the error of a key a leg does not take.

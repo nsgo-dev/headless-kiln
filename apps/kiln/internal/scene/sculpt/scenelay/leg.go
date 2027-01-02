@@ -11,6 +11,8 @@ type LegSpec struct {
 	Foot  *float64 `yaml:"foot"`
 	// Claw names the material of the claws, the hooves and the pads, by default a dark horn.
 	Claw string `yaml:"claw"`
+	// Sock is the colour of the foot and the leg up to the wrist or the hock, which runs into the leg's own above it, by default that.
+	Sock string `yaml:"sock"`
 }
 
 // LegStyles are the kinds of leg: a dog's or a cat's on four toes, a bear's or a badger's on its whole sole, one with a cloven and one with a whole hoof, a hare's with its long hind foot, a bird's and a lizard's.
@@ -216,6 +218,12 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 		}
 	}
 	m.parts = append(m.parts, q)
+}
+
+// SockAt is how much of the sock's colour a leg standing as p does has at the height of q: 1 at the foot and 0 from below the elbow up.
+func SockAt(p LegPose, q [3]float64) float64 {
+	t := min(max((.46-(q[1]-p.Foot[1])/(p.Joint[1]-p.Foot[1]))/.18, 0), 1)
+	return t * t * (3 - 2*t)
 }
 
 // Leg is the solids of an animal's leg of a style, standing as p does, in the order they join.

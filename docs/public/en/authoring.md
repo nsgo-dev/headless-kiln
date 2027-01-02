@@ -2870,6 +2870,7 @@ The shoulder or thigh runs into the body over `k`, the elbow, knee, wrist and ho
 | `leg: {hind}` | Whether it is a hind leg; when absent the one of two that stands further back is. |
 | `leg: {broad}` | How thick the leg is for its length, 0.5 to 2, 1 when absent. |
 | `leg: {foot}` | How large the foot is, 0.5 to 2, 1 when absent. |
+| `leg: {sock}` | The colour of the foot, which runs up into the leg's own below the elbow. |
 | `leg: {claw}` | The material of claws, hooves and pads, a dark horn when absent. |
 
 - Set `a` at about 0.72 of the height of the back in front and 0.8 behind: everything else is measured from `a` to `b`. A `frame` turns the leg.

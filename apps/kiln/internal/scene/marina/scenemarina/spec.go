@@ -357,6 +357,7 @@ var SculptNotes = map[string]formspec.Note{
 	"LegSpec.hind":                    {Doc: "the one further back when unset"},
 	"LegSpec.broad":                   {Default: "1"},
 	"LegSpec.foot":                    {Doc: "size", Default: "1"},
+	"LegSpec.sock":                    {Doc: "colour of the foot"},
 	"LegSpec.claw":                    {Doc: "material", Default: "dark horn"},
 	"CutSpec":                         {Doc: "hem, top, waist: heights."},
 	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},

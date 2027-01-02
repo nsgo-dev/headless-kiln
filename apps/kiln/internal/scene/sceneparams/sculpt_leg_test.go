@@ -78,6 +78,7 @@ func TestSculptLegErrors(t *testing.T) {
 		{"- {shape: leg, a: [.1, 0, 0], b: [.1, .5, 0]}", "ground"},
 		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], leg: {foot: 9}}", "foot"},
 		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], leg: {claw: ivory}}", "ivory"},
+		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], leg: {sock: blackish}}", "sock"},
 		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], radius: .1}", "radius"},
 		{"- {shape: leg, a: [.1, .5, 0], b: [.1, 0, 0], op: subtract}", "op"},
 		{"- {shape: sphere, radius: .1, leg: {foot: 1}}", "only a leg"},
