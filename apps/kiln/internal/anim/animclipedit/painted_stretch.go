@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/furcoat"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -22,6 +23,10 @@ const (
 	paintedLeast = 0.15
 	// paintedFrames is the most poses a clip is looked at in.
 	paintedFrames = 24
+	// paintedLooks is how many clips, the worst first, are looked at for paint that can be seen.
+	paintedLooks = 4
+	// paintedFur is how near fur has to be to hide an edge, as a share of the figure's height.
+	paintedFur = 0.02
 )
 
 // PaintedStretch is the pose of a model's clips that pulls its paint apart most.
@@ -33,8 +38,9 @@ type PaintedStretch struct {
 	Edges int
 	Grown float64
 	Ratio float64
-	// At is the middle of the worst edge at rest, and Bones what its ends follow, the strongest first.
+	// At is the middle of the worst edge at rest, Posed where the pose takes it, and Bones what its ends follow, the strongest first.
 	At    [3]float64
+	Posed [3]float64
 	Bones []string
 }
 
@@ -52,12 +58,12 @@ type paintedMesh struct {
 	verts      []uint32
 }
 
-// FindPaintedStretch plays the clips of doc and finds where they pull paint apart: the edges of its skinned meshes that go from one colour of the base colour texture or the vertex colours to a clearly different one and grow to more than PaintedStretchLimit times their length. ok is false when that is too little to see.
+// FindPaintedStretch plays the clips of doc and finds where they pull paint apart: the edges of its skinned meshes that go from one colour of the base colour texture or the vertex colours to a clearly different one and grow to more than PaintedStretchLimit times their length. What lies under fur shells is left out, and so are these, whose strands hide it, and so is what the pose lets nobody see, such as skin under a waistcoat. ok is false when that is too little to notice.
 func FindPaintedStretch(doc *gltf.Document) (worst PaintedStretch, ok bool, err error) {
 	if len(doc.Animations) == 0 || len(doc.Skins) == 0 {
 		return worst, false, nil
 	}
-	meshes, height := paintedMeshes(doc)
+	meshes, solid, height := paintedMeshes(doc)
 	if len(meshes) == 0 {
 		return worst, false, nil
 	}
@@ -66,9 +72,13 @@ func FindPaintedStretch(doc *gltf.Document) (worst PaintedStretch, ok bool, err 
 		return worst, false, err
 	}
 	player.SetLoop(false)
-	var mats []math3d.Mat4
-	var at paintedEdge
-	in := -1
+	// The worst pose of each clip, the worst first.
+	type pose struct {
+		clip  int
+		time  float64
+		grown float64
+	}
+	var poses []pose
 	for ai := range doc.Animations {
 		if err := player.Play(ai); err != nil {
 			return worst, false, err
@@ -77,44 +87,77 @@ func FindPaintedStretch(doc *gltf.Document) (worst PaintedStretch, ok bool, err 
 		if !(dur > 0) {
 			continue
 		}
+		most := pose{clip: ai}
 		for _, t := range paintedTimes(dur) {
 			player.Seek(time.Duration(t * float64(time.Second)))
-			pose := PaintedStretch{Clip: doc.Animations[ai].Name, Time: t}
-			var most paintedEdge
-			of := -1
-			for m := range meshes {
-				pm := &meshes[m]
-				if mats, err = player.SkinMatricesForNodeInto(pm.node, mats); err != nil {
-					return worst, false, err
-				}
-				pos := pm.pose(mats)
-				for _, ed := range pm.edges {
-					long := float64(pos[ed.a].Dist(pos[ed.b]))
-					r := long / float64(ed.rest)
-					if !(r > PaintedStretchLimit) || math.IsInf(r, 0) {
-						continue
-					}
-					pose.Edges++
-					pose.Grown += (long - float64(ed.rest)) / height
-					if r > pose.Ratio {
-						pose.Ratio, most, of = r, ed, m
-					}
-				}
+			got, _, _, err := stretchOf(meshes, player, height, nil)
+			if err != nil {
+				return worst, false, err
 			}
-			if pose.Grown > worst.Grown {
-				worst, at, in = pose, most, of
+			if got.Grown > most.grown {
+				most.time, most.grown = t, got.Grown
+			}
+		}
+		if most.grown > paintedLeast {
+			poses = append(poses, most)
+		}
+	}
+	slices.SortStableFunc(poses, func(a, b pose) int { return cmp.Compare(b.grown, a.grown) })
+	for _, p := range poses[:min(len(poses), paintedLooks)] {
+		if err := player.Play(p.clip); err != nil {
+			return worst, false, err
+		}
+		player.Seek(time.Duration(p.time * float64(time.Second)))
+		seen, err := inSight(solid, player, height)
+		if err != nil {
+			return worst, false, err
+		}
+		got, pm, at, err := stretchOf(meshes, player, height, seen)
+		if err != nil {
+			return worst, false, err
+		}
+		if got.Grown > paintedLeast {
+			va, vb := pm.verts[at.a], pm.verts[at.b]
+			got.Clip, got.Time = doc.Animations[p.clip].Name, p.time
+			got.At = vec64(pm.prim.Positions[va].Lerp(pm.prim.Positions[vb], 0.5))
+			got.Bones = pm.bones(doc, va, vb)
+			return got, true, nil
+		}
+	}
+	return worst, false, nil
+}
+
+// stretchOf measures the painted edges of meshes as player poses them now, those that seen shows, or all for nil. pm and at are the worst of them, pm nil when none has grown past PaintedStretchLimit.
+func stretchOf(meshes []paintedMesh, player *anim3d.Player, height float64, seen func(math3d.Vec3) bool) (pose PaintedStretch, pm *paintedMesh, at paintedEdge, err error) {
+	var mats []math3d.Mat4
+	for m := range meshes {
+		if mats, err = player.SkinMatricesForNodeInto(meshes[m].node, mats); err != nil {
+			return pose, nil, at, err
+		}
+		pos := meshes[m].pose(meshes[m].verts, mats)
+		for _, ed := range meshes[m].edges {
+			long := float64(pos[ed.a].Dist(pos[ed.b]))
+			r := long / float64(ed.rest)
+			if !(r > PaintedStretchLimit) || math.IsInf(r, 0) {
+				continue
+			}
+			mid := pos[ed.a].Lerp(pos[ed.b], 0.5)
+			if seen != nil && !seen(mid) {
+				continue
+			}
+			pose.Edges++
+			pose.Grown += (long - float64(ed.rest)) / height
+			if r > pose.Ratio {
+				pose.Ratio, pm, at = r, &meshes[m], ed
+				pose.Posed = vec64(mid)
 			}
 		}
 	}
-	if in < 0 {
-		return worst, false, nil
-	}
-	pm := &meshes[in]
-	va, vb := pm.verts[at.a], pm.verts[at.b]
-	mid := pm.prim.Positions[va].Lerp(pm.prim.Positions[vb], 0.5)
-	worst.At = [3]float64{float64(mid.X), float64(mid.Y), float64(mid.Z)}
-	worst.Bones = pm.bones(doc, va, vb)
-	return worst, worst.Grown > paintedLeast, nil
+	return pose, pm, at, nil
+}
+
+func vec64(v math3d.Vec3) [3]float64 {
+	return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
 }
 
 // paintedTimes are the times of a clip of dur seconds to look at, its ends among them.
@@ -131,11 +174,12 @@ func paintedTimes(dur float64) []float64 {
 	return times
 }
 
-// paintedMeshes finds the painted edges of doc's skinned meshes, and how tall those stand at rest.
-func paintedMeshes(doc *gltf.Document) ([]paintedMesh, float64) {
+// paintedMeshes finds the painted edges of doc's skinned meshes, solid all of these without their fur, and how tall they stand at rest.
+func paintedMeshes(doc *gltf.Document) (painted, solid []paintedMesh, height float64) {
 	images := map[int]image.Image{}
 	lo, hi := float32(math.Inf(1)), float32(math.Inf(-1))
 	var out []paintedMesh
+	var fur []math3d.Vec3
 	for ni := range doc.Nodes {
 		n := &doc.Nodes[ni]
 		if n.Mesh < 0 || n.Mesh >= len(doc.Meshes) || n.Skin < 0 || n.Skin >= len(doc.Skins) {
@@ -150,17 +194,52 @@ func paintedMeshes(doc *gltf.Document) ([]paintedMesh, float64) {
 			for _, v := range p.Positions {
 				lo, hi = min(lo, v.Y), max(hi, v.Y)
 			}
+			if p.Material >= 0 && p.Material < len(doc.Materials) && doc.Materials[p.Material].Name == furcoat.PartName {
+				fur = append(fur, p.Positions...)
+				continue
+			}
 			out = append(out, paintedMesh{node: ni, skin: n.Skin, prim: p})
 		}
 	}
-	height := float64(hi - lo)
+	height = float64(hi - lo)
 	if !(height > 0) || math.IsInf(height, 0) {
-		return nil, 0
+		return nil, nil, 0
 	}
+	solid = slices.Clone(out)
+	hidden := nearAny(fur, float32(paintedFur*height))
 	for m := range out {
 		out[m].findEdges(paintOf(doc, out[m].prim, images), float32(5e-4*height))
+		pm := &out[m]
+		pm.edges = slices.DeleteFunc(pm.edges, func(e paintedEdge) bool {
+			a, b := pm.prim.Positions[pm.verts[e.a]], pm.prim.Positions[pm.verts[e.b]]
+			return hidden(a) && hidden(b) || hidden(a.Lerp(b, 0.5))
+		})
 	}
-	return slices.DeleteFunc(out, func(pm paintedMesh) bool { return len(pm.edges) == 0 }), height
+	return slices.DeleteFunc(out, func(pm paintedMesh) bool { return len(pm.edges) == 0 }), solid, height
+}
+
+// nearAny returns what tells whether a place is within about reach of one of points.
+func nearAny(points []math3d.Vec3, reach float32) func(math3d.Vec3) bool {
+	cell := func(p math3d.Vec3) [3]int32 {
+		at := p.Scale(1 / reach)
+		return [3]int32{int32(math.Floor(float64(at.X))), int32(math.Floor(float64(at.Y))), int32(math.Floor(float64(at.Z)))}
+	}
+	full := map[[3]int32]bool{}
+	for _, p := range points {
+		full[cell(p)] = true
+	}
+	return func(p math3d.Vec3) bool {
+		if len(full) == 0 {
+			return false
+		}
+		c := cell(p)
+		for i := range int32(27) {
+			if full[[3]int32{c[0] + i%3 - 1, c[1] + i/3%3 - 1, c[2] + i/9 - 1}] {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // paintOf returns the colour of p part of the way from vertex a to b, or nil where it is all of one.
@@ -227,20 +306,10 @@ func (pm *paintedMesh) findEdges(paint func(a, b uint32, t float32) [3]float32, 
 		}
 		return slot[v] - 1
 	}
-	corners := len(p.Indices)
-	if corners == 0 {
-		corners = len(p.Positions)
-	}
-	corner := func(k int) uint32 {
-		if len(p.Indices) == 0 {
-			return uint32(k)
-		}
-		return p.Indices[k]
-	}
-	edges := make([][2]uint32, 0, corners)
-	for t := 0; t+2 < corners; t += 3 {
+	edges := make([][2]uint32, 0, corners(p))
+	for t := 0; t+2 < corners(p); t += 3 {
 		for k := range 3 {
-			a, b := corner(t+k), corner(t+(k+1)%3)
+			a, b := corner(p, t+k), corner(p, t+(k+1)%3)
 			if max(a, b) < uint32(len(p.Positions)) {
 				edges = append(edges, [2]uint32{min(a, b), max(a, b)})
 			}
@@ -269,10 +338,10 @@ func (pm *paintedMesh) findEdges(paint func(a, b uint32, t float32) [3]float32, 
 	}
 }
 
-// pose returns where pm's vertices go under the skin's matrices.
-func (pm *paintedMesh) pose(mats []math3d.Mat4) []math3d.Vec3 {
-	out := make([]math3d.Vec3, len(pm.verts))
-	for i, v := range pm.verts {
+// pose returns where the vertices verts of pm go under the skin's matrices.
+func (pm *paintedMesh) pose(verts []uint32, mats []math3d.Mat4) []math3d.Vec3 {
+	out := make([]math3d.Vec3, len(verts))
+	for i, v := range verts {
 		w := pm.prim.Weights0[v]
 		for k, x := range [4]float32{w.X, w.Y, w.Z, w.W} {
 			if j := int(pm.prim.Joints0[v][k]); x != 0 && j < len(mats) {

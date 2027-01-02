@@ -178,7 +178,7 @@ func whereabouts(nodes []*scene3d.Node) math3d.Vec3 {
 	return math3d.Vec3{X: sum.X, Z: sum.Z}
 }
 
-// movingNodes are the joints and the nodes that carry what b draws, and a tenth of its size, how far from a node its turning is measured.
+// movingNodes are the joints, and the nodes that carry what b draws without any, and a tenth of its size, how far from a node its turning is measured.
 func movingNodes(b *scenemodel.Built) ([]*scene3d.Node, float32) {
 	var nodes []*scene3d.Node
 	seen := map[*scene3d.Node]bool{}
@@ -192,22 +192,28 @@ func movingNodes(b *scenemodel.Built) ([]*scene3d.Node, float32) {
 		if d == nil {
 			continue
 		}
-		add(d.Node)
-		if d.Skin != nil {
-			for _, j := range d.Skin.Joints {
-				add(j)
-			}
+		if d.Skin == nil {
+			add(d.Node)
+			continue
+		}
+		// A skin goes where its joints go, and the node it hangs from stays behind when a clip walks off.
+		for _, j := range d.Skin.Joints {
+			add(j)
 		}
 	}
 	box, _, _ := scenecore8.TargetBounds(b, "")
 	return nodes, box.Size().Len() / 10
 }
 
-// camera holds the moments at times at one size, so that the tiles can be compared, and goes along with a model that travels. It looks from further round than the large picture, where a step shows its length.
+// camera holds the moments at times at one size, so that the tiles can be compared, and goes along with a model that travels. It looks from further round than the large picture, where a step shows its length, and from the side of what moves furthest, which the body would hide from the other.
 func (r reviewClip) camera(b *scenemodel.Built, times []time.Duration) func(aspect float32) (*scene3d.Camera, error) {
 	box := math3d.AABBEmpty()
 	nodes, _ := movingNodes(b)
 	var failed error
+	around := float32(50)
+	if r.fromRight(nodes) {
+		around = -around
+	}
 	for _, at := range times {
 		r.clip.Pose(at)
 		now, ok, err := scenecore8.TargetBounds(b, "")
@@ -226,12 +232,47 @@ func (r reviewClip) camera(b *scenemodel.Built, times []time.Duration) func(aspe
 		}
 		gone := whereabouts(nodes)
 		here := math3d.AABB{Min: box.Min.Add(gone), Max: box.Max.Add(gone)}
-		return scenecore6.FitCamera(scenecore7.OrbitCamera(here, 50, 12, 0, 38, aspect), aspect, scenecore8.FitMargin, func(fn func(math3d.Vec3)) {
+		return scenecore6.FitCamera(scenecore7.OrbitCamera(here, around, 12, 0, 38, aspect), aspect, scenecore8.FitMargin, func(fn func(math3d.Vec3)) {
 			for _, c := range scenecore4.BoxCorners(here) {
 				fn(c)
 			}
 		}), nil
 	}
+}
+
+// fromRight reports whether what moves furthest from its rest in the clip is on the model's right, as rightMoves tells it.
+func (r reviewClip) fromRight(nodes []*scene3d.Node) bool {
+	where := func() []math3d.Vec3 {
+		gone := whereabouts(nodes)
+		out := make([]math3d.Vec3, len(nodes))
+		for i, n := range nodes {
+			out[i] = n.WorldMatrix().TransformPoint(math3d.Vec3{}).Sub(gone)
+		}
+		return out
+	}
+	// Over the whole clip, since the moments of a walk that are shown may hold the long stride of one side alone.
+	var poses [][]math3d.Vec3
+	for i := range reviewMomentSteps {
+		r.clip.Pose(r.clip.Length() * time.Duration(i) / reviewMomentSteps)
+		poses = append(poses, where())
+	}
+	r.clip.Reset()
+	return rightMoves(where(), poses)
+}
+
+// rightMoves reports whether what goes furthest from rest in poses is on the right, at -X, and nothing on the left goes nearly as far, as in a wave but not in a walk.
+func rightMoves(rest []math3d.Vec3, poses [][]math3d.Vec3) bool {
+	var left, right float32
+	for _, pose := range poses {
+		for i, p := range pose {
+			if far := p.Sub(rest[i]).Len(); rest[i].X < 0 {
+				right = max(right, far)
+			} else {
+				left = max(left, far)
+			}
+		}
+	}
+	return left < right*0.7
 }
 
 // posed are the -at that name a moment of a clip, and rest the others.

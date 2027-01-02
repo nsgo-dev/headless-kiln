@@ -61,8 +61,8 @@ func namedThings(b *scenemodel.Built, written []reviewPart) []review.Named {
 	return out
 }
 
-// reviewAsked are the questions of a sheet, the weightiest first: those of rep, and those that the pictures themselves raise.
-func reviewAsked(b *scenemodel.Built, rep *review.Report, sheet *image.RGBA, tile image.Point, moments []reviewMoment) []review.Question {
+// reviewAsked are the questions of a sheet, the weightiest first: those of rep, and those that the pictures themselves raise, as far as found does not answer them.
+func reviewAsked(b *scenemodel.Built, rep *review.Report, found []review.Finding, sheet *image.RGBA, tile image.Point, moments []reviewMoment) []review.Question {
 	if len(rep.Shown) == 0 && len(rep.Questions) == 0 {
 		return nil
 	}
@@ -71,7 +71,7 @@ func reviewAsked(b *scenemodel.Built, rep *review.Report, sheet *image.RGBA, til
 		out = append(out, review.Question{Tile: "REVIEW", Pictured: true, Weight: 0.95, Text: text})
 	}
 	if m, ok := widest(b, moments); ok {
-		out = append(out, review.Question{Tile: m.label, Pictured: true, Weight: 0.85, Text: askClip(b)})
+		out = append(out, review.Question{Tile: m.label, Pictured: true, Weight: 0.85, Text: askClip(b, found)})
 	}
 	slices.SortStableFunc(out, func(a, b review.Question) int { return cmp.Compare(b.Weight, a.Weight) })
 	rest := "what else would a strict judge mark down first"
@@ -81,9 +81,9 @@ func reviewAsked(b *scenemodel.Built, rep *review.Report, sheet *image.RGBA, til
 	return append(out[:min(len(out), reviewQuestions)], review.Question{Text: rest, Pictured: true})
 }
 
-// askClip is the question about the moment of a clip: only what is held by bones stretches.
-func askClip(b *scenemodel.Built) string {
-	if slices.ContainsFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return d != nil && d.Skin != nil }) {
+// askClip is the question about the moment of a clip: only what is held by bones stretches, and what has been found to needs no asking.
+func askClip(b *scenemodel.Built, found []review.Finding) string {
+	if !slices.ContainsFunc(found, func(f review.Finding) bool { return f.Code == codeSmear }) && slices.ContainsFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return d != nil && d.Skin != nil }) {
 		return "does a stripe or the skin stretch where the limb joins; would a stranger name the clip"
 	}
 	return "would a stranger name what moves and how"

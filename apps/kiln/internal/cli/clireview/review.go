@@ -387,10 +387,12 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			checked = build.check(a, shown, name, id)
 			defer checked()
 		}
-		motion := func() *ReviewMotion { return nil }
+		motion, smear := func() *ReviewMotion { return nil }, func() *review.Finding { return nil }
 		if in.Clip == nil {
 			motion = reviewMotion(shown, id)
 			defer motion()
+			smear = reviewSmear(shown, id, rep.Bounds)
+			defer smear()
 		}
 
 		var moments []reviewMoment
@@ -417,7 +419,10 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		doc.TileWidth, doc.TileHeight = c.Size.W, c.Size.H
-		doc.Questions = reviewAsked(b, rep, sheet, image.Pt(2*c.Size.W+reviewGap, 2*c.Size.H+reviewGap), moments)
+		if f := smear(); f != nil {
+			doc.Findings = append(doc.Findings, *f)
+		}
+		doc.Questions = reviewAsked(b, rep, doc.Findings, sheet, image.Pt(2*c.Size.W+reviewGap, 2*c.Size.H+reviewGap), moments)
 		if err := climesh.WritePNGFile(out, sheet); err != nil {
 			return err
 		}
@@ -662,9 +667,13 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		lines = append(lines, fmt.Sprintf("%d. %s: %s", i+1, f.Code, f.Message), "   fix: "+f.Fix)
 	}
 	if len(doc.Findings) == 0 && errs == 0 {
-		lines = append(append(lines, "no measurable fault"), reviewAskedLines(doc.Questions)...)
+		lines = append(lines, "no measurable fault")
 	}
 	if errs == 0 {
+		// A clip may be worth what it stretches, so that alone leaves the rest to be judged.
+		if len(rep.Findings) == 0 {
+			lines = append(lines, reviewAskedLines(doc.Questions)...)
+		}
 		lines = append(lines, reviewPlain(doc.Plainest)...)
 	}
 	if built {
