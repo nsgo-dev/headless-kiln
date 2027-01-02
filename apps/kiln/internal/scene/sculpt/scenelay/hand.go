@@ -48,7 +48,7 @@ type handStyle struct {
 // The knuckles lie on an arc and the fingers fan out from it, so that gaps of at least a fortieth of the hand, two cells of the grid it is sampled on, stay open past the webs of every style but the mitten.
 var handStyles = map[string]handStyle{
 	"bare": {
-		fingers: []handFinger{{.5, .012, .155, .445, .051, .13, 0}, {.515, .02, .05, .485, .053, .03, .02}, {.495, .01, -.055, .46, .05, -.06, .05}, {.45, -.012, -.152, .365, .043, -.19, .09}},
+		fingers: []handFinger{{.5, .012, .155, .445, .051, .13, 0}, {.515, .02, .05, .485, .053, .03, .02}, {.495, .01, -.055, .46, .05, -.06, .05}, {.465, -.01, -.152, .352, .043, -.19, .09}},
 		wrist:   .115, palm: 1,
 		thumb: [4]hj{{.09, -.035, .095, .07}, {.26, -.095, .222, .058}, {.388, -.135, .314, .05}, {.525, -.142, .404, .037}}, web: .016,
 		thin: 1, swell: .03, pads: true, nails: true,

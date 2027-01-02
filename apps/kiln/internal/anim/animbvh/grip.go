@@ -62,8 +62,8 @@ var (
 	gripMaxThumb  = []float64{35, 50, 70}
 )
 
-// gripShort is how far short of the knuckles, in lengths of a finger's first segment, the middle of a held handle lies.
-const gripShort = 0.5
+// gripShort is how far short of the knuckles, in lengths of a finger's first segment, the middle of a held handle lies, and gripLittle how far at least of the one farthest back.
+const gripShort, gripLittle = 0.5, 0.42
 
 // DefaultGripSkin is the gap in metres a gripping finger stops at from the prop's surface.
 const DefaultGripSkin = 0.002
@@ -631,7 +631,7 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 	along, across, palm := VecOf(hr.Along), VecOf(hr.Across), VecOf(hr.Palm)
 	var knuckles Vec
 	var phalanx float64
-	count := 0
+	count, lowest := 0, math.Inf(1)
 	palmJoints := []int{hr.Hand}
 	for _, fr := range hr.Fingers {
 		if fr.Name == "Thumb" {
@@ -639,6 +639,7 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 		}
 		palmJoints = append(palmJoints, fr.Joints[0])
 		knuckles = knuckles.Add(VecOf(h.Rp.RestG[fr.Joints[0]].Pos))
+		lowest = min(lowest, VecOf(h.Rp.RestG[fr.Joints[0]].Pos).Dot(along))
 		phalanx += VecOf(h.Rp.RestG[fr.Joints[1]].Pos).Sub(VecOf(h.Rp.RestG[fr.Joints[0]].Pos)).Len()
 		count++
 	}
@@ -648,6 +649,8 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 	knuckles, phalanx = knuckles.Scale(1/float64(count)), phalanx/float64(count)
 	// A power grip holds a handle across the palm short of the knuckles, where the palm creases: nearer them the first segments of the fingers meet it at once and the fingers stay open.
 	centre := knuckles.Sub(along.Scale(gripShort * phalanx))
+	// The little finger's knuckle lies behind the others, and it closes too.
+	centre = centre.Sub(along.Scale(max(0, centre.Dot(along)-lowest+gripLittle*phalanx)))
 	// The palm's skin stands off the bones by what most of the palm's side of the hand and of the fingers' first segments does in a band across the palm under the handle, the thumb left out. The flesh gives where it is thicker than that, as at the pads under the fingers.
 	var off []float64
 	for _, j := range palmJoints {
