@@ -221,7 +221,7 @@ func (s *source) simplified(tris int, length float64) (render3d.Mesh, error) {
 			}
 			target = tris * tris / (tris + added)
 		}
-		unfold(&m)
+		s.follow(&m)
 	}
 	return m, nil
 }

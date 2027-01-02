@@ -70,11 +70,12 @@ func TestShellsAreFound(t *testing.T) {
 }
 
 // TestFollowsARidge lays a diagonal across a ridge: it turns to run along it.
-func TestUnfolds(t *testing.T) {
+func TestFollowsARidge(t *testing.T) {
 	// The ridge goes from 2 to 3; the slopes fall to 0 and 1.
 	pos := [][3]float64{{-1, 0, 0}, {1, 0, 0}, {0, 1, -0.5}, {0, 1, 0.5}}
+	out := [][3]float64{{-1, 0.2, 0}, {1, 0.2, 0}, {0, 1, 0}, {0, 1, 0}}
 	idx := []uint32{0, 1, 2, 1, 0, 3}
-	flipFolds(pos, idx)
+	flipBends(pos, out, idx)
 	along := 0
 	for i := 0; i < len(idx); i += 3 {
 		v := idx[i : i+3]

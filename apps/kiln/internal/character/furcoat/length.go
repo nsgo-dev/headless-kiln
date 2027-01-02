@@ -204,7 +204,7 @@ func (c *coarse) dropBare(cut bool) {
 		if cut {
 			furry = min(c.bare[i], c.bare[j], c.bare[k]) < bareFade
 		}
-		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest {
+		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest && !c.crumpled(i, j, k) {
 			idx = append(idx, c.idx[t:t+3]...)
 		}
 	}
@@ -220,6 +220,11 @@ func (c *coarse) dropBare(cut bool) {
 	}
 	c.idx = idx
 	c.pick(from)
+}
+
+// crumpled reports whether the triangle of i, j and k faces away from the skin it lies on, as where the edge of the fur runs round the end of a narrow hollow: it would stand up there as a flap.
+func (c *coarse) crumpled(i, j, k uint32) bool {
+	return dot(unit(cross(sub(c.pos[j], c.pos[i]), sub(c.pos[k], c.pos[i]))), unit(add(add(c.nrm[i], c.nrm[j]), c.nrm[k]))) < 0.5
 }
 
 // pick makes the vertices from, in order, the vertices of c.
