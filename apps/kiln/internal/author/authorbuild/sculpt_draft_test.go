@@ -106,13 +106,13 @@ type oneSlot struct {
 func (s *oneSlot) Kept(name string) ([]byte, bool) { return s.data, s.data != nil && s.name == name }
 func (s *oneSlot) Keep(name string, data []byte)   { s.name, s.data = name, data }
 
-// TestSculptDraftMapsStayDrafts checks that a draft whose narrow hem needs the larger colour map measures its other maps at half that, and that a full build after it, which finds what it kept, is one from an empty store.
+// TestSculptDraftMapsStayDrafts checks that a draft whose narrow hem needs the larger colour map measures its other maps at half that, makes the normal map as large only for the relief of a weave, and that a full build after it, which finds what it kept, is one from an empty store.
 func TestSculptDraftMapsStayDrafts(t *testing.T) {
 	src := "version: 1\nname: shelf\nresolution: 48\nsmoothness: 0.005\nmaterials: [{name: shirt, surface: cloth, color: '#406080'}]\nprimitives:\n- {shape: panel, material: shirt, thickness: .03, wrap: [[.3, 1.2], [.3, .9]], outline: [[-.5,0],[.5,0],[.5,.25],[-.5,.25]], trim: {width: 0.006, color: '#d9a441'}}\n"
 	for i := range 6 {
 		src += fmt.Sprintf("- {shape: box, material: shirt, pos: [0, %.2f, 0], size: [1, 0.05, 1]}\n", 0.12*float64(i))
 	}
-	build := func(draft bool, kept map[string]*oneSlot) []*image.NRGBA {
+	build := func(src string, draft bool, kept map[string]*oneSlot) []*image.NRGBA {
 		o := DefaultSculptOptions()
 		o.Draft, o.ColorTexture, o.NormalMap = draft, "1024", "1024"
 		o.Kept = func(kind string) scenesculpt.SculptKept {
@@ -126,17 +126,18 @@ func TestSculptDraftMapsStayDrafts(t *testing.T) {
 		return []*image.NRGBA{m.BaseColorTexture.Image.(*image.NRGBA), m.NormalTexture.Image.(*image.NRGBA), m.MetallicRoughnessTexture.Image.(*image.NRGBA)}
 	}
 	store := map[string]*oneSlot{}
-	draft := build(true, store)
-	for i, want := range []int{2048, 1024, 1024} {
-		if got := draft[i].Rect.Dx(); got != want {
-			t.Errorf("map %d of the draft is %d texels wide, want %d", i, got, want)
+	draft := build(src, true, store)
+	plain := build(strings.Replace(src, "surface: cloth, ", "roughness: 0.8, ", 1), true, map[string]*oneSlot{})
+	for i, want := range [][2]int{{2048, 2048}, {2048, 1024}, {1024, 1024}} {
+		if got := [2]int{draft[i].Rect.Dx(), plain[i].Rect.Dx()}; got != want {
+			t.Errorf("map %d of the drafts of woven and of plain cloth are %d texels wide, want %d", i, got, want)
 		}
 	}
-	full := build(false, store)
-	if !reflect.DeepEqual(full, build(false, map[string]*oneSlot{})) {
+	full := build(src, false, store)
+	if !reflect.DeepEqual(full, build(src, false, map[string]*oneSlot{})) {
 		t.Error("a full build after a draft differs from one from an empty store")
 	}
-	if again := build(true, store); !reflect.DeepEqual(again, draft) {
+	if again := build(src, true, store); !reflect.DeepEqual(again, draft) {
 		t.Error("a draft after a full build differs from the first")
 	}
 }
