@@ -19,6 +19,8 @@ const (
 	clearGap = 0.1
 	// growSlope is how fast its length may change along the surface.
 	growSlope = 0.5
+	// flatGrow is how many times as gently it grows against the way flat fur lies.
+	flatGrow = 2.5
 	// lineGap is how far from a painted line the fur starts to grow, and lineSlope how fast it grows from there, so that no hair leans over the line.
 	lineGap   = 0.08
 	lineSlope = 0.45
@@ -28,7 +30,8 @@ const (
 )
 
 // lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place. near is c.neighbours().
-func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
+func (s *source) lengths(c *coarse, near [][]uint32, o Options) {
+	full := o.Length
 	thick := make([]float64, len(c.pos))
 	scenesculpt.Parallel(len(c.pos), func(i int) {
 		if c.len[i] > 0 {
@@ -91,11 +94,12 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 		}
 		c.len = next
 	}
+	slope := c.slopes(near, o)
 	for changed := true; changed; {
 		changed = false
 		for i := range c.len {
-			for _, j := range near[i] {
-				if most := c.len[j] + growSlope*norm(sub(c.pos[i], c.pos[j])); c.len[i] > most+1e-9 {
+			for k, j := range near[i] {
+				if most := c.len[j] + slope(i, k)*norm(sub(c.pos[i], c.pos[j])); c.len[i] > most+1e-9 {
 					c.len[i], changed = most, true
 				}
 			}
@@ -112,6 +116,21 @@ func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 	for i := range c.lift {
 		c.lift[i] += 0.01 * full
 	}
+}
+
+// slopes is how fast the fur may grow from the neighbour k of vertex i to i. Flat fur reaches so far over what it leans to that it would end in a cuff there, as above a paw, if that were much shorter.
+func (c *coarse) slopes(near [][]uint32, o Options) func(i, k int) float64 {
+	if o.Flat == 0 {
+		return func(int, int) float64 { return growSlope }
+	}
+	out := make([][]float64, len(near))
+	for i := range near {
+		lie := unit(c.lie(i, o))
+		for _, j := range near[i] {
+			out[i] = append(out[i], growSlope/(1+flatGrow*o.Flat*max(dot(unit(sub(c.pos[j], c.pos[i])), lie), 0)))
+		}
+	}
+	return func(i, k int) float64 { return out[i][k] }
 }
 
 // covers reports whether p, where the surface faces along n, lies under the triangle t of bare skin, as inside an eye. The wall of an opening beside p faces away from it too, and covers nothing.

@@ -66,3 +66,17 @@ func TestFlat(t *testing.T) {
 		t.Errorf("flat fur leans %.4f m, and fur as combed %.4f m", flat, as)
 	}
 }
+
+// TestFlatFurShortensEarly checks that flat fur is short well before the place it leans over is, and as long as other fur on the far side of it.
+func TestFlatFurShortensEarly(t *testing.T) {
+	c := &coarse{pos: [][3]float64{{0, 0, 0}, {0, 0, -0.01}, {0, 0, 0.01}}, nrm: [][3]float64{{0, 1, 0}, {0, 1, 0}, {0, 1, 0}}}
+	near := [][]uint32{{1, 2}, {0}, {0}}
+	o := Options{Length: 0.05, Comb: [3]float64{0, 0, -1}}
+	if s := c.slopes(near, o); s(0, 0) != growSlope || s(0, 1) != growSlope {
+		t.Error("fur that is not flat grows at another rate")
+	}
+	o.Flat = 1
+	if s := c.slopes(near, o); s(0, 0) > 0.4*growSlope || s(0, 1) < 0.99*growSlope {
+		t.Errorf("flat fur grows by %.2f from the place it leans over and %.2f from that behind", s(0, 0), s(0, 1))
+	}
+}

@@ -290,6 +290,8 @@ func TestKeptCoat(t *testing.T) {
 		{"line again", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Line = 0.85 }, 1},
 		{"bare", func(_ *scenemodel.Built, cover *Cover, _ *Options) { cover.Bare = 0.3 }, 0},
 		{"bare again", func(_ *scenemodel.Built, cover *Cover, o *Options) { cover.Bare, o.Comb = 0.3, [3]float64{0, -1, 0} }, 1},
+		{"flat", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Flat = 1 }, 0},
+		{"flat another way", func(_ *scenemodel.Built, _ *Cover, o *Options) { o.Flat, o.Comb = 1, [3]float64{0, 0, 1} }, 0},
 		// Half a record, which every one is by now, is found and says nothing.
 		{"damaged", func(*scenemodel.Built, *Cover, *Options) {
 			for name, data := range kept.data {
