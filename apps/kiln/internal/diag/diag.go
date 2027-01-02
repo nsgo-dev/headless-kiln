@@ -143,6 +143,7 @@ const (
 	CodePanoramaOrtho      = "panorama-ortho"
 	CodePanoramaFOVIgnored = "panorama-fov-ignored"
 	CodeDOFDropped         = "dof-dropped"
+	CodeSamplesToSpare     = "samples-to-spare"
 
 	// bake
 	CodeBakeNoStatic = "bake-no-static"

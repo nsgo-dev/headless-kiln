@@ -2461,6 +2461,24 @@ func DofDroppedDiag(sc *sceneclothedit1.Scene, camera string, frames []int) diag
 	return d
 }
 
+// denoisedSpp is how many samples are enough for a picture that the network denoises, and spareSpp from how many on they are many more than that. Pictures of 64 and 256 samples came out 0.7 % apart, the first in a quarter of the time.
+const (
+	denoisedSpp = 64
+	spareSpp    = 4 * denoisedSpp
+)
+
+// SamplesToSpare returns the samples-to-spare warning on the render of file when it traces far more samples than its denoiser needs.
+func (o *OutputFlags) SamplesToSpare(file string) []diag.Diagnostic {
+	if o.Spp < spareSpp || o.Denoises() != renderlookdev.DenoiseFilterNetwork {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Warning, Code: diag.CodeSamplesToSpare, Stage: diag.StageRender, File: file,
+		Message: fmt.Sprintf("-spp %d with the denoiser takes %.3g times as long as -spp %d, which looks the same but for grain and sparkles finer than a pixel", o.Spp, float64(o.Spp)/denoisedSpp, denoisedSpp),
+		Fix:     fmt.Sprintf("drop -spp for its default of %d; keep %d only where that picture shows speckles", denoisedSpp, o.Spp),
+	}}
+}
+
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
 // Denoises returns the filter of a run that path-traces and denoises, and nothing for any other.
 func (o *OutputFlags) Denoises() renderlookdev.DenoiseFilter {

@@ -17,11 +17,11 @@ sh living.sh
 kiln check living.scene.yaml
 kiln render living.scene.yaml -size 1200x675 -shadow-res 4096 -o draft.png
 kiln render living.scene.yaml -view top -hide lid -size 800x640 -o plan.png
-kiln render living.scene.yaml -renderer pathtrace -device auto -spp 200 -bounces 6 -denoise -clamp-radiance 8 -size 1600x900 -o living.png
+kiln render living.scene.yaml -renderer pathtrace -device auto -bounces 6 -denoise -clamp-radiance 8 -size 1600x900 -o living.png
 kiln export living.scene.yaml -hide lid -o living.glb
 ```
 
-Work on drafts, which take seconds, and deliver the path-traced picture: light that bounces makes a room look photographed. It takes about a minute on a GPU; without one, `-size 960x540 -spp 64`, or deliver the draft.
+Work on drafts, which take seconds, and deliver the path-traced picture: light that bounces makes a room look photographed. It takes about a minute on a GPU; without one, `-size 960x540`, or deliver the draft.
 
 For another room change the pieces, the shell's `params` and colours and the positions. Without its lid the model is a room to look into from outside; with a ceiling on it, it is a dark box.
 

@@ -454,6 +454,7 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if sf.DofDropped != "" {
 			sf.Extra = append(sf.Extra, climesh.DofDroppedDiag(in.Sc, sf.DofDropped, nil))
 		}
+		sf.Extra = append(sf.Extra, o.SamplesToSpare(scenePath)...)
 		if len(sf.Extra) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, sf.Extra...)
 			diag.Sort(doc.Diagnostics)
