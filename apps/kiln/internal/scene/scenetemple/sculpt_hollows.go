@@ -23,6 +23,8 @@ const (
 	// hollowStep is the most texels apart a bake looks round, and hollowLooks how many looks it takes over the shortest reach at least; between two of them it interpolates.
 	hollowStep  = 16
 	hollowLooks = 3
+	// hollowFine is how many times closer it looks beside the borders of the atlas's charts. There some of the places around a texel lie on no chart or on another, and what the rest see would stand for a whole cell of the grid, so that a coat would end along the edges of the triangles the border runs by.
+	hollowFine = 4
 )
 
 // hollows is what the coats see of the whole sculpt from every texel of a bake (scenelook.Around): a texel's own surface from its field, the others from their triangles. It looks only where a coat asks, since few materials wear one that looks far.
@@ -41,6 +43,8 @@ type hollows struct {
 	// looks holds the looks taken at every step-th texel of every step-th row, those of one texel together.
 	looks []keptLook
 	found []place
+	// fine looks hollowFine times closer, for the texels beside a border, nil where this one already looks close enough.
+	fine *hollows
 	// fresh is set once a look was taken that no earlier bake left.
 	fresh atomic.Bool
 }
@@ -92,6 +96,14 @@ func newHollows(ctx context.Context, f *sceneclothedit2.SculptField, at *scenepa
 	return lookRound(ctx, f, &hollows{at: at, gpu: gpu, shader: shader, reaches: reaches}, kept, usual)
 }
 
+// finer is h.fine, nil for a nil h.
+func (h *hollows) finer() *hollows {
+	if h == nil {
+		return nil
+	}
+	return h.fine
+}
+
 // lookRound readies h, which has its reaches.
 func lookRound(ctx context.Context, f *sceneclothedit2.SculptField, h *hollows, kept *sculptkeep.Texels, usual float64) (*hollows, error) {
 	at, reaches := h.at, h.reaches
@@ -104,7 +116,6 @@ func lookRound(ctx context.Context, f *sceneclothedit2.SculptField, h *hollows, 
 	}
 	texel := at.TexelSize()
 	h.step = int(min(hollowStep, max(1, shortest/(hollowLooks*max(texel, 1e-9)))))
-	h.side = (at.Size + h.step - 1) / h.step
 	h.near = sync.OnceValue(func() []*scenehollow.Near {
 		near := make([]*scenehollow.Near, len(reaches))
 		if f.HasShells() {
@@ -118,9 +129,22 @@ func lookRound(ctx context.Context, f *sceneclothedit2.SculptField, h *hollows, 
 		}
 		return near
 	})
-	h.far = 3 * float64(h.step) * texel
-	h.looks, h.found = make([]keptLook, h.side*h.side*len(reaches)), make([]place, h.side*h.side)
-	err := scenesculpt.ParallelCtx(ctx, h.side, func(gy int) {
+	if h.step > hollowFine && !h.grooves {
+		h.fine = &hollows{at: h.at, gpu: h.gpu, shader: h.shader, reaches: h.reaches, near: h.near, step: (h.step + hollowFine/2) / hollowFine}
+		if err := h.fine.places(ctx, kept); err != nil {
+			return nil, err
+		}
+	}
+	return h, h.places(ctx, kept)
+}
+
+// places finds where the looks of h, which has its step, are taken.
+func (h *hollows) places(ctx context.Context, kept *sculptkeep.Texels) error {
+	at := h.at
+	h.side = (at.Size + h.step - 1) / h.step
+	h.far = 3 * float64(h.step) * at.TexelSize()
+	h.looks, h.found = make([]keptLook, h.side*h.side*len(h.reaches)), make([]place, h.side*h.side)
+	return scenesculpt.ParallelCtx(ctx, h.side, func(gy int) {
 		row := kept.Row(gy * h.step)
 		for gx := range h.side {
 			p := &h.found[gy*h.side+gx]
@@ -134,7 +158,6 @@ func lookRound(ctx context.Context, f *sceneclothedit2.SculptField, h *hollows, 
 			}
 		}
 	})
-	return h, err
 }
 
 // lookBytes is the length of a look as bytes writes it: where it lies among the looks, the place it was taken from, and the look.
@@ -170,8 +193,8 @@ func (h *hollows) keptAs(measured string, usual float64) string {
 	return fmt.Sprintf("%s %s %x %d %x %x", measured, what, sum.Sum(nil), h.step, usual, h.reaches)
 }
 
-// allLooks is the looks of one bake, those of the coats and those at the seams, kept together as a store holds one thing for a bake. Each may be nil.
-type allLooks [2]*hollows
+// allLooks is the looks of one bake, those of the coats, those at the seams and those of the coats beside the borders of the charts, kept together as a store holds one thing for a bake. Each may be nil.
+type allLooks [3]*hollows
 
 // keptAs is hollows.keptAs for all of them, and empty when there is none.
 func (a allLooks) keptAs(measured string, usual float64) (as string) {
@@ -249,7 +272,9 @@ func (h *hollows) takeUp(b []byte) {
 
 // hollowView reads hollows from one goroutine.
 type hollowView struct {
-	h    *hollows
+	h *hollows
+	// fine is the view of h.fine, nil without one.
+	fine *hollowView
 	s    scenepagoda.Sampler
 	need []bool
 	out  []scenelook.Around
@@ -259,7 +284,12 @@ func (h *hollows) view() hollowView {
 	if h == nil {
 		return hollowView{}
 	}
-	return hollowView{h: h, need: make([]bool, len(h.reaches)), out: make([]scenelook.Around, 0, len(h.reaches))}
+	v := hollowView{h: h, need: make([]bool, len(h.reaches)), out: make([]scenelook.Around, 0, len(h.reaches))}
+	if h.fine != nil {
+		fine := h.fine.view()
+		v.fine = &fine
+	}
+	return v
 }
 
 // look looks round as far as reach i from the texel t, where the detailed surface has the unit normal n.
@@ -344,7 +374,7 @@ func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, hn [3]float64, ao fl
 	fx, fy := float32(x%h.step)/float32(h.step), float32(y%h.step)/float32(h.step)
 	var at [4][2]int
 	var w [4]float32
-	n, sum := 0, float32(0)
+	n, sum, border := 0, float32(0), false
 	for k := range 4 {
 		cx, cy := gx+k&1, gy+k>>1
 		c := (1 - fx) * (1 - fy)
@@ -356,17 +386,25 @@ func (v *hollowView) at(x, y int, t *scenepagoda.BakeTexel, hn [3]float64, ao fl
 		case 3:
 			c = fx * fy
 		}
-		if c == 0 || cx >= h.side || cy >= h.side {
+		if c == 0 {
+			continue
+		}
+		if cx >= h.side || cy >= h.side {
+			border = true
 			continue
 		}
 		p := &h.found[cy*h.side+cx]
 		// The other side of a feather lies next to this one, in the atlas too.
 		if p.mesh != int32(t.Tri.Mesh) || p.tag != t.Tag || p.n[0]*facing[0]+p.n[1]*facing[1]+p.n[2]*facing[2] < 0.5 || scenesculpt.Norm3(scenecore3.Sub3(t.Point, [3]float64{float64(p.p[0]), float64(p.p[1]), float64(p.p[2])})) > h.far {
+			border = true
 			continue
 		}
 		at[n], w[n] = [2]int{cx, cy}, c
 		sum += c
 		n++
+	}
+	if border && v.fine != nil {
+		return v.fine.at(x, y, t, hn, ao, ground)
 	}
 	var own *scenepagoda.BakeTexel
 	if x%h.step == 0 && y%h.step == 0 {

@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenepiece"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenetailor"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
@@ -567,7 +568,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		}
 		// A paint's colour band defaults to the document's colorBlend, then 0, a hard edge where its shape crosses the surface; every other primitive's falls back to its k.
-		cp := scenesculpt.CompiledPrim{Shape: sh, Op: op, K: kVal, Cb: kVal, Pos: p.Pos, MirrorAxis: mAxis, Bone: -1, MirrorBone: -1, Group: -1, Sharp: p.Sharp || len(p.SharpWith) > 0, SeamOnly: !p.Sharp && len(p.SharpWith) > 0, Plate: e.Plate, Ride: e.Ride}
+		cp := scenesculpt.CompiledPrim{Shape: sh, Op: op, K: kVal, Cb: kVal, Pos: p.Pos, MirrorAxis: mAxis, Bone: -1, MirrorBone: -1, Group: -1, Sharp: p.Sharp || len(p.SharpWith) > 0, SeamOnly: !p.Sharp && len(p.SharpWith) > 0, Plate: e.Plate, Edge: e.Edge, Ride: e.Ride}
 		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
 		groupOp := op
 		if name := strings.TrimSpace(p.Group); name != "" {
@@ -1010,6 +1011,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			expanded = slices.Insert(expanded, i+1, carried...)
 		}
 	}
+	scenepiece.CutJoints(prims)
 	notes = append(notes, materialEdgeNotes(surfaces, prims, srcs)...)
 	notes = append(notes, coverNotes(covers, prims, groups, srcs, names)...)
 	notes = append(notes, footNotes(doc, prims, groups, srcs, paths, names)...)

@@ -221,6 +221,47 @@ func (pn *compiledPanel) outline(u, v float64) float64 {
 	return d
 }
 
+// Inset is how far in metres the point p lies in from the outline of a plate cut from one, negative outside it, and how far off its sheet's middle, or 0 and 0 for any other primitive.
+func (cp *CompiledPrim) Inset(p [3]float64) (in, off float64) {
+	if cp.Panel == nil {
+		return 0, 0
+	}
+	pn := cp.Panel
+	lx, ly, lz := cp.Local(p[0], p[1], p[2])
+	u, v, n := pn.Local(Scale3([3]float64{lx, ly, lz}, 1/pn.Scale))
+	return -pn.outline(u, v) * pn.Scale, n * pn.Scale
+}
+
+// Inradius is the largest Inset of a plate, in its middle.
+func (cp *CompiledPrim) Inradius() float64 {
+	if cp.Panel == nil {
+		return 0
+	}
+	pn := cp.Panel
+	lo, hi := pn.Poly[0], pn.Poly[0]
+	for _, c := range pn.Poly {
+		for a := range 2 {
+			lo[a], hi[a] = min(lo[a], c[a]), max(hi[a], c[a])
+		}
+	}
+	const steps = 16
+	best, at := 0.0, [2]float64{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2}
+	du, dv := (hi[0]-lo[0])/steps, (hi[1]-lo[1])/steps
+	for range 3 {
+		c := at
+		for i := -steps / 2; i <= steps/2; i++ {
+			for j := -steps / 2; j <= steps/2; j++ {
+				u, v := c[0]+du*float64(i), c[1]+dv*float64(j)
+				if d := -pn.outline(u, v); d > best {
+					best, at = d, [2]float64{u, v}
+				}
+			}
+		}
+		du, dv = du*2/steps, dv*2/steps
+	}
+	return best * pn.Scale
+}
+
 // meridian is the place of (rho, y) relative to the wrap: v, the distance along it from its first point, n, the signed distance off it (outward positive), and r, the radius of the nearest point. Beyond either end the meridian runs on straight along its end segment.
 func (pn *compiledPanel) meridian(rho, y float64) (v, n, r float64) {
 	w := pn.Wrap

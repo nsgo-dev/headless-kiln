@@ -3262,11 +3262,12 @@ primitives:
 | `form` | A panel's outline when it lists none: `plate` (the default, a cut stone slab), `scale` (round free edge), `feather` (long and narrow) or `shingle` (rectangle). A listed `outline` has its free edge at the lowest v. |
 | `size` | A plate's width in metres, the outline's or the solid's own when absent. The length follows from the form, stretched so that whole rows fit, and the number in a row from the length of the row: at least seven or eight round a thin body, each then narrower than `size`. |
 | `rows` | How many rows, the top plate included, instead of as many as `size` needs. With `rows` alone the plates are as wide as their form asks. |
-| `overlap` | The fraction of a plate the next row hides, 0.35 to 0.5 by form; negative leaves gaps, as between studs. |
+| `overlap` | The fraction of a plate the next row hides, 0.35 to 0.5 by form; negative leaves gaps, as between studs. With 0 the plates lie edge to edge: where one runs into another, of its own cover or of another with `overlap: 0` or less in the same group, both are cut along the middle of what they share, so draw them a little too large and they meet in even joints. Plates of another group may lie over them, as the rim of a shell does over its flanks. |
 | `lift` | How far each free edge tips out, in radians; when absent, or for less than that, just enough to lie on the row below and cast a shadow on it. 0 lays the plates flat, sunk into each other, and a negative one tips them in. |
 | `along` | The way the rows climb: `y` (the default), `x`, `z` or one with a minus sign, in the primitive's frame. Free edges point the other way: `along: z` lets them trail to the rear. A tube's rows always follow its centre line, upwards, forwards or in towards the middle, unless `along` says which end is the top. |
 | `from`, `to` | The stretch covered, as fractions of the way over the surface: 0 at the lower end or the rim of a cut, 1 at the top. |
 | `around` | `[from, to]`, the stretch of azimuth in radians: from +Z towards +X for rows along y, else from +Y. |
+| `stagger` | How much of a plate every other row is shifted by: 0.5, the default, like bricks; 0 puts the plates in columns. With `around` and a `size` as wide as that stretch each row is one plate, such as the scutes down a tortoise's back. |
 | `jitter` | 0 to 1: varies each plate's size, turn, lift and place, and a slab's corners. 0.2 is rough stone, 0.05 scales. |
 | `colors` | Colours each plate takes one of, never the same twice in a row. |
 | `seed` | Another draw of `jitter` and `colors`. |
@@ -3420,6 +3421,7 @@ primitives:
 |---|---|
 | `stone`, `cracked-stone`, `mossy-stone` | Mottled, chipped rock; with dark cracks and pale lichen; with moss on top and in the seams too. |
 | `hide`, `scaly-hide`, `skin` | Thick creased animal skin; reptile scales with dark seams; soft skin with pores and blotches, smooth under a wet gloss, which a `roughness` below 0.45 makes it: give such skin no `detail`, whose bumps would glint like wet stone. |
+| `scute` | The horn plates of a shell, warm and dark in the middle: growth rings follow the outline of each plate of a `cover`. |
 | `horn`, `bone` | Ringed horn, dark at the root; ivory, stained in the creases and where it leaves the flesh. |
 | `bark`, `wood` | Fissured bark; carved wood with grain and rings, quiet and smooth under a lacquer, which a `roughness` below 0.4 makes it. |
 | `moss`, `leather` | Tufts of moss; even, grained leather, creased only where the form folds. |

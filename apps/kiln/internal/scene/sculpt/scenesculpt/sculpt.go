@@ -329,8 +329,10 @@ type CompiledPrim struct {
 	// bone and mirrorBone index SculptField.bones, -1 for none: the bone the primitive's own surface follows, and the one its mirrored reflection follows.
 	Bone, MirrorBone int `json:"-" yaml:"-" xml:"-"`
 	// Plate is whether a cover laid the primitive, and Ride the bones of its body's chain it follows as one rigid piece in place of Bone, nil for none.
-	Plate bool       `json:"-" yaml:"-" xml:"-"`
-	Ride  *PlateRide `json:"-" yaml:"-" xml:"-"`
+	Plate bool `json:"-" yaml:"-" xml:"-"`
+	// Edge is whether it is a plate of a cover whose plates lie edge to edge.
+	Edge bool       `json:"-" yaml:"-" xml:"-"`
+	Ride *PlateRide `json:"-" yaml:"-" xml:"-"`
 	// weighs is whether the primitive takes bone weight in the skin's weight fold, independent of paints: every union does, and a subtract or intersect only when it binds a bone or mirrorBone, so the surface it cuts follows that bone, while an unbound cut keeps the weights of what it cuts whatever its colour.
 	Weighs bool `json:"-" yaml:"-" xml:"-"`
 	// Kept is a paint's `snap: false`: it stays where it is written, whether or not it touches a surface.

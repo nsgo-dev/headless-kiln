@@ -176,7 +176,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				return res, err
 			}
 		}
-		looks = allLooks{around, seams}
+		looks = allLooks{around, seams, around.finer()}
 		if keepAs != "" && opts.Looks != nil {
 			looksAs = looks.keptAs(keepAs, aoRadius)
 			if data, ok := opts.Looks.Kept(looksAs); ok && looksAs != "" {

@@ -388,10 +388,9 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptCover.along":               {Enum: scenesculpt.SculptCoverAxes, Default: "y"},
 	"SculptCover.form":                {Enum: scenesculpt.SculptCoverForms, Default: "plate"},
 	"SculptCover.size":                {Unit: "m"},
-	"SculptCover.rows":                {Doc: "or size"},
 	"SculptCover.overlap":             {Doc: "<0 gaps"},
 	"SculptCover.lift":                {Unit: "rad"},
-	"SculptCover.to":                  {Default: "1", Doc: "0..1"},
+	"SculptCover.to":                  {Default: "1"},
 	"SculptCover.around":              {Unit: "rad"},
 	"SculptCover.jitter":              {Doc: "0..1"},
 }

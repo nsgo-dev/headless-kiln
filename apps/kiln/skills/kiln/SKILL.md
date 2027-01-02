@@ -62,7 +62,7 @@ No recipe fits (sound, UI, film)? `kiln help -search "<task in English>"` ranks 
 
 - Radians. `mirror: x` at the top makes the right side; one part off the middle needs `mirror: false`.
 - `kiln review -glb` bakes maps of 2048 texels; `-maps 4096` for extreme close-ups.
-- **No material stays one flat colour**: `surface:` names what it is made of (`skin hide scaly-hide horn bone bark wood moss leather cloth velvet straw wicker stone cracked-stone mossy-stone metal painted-metal rusty-metal glaze`) and draws colour, roughness and relief; `color` sets the hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` change size and depth. Polished metal: only `metallic: 1, roughness: .3`.
+- **No material stays one flat colour**: `surface:` names what it is made of (`skin hide scaly-hide scute horn bone bark wood moss leather cloth velvet straw wicker stone cracked-stone mossy-stone metal painted-metal rusty-metal glaze`) and draws colour, roughness and relief; `color` sets hue. `coats: [moss, dust]` lays wear over it, `surfaceScale` and `surfaceRelief` set size and depth. Polished metal: only `metallic: 1, roughness: .3`.
 - Painted lines (`op: paint` tubes for mouth, brow, lash) land on the surface from 1 cm off on a human; `sculpt-paint-unused`, `-gap`: move them nearer.
 - `k` is how far a part melts into the rest; `sharp: true` with `k: 0` keeps a hard edge. A group with `surface: separate` never melts in: hair, cloth, wings, horns.
 - A detail needs two grid cells of longest side / `resolution`: on `sculpt-thin-feature` raise the group's `resolution` or the thickness, not the triangles.

@@ -74,6 +74,7 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 		return nil
 	}
 	sh := &SurfaceShader{f: f, texel: MapTexel(meshes, inv, size), relit: make([]bool, len(f.Materials)), pieces: scenepiece.New(f.Prims)}
+	sh.pieces.Measure(func(mat int) bool { return f.Materials[mat].Look != nil && f.Materials[mat].Look.Kind.Inset })
 	sh.vanes = make([]*scenefeather.Vanes, len(f.Prims))
 	for i := range f.Prims {
 		sh.vanes[i] = f.vanesOf(i)
@@ -204,6 +205,7 @@ type lookShare struct {
 	base   [3]float64
 	member float64
 	mark   scenepiece.Mark
+	inset  scenelook.Inset
 }
 
 // maxLooks is the most surfaces mixed at one texel; blends of more are too narrow to see.
@@ -277,6 +279,9 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 					k--
 				} else {
 					looks[k] = lookShare{mat: cp.Mat, prim: i, mark: mark}
+					if piece && surf.Look.Kind.Inset {
+						looks[k].inset = sh.pieces.Inset(i, f.unwarped(i, p))
+					}
 					count++
 				}
 			}
@@ -313,7 +318,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 	for k := range count {
 		l := &looks[k]
 		surf := &f.Materials[l.mat]
-		*in = scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Waters: wets, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
+		*in = scenelook.Point{Inset: l.inset, P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Waters: wets, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}

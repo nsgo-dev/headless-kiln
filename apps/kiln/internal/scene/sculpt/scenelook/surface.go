@@ -24,6 +24,8 @@ type Kind struct {
 	Grain bool
 	// Rows is set when the pattern lies in rows round the primitive, as a plaited hat's and a basket's do: P is then in the frame of its axis, and Shape says what it is.
 	Rows bool
+	// Inset is set when the pattern follows the outline of the plate it lies on (Point.Inset).
+	Inset bool
 	// Sheen is the strength of the pale bloom the surface has at grazing angles, in the root of its own colour, when its material sets no sheen.
 	Sheen float64
 	// size is the pattern's length scale in metres for a sculpt whose longest side is span and whose parts of this material are about part thick.
@@ -67,6 +69,8 @@ type Point struct {
 	Joint, Lean float64
 	// Nest is how far the point of a feather lies in among the feathers over it, and Rim how near its free edge it is, each from 0 to 1.
 	Nest, Rim float64
+	// Inset is where the point lies within the outline of its plate.
+	Inset Inset
 	// Groove is how close beside the point something stands over it, from 0 as far off as a groove is wide to 1 at the bottom of a seam (Around.Groove).
 	Groove float64
 	// Corner is how much of what Open and Curv say comes from the corner between two flat faces, which is sheltered for some way and deep only at its bottom.
@@ -123,6 +127,7 @@ var kinds = []Kind{
 	{Name: "mossy-stone", Doc: "cracked rock with moss on top and in the seams", Color: "#7a7871", Roughness: 0.88, AODarken: 0.5, Vary: 0.5, size: blocky, draw: drawStone, coats: []Coat{{Name: "lichen", Amount: 0.27}, {Name: "moss", Amount: 0.56}}},
 	{Name: "hide", Doc: "thick creased animal skin", Color: "#74664f", Roughness: 0.75, AODarken: 0.5, size: fine(38, 7), draw: drawHide},
 	{Name: "scaly-hide", Doc: "reptile scales with dark seams", Color: "#6f6a48", Roughness: 0.62, AODarken: 0.5, size: fine(46, 6), draw: drawScales},
+	{Name: "scute", Doc: "horn plates of a shell, dark in the middle and ringed along their outline", Color: "#6f5a3e", Roughness: 0.5, AODarken: 0.45, Vary: 0.4, Inset: true, size: fine(30, 2), draw: drawScute},
 	{Name: "skin", Doc: "soft skin with pores and blotches", Color: "#c79a7e", Roughness: 0.55, AODarken: 0.35, size: fine(24, 3), draw: drawSkin},
 	{Name: "horn", Doc: "ringed horn, dark at the root", Color: "#a8946f", Roughness: 0.45, AODarken: 0.4, Vary: 0.3, Grain: true, size: girth(0.34), draw: drawHorn},
 	{Name: "bone", Doc: "ivory, stained in the creases", Color: "#d8caa6", Roughness: 0.5, AODarken: 0.45, Vary: 0.3, Grain: true, size: grained(0.5, 5), draw: drawBone},
@@ -245,14 +250,15 @@ func (l *Look) At(in *Point) (Sample, [3]float64) {
 	e := max(in.Texel, l.Scale*0.004)
 	u, v := tangents(in.Side)
 	var g [3]float64
-	p := in.P
+	p, inset := in.P, in.Inset
 	for _, t := range [2][3]float64{u, v} {
 		in.P = [3]float64{p[0] + e*t[0], p[1] + e*t[1], p[2] + e*t[2]}
+		in.Inset = inset.moved(t, e)
 		h := l.eval(in, true)
 		d := (h.Height - s.Height) / e
 		g = [3]float64{g[0] + d*t[0], g[1] + d*t[1], g[2] + d*t[2]}
 	}
-	in.P = p
+	in.P, in.Inset = p, inset
 	if n := math.Sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); n > maxSlope {
 		g = scaled(g, maxSlope/n)
 	}

@@ -30,6 +30,8 @@ type piece struct {
 	out    [3]float64
 	// reach is the width of a joint's shade and deep how far the surface rolls down into it, in metres.
 	reach, deep float64
+	// wide is how far the piece's middle lies in from its outline, in metres, where a pattern follows that (Measure).
+	wide float64
 }
 
 // New is the set of the pieces among prims, or nil without any.
