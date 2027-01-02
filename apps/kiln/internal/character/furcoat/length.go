@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 const (
@@ -23,7 +24,8 @@ const (
 func (s *source) lengths(c *coarse, full float64) {
 	near := c.neighbours()
 	c.keepColours(near)
-	for i, p := range c.pos {
+	scenesculpt.Parallel(len(c.pos), func(i int) {
+		p := c.pos[i]
 		l := full * c.len[i]
 		n := c.nrm[i]
 		if l > 0 {
@@ -48,7 +50,7 @@ func (s *source) lengths(c *coarse, full float64) {
 			}
 		}
 		c.len[i] = l
-	}
+	})
 	// Thickness jumps from ray to ray; the average round a vertex evens it out without lengthening anything.
 	for range 3 {
 		next := make([]float64, len(c.len))

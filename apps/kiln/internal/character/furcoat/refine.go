@@ -20,6 +20,7 @@ const (
 func (s *source) refine(m *render3d.Mesh, length float64) int {
 	was := len(m.Indices) / 3
 	room := int(refineShare * float64(was))
+	stands := make([]stand, len(s.tris))
 	for range refineRounds {
 		tris := len(m.Indices) / 3
 		flat, outs := make([][3][3]float64, tris), make([][3]float64, tris)
@@ -31,23 +32,13 @@ func (s *source) refine(m *render3d.Mesh, length float64) int {
 		}
 		mesh := scenecore8.NewSurfaceBVH(flat)
 		out := make([]float64, tris)
-		look := func(q, n [3]float64) {
-			ti, _ := mesh.ClosestWithin(q, func(t int32) bool { return dot(n, outs[t]) > 0 }, length)
-			if ti >= 0 {
-				out[ti] = max(out[ti], dot(sub(q, flat[ti][0]), outs[ti]))
+		s.standing(mesh, outs, length, stands)
+		for i := range stands {
+			for k, ti := range stands[i].tri {
+				if ti >= 0 {
+					out[ti] = max(out[ti], stands[i].by[k])
+				}
 			}
-		}
-		for ti, t := range s.tris {
-			if s.edge(t) {
-				continue
-			}
-			w := &s.world[ti]
-			var mid [3]float64
-			for k, v := range t.v {
-				look(w[k], s.normals[t.part][v])
-				mid = add(mid, scale(w[k], 1.0/3))
-			}
-			look(mid, unit(cross(sub(w[1], w[0]), sub(w[2], w[0]))))
 		}
 		var bad []int
 		for t, e := range out {

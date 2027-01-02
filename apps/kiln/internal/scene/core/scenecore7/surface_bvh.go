@@ -2,7 +2,6 @@ package scenecore7
 
 import (
 	"math"
-	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -15,50 +14,6 @@ type SurfaceBVH struct {
 	Tris  [][3][3]float64 `json:"-" yaml:"-" xml:"-"`
 	Order []int32
 	Nodes []scenecore3.SurfaceNode
-}
-
-func (b *SurfaceBVH) Build(start, end int, cent [][3]float64) int32 {
-	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	clo, chi := lo, hi
-	for _, ti := range b.Order[start:end] {
-		for _, v := range b.Tris[ti] {
-			for a := range 3 {
-				lo[a], hi[a] = math.Min(lo[a], v[a]), math.Max(hi[a], v[a])
-			}
-		}
-		for a := range 3 {
-			clo[a], chi[a] = math.Min(clo[a], cent[ti][a]), math.Max(chi[a], cent[ti][a])
-		}
-	}
-	idx := int32(len(b.Nodes))
-	b.Nodes = append(b.Nodes, scenecore3.SurfaceNode{Lo: lo, Hi: hi, Left: -1, Right: -1, Start: int32(start), Count: int32(end - start)})
-	if end-start <= scenecore3.SurfaceLeafSize {
-		return idx
-	}
-	axis := 0
-	for a := 1; a < 3; a++ {
-		if chi[a]-clo[a] > chi[axis]-clo[axis] {
-			axis = a
-		}
-	}
-	if chi[axis]-clo[axis] <= 0 {
-		return idx
-	}
-	slices.SortFunc(b.Order[start:end], func(x, y int32) int {
-		if c := cent[x][axis] - cent[y][axis]; c != 0 {
-			if c < 0 {
-				return -1
-			}
-			return 1
-		}
-		return int(x - y)
-	})
-	mid := (start + end) / 2
-	l := b.Build(start, mid, cent)
-	r := b.Build(mid, end, cent)
-	b.Nodes[idx].Left, b.Nodes[idx].Right, b.Nodes[idx].Count = l, r, 0
-	return idx
 }
 
 // walk calls leaf with every triangle in a leaf whose box the ray meets within [tmin, tmax]; leaf returning false stops the walk.
