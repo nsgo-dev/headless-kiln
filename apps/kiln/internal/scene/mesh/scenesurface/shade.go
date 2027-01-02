@@ -272,7 +272,7 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 			}
 		}
 	}
-	// bend is how much a face turns away at its sides for its width, and around the length of its outline. Two faces share the turn between them by their widths: it belongs to a bevel and not to the broad faces beside it, however narrow the side of a plate is for its length, and the facets of a rounded corner have half of it each.
+	// bend is how much a face turns away at its sides for its width, and around the length of its outline. Two faces share the turn between them by their widths: it belongs to a bevel and not to the broad faces beside it, however narrow the side of a plate is for its length, and the facets of a rounded corner have half of it each, the last ones beside the wall too.
 	bend, around, whole := make([]float64, len(tri)), make([]float64, len(tri)), make([]float64, len(tri))
 	for t := range tri {
 		whole[face(int32(t))] += area[t]
@@ -284,8 +284,12 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 	for _, h := range folds {
 		a, b := face(h.a), face(h.b)
 		wide, other := whole[a]/around[a], whole[b]/around[b]
-		bend[a] += h.turn * h.length / whole[a] * other / (wide + other)
-		bend[b] += h.turn * h.length / whole[b] * wide / (wide + other)
+		most := 1.0
+		if math.Abs(h.turn) < sharpest {
+			most = 0.5
+		}
+		bend[a] += h.turn * h.length / whole[a] * min(most, other/(wide+other))
+		bend[b] += h.turn * h.length / whole[b] * min(most, wide/(wide+other))
 	}
 	worn := make([]float64, len(tri))
 	touched := make([]bool, len(at))

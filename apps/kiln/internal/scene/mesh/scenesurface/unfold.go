@@ -39,6 +39,28 @@ func (l *laid) unfold(pos []vec, tri []int, shells []shell, repeat float64) {
 		c := cross(sub(pos[3*t+1], pos[3*t]), sub(pos[3*t+2], pos[3*t]))
 		normal[t], area[t], parent[t] = unit(c), length(c)/2, t
 	}
+	join := func(a, b int) {
+		if x, y := find(a), find(b); x != y {
+			parent[max(x, y)] = min(x, y)
+		}
+	}
+	// Faces in one plane are one, also where a cut left them without a whole edge in common.
+	type plane struct {
+		shell, x, y, z, far int
+	}
+	planes := map[plane]int{}
+	for t := range n {
+		if area[t] < 1e-14 {
+			continue
+		}
+		c, size := normal[t], shells[tri[t]].size[2]
+		k := plane{tri[t], int(math.Round(c[0] * 200)), int(math.Round(c[1] * 200)), int(math.Round(c[2] * 200)), int(math.Round(dot(pos[3*t], c) / (1e-3*size + 1e-9)))}
+		if o, ok := planes[k]; ok {
+			join(o, t)
+		} else {
+			planes[k] = t
+		}
+	}
 	first := map[[2]vec]int{}
 	var hinges []hinge
 	for t := range n {
@@ -57,9 +79,7 @@ func (l *laid) unfold(pos []vec, tri []int, shells []shell, repeat float64) {
 			}
 			switch turn := math.Atan2(length(cross(normal[o], normal[t])), dot(normal[o], normal[t])); {
 			case turn < gentlest:
-				if x, y := find(o), find(t); x != y {
-					parent[max(x, y)] = min(x, y)
-				}
+				join(o, t)
 			case turn < sharpest:
 				hinges = append(hinges, hinge{o, t, p, q, unit(sub(q, p))})
 			}
