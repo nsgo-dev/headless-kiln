@@ -46,9 +46,10 @@ func (c *SculptKeepCursor) At(tag int32, x, y, z float64) (*SculptField, *scenes
 	for a := range 3 {
 		p[a] = sf.MinB[a] + (float64(key[a])+0.5)*side
 	}
-	k := &scenesculpt.SculptKeep{}
-	sf.boundBands(p[0], p[1], p[2], (scenesculpt.SculptBrickReach*math.Sqrt(3)+0.01)*sf.InternalVoxel, k, c.ks.bands)
-	actual, _ := c.ks.keeps.LoadOrStore(key, k)
+	k := scenesculpt.KeepOf(func(k *scenesculpt.SculptKeep) {
+		sf.boundBands(p[0], p[1], p[2], (scenesculpt.SculptBrickReach*math.Sqrt(3)+0.01)*sf.InternalVoxel, k, c.ks.bands)
+	})
+	actual, _ := c.ks.keeps.LoadOrStore(key, &k)
 	c.keep = actual.(*scenesculpt.SculptKeep)
 	return sf, c.keep
 }

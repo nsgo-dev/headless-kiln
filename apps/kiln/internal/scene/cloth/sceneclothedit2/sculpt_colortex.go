@@ -78,9 +78,8 @@ func (f *SculptField) bakeAtlas(ctx context.Context, size int, meshes []render3d
 		for a := range 3 {
 			c[a] = sf.MinB[a] + (float64(key[a])+0.5)*brickSide
 		}
-		k := &scenesculpt.SculptKeep{}
-		sf.ColorBoundIn(c[0], c[1], c[2], reach, widest, k)
-		actual, _ := keeps.LoadOrStore(key, k)
+		k := scenesculpt.KeepOf(func(k *scenesculpt.SculptKeep) { sf.ColorBoundIn(c[0], c[1], c[2], reach, widest, k) })
+		actual, _ := keeps.LoadOrStore(key, &k)
 		return actual.(*scenesculpt.SculptKeep)
 	}
 	lin := make([]float32, size*size*3)

@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
@@ -227,6 +228,7 @@ primitives:
   - {shape: tube, k: 0.02, points: [{pos: [0.2, 0.1, 0], radius: 0.03}, {pos: [0.3, 0.3, 0.1], radius: 0.02, width: 0.03}, {pos: [0.5, 0.2, 0], radius: 0.01}]}
 `
 	lost, exact := map[string]int{}, map[string]int{}
+	finer := 0
 	for seed := range uint64(60) {
 		g := sculptFuzzer{Rand: rand.New(rand.NewPCG(seed, 9))}
 		src := conform
@@ -241,6 +243,7 @@ primitives:
 		if err != nil {
 			continue
 		}
+		smooth := f.SmoothTubes()
 		size := 0.0
 		for a, n := range [3]int{f.Nx, f.Ny, f.Nz} {
 			size = max(size, f.GridCoord(a, n)-f.MinB[a])
@@ -251,15 +254,34 @@ primitives:
 				c[a] = f.MinB[a] + g.in(-0.2, 1.2)*size
 			}
 			r := size * g.log(0.002, 0.1)
-			keep := &scenesculpt.SculptKeep{}
-			f.Bound(c[0], c[1], c[2], r, keep)
-			f.Nearer(c[0], c[1], c[2], r, keep)
+			find := func(k *scenesculpt.SculptKeep) {
+				f.Bound(c[0], c[1], c[2], r, k)
+				f.Nearer(c[0], c[1], c[2], r, k)
+			}
+			plain, k := &scenesculpt.SculptKeep{}, scenesculpt.KeepOf(find)
+			find(plain)
+			if !slices.Equal(k.Prims, plain.Prims) || !slices.Equal(k.Segs, plain.Segs) || !slices.Equal(k.Span, plain.Span) || cap(k.Segs) > len(k.Segs)+16 {
+				t.Fatalf("sculpt %d: the region keeps %v %v %v in room for %d pieces, want %v %v %v in no more than that", seed, k.Prims, k.Segs, k.Span, cap(k.Segs), plain.Prims, plain.Segs, plain.Span)
+			}
+			var listed, whole scenesculpt.SculptKeep
+			if smooth != nil {
+				smooth.Bound(c[0], c[1], c[2], r, &listed)
+				whole.Whole = true
+				smooth.Bound(c[0], c[1], c[2], r, &whole)
+				smooth.Nearer(c[0], c[1], c[2], r, &whole)
+			}
 			for range 8 {
 				d := [3]float64{g.NormFloat64(), g.NormFloat64(), g.NormFloat64()}
 				s := r * math.Cbrt(g.Float64()) / scenesculpt.Norm3(d)
 				x, y, z := c[0]+d[0]*s, c[1]+d[1]*s, c[2]+d[2]*s
-				if got, want := f.SdfOf(keep, x, y, z), f.SDF(x, y, z); got != want {
+				if got, want := f.SdfOf(&k, x, y, z), f.SDF(x, y, z); got != want {
 					t.Fatalf("sculpt %d: the field is %v over what the region keeps, %v over everything\n%s", seed, got, want, src)
+				}
+				if smooth != nil {
+					finer++
+					if got, want := smooth.SdfOf(&whole, x, y, z), smooth.SdfOf(&listed, x, y, z); got != want {
+						t.Fatalf("sculpt %d: with its tubes divided finely the field is %v over whole tubes, %v over their lists\n%s", seed, got, want, src)
+					}
 				}
 				for i := range f.Prims {
 					cp := &f.Prims[i]
@@ -281,6 +303,9 @@ primitives:
 				}
 			}
 		}
+	}
+	if finer == 0 {
+		t.Error("no sculpt had tubes to divide finely")
 	}
 	for _, shape := range []string{"ellipsoid", "panel", "tube"} {
 		if lost[shape] == 0 || exact[shape] == 0 {

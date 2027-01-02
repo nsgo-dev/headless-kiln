@@ -106,6 +106,9 @@ type compiledTube struct {
 	curl    float64
 	// balls bounds each sub-segment on its own, as chunks bounds runs of them.
 	balls []tubeBall
+	// order is every sub-segment in turn, for what reads a list of them, and fine whether they are so short (Smoothed) that bounds tell as much by chunk as by sub-segment.
+	order []int32
+	fine  bool
 	// all bounds every chunk: each chunk's sphere lies within all.rad of all.c, and all.pad is their largest pad.
 	all tubeChunk
 	// pointT is the fraction of the length at each control point, colors and chain the colour ramp and bone chain along the length (nil for none), and gather the waves folding a ribbon (sculpt_tube_gather.go).
@@ -274,17 +277,27 @@ func (t *compiledTube) evalWarped(segs []int32, d, x, y, z float64) float64 {
 		}
 		return t.evalBatch(segs, d, x, y, z)
 	}
-	for ci := range t.chunks {
-		c := &t.chunks[ci]
-		if lb := c.Lower(x, y, z, 0); lb-SculptMargin(lb) > d {
-			continue
-		}
-		for j := c.from; j < c.to; j++ {
-			if t.balls[j].loses(x, y, z, d) {
-				continue
+	// The chunk that comes nearest first, so that most others lose to it by their spheres; the minimum is the same in any order.
+	var los [64]float64
+	for from := 0; from < len(t.chunks); from += len(los) {
+		chunks := t.chunks[from:min(from+len(los), len(t.chunks))]
+		first := 0
+		for k := range chunks {
+			los[k] = chunks[k].Lower(x, y, z, 0)
+			if los[k] < los[first] {
+				first = k
 			}
-			if v := t.Segs[j].distUnder(x, y, z, d); v < d {
-				d = v
+		}
+		for n := range chunks {
+			k := n
+			switch n {
+			case 0:
+				k = first
+			case first:
+				k = 0
+			}
+			if los[k]-SculptMargin(los[k]) <= d {
+				d = t.evalBatch(t.order[chunks[k].from:chunks[k].to], d, x, y, z)
 			}
 		}
 	}
@@ -347,18 +360,22 @@ func (t *compiledTube) evalBatch(segs []int32, d, x, y, z float64) float64 {
 func (t *compiledTube) Near(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
 	start := len(*segs)
 	lo, hi = t.Bound(centres, r, segs)
-	found, least, most := t.Nearer(centres, r, (*segs)[start:])
+	found, least, most := t.Nearer(centres, r, (*segs)[start:], nil)
 	*segs = (*segs)[:start+len(found)]
 	return max(lo, least), min(hi, most)
 }
 
-// Nearer leaves in segs, as Bound finds them for the balls of radius r about centres, those a closer look still finds may be the nearest somewhere in the balls, and bounds their minimum there.
-func (t *compiledTube) Nearer(centres [][3]float64, r float64, segs []int32) (kept []int32, lo, hi float64) {
+// Nearer leaves in segs, as Bound finds them for the balls of radius r about centres, those a closer look still finds may be the nearest somewhere in the balls, and bounds their minimum there. room, when it is not nil, is scratch space for their lower bounds.
+func (t *compiledTube) Nearer(centres [][3]float64, r float64, segs []int32, room *[]float64) (kept []int32, lo, hi float64) {
 	lo, hi = math.Inf(-1), math.Inf(1)
 	if t.Gather != nil || t.lobes != nil || t.curl > 0 || len(segs) < 3 {
 		return segs, lo, hi
 	}
-	los := make([]float64, len(segs))
+	if room == nil {
+		room = new([]float64)
+	}
+	*room = slices.Grow((*room)[:0], len(segs))
+	los := (*room)[:len(segs)]
 	lo = math.Inf(1)
 	for k, j := range segs {
 		los[k] = math.Inf(1)
@@ -447,8 +464,15 @@ func (t *compiledTube) boundWarped(centres [][3]float64, r float64, segs *[]int3
 	}
 	// hi starts from the chunk with the lowest bound, which prunes far more chunks in the index-order pass below than starting from +Inf. That chunk is never pruned (its bound is at most its sub-segments' upper ends), and a pruned chunk's sub-segments all lie above the final hi, so lo, hi and the sub-segments kept are what a pass from +Inf gives.
 	best, bestLo := -1, math.Inf(1)
+	// The first lower bounds of the chunks and of the sub-segments in segs, so that a later pass need not compute them again.
+	var clos [32]float64
+	var jlos [128]float64
 	for ci := range t.chunks {
-		if clo := t.chunkLower(ci, centres, r); clo < bestLo {
+		clo := t.chunkLower(ci, centres, r)
+		if ci < len(clos) {
+			clos[ci] = clo
+		}
+		if clo < bestLo {
 			best, bestLo = ci, clo
 		}
 	}
@@ -458,9 +482,17 @@ func (t *compiledTube) boundWarped(centres [][3]float64, r float64, segs *[]int3
 			hi = min(hi, jhi)
 		}
 	}
+	if segs == nil && t.fine {
+		return bestLo, hi
+	}
 	for ci := range t.chunks {
 		c := &t.chunks[ci]
-		clo := t.chunkLower(ci, centres, r)
+		var clo float64
+		if ci < len(clos) {
+			clo = clos[ci]
+		} else {
+			clo = t.chunkLower(ci, centres, r)
+		}
 		if ci != best && clo-SculptMargin(clo) > hi+SculptMargin(hi) {
 			lo = min(lo, clo)
 			continue
@@ -469,15 +501,24 @@ func (t *compiledTube) boundWarped(centres [][3]float64, r float64, segs *[]int3
 			jlo, jhi := t.SegInterval(j, centres, r)
 			lo, hi = min(lo, jlo), min(hi, jhi)
 			if segs != nil {
+				if k := len(*segs) - start; k < len(jlos) {
+					jlos[k] = jlo
+				}
 				*segs = append(*segs, j)
 			}
 		}
 	}
 	if segs != nil {
-		// Keep only the sub-segments whose lower bound reaches the final upper bound, in index order. The lower bounds are computed again rather than kept from the pass above, which would allocate on every call.
+		// Keep only the sub-segments whose lower bound reaches the final upper bound, in index order.
 		kept := (*segs)[:start]
-		for _, j := range (*segs)[start:] {
-			if jlo, _ := t.SegInterval(j, centres, r); jlo-SculptMargin(jlo) <= hi+SculptMargin(hi) {
+		for k, j := range (*segs)[start:] {
+			var jlo float64
+			if k < len(jlos) {
+				jlo = jlos[k]
+			} else {
+				jlo, _ = t.SegInterval(j, centres, r)
+			}
+			if jlo-SculptMargin(jlo) <= hi+SculptMargin(hi) {
 				kept = append(kept, j)
 			}
 		}
@@ -928,8 +969,9 @@ func CompileTube(path string, p *SculptPrimitive, used int, xf *RepeatXform, sna
 
 // rebuildBounds builds the bounding spheres of each sub-segment, each chunk and the whole tube from t.segs.
 func (t *compiledTube) rebuildBounds() {
-	t.balls = make([]tubeBall, len(t.Segs))
+	t.balls, t.order = make([]tubeBall, len(t.Segs)), make([]int32, len(t.Segs))
 	for j := range t.Segs {
+		t.order[j] = int32(j)
 		s := &t.Segs[j]
 		b := &t.balls[j]
 		for k := range 3 {

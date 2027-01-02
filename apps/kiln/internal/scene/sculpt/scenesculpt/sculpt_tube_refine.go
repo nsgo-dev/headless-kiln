@@ -177,5 +177,7 @@ func (t *compiledTube) Smoothed(maxPieces int) *compiledTube {
 	if !divided {
 		return t
 	}
-	return t.Through(out)
+	nt := t.Through(out)
+	nt.fine = true
+	return nt
 }
