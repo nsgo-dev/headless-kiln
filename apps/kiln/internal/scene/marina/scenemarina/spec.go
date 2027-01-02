@@ -56,7 +56,7 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Fields: []formspec.Field{
 
 // SculptFurObj is a fur key's mapping.
 var SculptFurObj = &formspec.Object{Name: "Fur", Fields: []formspec.Field{
-	formspec.Key("length", formspec.Num()).In("m").Def("3% of model"),
+	formspec.Key("length", formspec.Num()).In("m").Def("3%"),
 	formspec.Key("density", formspec.Num()).In("/cm²"),
 	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0 plush..1 shaggy"),
 	formspec.Key("ticked", formspec.Num()).Note("agouti"),
