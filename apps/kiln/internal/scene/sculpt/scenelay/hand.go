@@ -409,6 +409,22 @@ func (l *handLay) finger(s *handStyle, f handFinger, curl, spread float64, nails
 	return bent
 }
 
+// elbow is the joint between two bones, first and second long, from a to b, on the side of the line between those that near lies on. Where they do not reach, or are too long for each other, it is on the line.
+func elbow(a, near, b [3]float64, first, second float64) [3]float64 {
+	ab := sub(b, a)
+	far := norm(ab)
+	if far < 1e-9 || first+second <= 0 {
+		return near
+	}
+	dir := mul(ab, 1/far)
+	along := (float64(first*first) - float64(second*second) + float64(far*far)) / (2 * far)
+	if first+second <= far || math.Abs(along) >= first {
+		return add(a, mul(ab, first/(first+second)))
+	}
+	out := sub(sub(near, a), mul(dir, dot(sub(near, a), dir)))
+	return add(add(a, mul(dir, along)), mul(unit(out), math.Sqrt(float64(first*first)-float64(along*along))))
+}
+
 // thumb grows out of its ball, turned toward the palm, and in a fist lies across the first two fingers.
 func (l *handLay) thumb(s *handStyle, fingers []bentFinger, curl float64, nails bool) {
 	j := s.thumb
@@ -425,6 +441,10 @@ func (l *handLay) thumb(s *handStyle, fingers []bentFinger, curl float64, nails 
 		{index.last[0] - .055, under(index, on, j[2][3]), index.last[2] + .02},
 		{index.last[0]*.35 + index.middle[0]*.65 - .06, under(next, over, j[3][3]), next.last[2] - .04},
 	}
+	// Its bones keep their length: the middle joint swings out as far as they ask for, and the last ends where it does.
+	bone := func(i int) float64 { return norm(sub(j[i+1].at3(), j[i].at3())) }
+	fist[1] = elbow(fist[0], fist[1], fist[2], bone(0), bone(1))
+	fist[3] = add(fist[2], mul(unit(sub(fist[3], fist[2])), bone(2)))
 	var at [4][3]float64
 	for i := range at {
 		at[i] = lerp(j[i].at3(), fist[i], curl)
