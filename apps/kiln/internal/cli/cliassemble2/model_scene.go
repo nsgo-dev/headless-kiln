@@ -95,7 +95,10 @@ func BuildModelFile(path, out string, vars clicore.ModelVars, extra ...string) (
 	runErr := exec([]string{path})
 	var built clicore.JSONResult
 	if err := json.Unmarshal(stdout.Bytes(), &built); err != nil {
-		return nil, use, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err), runErr)
+		if runErr != nil {
+			return nil, use, fmt.Errorf("kiln %s %s: %w", kind, path, runErr)
+		}
+		return nil, use, fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err)
 	}
 	if runErr != nil || diag.HasErrors(built.Diagnostics) {
 		if !diag.HasErrors(built.Diagnostics) {

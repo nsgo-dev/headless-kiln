@@ -451,6 +451,8 @@ type SculptGPU struct {
 	bare, laid sculptGPUEntries
 	// evals is how many field evaluations the next dispatch may take.
 	evals gpupace.Pace
+	// bakeRoom is the most bytes of bricks a bake puts in one buffer: what the device takes, up to sculptGPUBakeRoom.
+	bakeRoom uint64
 }
 
 // sculptGPUEntries are the entry points of one of the shaders, each compiled when it is first needed: sample, place and points, and surface and blend, which bake textures (sculpt_gpu_bake.go).
@@ -485,7 +487,12 @@ func NewSculptGPU(hw *gpu.HardwareRenderer) (*SculptGPU, error) {
 	}
 	s := &SculptGPU{
 		hw: hw, dev: dev, evals: gpupace.Pace{Size: sculptGPUEvals, Least: 1, Most: sculptGPUMaxEvals},
-		bare: newSculptGPUEntries(sculptGPUWGSL(false)), laid: newSculptGPUEntries(sculptGPUWGSL(true)),
+		bare: newSculptGPUEntries(sculptGPUWGSL(false)), laid: newSculptGPUEntries(sculptGPUWGSL(true)), bakeRoom: sculptGPUBakeRoom,
+	}
+	for _, most := range [2]uint64{dev.Limits().MaxBufferSize, dev.Limits().MaxStorageBufferBindingSize} {
+		if most > 0 {
+			s.bakeRoom = min(s.bakeRoom, most)
+		}
 	}
 	entries := []gpu.BindGroupLayoutEntry{{Binding: 0, Visibility: gpu.StageCompute, Type: gpu.BindingUniform}}
 	for b := uint32(1); b <= 6; b++ {

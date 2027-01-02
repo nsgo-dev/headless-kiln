@@ -2,10 +2,12 @@ package sceneclothedit2
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo/gpu"
 
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
@@ -171,5 +173,66 @@ func TestSculptWGSLCompiles(t *testing.T) {
 		if _, err := gpu.CompileWGSL(sculptGPUWGSL(lays)); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestSculptGPUBakeInParts bakes a sculpt whose bricks take more bytes than a buffer holds and wants what one large buffer gives, though in several parts.
+func TestSculptGPUBakeInParts(t *testing.T) {
+	s := openSculptGPU(t)
+	f := compileTestSculpt(t, sculptGPUDetailDoc)
+	pieces, _, err := f.PolygonizeShells(scenesculpt.SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.SetGPU(s)
+	var texels []SculptGPUTexel
+	for _, pc := range pieces {
+		for v, p := range pc.Mesh.Positions {
+			n := pc.Mesh.Normals[v]
+			p = p.Add(n.Scale(float32(0.3 * f.InternalVoxel)))
+			texels = append(texels, SculptGPUTexel{P: [3]float32{p.X, p.Y, p.Z}, Dir: [3]float32{n.X, n.Y, n.Z}, Tag: pc.Tag})
+		}
+	}
+	how := SculptGPUSearch{Cage: 1.5 * f.InternalVoxel, Radius: 0.03, AO: true, Curvature: true}
+	bake := func(room uint64) ([]SculptGPUSurface, []SculptGPUBlend) {
+		whole := s.bakeRoom
+		defer func() { s.bakeRoom = whole }()
+		s.bakeRoom = room
+		surface, blend := make([]SculptGPUSurface, len(texels)), make([]SculptGPUBlend, len(texels))
+		if err := f.SurfaceTexelsGPU(t.Context(), how, texels, surface); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.BlendTexelsGPU(t.Context(), texels, blend); err != nil {
+			t.Fatal(err)
+		}
+		return surface, blend
+	}
+	const room = 1 << 20
+	s.bakeRoom = room
+	var over *sculptGPUBakeOver
+	if err := (&sculptGPUBake{f: f, search: &how}).runWhole(t.Context(), texels, nil); !errors.As(err, &over) || over.parts < 2 {
+		t.Fatalf("the bricks in %d bytes: %v, so this tests nothing", room, err)
+	}
+	surface, blend := bake(sculptGPUBakeRoom)
+	partly, inParts := bake(room)
+	lost := 0
+	for n := range texels {
+		a, b := &surface[n], &partly[n]
+		if a.OK != b.OK || blend[n].OK != inParts[n].OK {
+			lost++
+			continue
+		}
+		if d := a.Normal[0]*b.Normal[0] + a.Normal[1]*b.Normal[1] + a.Normal[2]*b.Normal[2]; a.OK && a.Found && b.Found && (d < 0.99 || math.Abs(float64(a.Occlusion-b.Occlusion)) > 0.02) {
+			t.Errorf("texel %d: normal %v and occlusion %v in parts, want %v and %v", n, b.Normal, b.Occlusion, a.Normal, a.Occlusion)
+		}
+		if math.Abs(float64(blend[n].Color[0]-inParts[n].Color[0])) > 1e-3 {
+			t.Errorf("texel %d: colour %v in parts, want %v", n, inParts[n].Color, blend[n].Color)
+		}
+		if t.Failed() {
+			return
+		}
+	}
+	if lost > len(texels)/100 {
+		t.Errorf("%d of %d texels are baked by one of the two alone", lost, len(texels))
 	}
 }
