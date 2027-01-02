@@ -197,7 +197,7 @@ func TestLight(t *testing.T) {
 			t.Errorf("primitive %d has %d vertices, tangents %t, extras %s, want %+v", i, n, tangents, p.Extras, want)
 		}
 	}
-	if got := coveredOf(f.nodes[0].Extras); len(got) != 2 || got[1].Name != "warm_stone" || got[1].Min != [3]float64{1, 0, 0} || got[1].Max != [3]float64{2, 1, 0} {
+	if got := materialsOf(f.nodes[0].Extras); len(got) != 2 || got[1].Name != "warm_stone" || got[1].In != "grey_stone+warm_stone" || len(got[1].Colour) != 3 || got[1].Min != [3]float64{1, 0, 0} || got[1].Max != [3]float64{2, 1, 0} {
 		t.Errorf("the wall says its materials were %+v", got)
 	}
 	if got := PartsOf(f.nodes[0].Extras); len(got) != 1 || got[0].Name != "brick" {

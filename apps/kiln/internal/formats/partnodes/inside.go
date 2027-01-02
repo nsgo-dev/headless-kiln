@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -22,6 +23,35 @@ func Inside(n *scene3d.Node) []Inner { return standing(n, PartsOf) }
 
 // Covered are the materials that Light made one of in n, with what each of them covers.
 func Covered(n *scene3d.Node) []Inner { return standing(n, coveredOf) }
+
+// Tint is a material that Light made one of with others, told apart by the colour of the vertices.
+type Tint struct {
+	// Name is what it was called, and In the name of the material it became.
+	Name, In string
+	Colour   math3d.Vec3
+}
+
+// Tints are the materials in n that only the colour of the vertices still tells apart.
+func Tints(n *scene3d.Node) []Tint {
+	if n == nil {
+		return nil
+	}
+	extras, _ := scene3d.AttachmentAs[json.RawMessage](n, scenemodel.ExtrasAttachmentKey)
+	var out []Tint
+	for _, c := range materialsOf(extras) {
+		if len(c.Colour) == 3 {
+			out = append(out, Tint{c.Name, c.In, math3d.Vec3{X: float32(c.Colour[0]), Y: float32(c.Colour[1]), Z: float32(c.Colour[2])}})
+		}
+	}
+	return out
+}
+
+// Has reports whether the vertex colour c is that of t, within the rounding of the file.
+func (t *Tint) Has(c math3d.Vec4) bool {
+	const step = 1.5 / math.MaxUint16
+	near := func(a, b float32) bool { return math.Abs(float64(a-b)) <= step }
+	return near(c.X, t.Colour.X) && near(c.Y, t.Colour.Y) && near(c.Z, t.Colour.Z)
+}
 
 // standing are the parts that of finds in the extras of n, in the world.
 func standing(n *scene3d.Node, of func(json.RawMessage) []Part) []Inner {
