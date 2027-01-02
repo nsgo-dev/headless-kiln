@@ -3,9 +3,6 @@ package scenetemple
 import (
 	"context"
 	"math"
-	"os"
-	"strconv"
-	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -47,14 +44,9 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 		}
 	}
 	out := make([]float32, size*size*3)
-	colorStep := uint8(colorStep)
-	if v, err := strconv.Atoi(os.Getenv("KILN_STEP")); err == nil {
-		colorStep = uint8(v)
-	}
 	samplers := scenepagoda.Samplers()
 	scale, side := float64(b.at.Size)/float64(size), b.at.Size
 	far := 3 * b.at.TexelSize()
-	var laid atomic.Int64
 	err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
 		s := samplers.Get().(*scenepagoda.Sampler)
 		defer samplers.Put(s)
@@ -106,13 +98,12 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 					lo[a], hi[a] = min(lo[a], q.shown[a]), max(hi[a], q.shown[a])
 				}
 			}
-			if sum > 0 && !faded && os.Getenv("KILN_DM") != "all" && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
+			if sum > 0 && !faded && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
 				for a := range 3 {
 					out[3*o+a] = float32(c[a] / sum)
 				}
 				continue
 			}
-			laid.Add(1)
 			at.Settle(s, &t)
 			n := at.ShadingAt(s, &t)
 			if sum > 0 {
@@ -148,7 +139,6 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 			}
 		}
 	})
-	b.laid = int(laid.Load())
 	return out, at.Owner, err
 }
 
@@ -163,8 +153,6 @@ type colorBake struct {
 	// keepAt is the primitives whose colour reaches the brick of surface tag, whose field is sf, around p.
 	keepAt func(sf *sceneclothedit2.SculptField, tag int32, p [3]float64) *scenesculpt.SculptKeep
 	needAO bool
-	// laid counts the texels of the larger map that were not taken from the smaller one.
-	laid int
 }
 
 // put writes the colour c of a texel that leaves open of the sky, darkened as much as the materials of the weights w ask.

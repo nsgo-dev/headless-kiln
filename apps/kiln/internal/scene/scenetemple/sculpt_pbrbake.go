@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"sync"
 	"sync/atomic"
 
@@ -537,9 +536,6 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			size = opts.ColorSize
 			if baseBuf, owner, err = b.fineColors(ctx, size, baseBuf, spots); err != nil {
 				return res, err
-			}
-			if os.Getenv("KILN_DM") != "" {
-				fmt.Fprintln(os.Stderr, "laid", b.laid, "of", size*size)
 			}
 		}
 		baseImg, baseCov := scenesculpt.FinishAtlas(size, baseBuf, owner)

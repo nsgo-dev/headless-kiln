@@ -77,8 +77,8 @@ func (f *SculptField) StripeWidth() float64 {
 	return width
 }
 
-// LostDetail names the fine detail that maps of texels this wide leave out and ones of texels full wide show, such as "the weave of shirt and tunic". Layers are how finely the normal map among them samples the detail layers.
-func (f *SculptField) LostDetail(texel, full float64, layers []scenesculpt.SculptNormalLayer) []string {
+// LostDetail names the fine detail that maps of texels this wide, colour wide in the colour map, leave out and ones of texels full wide show, such as "the weave of shirt and tunic". Layers are how finely the normal map among them samples the detail layers.
+func (f *SculptField) LostDetail(texel, colour, full float64, layers []scenesculpt.SculptNormalLayer) []string {
 	var order []string
 	of := map[string][]string{}
 	add := func(what, name string) {
@@ -91,17 +91,17 @@ func (f *SculptField) LostDetail(texel, full float64, layers []scenesculpt.Sculp
 	}
 	for _, m := range f.UsedMaterials() {
 		if l := f.Materials[m].Look; l != nil {
-			if p := l.Lost(texel, full); p != "" {
+			if p := l.Lost(colour, full); p != "" {
 				add(p, f.Materials[m].Name)
 			}
 		}
 	}
 	for i := range f.Prims {
 		cp := &f.Prims[i]
-		if tr := cp.Trim; tr != nil && tr.Stitch != nil && tr.Stitch.Width < texel && tr.Stitch.Width >= full {
+		if tr := cp.Trim; tr != nil && tr.Stitch != nil && tr.Stitch.Width < colour && tr.Stitch.Width >= full {
 			add("stitches", f.Names[f.Srcs[i]])
 		}
-		if in := cp.Inlay(); in != nil && in.Stroke() < texel && in.Stroke() >= full {
+		if in := cp.Inlay(); in != nil && in.Stroke() < colour && in.Stroke() >= full {
 			add("ornament", f.Names[f.Srcs[i]])
 		}
 	}

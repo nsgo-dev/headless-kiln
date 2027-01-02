@@ -574,7 +574,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			nm = *pbrRes.Normal
 		}
 		if o.Draft {
-			doc.Diagnostics = append(doc.Diagnostics, draftDetail(field, &nm, pbrRes.Texel, rep.UVAtlasSize, inPath, sdoc.Name)...)
+			doc.Diagnostics = append(doc.Diagnostics, draftDetail(field, &nm, pbrRes.Texel, mapSize, rep.UVAtlasSize, inPath, sdoc.Name)...)
 		}
 	}
 	switch {
@@ -682,12 +682,12 @@ const (
 // draftFull is the size the maps of a full build grow to for fine detail.
 const draftFull = 2048
 
-// draftDetail says which fine detail the maps of a draft, size texels wide and each texel of them texel wide on the sculpt, leave out and a full build shows, so that nobody takes it for missing.
-func draftDetail(field *sceneclothedit2.SculptField, nm *scenesculpt.SculptNormalMap, texel float64, size int, inPath, name string) []diag.Diagnostic {
+// draftDetail says which fine detail the maps of a draft, size texels wide, each of them texel wide on the sculpt, and its colour map, colour texels wide, leave out and a full build shows, so that nobody takes it for missing.
+func draftDetail(field *sceneclothedit2.SculptField, nm *scenesculpt.SculptNormalMap, texel float64, size, colour int, inPath, name string) []diag.Diagnostic {
 	if size <= 0 || size >= draftFull || texel <= 0 {
 		return nil
 	}
-	lost := field.LostDetail(texel, texel*float64(size)/draftFull, nm.Layers)
+	lost := field.LostDetail(texel, texel*float64(size)/float64(colour), texel*float64(size)/draftFull, nm.Layers)
 	if len(lost) == 0 {
 		return nil
 	}
