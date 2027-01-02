@@ -4762,7 +4762,7 @@ kiln gen mesh crystal [flags]
 | `-shards prisms` | `7` | number of crystal prisms or ore nuggets (1..24) |
 | `-sides sides` | `6` | prism cross-section sides (4..8) |
 | `-style style` | `cluster` | crystal style: cluster, spire, geode, ore or floating; kiln gen kit crystal makes a cluster and a hollow geode in named mineral colors, and runestones, portals and lanterns, with an optional cavern scene |
-| `-textured` |  | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
+| `-textured` | `true` | give the .glb's plain materials the grain, weave and other detail of what they stand for, as kiln texture -auto does |
 
 ## kiln gen mesh crystalball
 

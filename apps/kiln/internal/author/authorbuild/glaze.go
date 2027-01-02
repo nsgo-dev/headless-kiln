@@ -16,6 +16,7 @@ import (
 // glazeMark is how a compiled material carries its glaze from the CAD file to GlazeCAD, in its extras behind glazePrefix: the glaze follows the form of the whole pot, which only the built model has.
 type glazeMark struct {
 	Material string
+	Surface  scenesurface.Surface
 	Size     int
 	scenesurface.Glazing
 }
@@ -25,12 +26,17 @@ const glazePrefix = `{"kilnGlaze":`
 // glazeRoughness is that of a glaze whose material does not say.
 const glazeRoughness = 0.14
 
-// markGlaze marks the material called name for GlazeCAD.
+// markGlaze marks the material called name, which spec makes glazed or crystal, for GlazeCAD.
 func markGlaze(name string, base scenemodel.Material, spec cadcompile.TextureSpec) (scenemodel.Material, error) {
-	if spec.EdgeWear != nil || spec.CreviceGrime != nil || spec.GrimeColor != "" {
+	worn := spec.EdgeWear != nil || spec.CreviceGrime != nil || spec.GrimeColor != ""
+	if spec.Preset == string(scenesurface.Crystal) {
+		if worn || spec.WearColor != "" || spec.Scale != 0 && spec.Scale != 1 {
+			return base, errors.New("crystal takes size, seed and bump: its pattern follows the size of each piece")
+		}
+	} else if worn {
 		return base, errors.New("glaze takes wearColor (the clay it leaves bare), scale, size, seed and bump; kiln texture -auto -wear wears a glazed model")
 	}
-	m := glazeMark{Material: name, Size: spec.Size, Glazing: scenesurface.Glazing{Runs: spec.Scale, Strength: 1, Seed: spec.Seed}}
+	m := glazeMark{Material: name, Surface: scenesurface.Surface(spec.Preset), Size: spec.Size, Glazing: scenesurface.Glazing{Runs: spec.Scale, Strength: 1, Seed: spec.Seed}}
 	if spec.Bump != nil {
 		m.Strength = *spec.Bump
 	}
@@ -52,7 +58,7 @@ func markGlaze(name string, base scenemodel.Material, spec cadcompile.TextureSpe
 	return base, nil
 }
 
-// GlazeCAD draws the glaze of the parts of b, a built CAD model, whose materials have the texture glaze, on maps and UVs of their own. most is the maps' side in texels, 0 for the largest the materials ask for or, where they do not, one that suits the model.
+// GlazeCAD draws the surface of the parts of b, a built CAD model, whose materials have the texture glaze or crystal, on maps and UVs of their own. most is the maps' side in texels, 0 for the largest the materials ask for or, where they do not, one that suits the model.
 func GlazeCAD(b *scenemodel.Built, most int) error {
 	marks := map[string]glazeMark{}
 	o := scenesurface.Options{Strength: 1, Size: most, Glazes: map[string]scenesurface.Glazing{}}
@@ -76,7 +82,7 @@ func GlazeCAD(b *scenemodel.Built, most int) error {
 				marks[raw] = m
 				o.Glazes[m.Material] = m.Glazing
 				o.Only = append(o.Only, m.Material)
-				o.As = append(o.As, scenesurface.As{Material: m.Material, Surface: scenesurface.Glaze})
+				o.As = append(o.As, scenesurface.As{Material: m.Material, Surface: m.Surface})
 				if most == 0 {
 					o.Size = max(o.Size, m.Size)
 				}

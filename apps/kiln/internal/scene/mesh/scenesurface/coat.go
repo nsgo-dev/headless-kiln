@@ -37,7 +37,7 @@ func Coat(ctx context.Context, b *scenemodel.Built, coats map[string][]scenelook
 			}
 			m := p.Material
 			m.Name = name(p)
-			if surface[p] = pick.surface(&m); surface[p] == Plain || surface[p] == Glaze || surface[p] == Sky {
+			if surface[p] = pick.surface(&m); surface[p] == Plain || surface[p] == Glaze || surface[p] == Crystal || surface[p] == Sky {
 				surface[p] = coated
 			}
 		}

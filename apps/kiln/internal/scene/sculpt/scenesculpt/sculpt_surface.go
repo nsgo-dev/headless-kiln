@@ -331,11 +331,28 @@ func partSize(cp *CompiledPrim) float64 {
 	return s[1]
 }
 
-// GrainFrame is a point in the frame a primitive's grain runs in: Q has its third coordinate along the primitive's length and the first two across it from its centre line, in metres, Axes are those three directions in sculpt space, and Along is the fraction of the length, -1 for a shape without ends.
+// GrainFrame is a point in the frame a primitive's grain runs in: Q has its third coordinate along the primitive's length and the first two across it from its centre line, in metres, Axes are those three directions in sculpt space, and Along is the fraction of the length, -1 for a shape without ends. Long is Q's third coordinate, but for a tube it grows steadily along its centre line, where Q's jumps a little from one straight piece of a bend to the next.
 type GrainFrame struct {
 	Q     [3]float64
 	Axes  [3][3]float64
 	Along float64
+	Long  float64
+}
+
+// Rounded reports whether the primitive is round about the third axis of its Grain.
+func (cp *CompiledPrim) Rounded() bool {
+	if cp.Sharp {
+		return false
+	}
+	if cp.Tube != nil {
+		for i := range cp.Tube.Segs {
+			if s := &cp.Tube.Segs[i]; s.sec == TubeLens || max(s.Wa, s.Wb) > 0.3*max(s.Ra, s.Rb) {
+				return false
+			}
+		}
+		return true
+	}
+	return cp.Shape == "sphere" || cp.Shape == "ellipsoid" || cp.Shape == "capsule"
 }
 
 // Grain is the grain frame of (x, y, z) on the primitive itself, not its reflection. A tube's grain follows its centre line and twist and a capsule's its segment; an ellipsoid's or box's runs along its longest side and any other shape's along its own +Y.
@@ -358,8 +375,10 @@ func (cp *CompiledPrim) Grain(x, y, z float64) GrainFrame {
 		side := scenecore3.Vec3Add(s.Sa, Scale3(s.ds, h))
 		g := straightGrain(p, s.A, tan, side)
 		t := s.ta + (s.tb-s.ta)*h
+		g.Long = h * length
 		if d := s.tb - s.ta; d > 1e-12 {
 			g.Q[2] += s.ta * length / d
+			g.Long += s.ta * length / d
 		}
 		g.Along = t
 		return g
@@ -436,6 +455,7 @@ func (cp *CompiledPrim) Rows(x, y, z float64) (GrainFrame, scenelook.Shape) {
 			out := scenecore3.Vec3Add(Scale3(column(2), u/n), Scale3(column(0), v/n))
 			g := straightGrain(p, scenecore3.Vec3Add(cp.Pos, Scale3(out, cp.R1)), scenecore3.Cross3(column(1), out), out)
 			g.Q[2] += math.Atan2(v, u) * cp.R1
+			g.Long = g.Q[2]
 			return g, scenelook.Shape{Form: scenelook.Turned, Half: [2]float64{cp.R2, cp.R2}}
 		}
 	}
@@ -452,7 +472,7 @@ func straightGrain(p, origin, axis, side [3]float64) GrainFrame {
 	}
 	bin := scenecore3.Cross3(axis, side)
 	d := scenecore3.Sub3(p, origin)
-	return GrainFrame{Q: [3]float64{scenecore3.Dot3(d, side), scenecore3.Dot3(d, bin), scenecore3.Dot3(d, axis)}, Axes: [3][3]float64{side, bin, axis}, Along: -1}
+	return GrainFrame{Q: [3]float64{scenecore3.Dot3(d, side), scenecore3.Dot3(d, bin), scenecore3.Dot3(d, axis)}, Axes: [3][3]float64{side, bin, axis}, Along: -1, Long: scenecore3.Dot3(d, axis)}
 }
 
 // Relief is how deep (x, y, z) lies in the detail's layers, from 0 on their crests to 1 at the bottom, or -1 when it has none there.
