@@ -70,6 +70,9 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 			o := &shells[tri[t]]
 			out.put(pos, t, o, repeat, n)
 		}
+		if unfolds(s) {
+			out.unfold(pos, tri, shells, repeat)
+		}
 		return out
 	}
 	of := make([][]int, len(shells))

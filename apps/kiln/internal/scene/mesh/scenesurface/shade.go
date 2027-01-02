@@ -233,11 +233,11 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 		}
 		return t
 	}
-	type hinge struct {
+	type fold struct {
 		a, b         int32
 		turn, length float64
 	}
-	var hinges []hinge
+	var folds []fold
 	for t := range tri {
 		c := cross(sub(pos[t*3+1], pos[t*3]), sub(pos[t*3+2], pos[t*3]))
 		normal[t], area[t], parent[t] = unit(c), length(c)/2, int32(t)
@@ -268,20 +268,24 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 					parent[max(x, y)] = min(x, y)
 				}
 			case math.Abs(turn) < 2.6: // past that they are the two sides of a sheet
-				hinges = append(hinges, hinge{int32(t), other.tri, turn, l})
+				folds = append(folds, fold{int32(t), other.tri, turn, l})
 			}
 		}
 	}
-	// bend is how much a face turns away at its sides for its width, and around the length of its outline.
+	// bend is how much a face turns away at its sides for its width, and around the length of its outline. Two faces share the turn between them by their widths: it belongs to a bevel and not to the broad faces beside it, however narrow the side of a plate is for its length, and the facets of a rounded corner have half of it each.
 	bend, around, whole := make([]float64, len(tri)), make([]float64, len(tri)), make([]float64, len(tri))
 	for t := range tri {
 		whole[face(int32(t))] += area[t]
 	}
-	for _, h := range hinges {
-		for _, t := range [2]int32{face(h.a), face(h.b)} {
-			bend[t] += h.turn * h.length / whole[t]
-			around[t] += h.length
-		}
+	for _, h := range folds {
+		around[face(h.a)] += h.length
+		around[face(h.b)] += h.length
+	}
+	for _, h := range folds {
+		a, b := face(h.a), face(h.b)
+		wide, other := whole[a]/around[a], whole[b]/around[b]
+		bend[a] += h.turn * h.length / whole[a] * other / (wide + other)
+		bend[b] += h.turn * h.length / whole[b] * wide / (wide + other)
 	}
 	worn := make([]float64, len(tri))
 	touched := make([]bool, len(at))
@@ -290,12 +294,12 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 		return min(s[0], s[1], s[2])
 	}
 	for t := range tri {
-		// A strip is at least four times as long as it is wide, which a facet of a rough stone is not. A round post turns 4 times in its thickness and a cube's face 6.
+		// A strip is at least four times as long as it is wide, which a facet of a rough stone is not. A round post turns 2 times in its thickness and a cube's face 3.
 		f := face(int32(t))
 		if area[t] < 1e-14 || around[f]*around[f] < 25*whole[f] {
 			continue
 		}
-		if worn[t] = ease(7, 18, bend[f]*thick(t)); worn[t] > 0 {
+		if worn[t] = ease(5, 12, bend[f]*thick(t)); worn[t] > 0 {
 			for k := range 3 {
 				touched[id[index(t*3+k)]] = true
 			}
@@ -304,8 +308,8 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 	// The small patch where three bevels meet is no strip, but wears with them.
 	for t := range tri {
 		f := face(int32(t))
-		if worn[t] == 0 && around[f]*around[f] < 25*whole[f] && bend[f]*thick(t) > 12 && touched[id[index(t*3)]] && touched[id[index(t*3+1)]] && touched[id[index(t*3+2)]] {
-			worn[t] = ease(7, 18, bend[f]*thick(t))
+		if worn[t] == 0 && around[f]*around[f] < 25*whole[f] && bend[f]*thick(t) > 8 && touched[id[index(t*3)]] && touched[id[index(t*3+1)]] && touched[id[index(t*3+2)]] {
+			worn[t] = ease(5, 12, bend[f]*thick(t))
 		}
 	}
 	sum, count := make([]float64, len(at)), make([]float64, len(at))
