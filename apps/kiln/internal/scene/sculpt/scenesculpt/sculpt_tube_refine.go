@@ -433,25 +433,66 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 	return m, before
 }
 
-// RightNormals gives each corner of m, a smooth closed surface, that has a normal which a triangle there faces away from the mean of its triangles' instead: decimating a thin end leaves it a corner of one side with that side's normal, and the other side would be lit from behind.
+// RightNormals turns the normal of every corner of m, a smooth closed surface, that a triangle there faces away from until it does for none, as far as one can: decimating a thin end leaves it a corner of one side with that side's normal, and the other side would be lit from behind.
 func RightNormals(m render3d.Mesh) {
 	if len(m.Normals) != len(m.Positions) {
 		return
 	}
-	var mean []math3d.Vec3
-	for i := 0; i < len(m.Indices); i += 3 {
-		a := m.Positions[m.Indices[i]]
-		face := m.Positions[m.Indices[i+1]].Sub(a).Cross(m.Positions[m.Indices[i+2]].Sub(a)).Norm()
-		for _, v := range m.Indices[i : i+3] {
-			if face.Dot(m.Normals[v]) >= 0.05 || face.Len() == 0 {
-				continue
+	faces := make([]math3d.Vec3, len(m.Indices)/3)
+	wrong := map[uint32][]math3d.Vec3{}
+	for t := range faces {
+		v := m.Indices[3*t : 3*t+3]
+		a := m.Positions[v[0]]
+		faces[t] = m.Positions[v[1]].Sub(a).Cross(m.Positions[v[2]].Sub(a)).Norm()
+		for _, i := range v {
+			if faces[t].Dot(m.Normals[i]) < leastFacing && faces[t].Len() > 0 {
+				wrong[i] = nil
 			}
-			if mean == nil {
-				mean = cornerNormals(m.Positions, m.Indices)
-			}
-			m.Normals[v] = mean[v]
 		}
 	}
+	if len(wrong) == 0 {
+		return
+	}
+	for t, face := range faces {
+		for _, i := range m.Indices[3*t : 3*t+3] {
+			if round, ok := wrong[i]; ok && face.Len() > 0 {
+				wrong[i] = append(round, face)
+			}
+		}
+	}
+	for i, round := range wrong {
+		m.Normals[i] = facing(round)
+	}
+}
+
+// leastFacing is the cosine between a corner's normal and that of a triangle there from which the light falls on the triangle's own side of it.
+const leastFacing = 0.05
+
+// facing is a way that all of faces, which are unit long, face, or as nearly as one was found.
+func facing(faces []math3d.Vec3) math3d.Vec3 {
+	var n, best math3d.Vec3
+	for _, f := range faces {
+		n = n.Add(f)
+	}
+	n = n.Norm()
+	most := float32(-2)
+	for range 64 {
+		least, worst := float32(2), n
+		for _, f := range faces {
+			if d := f.Dot(n); d < least {
+				least, worst = d, f
+			}
+		}
+		if least > most {
+			most, best = least, n
+		}
+		if most >= leastFacing {
+			break
+		}
+		// It turns towards the triangle that faces away the most, a little past what would do.
+		n = n.Add(worst.Scale(2*leastFacing - least)).Norm()
+	}
+	return best
 }
 
 // cornerNormals are the normals of a smooth closed surface at its corners.

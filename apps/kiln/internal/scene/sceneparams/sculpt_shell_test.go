@@ -870,7 +870,6 @@ primitives:
 		{"thin", "points: [{pos: [.3,1,0], radius: .012, width: .02}, {pos: [.34,.6,.05], radius: .008, width: .014}, {pos: [.3,.3,.1], radius: .003, width: .004}, {pos: [.4,0,.1], radius: .0008}]"},
 		{"curl", "points: [{pos: [.3,.6,0], radius: .025}, {pos: [.3,.4,0], radius: .024}, {pos: [.38,.3,0], radius: .02}, {pos: [.46,.38,0], radius: .014}, {pos: [.4,.46,0], radius: .004}]"},
 	} {
-		name := c.name
 		f := compileSculptYAML(t, head+"  - {name: lock, shape: tube, group: hair, "+c.tube+"}\n")
 		tube, field := &f.Prims[f.Shells[0].Member], f.Shells[0].Field
 		grid, _, _, err := field.Extract(scenesculpt.SculptMaxSampledTriangles)
@@ -911,23 +910,33 @@ primitives:
 			}
 			mean, worst := off(mine)
 			turned := f.TurnedOver(1, mine)
-			for i := 0; i < len(mine.Indices); i += 3 {
-				a, b, c := mine.Indices[i], mine.Indices[i+1], mine.Indices[i+2]
-				face := mine.Positions[b].Sub(mine.Positions[a]).Cross(mine.Positions[c].Sub(mine.Positions[a])).Norm()
-				if least := min(face.Dot(mine.Normals[a]), face.Dot(mine.Normals[b]), face.Dot(mine.Normals[c])); least < 0 {
-					t.Errorf("%s in %d triangles: one at %v is lit from behind, its corner's normal is %.2f off its own", name, tris, mine.Positions[a], least)
-				}
-			}
 			laid := ws.Built.Drawables[0].Parts[0].Mesh
 			gridMean, gridWorst := off(laid)
 			gridTurned := f.TurnedOver(1, laid)
-			t.Logf("%s in %d triangles: %.2g m off, %.2g at most, %d turned; the grid's %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
+			dark, gridDark := litFromBehind(mine), litFromBehind(laid)
+			t.Logf("%s in %d triangles: %.2g m off, %.2g at most, %d turned, %d lit from behind; the grid's %.2g, %.2g, %d and %d", c.name, tris, mean, worst, turned, dark, gridMean, gridWorst, gridTurned, gridDark)
+			if dark > 0 {
+				t.Errorf("%s in %d triangles: %d of them are lit from behind, %d of the grid's", c.name, tris, dark, gridDark)
+			}
 			// What is left of a few thousand triangles is a fraction of a millimetre either way.
 			if mean > max(1.1*gridMean, 1.5e-4) || worst > 1.1*gridWorst || turned > gridTurned {
 				t.Errorf("%s in %d triangles lies %.2g m off its surface, %.2g at most, with %d triangles turned over; the grid's mesh %.2g, %.2g and %d", c.name, tris, mean, worst, turned, gridMean, gridWorst, gridTurned)
 			}
 		}
 	}
+}
+
+// litFromBehind is how many triangles of m a normal at one of their corners faces away from.
+func litFromBehind(m render3d.Mesh) int {
+	n := 0
+	for i := 0; i < len(m.Indices); i += 3 {
+		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		face := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
+		if min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])) < 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // volume is six times the signed volume of m.
