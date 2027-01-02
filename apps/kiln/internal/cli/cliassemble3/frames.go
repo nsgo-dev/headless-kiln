@@ -449,6 +449,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if len(dofDropped) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, climesh.DofDroppedDiag(in.Sc, dofCamera, dofDropped))
 		}
+		doc.Diagnostics = append(doc.Diagnostics, o.SamplesToSpare(scenePath)...)
 		doc.Diagnostics = append(doc.Diagnostics, blank.Diags(scenePath)...)
 		diag.Sort(doc.Diagnostics)
 

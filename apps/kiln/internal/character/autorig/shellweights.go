@@ -619,7 +619,7 @@ func (d *dressed) ride(bones []Bone, infl []Influence) {
 					continue
 				}
 				if d.follow(i, l, infl) {
-					done[i] = true
+					done[i], d.limb[i] = true, d.limb[l]
 					on = append(on, i)
 					continue
 				}
@@ -627,7 +627,7 @@ func (d *dressed) ride(bones []Bone, infl []Influence) {
 			if h := d.host(i, reach, done); h >= 0 {
 				d.rideOn(i, h, bones, infl)
 				d.on[i] = h
-				done[i] = true
+				done[i], d.limb[i] = true, onLimb(infl[d.pieces[i].Vertices[0]], bones)
 				on = append(on, i)
 			}
 		}
@@ -655,7 +655,12 @@ func (d *dressed) host(i int, reach float64, on []bool) int {
 		if x == 0 {
 			continue
 		}
-		if set := d.allow[q]; set != nil {
+		set := d.allow[q]
+		if d.strap(i) && (d.limb[q] || set != nil && !d.trunkOf(set)) {
+			// A strap hangs the plate of a limb from what does not turn with it.
+			x *= 0.2
+		}
+		if set != nil {
 			hand := set[d.bone["LeftHand"]] || set[d.bone["RightHand"]]
 			if hand && !d.trunkOf(set) {
 				x *= 0.3
@@ -673,6 +678,17 @@ func (d *dressed) host(i int, reach float64, on []bool) int {
 		}
 	}
 	return best
+}
+
+// onLimb reports whether most of w goes to the bones of an arm or a leg.
+func onLimb(w Influence, bones []Bone) bool {
+	x := float32(0)
+	for k, b := range w.Joints {
+		if LimbBone(bones[b].Name) {
+			x += w.Weights[k]
+		}
+	}
+	return x > 0.5
 }
 
 // rideOn gives piece i the weights of the surface of host under it.
@@ -776,6 +792,14 @@ func (d *dressed) rideOn(i, host int, bones []Bone, infl []Influence) {
 		one(b)
 		return
 	}
+	if b, ok := d.ringsLimb(i); ok {
+		one(b)
+		return
+	}
+	if b, ok := d.pastWrist(i); ok {
+		one(b)
+		return
+	}
 	if d.fromHead(i, len(bones), infl) {
 		one(uint16(d.bone["Head"]))
 		return
@@ -865,7 +889,7 @@ func (d *dressed) onBack(i int) bool {
 
 // overThigh is what swings the plate i that hangs before a thigh on one side between the hip and the knee, as a tasset does: the joint of a skirt's chain nearest its upper edge, or the thigh where no chains hang.
 func (d *dressed) overThigh(i int, bones []Bone) (uint16, bool) {
-	if d.kind[i] != partPlate {
+	if d.kind[i] != partPlate || d.strap(i) {
 		return 0, false
 	}
 	p := &d.pieces[i]
@@ -887,6 +911,60 @@ func (d *dressed) overThigh(i int, bones []Bone) (uint16, bool) {
 				}
 			}
 			return b, true
+		}
+	}
+	return 0, false
+}
+
+// strap reports a strap or its buckle, also where it is in the group of the plate it holds: it is fixed to what that hangs from.
+func (d *dressed) strap(i int) bool { return d.named(i, "strap", "buckle") }
+
+// ringsLimb is the bone of an arm or a leg that piece i, a plate or a cuff, goes all round and lies along: it turns with that, whatever other plates it touches. A cop, which is about the joint itself, is left to what it lies on.
+func (d *dressed) ringsLimb(i int) (uint16, bool) {
+	if d.kind[i] != partPlate && d.kind[i] != partBand {
+		return 0, false
+	}
+	p := &d.pieces[i]
+	mid := lerp(p.Min, p.Max, 0.5)
+	for s := range 2 {
+		for _, name := range [4]string{"UpperArm", "LowerArm", "UpperLeg", "LowerLeg"} {
+			b := d.bones[d.bone[sidePrefix(s)+name]]
+			way := sub(b.Tail, b.Head)
+			l := length(way)
+			if l == 0 {
+				continue
+			}
+			dir := scale(way, 1/l)
+			at := dot(sub(mid, b.Head), dir) / l
+			if at < 0.15 || at > 0.85 {
+				continue
+			}
+			lo, hi := math.Inf(1), math.Inf(-1)
+			for _, w := range p.verts {
+				t := dot(sub(d.pos[w], b.Head), dir) / l
+				lo, hi = min(lo, t), max(hi, t)
+			}
+			if lo > -0.2 && hi < 1.2 && hi-lo < 1.1 && d.roundBone(i, lerp(b.Head, b.Tail, at), dir) {
+				return uint16(d.bone[sidePrefix(s)+name]), true
+			}
+		}
+	}
+	return 0, false
+}
+
+// pastWrist is the hand that piece i, a plate of a glove, lies on or beside: a thumb's turns with it, though it touches the cuff. Where the fingers have bones of their own it says nothing.
+func (d *dressed) pastWrist(i int) (uint16, bool) {
+	if d.kind[i] != partHand {
+		return 0, false
+	}
+	p := &d.pieces[i]
+	mid := lerp(p.Min, p.Max, 0.5)
+	for s := range 2 {
+		hand := d.bone[sidePrefix(s)+"Hand"]
+		wrist, tip := d.bones[hand].Head, d.bones[hand].Tail
+		way := sub(tip, wrist)
+		if l := length(way); len(d.children[hand]) == 0 && l > 0 && dot(sub(mid, wrist), way) > 0 && segmentDist(mid, wrist, tip) < l {
+			return uint16(hand), true
 		}
 	}
 	return 0, false
