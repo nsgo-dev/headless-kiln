@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
@@ -94,6 +95,22 @@ func SurfaceCAD(sc *sceneclothedit1.Scene, most int) error {
 		return nil
 	}
 	return scenesurface.Coat(context.Background(), sc.Built, coats, size, func(p *scenemodel.Part) string { return names[p] }, func(p *scenemodel.Part) string { return parts[p] })
+}
+
+// JointPlanks are the boards that a piece of a CAD model is drawn as by the detail of its material.
+func JointPlanks(m *scenemodel.Material, tri []cadcore.Vec3, extent float64) *cadjoin.Planks {
+	if scenesurface.Classify(m) != scenesurface.Wood {
+		return nil
+	}
+	pos := make([][3]float64, len(tri))
+	for i, p := range tri {
+		pos[i] = [3]float64{p.X, p.Y, p.Z}
+	}
+	across, at, width, ok := scenesurface.Seams(pos, extent)
+	if !ok {
+		return nil
+	}
+	return &cadjoin.Planks{Across: cadcore.Vec3{X: across[0], Y: across[1], Z: across[2]}, At: at, Width: width}
 }
 
 // JointStuff is what a CAD material is made of, as far as it decides what holds a part of it: the surface that the detail of a material goes by, told from its name and its parameters.

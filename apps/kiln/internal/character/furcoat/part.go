@@ -15,29 +15,27 @@ import (
 // PartName is the name of the material of a coat's part: with the alphas of its shells, the one thing a file keeps that says what the part is.
 const PartName = "fur_shells"
 
-// Shells is how many shells part p is a coat of, 0 when it is none: a part whose material has that name in its own and whose vertices are equal layers, each of one alpha.
+// Shells is how many shells part p is a coat of, 0 when it is none: a part whose material has that name in its own and whose vertices and triangles are equal layers.
 func Shells(p *scenemodel.Part) int {
 	if !named(p) {
 		return 0
 	}
-	n := len(p.Mesh.Positions)
 	vc := vertexColors(p)
-	if n == 0 || vc == nil || len(p.Mesh.Indices) == 0 {
+	if vc == nil || len(p.Mesh.Indices) == 0 {
 		return 0
 	}
-	layer := 1
-	for layer < n && vc[layer].W == vc[0].W {
-		layer++
+	if l := layersOf(p); l > 1 {
+		return l
 	}
-	if n%layer != 0 || len(p.Mesh.Indices)%(3*(n/layer)) != 0 {
+	// A single shell, as a coat split over several parts may have, stands at about one height. Anything else with the name has lost its layers, such as a coat simplified by another tool.
+	lo, hi := vc[0].W, vc[0].W
+	for _, c := range vc {
+		lo, hi = min(lo, c.W), max(hi, c.W)
+	}
+	if hi-lo > 0.3 {
 		return 0
 	}
-	for v := range vc {
-		if vc[v].W != vc[v/layer*layer].W {
-			return 0
-		}
-	}
-	return n / layer
+	return 1
 }
 
 // named reports whether p's material is a coat's.

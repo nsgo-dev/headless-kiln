@@ -381,10 +381,7 @@ func (g *Garment) Under(p Vec, lose float64) float64 {
 	if box > 0 {
 		d = max(d, box)
 	}
-	for k := range g.studs {
-		d = min(d, g.studs[k].dist(p))
-	}
-	return d
+	return nearStud(g.studs, p, d)
 }
 
 // weigh bounds the garment over every cell and finds the box it fills.

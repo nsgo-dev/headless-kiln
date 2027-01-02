@@ -163,6 +163,8 @@ type coarse struct {
 	bare       []float64
 	// line is how near a painted line is, as in Cover.
 	line []float64
+	// laid is whether most of the surface there lies on something else, as in Cover.
+	laid []bool
 	uv   [][2]float64
 	// axis is the world axis along which unfold sees each vertex.
 	axis []int
@@ -221,6 +223,7 @@ func (s *source) simplified(tris int, length float64) (render3d.Mesh, error) {
 			}
 			target = tris * tris / (tris + added)
 		}
+		s.follow(&m)
 	}
 	return m, nil
 }
@@ -239,7 +242,7 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 		}
 	}
 	n := len(m.Positions)
-	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), lift: make([]float64, n), idx: m.Indices}
+	c := &coarse{pos: make([][3]float64, n), local: make([][3]float64, n), toLocal: make([]linear, n), nrm: make([][3]float64, n), root: make([][3]float64, n), tip: make([][3]float64, n), len: make([]float64, n), bare: make([]float64, n), line: make([]float64, n), laid: make([]bool, n), lift: make([]float64, n), idx: m.Indices}
 	skinned := false
 	for pi := range s.d.Parts {
 		skinned = skinned || scenecore5.SkinnedPart(s.d, pi)
@@ -273,18 +276,22 @@ func (s *source) skin(tris int, length float64, l *laid) (*coarse, error) {
 		for k := range 3 {
 			c.toLocal[i][k] = [3]float64{float64(inv[4*k]), float64(inv[4*k+1]), float64(inv[4*k+2])}
 		}
+		over := 0.0
 		for k, v := range t.v {
 			c.nrm[i] = add(c.nrm[i], scale(s.normals[t.part][v], bc[k]))
 			cv := &s.covers[t.part][v]
 			c.len[i] += bc[k] * min(max(cv.Share, 0), 1)
 			c.line[i] += bc[k] * cv.Line
+			if cv.Laid {
+				over += bc[k]
+			}
 			if cv.Share == 0 {
 				c.bare[i] += bc[k]
 			} else {
 				c.bare[i] += bc[k] * cv.Bare
 			}
 		}
-		c.nrm[i] = unit(c.nrm[i])
+		c.nrm[i], c.laid[i] = unit(c.nrm[i]), over > 0.5
 		own := s.color(t, bc)
 		for k, v := range t.v {
 			cv := &s.covers[t.part][v]

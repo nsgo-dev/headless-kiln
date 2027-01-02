@@ -395,3 +395,27 @@ func TestSculptCoverFit(t *testing.T) {
 		t.Errorf("cover.rows resolves to %+v, want an error", ps)
 	}
 }
+
+// TestSculptCoverCap checks that the plate that closes a cover at its pole is no larger than what it lies among.
+func TestSculptCoverCap(t *testing.T) {
+	for _, form := range []string{"plate", "scale", "feather", "shingle"} {
+		f := compileSculptYAML(t, `version: 1
+groups: [{name: plates, surface: separate}]
+primitives:
+- {name: body, shape: ellipsoid, pos: [0, .3, 0], radii: [.2, .22, .35]}
+- {name: cover, shape: panel, group: plates, thickness: .006, cover: {on: body, form: `+form+`, size: .07, along: z}}
+`)
+		list, _ := plates(f)
+		size := func(i int) float64 {
+			lo, hi := scenesculpt.PrimBounds(&f.Prims[i])
+			return scenesculpt.Dist3(lo, hi)
+		}
+		largest := 0.0
+		for _, i := range list[:len(list)-1] {
+			largest = max(largest, size(i))
+		}
+		if last := size(list[len(list)-1]); last > largest {
+			t.Errorf("%s: the plate at the pole is %.3f m across and the largest of the others %.3f m", form, last, largest)
+		}
+	}
+}

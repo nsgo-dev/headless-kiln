@@ -11,12 +11,13 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/brush"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 var TexletteringCommand = &clikit.Command{
 	Name:    "texlettering",
-	Summary: "Write words with a brush, Latin or Japanese, across or down, as a see-through PNG for a sign, lantern, banner or menu board",
+	Summary: "Write words with a brush, Latin or Japanese, or in any script from a font file, across or down, as a see-through PNG for a sign, lantern, banner or menu board",
 	Define:  tlltDefine,
 }
 
@@ -28,22 +29,26 @@ const (
 
 type tlltResult struct {
 	clikit.Result
-	Output string `json:"output"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
+	Output string `json:"output,omitempty"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
 	// Aspect is the width over the height, which the panel it is laid on should have.
-	Aspect float64 `json:"aspect"`
+	Aspect float64 `json:"aspect,omitempty"`
+	// Fonts are the fonts of this machine that -fonts found.
+	Fonts []typeface.Found `json:"fonts,omitempty"`
 }
 
 func tlltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out, text, align, ink, paper string
-		vertical, asJSON             bool
-		em                           int
-		dry, margin                  float64
+		out, text, align, ink, paper, face string
+		vertical, asJSON, fonts            bool
+		em                                 int
+		dry, margin                        float64
 	)
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&text, "text", "", "the `words`; \\n starts a new line (required)")
+	fs.StringVar(&face, "font", "brush", "who writes: the brush, a .ttf, .otf or .ttc `file` in the brush's ink (-dry 0 prints it clean), or brush:file for the brush with a font for the letters it has no strokes for; fonts.ttc#2 is font 2 of a collection, from 0")
+	fs.BoolVar(&fonts, "fonts", false, "only list the fonts of this machine that have every letter of -text, for -font and for the font of a CAD text, and write nothing")
 	fs.BoolVar(&vertical, "vertical", false, "write down the page, with lines from right to left")
 	fs.StringVar(&align, "align", "center", "the `side` on which lines of unequal length line up: left, center or right")
 	fs.StringVar(&ink, "ink", "#1e1a1e", "`#RRGGBB` of the ink")
@@ -57,11 +62,39 @@ func tlltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex lettering takes no positional arguments, got %q: give the words as -text %q", args[0], strings.Join(args, " "))
 		}
-		if strings.TrimSpace(out) == "" {
+		if strings.TrimSpace(out) == "" && !fonts {
 			return clikit.Usagef("gen tex lettering requires -o <output.png>")
 		}
 		if strings.TrimSpace(text) == "" {
 			return clikit.Usagef("gen tex lettering requires -text \"words\"")
+		}
+		text = strings.ReplaceAll(text, `\n`, "\n")
+		if fonts {
+			doc := tlltResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "texlettering"}, Fonts: typeface.Find(text, face == "brush")}
+			if len(doc.Fonts) == 0 {
+				return clikit.Usagef("no font of this machine has every letter of %q", text)
+			}
+			if !asJSON {
+				for i, f := range doc.Fonts {
+					if i == 40 {
+						fmt.Fprintf(a.Stdout, "and %d more; -json lists all\n", len(doc.Fonts)-i)
+						break
+					}
+					fmt.Fprintf(a.Stdout, "%s\t%s\n", f.Ref, f.Name)
+				}
+			}
+			return a.Finish(asJSON, &doc, &doc.Result)
+		}
+		byBrush, file := brush.Named(face)
+		if !byBrush && file == "" {
+			return clikit.Usagef("-font must be brush, a .ttf, .otf or .ttc file, or brush:file, got %q", face)
+		}
+		words := brush.Text{Text: text, Vertical: vertical, Align: align, Whole: !byBrush, Clean: dry == 0}
+		if file != "" {
+			var err error
+			if words.Font, err = typeface.Load(file, ""); err != nil {
+				return clikit.Usagef("-font: %v", err)
+			}
 		}
 		switch align {
 		case "left", "center", "right":
@@ -87,11 +120,11 @@ func tlltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		}
-		words, err := brush.Text{Text: strings.ReplaceAll(text, `\n`, "\n"), Vertical: vertical, Align: align}.Ink()
+		written, err := words.Ink()
 		if err != nil {
 			return clikit.Usagef("-text: %v", err)
 		}
-		lo, hi := words.Bounds()
+		lo, hi := written.Bounds()
 		w, h := int(math.Ceil((hi.X-lo.X+2*margin)*float64(em))), int(math.Ceil((hi.Y-lo.Y+2*margin)*float64(em)))
 		if long := max(w, h); long > maxLettering {
 			return clikit.Usagef("the words come to %dx%d pixels, more than %d: give -em %d or break the line with \\n", w, h, maxLettering, em*maxLettering/long)
@@ -101,7 +134,7 @@ func tlltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		for y := range h {
 			for x := range w {
 				p := brush.Pt{X: lo.X - margin + (float64(x)+.5)*px, Y: hi.Y + margin - (float64(y)+.5)*px}
-				img.SetNRGBA(x, y, tlltOver(wet, ground, words.Paint(p, px, dry)))
+				img.SetNRGBA(x, y, tlltOver(wet, ground, written.Paint(p, px, dry)))
 			}
 		}
 		if err := mediaexr.WritePNG(out, img); err != nil {

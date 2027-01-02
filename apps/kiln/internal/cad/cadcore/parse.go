@@ -251,6 +251,31 @@ type FastenDecl struct {
 	Span  Span
 }
 
+// HandDecl is a handmade entry: how far parts are out of true (package cadhand).
+type HandDecl struct {
+	Set, Off bool
+	Amount   Expr
+	Seed     int
+	Span     Span
+}
+
+// FoldsDecl is a folds entry: how a thin sheet falls as cloth.
+type FoldsDecl struct {
+	Set, Off     bool
+	Count, Depth Expr
+	Along        string
+	Seed         int
+	Span         Span
+}
+
+// HemDecl is a hem entry: the turned edge of a cloth.
+type HemDecl struct {
+	Set, Off bool
+	Width    Expr
+	Material string
+	Span     Span
+}
+
 // PartDecl is one solid primitive, template instantiation, or nested group.
 type PartDecl struct {
 	Name     string
@@ -313,8 +338,10 @@ type PartDecl struct {
 	// Axis turns a cylinder, cone or pipe from Y onto x or z.
 	Axis string
 	// Text is a text primitive's string, Font its typeface and TextAlign where the line sits on the origin.
-	Text      string
-	Font      string
+	Text string
+	Font string
+	// FontFile is the font file that Font names, or with BrushFont the one for letters the brush does not know; as written, relative to the document.
+	FontFile  string
 	TextAlign string
 	Vertical  bool
 	// Length, Internal, LeftHand and Chamfer shape an ISO thread.
@@ -354,6 +381,10 @@ type PartDecl struct {
 	Edges EdgesDecl
 	// Fasten says what holds the part, or each of those below it.
 	Fasten FastenDecl
+	// Handmade overrides the entry of the file for this part and those below it, and Folds and Hem make cloth of them.
+	Handmade HandDecl
+	Folds    FoldsDecl
+	Hem      HemDecl
 }
 
 // ProfileDecl is a 2D profile: a list of points, arcs, fillets and smooth stretches, or one shape.
@@ -516,10 +547,12 @@ type Doc struct {
 	BareEdges bool
 	// Joints holds together all parts that bear on each other, and JointsSet says the file has an opinion on it.
 	Joints, JointsSet bool
-	Params            []ParamDecl
-	Materials         []MaterialDecl
-	Templates         []TemplateDecl
-	Parts             []PartDecl
+	// Handmade puts every part that does not say otherwise out of true.
+	Handmade  HandDecl
+	Params    []ParamDecl
+	Materials []MaterialDecl
+	Templates []TemplateDecl
+	Parts     []PartDecl
 	// Motions are the clips of the model.
 	Motions []MotionDecl
 }
@@ -711,6 +744,8 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			doc.Edges = p.parseEdges(vNode, "edges")
 		case "joints":
 			doc.Joints, doc.JointsSet = p.parseBool(vNode, "joints")
+		case "handmade":
+			doc.Handmade = p.parseHand(vNode, "handmade")
 		case "palette":
 			doc.Palette, _ = p.parseString(vNode, "palette")
 		case "params":
@@ -1716,6 +1751,12 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Edges = p.parseEdges(vn, kf)
 		case "fasten":
 			part.Fasten = p.parseFasten(vn, kf)
+		case "handmade":
+			part.Handmade = p.parseHand(vn, kf)
+		case "folds":
+			part.Folds = p.parseFolds(vn, kf)
+		case "hem":
+			part.Hem = p.parseHem(vn, kf)
 		case "pitch":
 			part.Pitch = p.parseExpr(vn, kf)
 		case "turns":
@@ -1723,11 +1764,16 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		case "text":
 			part.Text, _ = p.parseString(vn, kf)
 		case "font":
-			if f, ok := p.parseString(vn, kf); ok {
-				if f == BrushFont || slices.Contains(fontNames, f) {
-					part.Font = f
+			if vn.Kind == yaml.MappingNode {
+				if len(vn.Content) == 2 && vn.Content[0].Value == BrushFont {
+					part.Font = BrushFont
+					part.FontFile, _ = p.parseString(vn.Content[1], kf)
 				} else {
-					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", ")+", or "+BrushFont+" for lettering painted by hand")
+					p.schemaErr(vn, kf, "font takes one key here, brush: the font file for letters the brush does not know", "")
+				}
+			} else if f, ok := p.parseString(vn, kf); ok {
+				if part.Font, part.FontFile, ok = ParseFont(f); !ok {
+					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", ")+", a .ttf, .otf or .ttc file, or "+BrushFont+" for lettering painted by hand")
 				}
 			}
 		case "vertical":
@@ -3082,5 +3128,81 @@ func (p *yamlParser) parseFasten(n *yaml.Node, field string) FastenDecl {
 	case e.Along != "" && (e.Kind == "collar" || e.Kind == "weld"):
 		p.schemaErr(n, loaderr.Join(field, "with"), "a "+e.Kind+" goes round a rod, not along an edge", "use nail or rivet")
 	}
+	return e
+}
+
+// parseFinish reads an entry that is true, false, one value or a mapping of o's keys, such as handmade: bare takes the one value and key each of the others. It reports whether the entry is switched off and whether there is one.
+func (p *yamlParser) parseFinish(n *yaml.Node, field string, o *formspec.Object, bare func(*yaml.Node, string), key func(key string, n *yaml.Node, field string)) (off, ok bool) {
+	if n.Kind == yaml.ScalarNode {
+		if n.Tag == "!!bool" {
+			on, _ := p.parseBool(n, field)
+			return !on, true
+		}
+		bare(n, field)
+		return false, true
+	}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "expected true, false, a number or a mapping", "")
+		return false, false
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		kf := loaderr.Join(field, kn.Value)
+		if !o.Has(kn.Value) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown %s key %q", strings.ToLower(o.Name), kn.Value), formspec.UnknownKeyFix(kn.Value, o.Keys(), "cad"))
+		} else if !o.Off(kn.Value, vn) {
+			key(kn.Value, vn, kf)
+		}
+	}
+	return false, true
+}
+
+// parseHand reads a handmade entry: true, false, an amount, or a mapping.
+func (p *yamlParser) parseHand(n *yaml.Node, field string) HandDecl {
+	e := HandDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	e.Off, e.Set = p.parseFinish(n, field, cadHandObj, func(n *yaml.Node, f string) { e.Amount = p.parseExpr(n, f) }, func(key string, n *yaml.Node, f string) {
+		switch key {
+		case "amount":
+			e.Amount = p.parseExpr(n, f)
+		case "seed":
+			e.Seed, _ = p.parseInt(n, f)
+		}
+	})
+	return e
+}
+
+// parseFolds reads a folds entry: true, false, a count, or a mapping.
+func (p *yamlParser) parseFolds(n *yaml.Node, field string) FoldsDecl {
+	e := FoldsDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	e.Off, e.Set = p.parseFinish(n, field, cadFoldsObj, func(n *yaml.Node, f string) { e.Count = p.parseExpr(n, f) }, func(key string, n *yaml.Node, f string) {
+		switch key {
+		case "count":
+			e.Count = p.parseExpr(n, f)
+		case "depth":
+			e.Depth = p.parseExpr(n, f)
+		case "seed":
+			e.Seed, _ = p.parseInt(n, f)
+		case "along":
+			if s, ok := p.parseString(n, f); ok {
+				if e.Along = strings.ToLower(s); !slices.Contains([]string{"x", "y", "z"}, e.Along) {
+					p.schemaErr(n, f, fmt.Sprintf("folds run along an axis, not %q", s), "use x, y or z, or leave it out for down")
+				}
+			}
+		}
+	})
+	return e
+}
+
+// parseHem reads a hem entry: true, false, a width, or a mapping.
+func (p *yamlParser) parseHem(n *yaml.Node, field string) HemDecl {
+	e := HemDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	e.Off, e.Set = p.parseFinish(n, field, cadHemObj, func(n *yaml.Node, f string) { e.Width = p.parseExpr(n, f) }, func(key string, n *yaml.Node, f string) {
+		switch key {
+		case "width":
+			e.Width = p.parseExpr(n, f)
+		case "material":
+			e.Material, _ = p.parseString(n, f)
+		}
+	})
 	return e
 }

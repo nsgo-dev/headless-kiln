@@ -244,7 +244,7 @@ func runBuildUnit(u buildUnit) (batchJobResult, error) {
 		Seed   *int64             `json:"seed"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &built); err != nil {
-		return res, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, u.path, err), runErr)
+		return res, cliassemble2.NoReport(kind, u.path, err, runErr)
 	}
 	res.ds = built.Diagnostics
 	if built.Params != nil {

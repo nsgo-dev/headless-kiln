@@ -403,15 +403,9 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		}
 		total++
 	}
-	profiles, err := CompileSculptProfiles(doc)
+	x, err := newExpandContext(doc, frameOf, frameByName)
 	if err != nil {
 		return nil, err
-	}
-	x := &expandContext{doc: doc, frameOf: frameOf, profiles: profiles, pointFrames: make([][]tubePointFrame, len(doc.Primitives))}
-	for i := range doc.Primitives {
-		if x.pointFrames[i], err = resolvePointFrames(i, &doc.Primitives[i], frameByName); err != nil {
-			return nil, err
-		}
 	}
 	out := make([]expandedPrim, 0, min(total, SculptMaxExpandedPrimitives))
 	for i := range doc.Primitives {
@@ -453,7 +447,7 @@ func ExpandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			continue
 		}
 		// A tube written with from becomes the tube of the points it generates before anything reads its points: its repeat pivots about their centroid and scales their radii.
-		if err := ResolveTubeParams(path, &p, profiles); err != nil {
+		if err := ResolveTubeParams(path, &p, x.profiles); err != nil {
 			return nil, err
 		}
 		frame, err := frameOf(i, &p)
@@ -638,6 +632,21 @@ type expandContext struct {
 	frameOf     func(i int, p *SculptPrimitive) (*RepeatXform, error)
 	profiles    map[string]*SculptTubeProfile
 	pointFrames [][]tubePointFrame
+}
+
+// newExpandContext compiles the profiles of doc's tubes and the frames their points name.
+func newExpandContext(doc *SculptDoc, frameOf func(i int, p *SculptPrimitive) (*RepeatXform, error), frameByName func(field, name string) (*RepeatXform, error)) (*expandContext, error) {
+	profiles, err := CompileSculptProfiles(doc)
+	if err != nil {
+		return nil, err
+	}
+	x := &expandContext{doc: doc, frameOf: frameOf, profiles: profiles, pointFrames: make([][]tubePointFrame, len(doc.Primitives))}
+	for i := range doc.Primitives {
+		if x.pointFrames[i], err = resolvePointFrames(i, &doc.Primitives[i], frameByName); err != nil {
+			return nil, err
+		}
+	}
+	return x, nil
 }
 
 // tubePointFrame is the frame one tube point is written in: own is whether the point names a frame of its own, and xf that frame's transform, nil for an identity frame; a point that names none follows its tube.

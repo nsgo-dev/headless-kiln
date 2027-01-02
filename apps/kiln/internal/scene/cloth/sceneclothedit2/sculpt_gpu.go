@@ -32,6 +32,7 @@ struct Params {
  stride: u32,
  clipHi: vec3<f32>,
  detail: u32,
+ clipAx: u32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -320,7 +321,9 @@ fn sdf(off: u32, cnt: u32, p: vec3<f32>) -> f32 {
  }
  if (P.detail != 0u) { d = displace(P.detail, d, FAR, p); }
  if (P.clip == 0u) { return d; }
- let bd = max(max(max(P.clipLo.x - p.x, p.x - P.clipHi.x), max(P.clipLo.y - p.y, p.y - P.clipHi.y)), max(P.clipLo.z - p.z, p.z - P.clipHi.z));
+ var q = p;
+ if (P.clipAx != 0u && (p[P.clipAx - 1u] < 0.0) != (P.clipLo[P.clipAx - 1u] < 0.0)) { q[P.clipAx - 1u] = -p[P.clipAx - 1u]; }
+ let bd = max(max(max(P.clipLo.x - q.x, q.x - P.clipHi.x), max(P.clipLo.y - q.y, q.y - P.clipHi.y)), max(P.clipLo.z - q.z, q.z - P.clipHi.z));
  return max(d, max(cd - P.clipK, bd));
 }
 
@@ -418,7 +421,7 @@ const (
 const sculptGPUPrimVec4 = 9
 
 // sculptGPUParamsSize is the size of sculptSampleWGSL's Params uniform.
-const sculptGPUParamsSize = 80
+const sculptGPUParamsSize = 96
 
 // The field evaluations of one dispatch start at sculptGPUEvals and go up to sculptGPUMaxEvals, as gpupace.Pace sizes them.
 const (
@@ -1186,6 +1189,7 @@ func sculptGPUParams(f *SculptField, pf *sculptGPUField, n int) []byte {
 	}
 	put(60, sculptGPUStride)
 	put(76, pf.detail)
+	put(80, uint32(f.clipAx))
 	return params
 }
 

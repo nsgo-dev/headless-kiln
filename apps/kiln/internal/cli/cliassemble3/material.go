@@ -338,6 +338,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			if denoise {
 				passes = lightbake.PassDenoise
 			}
+			clock := a.HostClock()
 			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
 				Passes:              passes,
 				Hardware:            hw,
@@ -352,12 +353,16 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				Seed:                1,
 				Sampler:             lightbake.CameraSamplerSobol,
 				EnvironmentSampling: true,
+				OnHost: func(p lightbake.CameraHostProgress) {
+					if p.Fallback.Reason != "" && !info.LeftGPU {
+						info = rendercore.PathTracerFallback(device, p.Fallback)
+						a.WarnDevice(info)
+					}
+					clock.Hear(p)
+				},
 			})
 			if perr != nil {
 				return perr
-			}
-			if ci.FallbackReason != "" {
-				info = rendercore.PathTracerFallback(device, ci.FallbackReason)
 			}
 			doc.AdaptiveError = adaptive
 			doc.SamplesTraced = climesh.SampleTotal(ci.SamplePlan)
@@ -402,7 +407,9 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(info)
 		doc.DenoiseDevice = denoiseDevice
-		a.WarnDevice(info)
+		if !info.LeftGPU {
+			a.WarnDevice(info)
+		}
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {
 			fmt.Fprintln(a.Stdout, out)

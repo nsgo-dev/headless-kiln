@@ -74,13 +74,18 @@ func (f *Fringe) Under(p Vec, lose float64) float64 {
 	if far := boxDist(p, f.lo, f.hi); far > lose {
 		return far
 	}
-	return beyond(-f.in(p), p, f.lo, f.hi)
+	d := -f.in(p)
+	if d < 0 {
+		// What stands out of the solid within the coat's area, and is none of it, keeps its colour.
+		d = max(d, f.c.height(p)-f.c.thickness)
+	}
+	return beyond(d, p, f.lo, f.hi)
 }
 
 func (f *Fringe) Interval(p Vec, r float64) (lo, hi float64) {
 	in := f.c.inside(p, r)
 	out := f.c.fray()
-	return least(-(in.hi + out + f.wide), boxDist(p, f.lo, f.hi), r), most(-(in.lo - out), p, f.lo, f.hi, r)
+	return least(-(in.hi + out + f.wide), boxDist(p, f.lo, f.hi), r), most(max(-(in.lo-out), f.c.heights(p, r).hi-f.c.thickness), p, f.lo, f.hi, r)
 }
 
 func (f *Fringe) Bounds() (lo, hi Vec) { return f.lo, f.hi }
@@ -94,7 +99,7 @@ func (f *Fringe) Thickened(float64) Layer { return f }
 
 func (f *Fringe) Ground(p Vec) Vec { return p }
 
-func (f *Fringe) Over(Solid) Layer { return f }
+func (f *Fringe) Over(s Solid) Layer { return f.c.Over(s).(*Coat).Fringe() }
 
 func (f *Fringe) Seam(Vec) Seam { return Seam{} }
 

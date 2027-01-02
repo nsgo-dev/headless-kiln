@@ -203,7 +203,7 @@ func (s *Surface) Solidify(part int, m render3d.Mesh, thickness, offset float64,
 		paIn := out.Positions[he.A+nV]
 		pbIn := out.Positions[he.B+nV]
 		rn := paIn.Sub(pa).Cross(pbIn.Sub(pa))
-		if rn.LenSq() > 1e-12 {
+		if rn.LenSq() > 0 {
 			rn = rn.Norm()
 		} else {
 			rn = weldNorms[vertToWeld[he.A]]

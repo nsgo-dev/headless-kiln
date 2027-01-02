@@ -21,6 +21,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/beside"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -114,6 +115,9 @@ type ReviewResult struct {
 	// Questions are what is left to judge, asked of this model, the weightiest first.
 	Questions []review.Question `json:"questions,omitempty"`
 	clicore.DeviceDoc
+	// Traced is whether the large picture is path-traced, which needs a GPU with ray queries.
+	Traced      bool   `json:"traced,omitempty"`
+	promised    bool   // the picture lacks only shaders, which the next review has
 	GOARCH      string `json:"goarch"`
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
 }
@@ -413,12 +417,18 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if in.Clip != nil {
 			view = ""
 		}
-		sheet, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
+		sheet, traced, late, err := reviewSheet(a, c, b, view, opts.Source, rep, labels, moments, !clicore.FlagSet(fs, "size"))
 		if err != nil {
 			return err
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		doc.TileWidth, doc.TileHeight = c.Size.W, c.Size.H
+		doc.Traced = traced
+		if late {
+			// The same sheet is drawn anew the next time.
+			kept.slot = nil
+			doc.promised = compileBeside()
+		}
 		if f := smear(); f != nil {
 			doc.Findings = append(doc.Findings, *f)
 		}
@@ -445,6 +455,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if info, err := os.Stat(cmp.Or(doc.Model, shown)); err == nil && strings.EqualFold(filepath.Ext(shown), ".glb") && (glb != "" || shown == path) {
 			doc.Bytes = int(info.Size())
 		}
+		beside.Release()
 		if c.Json {
 			if err := a.Finish(true, &doc, &doc.JSONResult); err != nil {
 				return err
@@ -468,7 +479,13 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		kept.keep(out)
 		return nil
 	}
-	return func(args []string) error { return look(args, false) }
+	return func(args []string) error {
+		if order := os.Getenv(shaderEnv); order != "" {
+			compileShaders(order)
+			return nil
+		}
+		return look(args, false)
+	}
 }
 
 // reviewBuildOf is what the flags of fs ask to be built of files, or nil for a file that is looked at as kiln render shows it.
@@ -622,6 +639,11 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		if doc.Model == "" {
 			lines[1] += ", for this sheet only: -glb writes it so"
 		}
+	}
+	if doc.promised {
+		lines = append(lines, "REVIEW is drawn simply while the GPU's shaders compile, which takes a minute once: later reviews path-trace it")
+	} else if !doc.Traced && slices.ContainsFunc(doc.Questions, func(q review.Question) bool { return q.Tile == "METAL" || q.Tile == "GLASS" }) {
+		lines = append(lines, "no path tracing here: metal and glass look simpler in these tiles than they are")
 	}
 	if doc.Draft {
 		lines = append(lines, "draft: sculpts have half the grid and smaller maps, and these are its figures; -glb builds in full and checks the mesh")
@@ -839,7 +861,7 @@ func reviewTileSize(rows int) int {
 }
 
 // reviewSheet draws the sheet: the model large, four views, or two beside the same views of source, the close-ups that rep asks for, those of its places called labels, and below them the moments of clips. With autoSize it takes smaller tiles for many rows and where there is no GPU, and leaves their size in c. The views of a model with an id, its content, come from the cache when they are there.
-func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id string, source *scenemodel.Built, rep *review.Report, labels []string, moments []reviewMoment, autoSize bool) (*image.RGBA, error) {
+func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id string, source *scenemodel.Built, rep *review.Report, labels []string, moments []reviewMoment, autoSize bool) (_ *image.RGBA, traced, late bool, _ error) {
 	closeRows := max(1, (len(rep.Spots)+reviewCols-1)/reviewCols)
 	rows := 2 + closeRows
 	for _, m := range moments {
@@ -880,7 +902,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		c.PinDevice(rendercore.CPUDeviceInfo(c.Device, ""))
 	} else if _, err := once(&own, image.Pt(c.Size.W, c.Size.H))(); err != nil {
 		// Only a session knows whether there is a GPU.
-		return nil, err
+		return nil, false, false, err
 	}
 	if autoSize && c.Pinned.Device == rendercore.DeviceCPU && c.Size.W > reviewCPUTile {
 		c.Size = clicore.Size{W: reviewCPUTile, H: reviewCPUTile}
@@ -904,7 +926,7 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 	if source != nil {
 		s, err := open(source, image.Pt(w, h))
 		if err != nil {
-			return nil, err
+			return nil, false, false, err
 		}
 		defer s.Close()
 		other = &reviewView{session: func() (*renderanime.Session, error) { return s, nil }}
@@ -913,20 +935,24 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		mediacore.DrawLabel(sheet, at.Add(image.Pt(4, 4)), text, scale, color.RGBA{R: 245, G: 247, B: 250, A: 255}, color.RGBA{R: 16, G: 18, B: 24, A: 220})
 	}
 	scale := max(1, min(w, h)/160)
+	show := func(img *image.RGBA, col, row int, text string) {
+		at := image.Pt(col*(w+reviewGap), row*(h+reviewGap))
+		draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(img.Bounds().Size())}, img, img.Bounds().Min, draw.Src)
+		label(at, text, scale)
+	}
 	put := func(v *reviewView, cam *scene3d.Camera, col, row int, text string) error {
 		img, err := v.frame(cam, opts, *c.Pinned)
 		if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
 			return fmt.Errorf("%s: %w", strings.ToLower(text), err)
 		}
-		at := image.Pt(col*(w+reviewGap), row*(h+reviewGap))
-		draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(img.Bounds().Size())}, img, img.Bounds().Min, draw.Src)
-		label(at, text, scale)
+		show(img, col, row, text)
 		return nil
 	}
 	bounds := rep.Bounds
-	if err := put(far, scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y)), 0, 0, "REVIEW"); err != nil {
-		return nil, err
-	}
+	cam := scenecore8.FittedOrbitCamera(b, "", bounds, 32, 22, 38, float32(big.X)/float32(big.Y))
+	trace := traceBeside(id, b, cam, big, *c.Pinned)
+	// An error below must not leave the tracer with a model that is changed.
+	defer trace.wait(0)
 	views := []string{"front", "right", "back", "top"}
 	if other != nil {
 		views = []string{"front", "front", "right", "right"}
@@ -938,10 +964,10 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		}
 		cam, err := scenecore8.FittedViewCamera(m, "", bounds, v, aspect)
 		if err != nil {
-			return nil, err
+			return nil, false, false, err
 		}
 		if err := put(s, cam, 2+i%2, i/2, text); err != nil {
-			return nil, err
+			return nil, false, false, err
 		}
 	}
 	for i, spot := range rep.Spots {
@@ -954,8 +980,15 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 			text = spot.Tile
 		}
 		if err := put(near, spotCamera(spot, aspect), i%reviewCols, 2+i/reviewCols, text); err != nil {
-			return nil, err
+			return nil, false, false, err
 		}
+	}
+	img, late := trace.wait(shaderWait)
+	if img != nil {
+		traced = true
+		show(img, 0, 0, "REVIEW")
+	} else if err := put(far, cam, 0, 0, "REVIEW"); err != nil {
+		return nil, false, false, err
 	}
 	for k, i := range inPoseOrder(moments) {
 		m := moments[i]
@@ -969,13 +1002,13 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 		m.clip.Pose(m.at)
 		cam, err := m.camera(aspect)
 		if err != nil {
-			return nil, err
+			return nil, false, false, err
 		}
 		if err := put(moving, cam, m.col, 2+closeRows+m.row, m.label); err != nil {
-			return nil, err
+			return nil, false, false, err
 		}
 	}
-	return sheet, nil
+	return sheet, traced, late, nil
 }
 
 // spotFOV is the field of view of a close-up in degrees.

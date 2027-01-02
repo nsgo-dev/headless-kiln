@@ -70,7 +70,7 @@ func (f *SculptField) prepareDraft(docMirror string, mainMinB, mainMaxB [3]float
 			// Wider draft padding crossed the mirror plane; sample both sides symmetrically.
 			lo, hi = scenesculpt.ShellBounds(f.Prims, f.Groups, f.Detail, in, true)
 			sf.MirAx = sh.Mirror
-			sh.Mirror = -1
+			sh.Mirror, sf.clipAx = -1, 0
 			sf.setGrid(scenesculpt.SizeSculptGrid(lo, hi, padK, draftRes, sf.MirAx))
 			continue
 		}
@@ -225,11 +225,11 @@ const (
 // wallReach is the most voxels across a wall is measured: a draft's or a quick look's voxels are at most a few times as wide.
 const wallReach = 16
 
-// cutWall is what a cut leaves of the solid: edge is the thinnest its wall gets anywhere, less what the blend of the cut takes off it, and wall how thick it is where it is a wall rather than a knife edge, both +Inf where there is none. prim is the cut, or the first member of the group that cuts. slot is set for a cut narrower than thinWallVoxels voxels, such as a nostril, which the grid may miss: walls held round it would be lumps with no hollow in them, so it has none.
+// cutWall is what a cut leaves of the solid: edge is the thinnest its wall gets anywhere, less what the blend of the cut takes off it, and wall how thick it is where it is a wall rather than a knife edge, both +Inf where there is none. bite is what the blend takes off a wall: one no thicker is not there. prim is the cut, or the first member of the group that cuts. slot is set for a cut narrower than thinWallVoxels voxels, such as a nostril, which the grid may miss: walls held round it would be lumps with no hollow in them, so it has none.
 type cutWall struct {
-	edge, wall float64
-	prim       int32
-	slot       bool
+	edge, wall, bite float64
+	prim             int32
+	slot             bool
 }
 
 // holdPrim is how thick the wall at cut i is held, in the space the cut is evaluated in, or 0 for a primitive whose walls the grid keeps whole by itself.
@@ -325,7 +325,12 @@ func nextCut(cuts *scenewall.Cuts, next scenewall.Run, from int, d float64) floa
 func (f *SculptField) joinCut(keep *scenesculpt.SculptKeep, cuts *scenewall.Cuts, from, to int, member bool, dp float64, op string, p [3]float64) {
 	c, sheet, share := scenewall.Cut(dp, op), math.Inf(1), 0.0
 	if !f.isSlot(keep, from, member) && scenewall.Reaches(cuts.A, c, cuts.K, cuts.Thick) {
-		sheet, share = scenewall.Sheet(cuts.A, c, cuts.K, cuts.Thick, f.facing(keep, cuts.From, from, to, member, p, facingStep*cuts.Thick))
+		i, _ := f.foldItem(keep, from)
+		k := f.Prims[i].K
+		if gi := f.Prims[i].Group; gi >= 0 && !member {
+			k = f.Groups[gi].K
+		}
+		sheet, share = scenewall.Sheet(cuts.A, c, k, cuts.Thick, f.facing(keep, cuts.From, from, to, member, p, facingStep*cuts.Thick))
 	}
 	cuts.Join(c, sheet, share)
 }
@@ -510,7 +515,9 @@ func (f *SculptField) holdWalls(ctx context.Context) error {
 		}
 		thin := math.Inf(1)
 		for _, w := range walls {
-			thin = math.Min(thin, w.wall)
+			if w.wall > w.bite {
+				thin = math.Min(thin, w.wall)
+			}
 		}
 		if limit := min(2*sf.Res, wallResolution); !f.Draft && thin < thinWallVoxels*sf.InternalVoxel && limit > sf.Res {
 			if res := sf.ResolutionFor(thin / wallVoxels); res > 0 {
@@ -527,6 +534,12 @@ func (f *SculptField) holdWalls(ctx context.Context) error {
 				continue
 			}
 			told[w.prim] = true
+			if w.wall <= w.bite {
+				f.notes = append(f.notes, scenesculpt.SculptNote{Src: f.Srcs[w.prim], Code: diag.CodeSculptThinFeature, Field: f.Paths[w.prim], Key: "wall",
+					Why: fmt.Sprintf("it leaves a wall %.3g m thick, and its blend k of %.3g m takes that away, so there is a gap", w.wall, 2*w.bite),
+					Fix: fmt.Sprintf("set its k to %.3g or less, or leave a thicker wall", w.wall)})
+				continue
+			}
 			_, setRes := f.GridOf(int(w.prim))
 			fix := fmt.Sprintf("make the wall at least %.3g m thick", thinWallVoxels*voxel)
 			if res := sf.ResolutionFor(w.wall / thinWallVoxels); res > 0 {
@@ -628,7 +641,7 @@ func (sf *SculptField) measureWalls(ctx context.Context) ([]cutWall, error) {
 // measureWall measures the wall that the cut that is the items [from, to) of the fold, in a run of cuts starting at start, leaves of the solid before the run: from points spread over the cut's box and moved onto its surface, those in the solid whose face lies against the solid's own.
 func (sf *SculptField) measureWall(start, from, to int, member bool) cutWall {
 	prim := sf.order[from]
-	out := cutWall{math.Inf(1), math.Inf(1), prim, false}
+	out := cutWall{edge: math.Inf(1), wall: math.Inf(1), prim: prim}
 	gi := int(sf.Prims[prim].Group)
 	g := (*scenesculpt.CompiledGroup)(nil)
 	if gi >= 0 {
@@ -664,6 +677,7 @@ func (sf *SculptField) measureWall(start, from, to int, member bool) cutWall {
 		out.slot = true
 		return out
 	}
+	out.bite = k / 2 * scale
 	h := sf.InternalVoxel / 4 / scale
 	var keep *scenesculpt.SculptKeep
 	if sf.deform == nil && !warped {
@@ -723,7 +737,7 @@ func (sf *SculptField) measureWall(start, from, to int, member bool) cutWall {
 		if facing > -.5 {
 			continue
 		}
-		out.edge = math.Min(out.edge, t-k/2*scale)
+		out.edge = math.Min(out.edge, t-out.bite)
 		if facing < -.9 {
 			walls = append(walls, t)
 		}

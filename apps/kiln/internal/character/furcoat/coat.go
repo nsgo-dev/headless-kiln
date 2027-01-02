@@ -119,6 +119,8 @@ type Cover struct {
 	Face bool
 	// Line is how near a thin line painted on a face is, such as a mouth or a brow, which the fur leaves clear: 1 at its edge and more inside, falling to 0 one Options.Length away.
 	Line float64
+	// Laid marks the face of a layer that lies on something else, such as moss on a stone: what is under it makes it neither thin nor short.
+	Laid bool
 }
 
 // Grow adds a coat to drawable d of b as its last part, cover saying what vertex v of part pi carries.
@@ -155,6 +157,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	}
 	near := c.neighbours()
 	c.keepColours(near)
+	c.calm(near)
 	if known {
 		c.len, c.lift = l.Len, l.Lift
 	} else {
@@ -228,7 +231,7 @@ func split(asked, budget, source int) (shells, each int) {
 	return shells, min(max(budget/shells, minSkin), source)
 }
 
-// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
+// part stacks the shells over c. Shell k of n stands about k/n of the fur's length above the skin (see height). Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
 func (c *coarse) part(s *source, shells int, o Options, stride float64, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
 	n := len(c.pos)
 	m := render3d.Mesh{}
@@ -242,9 +245,9 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 		lie[i] = c.lie(i, o)
 	}
 	for k := 1; k <= shells; k++ {
-		h := float64(k) / float64(shells)
-		reach := (float64(k) - 0.5) / float64(shells)
 		for i := range n {
+			h := height(c.pos[i], k, shells)
+			reach := h - 0.5/float64(shells)
 			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})

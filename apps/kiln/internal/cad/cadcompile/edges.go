@@ -65,7 +65,7 @@ func (c *compiler) fileEdges(doc *cadcore.Doc) finishSpec {
 	if !ok || !s.set || s.off {
 		return s
 	}
-	rough := &compiler{doc: c.doc, templates: c.templates, matMap: c.matMap, vars: c.vars, zUp: c.zUp, opts: c.opts, rough: true}
+	rough := &compiler{doc: c.doc, templates: c.templates, matMap: c.matMap, vars: c.vars, zUp: c.zUp, opts: c.opts, faces: c.faces, rough: true}
 	bb := cadcore.EmptyBBox()
 	for _, p := range rough.buildPartList(doc.Parts, c.vars, map[string]placed{}, "", DefaultMaterialName, 0) {
 		bb.ExpandBox(p.Mesh.Bounds())

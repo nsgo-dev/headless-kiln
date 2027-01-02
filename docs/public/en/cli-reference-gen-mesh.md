@@ -16743,7 +16743,7 @@ kiln gen mesh text3d [flags]
 | `-extrude depth` | `0.1` | depth in metres the text extends each way along Z, so it is twice this thick |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill string` | `both` | which caps to close: both, front, back, none |
-| `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
+| `-font file` | `regular` | TrueType or OpenType font file, fonts.ttc#2 for font 2 of a collection, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
 | `-hd` |  | finish the .glb for close views: round its curves and bevel its hard edges, for several times the triangles; its flat faces, UVs and size stay as they are |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-spacing factor` | `1` | line height factor |

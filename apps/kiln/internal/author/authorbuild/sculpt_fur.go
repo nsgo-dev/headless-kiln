@@ -126,6 +126,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	// The fur a material's name grows is bare where paint is, such as a painted eye, and kin grow it on the pieces the named ones are part of.
 	look := newFurLook(field)
 	features := make([][][3]float32, len(d.Parts))
+	laid := make([][]layerPlace, len(d.Parts))
 	// Hair leaves the thin lines of a face clear, whatever they are painted in. Fur with colours of its own has no picture to draw them in, so they are bare skin there.
 	lines := newFaceLines(sc, field, look, inv, scale)
 	coloured := slices.ContainsFunc(wearers, func(w furWearer) bool { return w.fur.Root != nil || w.fur.Tip != nil })
@@ -133,6 +134,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
 		shares[pi], features[pi] = make([]float32, n*len(p.Mesh.Positions)), make([][3]float32, len(p.Mesh.Positions))
+		laid[pi] = make([]layerPlace, len(p.Mesh.Positions))
 		if err := scenesculpt.ParallelChunksCtx(ctx, len(p.Mesh.Positions), func(lo, hi int) {
 			w, solid := make([]float64, len(field.Prims)), make([]float64, len(field.Prims))
 			near := keeps.Cursor()
@@ -147,6 +149,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				body := tag == 0 || field.Groups[field.Shells[tag-1].Group].Foot
 				sf, keep := near.At(tag, x, y, z)
 				sf.BlendOf(keep, x, y, z, 0, w, nil, mode)
+				laid[pi][v] = layerAt(tag, sf.Prims, keep.Prims, w, [3]float64{x, y, z})
 				wear := func(m, g int, share float64) {
 					// Fur would close the gaps between the fingers of a hand, so only a key grows it there.
 					if i := wearer(m, g); i >= 0 && g >= 0 && field.Groups[g].Hand != nil && !field.Groups[g].Foot && wearers[i].fur.Named {
@@ -257,6 +260,12 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				if other >= 0.05 {
 					c.Share = -1
 				}
+			}
+			switch laid[pi][v] {
+			case laidOver:
+				c.Laid = true
+			case laidUnder:
+				c.Share = -1
 			}
 			return c
 		}

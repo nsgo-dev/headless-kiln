@@ -55,6 +55,8 @@ type stage struct {
 	look *scenecore7.StudioLook
 	// traced is set once the GPU has path-traced a frame of the run.
 	traced bool
+	// gpuOnly is whether a picture that the GPU cannot trace is not wanted.
+	gpuOnly bool
 	// points outline what a posed run frames in all its poses, and bounds is their box, so that its camera stands still. They are empty for a run without a clip and for one that travels.
 	points []math3d.Vec3
 	bounds math3d.AABB

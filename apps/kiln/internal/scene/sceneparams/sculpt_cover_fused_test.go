@@ -224,3 +224,76 @@ primitives:
 		}
 	}
 }
+
+// TestSculptLayerOnGroup checks that the edge of a layer over a separate group is drawn on that, whose shell stays whole, and not on what stands out of it.
+func TestSculptLayerOnGroup(t *testing.T) {
+	f := compileSculptYAML(t, `version: 1
+resolution: 48
+groups: [{name: shell, surface: separate}, {name: moss, surface: separate}]
+materials: [{name: moss, color: '#00ff00'}]
+primitives:
+- {name: floor, shape: box, pos: [0, -.5, 0], size: [1, .1, 1]}
+- {name: post, shape: box, pos: [0, .6, 0], size: [.03, .4, .03]}
+- {name: dome, group: shell, shape: ellipsoid, pos: [0, .27, 0], radii: [.36, .32, .45]}
+- {name: moss, group: moss, shape: layer, material: moss, on: shell, pos: [0, .58, 0], radii: [.27, .13, .3], thickness: .03}
+`)
+	fringe := &f.Prims[4]
+	if fringe.Op != "paint" {
+		t.Fatalf("primitive 4 is %+v, want the edge of the layer", fringe)
+	}
+	if d := scenesculpt.EvalPrim(fringe, 0, .59, 0); d > 0 {
+		t.Errorf("the dome's top is %.4f m outside the edge's paint", d)
+	}
+	if d := scenesculpt.EvalPrim(fringe, 0, .66, .015); d <= 0 {
+		t.Errorf("the post is %.4f m inside the edge's paint", -d)
+	}
+	if pieces, _, err := f.PolygonizeShells(scenesculpt.SculptMaxSampledTriangles); err != nil || len(pieces) != 3 {
+		t.Errorf("%d surfaces are whole, want 3: %v", len(pieces), err)
+	}
+}
+
+// TestSculptLayerOnCover checks that a layer lies on the plates of a cover that it names, or whose group it names, and not on the body under them.
+func TestSculptLayerOnCover(t *testing.T) {
+	for _, on := range []string{"plates", "shell"} {
+		for _, group := range []string{"shell", ""} {
+			if on == "shell" && group == "" {
+				continue
+			}
+			src := strings.ReplaceAll(`version: 1
+groups: [{name: shell, surface: separate}, {name: moss, surface: separate}]
+primitives:
+- {name: dome, group: GROUP, shape: ellipsoid, pos: [0, .3, 0], radii: [.36, .32, .45]}
+- {name: plates, group: GROUP, shape: panel, thickness: .05, cover: {on: dome, size: .19}}
+- {name: moss, group: moss, shape: layer, on: ON, pos: [0, .6, 0], radii: [.3, .2, .35], thickness: .02, ragged: 0}
+`, "ON", on)
+			if group == "" {
+				src = strings.ReplaceAll(src, "group: GROUP, ", "")
+			} else {
+				src = strings.ReplaceAll(src, "GROUP", group)
+			}
+			f := compileSculptYAML(t, src)
+			moss := &f.Prims[len(f.Prims)-1]
+			for _, p := range [][2]float64{{0, 0}, {.08, .1}, {-.1, .05}} {
+				down := func(d func(y float64) float64) float64 {
+					for y := 1.0; y > 0; y -= .001 {
+						if d(y) <= 0 {
+							return y
+						}
+					}
+					return 0
+				}
+				stone := down(func(y float64) float64 {
+					d := math.Inf(1)
+					for i := range f.Prims[:len(f.Prims)-1] {
+						d = min(d, scenesculpt.EvalPrim(&f.Prims[i], p[0], y, p[1]))
+					}
+					return d
+				})
+				top := down(func(y float64) float64 { return scenesculpt.EvalPrim(moss, p[0], y, p[1]) })
+				if h := top - stone; h < .008 || h > .05 {
+					t.Errorf("on %s, group %q: the layer's top is %.3f m over the plates at %v, want about .02", on, group, h, p)
+				}
+			}
+		}
+	}
+}

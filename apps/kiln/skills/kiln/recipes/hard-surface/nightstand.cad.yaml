@@ -1,64 +1,56 @@
 version: 1
 name: nightstand
 units: cm
-params: {w: 50, d: 38, h: 60, t: 2, leg: 16, box: h - leg - t, open: (h - leg - 3 * t) / 2}
+# gap is the reveal round each drawer, set how far its front stands back from the frame
+params: {w: 50, d: 40, h: 62, t: 2.2, leg: 16, gap: 0.3, set: 0.4, box: h - leg, inner: w - 2 * t, open: (box - 3 * t) / 2}
 materials:
-  walnut_wood: {color: '#6b4226', roughness: 0.55}
-  oak_wood: {color: '#b98a56', roughness: 0.6}
+  walnut_wood: {color: '#6b4226', roughness: 0.5}
+  oak_wood: {color: '#a87f52', roughness: 0.5}
   brass: {color: '#c9a04a', roughness: 0.3, metallic: 1}
+  shadow_wood: {color: '#2e2018', roughness: 0.8}
 templates:
+  # a box that runs in the case, and a front that fills the opening but for the reveal
   drawer:
-    params: {dw: 40, dh: 16}
     parts:
-      - name: front
-        material: oak_wood
-        primitive: box
-        size: [dw, dh, 2]
-        ops:
-          - {op: bevel, edges: sharp, width: 0.25, segments: 2}
-          - {op: inset, faces: front, amount: 2, depth: 0.5}
-      - {name: tray, material: oak_wood, primitive: box, size: [dw - 2, dh - 4, 32], move: [0, -1, -16.5], ops: [{op: shell, thickness: 1, openTop: true}]}
-      - name: pull
-        material: brass
-        primitive: revolve
-        profile: [[0, 0], [1.1, 0], [1.1, 0.3], {fillet: 0.15}, [0.55, 0.5], [0.5, 1.4], [1.5, 2.1], {fillet: 0.2}, [1.5, 2.6], {fillet: 0.25}, [0, 2.8]]
-        segments: 40
-        rotDeg: [90, 0, 0]
-        move: [0, 0, 0.45]
-  # one leg in its final place; mirror makes the other three
+      - {name: front, material: oak_wood, primitive: box, size: [inner - 2 * gap, open - 2 * gap, 1.8], move: [0, 0, -0.9], ops: [{op: bevel, edges: sharp, width: 0.15, segments: 2}]}
+      - {name: tray, material: oak_wood, primitive: box, size: [inner - 2, open - 4, d - 7], move: [0, -0.8, -(d - 7) / 2 - 1.5], ops: [{op: shell, thickness: 1, openTop: true}]}
+      # a brass bar on two posts
+      - {name: bar, material: brass, primitive: cylinder, axis: x, radius: 0.45, height: 13, segments: 32, move: [0, 0, 2.4], ops: [{op: bevel, width: 0.12, segments: 3}]}
+      - {name: post, material: brass, primitive: revolve, profile: [[0, -0.2], [0.75, -0.2], [0.75, 0.2], {fillet: 0.1}, [0.38, 0.5], {fillet: 0.2}, [0.32, 2.4], [0, 2.4]], segments: 32, rotDeg: [90, 0, 0], move: [0, 0, 0], pattern: {kind: linear, count: 2, step: [9.6, 0, 0], center: true}}
+  # one leg in its final place; mirror makes the other three. The group splays, so the shoe stays on the line of the shaft and outside it all round
   leg:
     parts:
-      - {name: post, material: walnut_wood, primitive: frustum, radiusBottom: 1.2, radiusTop: 2.3, height: leg + 1, segments: 32, rotDeg: [-6, 0, 6], move: [w / 2 - 4, leg / 2, d / 2 - 4]}
-      - {name: ferrule, material: brass, primitive: frustum, radiusBottom: 1.25, radiusTop: 1.5, height: 3, segments: 32, rotDeg: [-6, 0, 6], move: [w / 2 - 4 + 0.7, 1.4, d / 2 - 4 + 0.7]}
+      - name: splay
+        rotDeg: [-7, 0, 7]
+        move: [w / 2 - 5.5, leg / 2, d / 2 - 5.5]
+        parts:
+          - {name: shaft, material: walnut_wood, primitive: frustum, radiusBottom: 1.05, radiusTop: 2, height: leg + 1, segments: 40, move: [0, 0.5, 0]}
+          - {name: shoe, material: brass, primitive: frustum, radiusBottom: 1.15, radiusTop: 1.35, height: 3.4, segments: 40, move: [0, 1.6 - leg / 2, 0], ops: [{op: bevel, width: 0.08}]}
 parts:
-  - name: top
+  # the case is boards, so grain runs along each one; the sides stand between top and bottom
+  - name: board
     material: walnut_wood
     primitive: box
-    size: [w + 3, t, d + 2.5]
-    move: [0, h - t / 2, 0]
-    ops:
-      - {op: bevel, edges: vertical, width: 1.5, segments: 4}
-      - {op: bevel, edges: {select: horizontal}, width: 0.6, segments: 3}
-  # the carcass is five boards, so grain runs along each one
+    size: [w, t, d]
+    move: [0, leg + t / 2, 0]
+    ops: [{op: bevel, edges: vertical, width: 0.9, segments: 4}, {op: bevel, edges: sharp, width: 0.25, segments: 3}]
+    pattern: {kind: points, points: [[0, 0, 0], [0, box - t, 0]]}
   - name: side
     material: walnut_wood
     primitive: box
-    size: [t, box, d]
-    move: [(w - t) / 2, leg + box / 2, 0]
+    size: [t, box - 2 * t + 0.2, d - 0.4]
+    move: [(w - t) / 2 - 0.2, leg + box / 2, 0]
     ops: [{op: bevel, edges: sharp, width: 0.2, segments: 2}]
-    pattern: {kind: points, points: [[0, 0, 0], [-(w - t), 0, 0]]}
-  - name: shelf
-    material: walnut_wood
-    primitive: box
-    size: [w - 2 * t, t, d - 1]
-    move: [0, leg + t / 2, -0.5]
-    ops: [{op: bevel, edges: sharp, width: 0.2, segments: 2}]
-    pattern: {kind: points, points: [[0, 0, 0], [0, open + t, 0]]}
-  - {name: back, material: oak_wood, primitive: box, size: [w - 2 * t + 0.4, box, 1], move: [0, leg + box / 2 + 0.2, -d / 2 + 1]}
+    pattern: {kind: mirror, axis: x}
+  - {name: divider, material: walnut_wood, primitive: box, size: [inner + 0.2, t, d - 1.2], move: [0, leg + box / 2, 0.2], ops: [{op: bevel, edges: sharp, width: 0.15, segments: 2}]}
+  - {name: back, material: shadow_wood, primitive: box, size: [inner + 0.4, box - 2 * t + 0.4, 0.8], move: [0, leg + box / 2, -d / 2 + 1.4]}
+  # a low rail keeps things from falling behind
+  - {name: rail, material: walnut_wood, primitive: box, size: [w - 3, 4, 1.6], move: [0, h + 1.9, -d / 2 + 1.3], ops: [{op: bevel, frame: world, edges: {axis: z, minY: h + 3}, width: 1.8, segments: 8}, {op: bevel, edges: sharp, width: 0.2, segments: 2}]}
+  # a frame under the case takes the legs
+  - {name: beam, material: walnut_wood, primitive: box, size: [w - 7, 1.8, 2.6], move: [0, leg - 0.7, d / 2 - 5.2], ops: [{op: bevel, edges: sharp, width: 0.3, segments: 2}], pattern: {kind: mirror, axis: z}}
   - name: drawer
     use: drawer
-    with: {dw: w - 2 * t - 0.4, dh: open - 0.4}
-    move: [0, leg + t + open / 2, d / 2 - 1.2]
+    move: [0, leg + t + open / 2, d / 2 - set]
     pattern: {kind: points, points: [[0, 0, 0], [0, open + t, 0]]}
   - {name: leg_fr, use: leg}
   - {name: leg_fl, use: leg, mirror: x}

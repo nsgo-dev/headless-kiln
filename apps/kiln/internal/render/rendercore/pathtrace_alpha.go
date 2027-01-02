@@ -45,7 +45,7 @@ func TraceTransparent(t *Tracer, b *scenemodel.Built, cam *scene3d.Camera, opts 
 		return nil, nil, err
 	}
 	if white.FallbackReason != "" {
-		black.FallbackReason = white.FallbackReason
+		black.FallbackReason, black.Fallback = white.FallbackReason, white.Fallback
 	}
 	black.HardwareReadbacks += white.HardwareReadbacks
 	black.HardwareLightSamples += white.HardwareLightSamples

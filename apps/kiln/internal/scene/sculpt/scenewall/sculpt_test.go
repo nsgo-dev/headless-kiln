@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
@@ -131,4 +132,70 @@ func TestThickWallsKeepTheirGrid(t *testing.T) {
 	if f.Resolution() != 64 {
 		t.Errorf("a pot with a thick wall was sampled at resolution %d, not 64", f.Resolution())
 	}
+}
+
+// ear is an animal's ear .07 m long, hollowed with a blend: at its top the hollow runs out of the ear and the wall on both sides of it thins out to nothing.
+const ear = `version: 1
+name: ear
+resolution: 90
+materials:
+- {name: m, color: '#dda66c'}
+primitives:
+- {name: ear, shape: tube, material: m, section: ellipse, edge: .3, up: [.47425, .13832, .86946], points: [{pos: [.030266, .03278, -.00097816], radius: .01188, width: .01584}, {pos: [.034051, .052486, -.0076963], radius: .01122, width: .0165}, {pos: [.037963, .069463, -.014049], radius: .008976, width: .012144}, {pos: [.041097, .084035, -.019595], radius: .006072, width: .006864}, {pos: [.043091, .095662, -.02405], radius: .00396, width: .001056}, {pos: [.043655, .098733, -.02515], radius: .001848, width: 0}]}
+- {name: hollow, shape: tube, material: m, op: subtract, k: .00325, section: ellipse, edge: .5, up: [.47425, .13832, .86946], points: [{pos: [.038583, .049157, .0040255], radius: .00792, width: .010824}, {pos: [.040475, .05901, .00066638], radius: .008184, width: .012144}, {pos: [.043122, .073146, -.0068218], radius: .006336, width: .008712}, {pos: [.044253, .086118, -.014664], radius: .003696, width: .003696}, {pos: [.044167, .09365, -.02037], radius: .001584, width: .000528}]}
+`
+
+// TestWallEndsWithoutLumps checks that a wall that thins out to nothing at the end of its hollow ends there without a fold or a loose piece.
+func TestWallEndsWithoutLumps(t *testing.T) {
+	for _, resolution := range []int{90, 110} {
+		f, m := build(t, strings.Replace(ear, "resolution: 90", fmt.Sprintf("resolution: %d", resolution), 1))
+		if !f.HoldsWalls() {
+			t.Fatalf("resolution %d: no wall of the ear is held, so the test sees nothing", resolution)
+		}
+		if pieces, _ := shape(m); pieces != 1 {
+			t.Errorf("resolution %d: the ear is in %d pieces", resolution, pieces)
+		}
+		if deg, at := steepestFold(m); deg > 60 {
+			t.Errorf("resolution %d: the ear folds by %.0f degrees at %.4f", resolution, deg, at)
+		}
+	}
+}
+
+// steepestFold is the largest angle in degrees between the two triangles at an edge of m, and where that is.
+func steepestFold(m render3d.Mesh) (deg float64, at math3d.Vec3) {
+	type edge [2]uint32
+	normal := map[edge]math3d.Vec3{}
+	for i := 0; i < len(m.Indices); i += 3 {
+		v := [3]uint32{m.Indices[i], m.Indices[i+1], m.Indices[i+2]}
+		n := m.Positions[v[1]].Sub(m.Positions[v[0]]).Cross(m.Positions[v[2]].Sub(m.Positions[v[0]])).Norm()
+		for c := range 3 {
+			a, b := v[c], v[(c+1)%3]
+			if other, ok := normal[edge{b, a}]; ok {
+				if d := math.Acos(float64(max(-1, min(1, n.Dot(other))))) * 180 / math.Pi; d > deg {
+					deg, at = d, m.Positions[a]
+				}
+			}
+			normal[edge{a, b}] = n
+		}
+	}
+	return deg, at
+}
+
+// TestBlendTakesAWall checks that a wall thinner than its cut's blend leaves is told of with the blend as the cause.
+func TestBlendTakesAWall(t *testing.T) {
+	data := strings.ReplaceAll(bowl(.004, false, "", 64), "k: .001", "k: .02")
+	doc, ds := sceneparams.ParseSculpt("t.sculpt.yaml", []byte(data))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := sceneclothedit2.CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range sceneclothedit2.SculptNoteDiagnostics("t.sculpt.yaml", nil, f) {
+		if d.Code == diag.CodeSculptThinFeature && strings.Contains(d.Message, "blend k") {
+			return
+		}
+	}
+	t.Error("a wall of 4 mm cut with a blend of 20 mm is gone without a word")
 }

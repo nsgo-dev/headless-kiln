@@ -129,6 +129,9 @@ type SculptBone struct {
 	Orient string     `yaml:"orient"`
 	// Mirror adds the bone's reflection across the document's mirror plane, named by swapping the bone's side marker (scenecore3.MirrorBoneName) and parented to its parent's reflection where the parent has one. The reflections of mirrored primitives bound to the bone follow it.
 	Mirror bool `yaml:"mirror"`
+	// Along names a tube that Count bones of equal length run along, in place of Head and Tail: each but the first is the child of the one before, they are named Name with their number, from 1, before its side marker, and the tube follows them unless it names bones itself.
+	Along string `yaml:"along"`
+	Count int    `yaml:"count"`
 }
 
 // SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness, metallic, aoDarken or curvatureRoughness.
@@ -523,6 +526,9 @@ type InternalSculptBone struct {
 	AlongBone bool `json:"-" yaml:"-" xml:"-"`
 	// Src is the index in SculptDoc.Bones of the bone the file declares, which a reflection made by mirror: true shares with it, and Other the index of the bone's reflection or of the bone it reflects, -1 for a bone without mirror: true.
 	Src, Other int `json:"-" yaml:"-" xml:"-"`
+	// along is the tube the bone is one of a chain along, its middle at the fraction at of the tube's length, "" for any other bone and for a reflection.
+	along string
+	at    float64
 }
 
 // sculptSurface is one material a sculpt can assign: index 0 is the document's own material (color, roughness and metallic at the top level), followed by SculptDoc.Materials in list order.

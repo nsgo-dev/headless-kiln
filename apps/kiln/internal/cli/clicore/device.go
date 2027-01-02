@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 )
 
 // Why a render that could take -device gpu runs on the cpu.
@@ -65,9 +66,9 @@ func (c *Common) PinDevice(info rendercore.DeviceInfo) {
 	}
 }
 
-// PathFallback records that NSGo Game path-traced a frame on the CPU because its ray-query shader cannot draw the scene, for reason. The rest of the run stays on the CPU, so its frames do not change device again.
-func (c *Common) PathFallback(reason string) {
-	info := rendercore.PathTracerFallback(c.Device, reason)
+// PathFallback records that NSGo Game path-traced a frame on the CPU because its ray-query shader cannot draw the scene, for the reason why. The rest of the run stays on the CPU, so its frames do not change device again.
+func (c *Common) PathFallback(why lightbake.CameraFallback) {
+	info := rendercore.PathTracerFallback(c.Device, why)
 	c.PathDevice, c.Pinned = nil, &info
 	if c.DeviceChanged != nil {
 		c.DeviceChanged(info)

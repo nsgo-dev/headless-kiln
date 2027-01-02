@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"go.yaml.in/yaml/v3"
 )
@@ -257,6 +258,21 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 			if c.mirror != nil {
 				_, c.mirror = wrapKeys(ts, c.mirror)
 			}
+		}
+		t.Chain = c
+	} else if name := strings.TrimSpace(p.Name); name != "" && strings.TrimSpace(p.Bone) == "" {
+		c := &tubeChain{}
+		for b := range bones {
+			if bones[b].along == name {
+				c.t, c.bone = append(c.t, bones[b].at), append(c.bone, b)
+				at = append(at, loaderr.Path("bones", bones[b].Src, "along"))
+			}
+		}
+		if len(c.bone) == 0 {
+			return nil
+		}
+		if err := mirrorChain(c); err != nil {
+			return err
 		}
 		t.Chain = c
 	}

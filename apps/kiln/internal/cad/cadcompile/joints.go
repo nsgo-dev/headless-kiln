@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
@@ -138,6 +140,7 @@ func (c *compiler) joinParts(built []CompiledPart, plan *partnodes.Plan, stuff m
 			continue
 		}
 		w := p.fasten.Want
+		w.Round = stuff[p.fasten.material] == cadjoin.Brass
 		if len(p.fasten.to) > 0 {
 			w.To = make([]bool, len(built))
 			for k := range built {
@@ -147,6 +150,45 @@ func (c *compiler) joinParts(built []CompiledPart, plan *partnodes.Plan, stuff m
 		out[i].Want = &w
 	}
 	return out
+}
+
+// planks tells the parts that are drawn as several boards where those meet, so that no head stands on a seam.
+func (c *compiler) planks(built []CompiledPart, parts []cadjoin.Part, unitScale float64) {
+	if c.opts.Planks == nil {
+		return
+	}
+	look := map[string]*scenemodel.Material{}
+	for i := range c.materials {
+		m := c.materials[i].Material
+		m.Name = c.materials[i].Name
+		look[m.Name] = &m
+	}
+	for _, md := range c.doc.Materials {
+		if md.Texture != nil {
+			delete(look, md.Name)
+		}
+	}
+	all := cadcore.EmptyBBox()
+	for i := range built {
+		all.ExpandBox(built[i].Mesh.Bounds())
+	}
+	size := all.Size()
+	for i := range parts {
+		m := look[built[i].Material]
+		if m == nil || parts[i].Stuff != cadjoin.Wood {
+			continue
+		}
+		var tri []cadcore.Vec3
+		for _, t := range parts[i].Mesh.Triangles() {
+			for _, v := range t {
+				tri = append(tri, v.Scale(unitScale))
+			}
+		}
+		if p := c.opts.Planks(m, tri, unitScale*max(size.X, size.Y, size.Z)); p != nil {
+			p.At, p.Width = p.At/unitScale, p.Width/unitScale
+			parts[i].Planks = p
+		}
+	}
 }
 
 // isCalled reports whether p is, or is in, the part that the group from calls name.
@@ -165,7 +207,7 @@ func (p *CompiledPart) isCalled(name, from string) bool {
 }
 
 // join lays what holds the parts together, each kind on a node as a part of its own.
-func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan) []CompiledPart {
+func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan, unitScale float64) []CompiledPart {
 	asked := slices.ContainsFunc(built, func(p CompiledPart) bool { return p.fasten != nil && !p.fasten.Off })
 	if !c.doc.Joints && !asked {
 		return built
@@ -173,7 +215,8 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan) []CompiledPa
 	stuff := c.stuffs()
 	steel, brass := c.metals(built, stuff)
 	parts := c.joinParts(built, plan, stuff, true)
-	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != ""})
+	c.planks(built, parts, unitScale)
+	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != "", Round: stuff[steel] == cadjoin.Brass})
 	nodeOf := map[string]int{}
 	names := map[string]bool{}
 	for i, n := range plan.Nodes {
@@ -222,7 +265,7 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan) []CompiledPa
 				name = base + "_" + strconv.Itoa(n)
 			}
 			names[name] = true
-			built = append(built, CompiledPart{Name: name, Material: mat, Mesh: cadcore.NewPolyMesh(), Span: built[jt.A].Span})
+			built = append(built, CompiledPart{Name: name, Material: mat, Mesh: cadcore.NewPolyMesh(), Span: built[jt.A].Span, joint: true})
 			plan.Nodes[k.node].Parts = append(plan.Nodes[k.node].Parts, name)
 		}
 		built[i].Mesh.Merge(jt.Mesh)
@@ -291,42 +334,52 @@ func (c *compiler) metals(built []CompiledPart, stuff map[string]cadjoin.Stuff) 
 	return steel, brass
 }
 
-// BareJoints says in one line what joints: true would hold together in a file that says nothing of it.
+// bareTries is how many pairs of parts BareJoints looks at: working out how one is held takes as long as building many parts, and the line it writes must cost next to nothing.
+const bareTries = 32
+
+// BareJoints says in one line that nothing shows what holds the parts together, in a file that says nothing of it and where joints: true would lay something, and names up to three places.
 func (a *CompiledAssembly) BareJoints() []diag.Diagnostic {
 	if a == nil || a.from == nil {
 		return nil
 	}
+	named, _ := a.bareJoints()
+	if len(named) == 0 {
+		return nil
+	}
+	such := named[0]
+	if n := len(named) - 1; n > 0 {
+		such = strings.Join(named[:n], ", ") + " and " + named[n]
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Info, Code: diag.CodeCADJointsBare, Stage: diag.StageCAD, File: a.from.doc.File, Field: "joints",
+		Message: "nothing shows what holds the parts together, such as " + such,
+		Fix:     "add joints: true at the top of the file for screws, pegs, rivets, collars and welds there, or fasten: {to: part} on one part",
+	}}
+}
+
+// bareJoints names the first places where joints: true would hold two parts together, three at most, and counts the pairs it worked out for it.
+func (a *CompiledAssembly) bareJoints() (named []string, tried int) {
 	c, built, plan := a.from, a.Parts, a.Nodes
 	if c.doc.JointsSet || slices.ContainsFunc(built, func(p CompiledPart) bool { return p.fasten != nil && !p.fasten.Off }) {
-		return nil
+		return nil, 0
 	}
 	stuff := c.stuffs()
 	steel, _ := c.metals(built, stuff)
-	joints := cadjoin.Join(c.joinParts(built, plan, stuff, false), cadjoin.Options{All: true, Metal: steel != ""})
-	if len(joints) == 0 {
-		return nil
-	}
-	pairs := map[string]bool{}
-	var named []string
-	for _, jt := range joints {
-		// Copies of a pattern have one name.
-		a, b := built[jt.A].path, built[jt.B].path
-		s := a[len(a)-1].full + " on " + b[len(b)-1].full
+	name := func(i int) string { return built[i].path[len(built[i].path)-1].full }
+	seen := map[[2]string]bool{}
+	tried = cadjoin.First(c.joinParts(built, plan, stuff, false), cadjoin.Options{All: true, Metal: steel != ""}, bareTries, func(a, b int) bool {
+		// Copies of a pattern have one name and lie alike.
+		pair := [2]string{min(name(a), name(b)), max(name(a), name(b))}
+		again := seen[pair]
+		seen[pair] = true
+		return again
+	}, func(jt cadjoin.Joint) bool {
+		in := " on "
 		if jt.Kind == cadjoin.Collar || jt.Kind == cadjoin.Weld {
-			s = a[len(a)-1].full + " in " + b[len(b)-1].full
+			in = " in "
 		}
-		if !pairs[s] && len(named) < 3 {
-			named = append(named, s)
-		}
-		pairs[s] = true
-	}
-	more := ""
-	if n := len(pairs) - len(named); n > 0 {
-		more = fmt.Sprintf(" and %d more", n)
-	}
-	return []diag.Diagnostic{{
-		Severity: diag.Info, Code: diag.CodeCADJointsBare, Stage: diag.StageCAD, File: c.doc.File, Field: "joints",
-		Message: fmt.Sprintf("nothing shows what holds the parts together: %s%s", strings.Join(named, ", "), more),
-		Fix:     "add joints: true at the top of the file for screws, pegs, rivets, collars and welds there, or fasten: {to: part} on one part",
-	}}
+		named = append(named, name(jt.A)+in+name(jt.B))
+		return len(named) == 3
+	})
+	return named, tried
 }

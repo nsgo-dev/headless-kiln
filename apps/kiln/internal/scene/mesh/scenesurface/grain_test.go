@@ -122,6 +122,77 @@ func TestBarkFollowsTrunk(t *testing.T) {
 	}
 }
 
+// TestBarkOnCrookedTrunk checks that bark is as long as the trunk it runs up, though no two corners of a ring lie at one height or equally far out.
+func TestBarkOnCrookedTrunk(t *testing.T) {
+	const n, rings = 24, 5
+	at := func(i, k int) math3d.Vec3 {
+		a := 2 * math.Pi * float64(i%n) / n
+		r := 0.28 + 0.02*math.Cos(3*a)
+		y := 0.5 * float64(k) / (rings - 1)
+		if k == rings {
+			// A bevel round the top.
+			r, y = r-0.012, 0.512
+		}
+		return math3d.Vec3{X: float32(r*math.Cos(a) + 0.02*y), Y: float32(y + 0.03*y*math.Cos(a+1)), Z: float32(-r * math.Sin(a))}
+	}
+	var m render3d.Mesh
+	for i := range n {
+		for k := range rings {
+			a, b, c, d := at(i, k), at(i+1, k), at(i+1, k+1), at(i, k+1)
+			m.Positions = append(m.Positions, a, b, c, a, c, d)
+		}
+		m.Positions = append(m.Positions, math3d.Vec3{}, at(i+1, 0), at(i, 0), math3d.Vec3{Y: 0.512}, at(i, rings), at(i+1, rings))
+	}
+	pos, l := lain(m, turned(math3d.Vec3{Y: 1}, 0), Bark, "", 0.5)
+	up := vec{0, 1, 0}
+	looked := 0
+	for c := 0; c < len(pos); c += 3 {
+		if n := unit(cross(sub(pos[c+1], pos[c]), sub(pos[c+2], pos[c]))); math.Abs(dot(n, up)) > 0.2 {
+			continue
+		}
+		for k := range 3 {
+			a, b := c+k, c+(k+1)%3
+			rise := math.Abs(pos[a][1]-pos[b][1]) / 0.5
+			if rise < 0.1 {
+				continue
+			}
+			looked++
+			if got := math.Abs(l.uv[a][1] - l.uv[b][1]); math.Abs(got-rise) > 0.2*rise {
+				t.Fatalf("an edge that rises %.3f repeats measures %.3f", rise, got)
+			}
+		}
+	}
+	if looked == 0 {
+		t.Fatal("no sides")
+	}
+}
+
+// TestHandmadeStump checks that bark is no shorter on a stump whose rings are a little out of true than on one turned on a lathe.
+func TestHandmadeStump(t *testing.T) {
+	const n, repeat = 24, 0.5
+	rings := [][2]float64{{0.33, 0}, {0.28, 0.1}, {0.27, 0.3}, {0.26, 0.5}}
+	at := func(i, j int) math3d.Vec3 {
+		a := 2 * math.Pi * float64(i%n) / n
+		r, y := rings[j][0]+0.004*math.Sin(float64(i%n*7+j*3)), rings[j][1]+0.004*math.Sin(float64(i%n*5+j*11))
+		return math3d.Vec3{X: float32(r * math.Cos(a)), Y: float32(y), Z: float32(-r * math.Sin(a))}
+	}
+	var m render3d.Mesh
+	for j := range len(rings) - 1 {
+		for i := range n {
+			a, b, c, d := at(i, j), at(i+1, j), at(i+1, j+1), at(i, j+1)
+			m.Positions = append(m.Positions, a, b, c, a, c, d)
+		}
+	}
+	_, l := lain(m, math3d.QuatIdentity(), Bark, "", repeat)
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, uv := range l.uv {
+		lo, hi = min(lo, uv[1]), max(hi, uv[1])
+	}
+	if got := (hi - lo) * repeat; got < 0.5 || got > 0.58 {
+		t.Errorf("the bark of a stump half a metre high is %.2f m long", got)
+	}
+}
+
 func TestTurnedGrain(t *testing.T) {
 	still := turned(math3d.Vec3{Y: 1}, 0)
 	board := box(2, 0.4, 0.05)

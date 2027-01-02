@@ -412,8 +412,8 @@ func (m *PolyMesh) inLine(e, f EdgeKey) bool {
 	return m.Verts[f.A].Sub(m.Verts[e.A]).Cross(d).LenSq() < 1e-12*d.LenSq()*d.LenSq()
 }
 
-// finishedNormals returns the normal of every face at each of its corners, by vertex. A corner takes the mean of the faces that run on into one another there, each by the area of the flat it belongs to, so a wide face stays flat right up to a narrow curve beside it, and on a cylinder or the like by its true normal. A bevel Finish made takes the normals of the faces it joins at the edges it shares with them, so it shades from one to the other as if it were round.
-func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFaces map[EdgeKey][]int) []map[int]Vec3 {
+// flats returns the unit normals of the faces and the face that stands for the flat each of them is a piece of.
+func (m *PolyMesh) flats(faceNorms []Vec3, edgeFaces map[EdgeKey][]int) ([]Vec3, func(int) int) {
 	unit := make([]Vec3, len(m.Faces))
 	parent := make([]int, len(m.Faces))
 	for i, n := range faceNorms {
@@ -432,6 +432,40 @@ func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFace
 			parent[max(a, b)] = min(a, b)
 		}
 	}
+	return unit, find
+}
+
+// Pliant returns m with its flat faces marked as what bends, as a twist marks those it cuts (Face.Twisted), so that Triangulate shades the strips of one as a curve and not each as a flat of its own. Those at a low ridge stay flat, or the ridge would be gone.
+func (m *PolyMesh) Pliant() *PolyMesh {
+	out := m.Clone()
+	norms := make([]Vec3, len(m.Faces))
+	edgeFaces := make(map[EdgeKey][]int, 2*len(m.Faces))
+	for i, f := range m.Faces {
+		norms[i] = m.FaceNormalArea(f.Verts)
+		for k, v := range f.Verts {
+			e := MakeEdgeKey(v, f.Verts[(k+1)%len(f.Verts)])
+			edgeFaces[e] = append(edgeFaces[e], i)
+		}
+	}
+	unit, find := m.flats(norms, edgeFaces)
+	ridged := map[int]bool{}
+	for e := range m.folds(unit, edgeFaces, find) {
+		a, b := m.Faces[edgeFaces[e][0]], m.Faces[edgeFaces[e][1]]
+		if !m.cornerBetween(a, b, e, unit[edgeFaces[e][0]].Dot(unit[edgeFaces[e][1]])) {
+			ridged[find(edgeFaces[e][0])], ridged[find(edgeFaces[e][1])] = true, true
+		}
+	}
+	for i := range out.Faces {
+		if f := &out.Faces[i]; !f.Smooth && f.Tag != finishTag && !ridged[find(i)] {
+			f.Twisted = true
+		}
+	}
+	return out
+}
+
+// finishedNormals returns the normal of every face at each of its corners, by vertex. A corner takes the mean of the faces that run on into one another there, each by the area of the flat it belongs to, so a wide face stays flat right up to a narrow curve beside it, and on a cylinder or the like by its true normal. A bevel Finish made takes the normals of the faces it joins at the edges it shares with them, so it shades from one to the other as if it were round.
+func (m *PolyMesh) finishedNormals(faceNorms []Vec3, vertFaces [][]int, edgeFaces map[EdgeKey][]int) []map[int]Vec3 {
+	unit, find := m.flats(faceNorms, edgeFaces)
 	folds := m.folds(unit, edgeFaces, find)
 	area := make([]float64, len(m.Faces))
 	for i := range m.Faces {

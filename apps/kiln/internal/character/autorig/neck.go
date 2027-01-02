@@ -1,6 +1,9 @@
 package autorig
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // neckCut is a neck found as the narrowest place on the way from the middle of the head to the middle of the chest.
 type neckCut struct {
@@ -11,6 +14,8 @@ type neckCut struct {
 	joint, dir [3]float64
 	// head marks the voxels on the head's side of a cut across the neck at joint: the skull, the jaw however far it hangs over the neck, and what grows on them. disc marks the cut's own voxels.
 	head, disc []bool
+	// over marks, where hair, a beard or the chin joins the head to the chest beside the neck, what of the body lies under the head around the neck, down to the foot of its narrow part; nil where the cut parts the two.
+	over []bool
 }
 
 const (
@@ -126,15 +131,26 @@ func (f *fitter) findNeck() *neckCut {
 		}
 		return n
 	}
-	// Hair or a beard that lies on the shoulders joins the two around the neck: then the head is what lies above the joint and what stands out in front of the neck beside its narrow part, which is the chin.
+	// A chin, hair or a beard that lies on the shoulders joins the two around the neck: then the head is what lies above the joint and what of it hangs down in front of the neck beside its narrow part, which is the chin. The shoulders stand out there as far, but nothing of the head is over them.
 	joint, neckJ := f.layerOf(n.joint[1]), f.layerOf(path[start][1])
 	for v, on := range f.body {
-		if !on {
-			continue
-		}
 		_, j, _ := g.coords(v)
-		p := g.center(v)
-		n.head[v] = j >= joint || j >= neckJ && p[2] > n.at[2] && math.Hypot(p[0]-n.at[0], p[2]-n.at[2]) > chinOut*n.radius
+		n.head[v] = on && j >= joint
+	}
+	n.over = slices.Clone(n.head)
+	for j := joint - 1; j >= neckJ; j-- {
+		for k := range g.nz {
+			for i := range g.nx {
+				v := g.idx(i, j, k)
+				p := g.center(v)
+				if !f.body[v] || math.Hypot(p[0]-n.at[0], p[2]-n.at[2]) <= chinOut*n.radius {
+					continue
+				}
+				over := func(i, k int) bool { return i >= 0 && i < g.nx && k >= 0 && k < g.nz && n.over[g.idx(i, j+1, k)] }
+				n.over[v] = over(i, k) || over(i-1, k) || over(i+1, k) || over(i, k-1) || over(i, k+1)
+				n.head[v] = n.over[v] && p[2] > n.at[2]
+			}
+		}
 	}
 	return n
 }

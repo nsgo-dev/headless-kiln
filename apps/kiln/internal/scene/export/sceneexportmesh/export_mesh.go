@@ -292,7 +292,7 @@ func EncodeSTL(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 				vb := wm.TransformPoint(m.Positions[i1])
 				vc := wm.TransformPoint(m.Positions[i2])
 				fn := vb.Sub(va).Cross(vc.Sub(va))
-				if fn.LenSq() > 1e-12 {
+				if fn.LenSq() > 0 {
 					fn = fn.Norm()
 				}
 				tris = append(tris, worldTri{n: fn, a: va, b: vb, c: vc})

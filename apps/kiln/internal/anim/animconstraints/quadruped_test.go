@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -185,6 +186,71 @@ func TestQuadrupedPlantAndClear(t *testing.T) {
 			}
 			if !lifted {
 				t.Errorf("%s %s never swings", gait, animclipedit.QuadrupedFeet[i])
+			}
+		}
+	}
+}
+
+// TestQuadrupedKeys checks that without a key rate a small animal's quick gaits are keyed finely enough for its paws to stay off the ground between the keys as well, while an animal whose swings have keys enough at 30 a second, and a rate that is asked for, stay as they are.
+func TestQuadrupedKeys(t *testing.T) {
+	for _, c := range []struct {
+		scale float64
+		gaits []string
+	}{{0.4, []string{animclipedit.QuadWalk, animclipedit.QuadTrot}}, {3, []string{animclipedit.QuadWalk, animclipedit.QuadGallop}}} {
+		doc := quadRig(t)
+		for i := range doc.Nodes {
+			doc.Nodes[i].Translation = doc.Nodes[i].Translation.Scale(float32(c.scale))
+		}
+		if err := doc.ComputeWorldMatrices(); err != nil {
+			t.Fatal(err)
+		}
+		rig, err := anim3d.NewRigAllSkins(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rp := animclipedit.NewRigPose(rig)
+		// sunk is how far a paw gets into the ground halfway between two keys.
+		sunk := func(an scenecore4.GLBNodeAnimation) float64 {
+			frames, err := animbvh.ClipFrames(rp, an)
+			if err != nil {
+				t.Fatal(err)
+			}
+			deepest := 0.0
+			for k := 1; k < len(frames); k++ {
+				mid := slices.Clone(frames[k-1])
+				for j, b := range frames[k] {
+					mid[j].Pos, mid[j].Rot = mid[j].Pos.Lerp(b.Pos, 0.5), mid[j].Rot.Slerp(b.Rot, 0.5)
+				}
+				gl := rp.Globals(mid)
+				for _, role := range animclipedit.QuadLegRoles {
+					toe := boneOf(t, rp, role+"Toe")
+					deepest = math.Max(deepest, float64(rp.RestG[toe].Pos.Y-gl[toe].Pos.Y))
+				}
+			}
+			return deepest
+		}
+		for _, gait := range c.gaits {
+			an, rep, err := animclipedit.Quadruped(doc, animclipedit.QuadrupedOptions{Gait: gait})
+			if err != nil {
+				t.Fatal(err)
+			}
+			at30, _, err := animclipedit.Quadruped(doc, animclipedit.QuadrupedOptions{Gait: gait, FPS: 30})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if swing := (1 - rep.Duty) * float64(rep.Frames-1); swing < 7.5 {
+				t.Errorf("%s at %g times: a swing has %.1f keys, want about 8", gait, c.scale, swing)
+			}
+			if c.scale > 1 {
+				if !reflect.DeepEqual(an, at30) {
+					t.Errorf("%s at %g times: differs from the clip at 30 keys a second", gait, c.scale)
+				}
+				continue
+			}
+			got, was := sunk(an), sunk(at30)
+			t.Logf("%s at %g times: %.4f m into the ground between keys, %.4f m at 30 a second", gait, c.scale, got, was)
+			if got > 0.0016 || got > was/2 {
+				t.Errorf("%s at %g times: a paw gets %.4f m into the ground between keys, and %.4f m at 30 a second", gait, c.scale, got, was)
 			}
 		}
 	}

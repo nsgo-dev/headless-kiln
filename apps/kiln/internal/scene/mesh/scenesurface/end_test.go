@@ -217,3 +217,38 @@ func TestBuiltWalls(t *testing.T) {
 		t.Errorf("-as stone=stone gives %s", res.Slots[0].Surface)
 	}
 }
+
+// TestPlankSeams checks that the seams of a broad board lie where Seams says, alike on both sides of its middle and with no sliver of a board at an edge, however wide and wherever it is and whichever boards of the tile it has.
+func TestPlankSeams(t *testing.T) {
+	for _, wide := range []float64{0.43, 0.5, 0.6, 0.68, 0.9, 1.3} {
+		for seed := range uint64(4) {
+			pos, tri, n := corners(box(1.6, 0.04, float32(wide)), math3d.TRS(math3d.Vec3{X: 3, Y: 0.4, Z: 0.37}, turned(math3d.Vec3{Y: 1}, 0.3), math3d.Vec3{X: 1, Y: 1, Z: 1}))
+			across, at, width, ok := Seams(pos, 2)
+			if !ok {
+				t.Fatalf("%g m is one board", wide)
+			}
+			l := lay(pos, tri, layOut(pos, tri, n, seed), planks, "", natural[planks], nil)
+			lo, hi := math.Inf(1), math.Inf(-1)
+			for i, p := range pos {
+				lo, hi = min(lo, dot(p, across)), max(hi, dot(p, across))
+				if math.Abs(dot(l.u[i/3], across)) < 0.9 || math.Abs(l.v[i/3][1]) > 0.1 {
+					continue
+				}
+				// How far the corner is from a seam, on the tile and by Seams.
+				u, s := l.uv[i][0]*tileBoards-tileSeam, (dot(p, across)-at)/width
+				if a, b := math.Abs(u-math.Round(u)), math.Abs(s-math.Round(s)); math.Abs(a-b) > 1e-4 {
+					t.Fatalf("%g m: a corner is %g boards from a seam, Seams says %g", wide, a, b)
+				}
+			}
+			left, right := (at-lo)/width, (hi-at)/width
+			left, right = left-math.Floor(left+1e-4), right-math.Floor(right+1e-4)
+			if math.Abs(left-right) > 1e-3 || left > 1e-3 && left < 0.49 {
+				t.Errorf("%g m: the boards at the edges are %g and %g of one", wide, left, right)
+			}
+		}
+	}
+	pos, _, _ := corners(box(1.6, 0.04, 0.3), math3d.Mat4Identity())
+	if _, _, _, ok := Seams(pos, 2); ok {
+		t.Error("a board of 0.3 m has seams")
+	}
+}

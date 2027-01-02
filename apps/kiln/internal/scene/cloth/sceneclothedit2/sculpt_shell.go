@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -173,6 +174,9 @@ func (f *SculptField) sizeShell(sh *sculptShell, docMirror string) {
 			if d.MinB[ax] > 0 || top < 0 {
 				sub.setGrid(d)
 				sh.Mirror = ax
+				if sub.Clip != 0 {
+					sub.clipAx = ax + 1
+				}
 				return
 			}
 		}
@@ -209,6 +213,23 @@ func (f *SculptField) PolygonizeShells(maxTris int) ([]scenesculpt.SculptPiece, 
 }
 
 func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]scenesculpt.SculptPiece, scenesculpt.SculptExtraction, error) {
+	return f.polygonizeShells(ctx, maxTris, nil)
+}
+
+// shellCounts are the triangles the grids of a sculpt's surfaces sample at the resolutions they have, without mirror images; shells is nil when they are not known.
+type shellCounts struct {
+	main   int
+	shells []int
+}
+
+// errShellsOver is the error of polygonizeShells when the surfaces sample so much more than they may that it did not extract them all.
+var errShellsOver = errors.New("the surfaces sample too many triangles")
+
+// surelyOver is the share of the limit past which what the grids sample is over it whatever extracting does: that moves a few corners of a grid, and a few triangles with them.
+const surelyOver = 1.25
+
+// polygonizeShells is PolygonizeShellsCtx. With counts it fills them in, and extracts no more surfaces once they are surely over maxTris.
+func (f *SculptField) polygonizeShells(ctx context.Context, maxTris int, counts *shellCounts) ([]scenesculpt.SculptPiece, scenesculpt.SculptExtraction, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -241,10 +262,15 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 		}
 		return left
 	}
+	var sampled atomic.Int64
+	over := func(more int) bool {
+		return float64(sampled.Add(int64(more))) > surelyOver*float64(maxTris) && counts != nil
+	}
 	if err := scenesculpt.ParallelCtx(ctx, len(jobs), func(i int) {
 		j := &jobs[i]
 		if j.own != nil {
 			j.mesh, j.mirror = j.own(), -1
+			over(len(j.mesh.Indices) / 3)
 			return
 		}
 		g, gerr := NewSculptGridCtx(ctx, j.field)
@@ -257,12 +283,37 @@ func (f *SculptField) PolygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 			j.err = serr
 			return
 		}
-		if j.est = est; j.est > limit(j, maxTris) {
+		j.est = est
+		if j.mirror >= 0 {
+			est *= 2
+		}
+		if over(est) || j.est > limit(j, maxTris) {
 			return
 		}
 		j.mesh, _, j.ext, j.err = j.field.extractGridCtx(ctx, g, maxTris)
 	}); err != nil {
 		return nil, scenesculpt.SculptExtraction{}, err
+	}
+	if counts != nil {
+		*counts = shellCounts{}
+		if slices.ContainsFunc(jobs, func(j job) bool { return j.err != nil }) {
+			if over(0) {
+				// Which error comes first is for extracting them all to say.
+				return f.PolygonizeShellsCtx(ctx, maxTris)
+			}
+		} else {
+			counts.shells = make([]int, len(f.Shells))
+			for i := range jobs {
+				if jobs[i].tag == 0 {
+					counts.main = jobs[i].est
+				} else {
+					counts.shells[jobs[i].tag-1] = jobs[i].est
+				}
+			}
+			if over(0) {
+				return nil, scenesculpt.SculptExtraction{}, errShellsOver
+			}
+		}
 	}
 
 	var out []scenesculpt.SculptPiece
@@ -407,23 +458,28 @@ const fitShare = .5
 
 // PolygonizeFittedShellsCtx is PolygonizeShellsCtx for a sculpt that is built rather than measured: surfaces that sample more than maxTris triangles together do not fail where the largest shells fit at a resolution of at least half their own. Those are sampled at the finest that fits, which LoweredDiagnostics then warns of.
 func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int) ([]scenesculpt.SculptPiece, scenesculpt.SculptExtraction, error) {
-	pieces, ext, err := f.PolygonizeShellsCtx(ctx, maxTris)
-	if fe := (*scenesculpt.SculptFieldError)(nil); err == nil || f.Draft || !errors.As(err, &fe) {
+	if f.Draft {
+		return f.PolygonizeShellsCtx(ctx, maxTris)
+	}
+	var counts shellCounts
+	pieces, ext, err := f.polygonizeShells(ctx, maxTris, &counts)
+	if fe := (*scenesculpt.SculptFieldError)(nil); err == nil || err != errShellsOver && !errors.As(err, &fe) {
 		return pieces, ext, err
 	}
+	over := err == errShellsOver
 	was := make([]int, len(f.Shells))
 	for k := range f.Shells {
 		was[k] = f.Shells[k].Field.Res
 	}
 	for _, margin := range []float64{.97, .9} {
-		ok, ferr := f.fitShells(ctx, was, int(margin*float64(maxTris)))
+		ok, ferr := f.fitShells(ctx, was, int(margin*float64(maxTris)), &counts)
 		if ferr != nil {
 			return nil, ext, ferr
 		}
 		if !ok {
 			break
 		}
-		pieces, got, perr := f.PolygonizeShellsCtx(ctx, maxTris)
+		pieces, got, perr := f.polygonizeShells(ctx, maxTris, &counts)
 		if perr == nil {
 			f.noteLowered(was, maxTris)
 			return pieces, got, nil
@@ -432,29 +488,97 @@ func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int
 			return nil, got, ctx.Err()
 		}
 	}
+	if over {
+		// The error names what each surface took as it was written.
+		for k := range f.Shells {
+			if sh := &f.Shells[k]; sh.Field.Res != was[k] {
+				sh.Field.Res = was[k]
+				f.sizeShell(sh, f.mirrorAxis(sh.members))
+			}
+		}
+		return f.PolygonizeShellsCtx(ctx, maxTris)
+	}
 	return nil, ext, err
+}
+
+// BrokenTubesCtx tells which of pieces are tubes that thin out to an end, such as the locks of a head of hair, in a group where the grid was too coarse for one of them: where a tube gets thinner than a cell it has holes or comes apart into crumbs. SweepTube gives such a piece its surface without a grid.
+func (f *SculptField) BrokenTubesCtx(ctx context.Context, pieces []scenesculpt.SculptPiece) ([]bool, error) {
+	broken := make([]bool, len(pieces))
+	if f.Draft || f.Detail != nil || f.deform != nil {
+		return broken, nil
+	}
+	tips, faulty := make([]bool, len(pieces)), make([]bool, len(pieces))
+	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
+		pc := &pieces[k]
+		if pc.Tag == 0 || pc.Fixed || len(pc.Mesh.Indices) == 0 {
+			return
+		}
+		sh := &f.Shells[pc.Tag-1]
+		if g := &f.Groups[sh.Group]; sh.Member < 0 || len(sh.members) != 1 || g.Blend || g.Detail != nil || g.Deform != nil {
+			return
+		}
+		least, ok := f.Prims[sh.Member].Thinnest()
+		if tips[k] = ok; !ok || least >= sh.Field.InternalVoxel {
+			return
+		}
+		surfaces := 1
+		if sh.Mirror >= 0 || sh.Field.MirAx >= 0 {
+			surfaces = 2
+		}
+		faulty[k] = meshFaults(pc.Mesh, surfaces) > 0
+	}); err != nil {
+		return nil, err
+	}
+	// The ends of a broken tube's siblings are to look like its own.
+	groups := map[int]bool{}
+	for k, bad := range faulty {
+		if bad {
+			groups[f.Shells[pieces[k].Tag-1].Group] = true
+		}
+	}
+	for k := range pieces {
+		broken[k] = tips[k] && groups[f.Shells[pieces[k].Tag-1].Group]
+	}
+	return broken, nil
+}
+
+// SweepTube is the surface of the tube of pc, a piece BrokenTubesCtx told of, and of its mirror image, in about tris triangles.
+func (f *SculptField) SweepTube(pc *scenesculpt.SculptPiece, tris int) render3d.Mesh {
+	sh := &f.Shells[pc.Tag-1]
+	across := sh.Mirror
+	if across < 0 {
+		across = sh.Field.MirAx
+	}
+	if across < 0 {
+		return f.Prims[sh.Member].Sweep(tris)
+	}
+	return scenesculpt.WithReflection(f.Prims[sh.Member].Sweep(tris/2), across)
 }
 
 // Lowered reports whether extracting f's shells sampled one at less than its resolution.
 func (f *SculptField) Lowered() bool { return len(f.lowered) > 0 }
 
-// fitShells lowers the resolution of the shells that sample the most, all to one count, until the surfaces sample at most maxTris triangles together, and reports whether that leaves each at least fitShare of was, its resolution as written. Shells smaller than that count keep theirs.
-func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bool, error) {
+// fitShells lowers the resolution of the shells that sample the most, all to one count, until the surfaces sample at most maxTris triangles together, and reports whether that leaves each at least fitShare of was, its resolution as written. Shells smaller than that count keep theirs. counts are what the surfaces sample now, where they are known.
+func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int, counts *shellCounts) (bool, error) {
 	est, fixed := make([]float64, len(f.Shells)), make([]float64, len(f.Shells))
 	main := 0.0
-	count := func(sf *SculptField) (float64, error) {
+	known := counts.shells != nil
+	count := func(sf *SculptField, n int) (float64, error) {
+		if known {
+			return float64(n), nil
+		}
 		g, err := NewSculptGridCtx(ctx, sf)
 		if err != nil {
 			return 0, err
 		}
-		n, err := g.sampledTrianglesCtx(ctx)
+		n, err = g.sampledTrianglesCtx(ctx)
 		return float64(n), err
 	}
 	errs := make([]error, len(f.Shells)+1)
 	if err := scenesculpt.ParallelCtx(ctx, len(f.Shells)+1, func(k int) {
 		if k == len(f.Shells) {
 			if !f.NoMain {
-				main, errs[k] = count(f)
+				main, errs[k] = count(f, counts.main)
 			}
 			return
 		}
@@ -463,7 +587,11 @@ func (f *SculptField) fitShells(ctx context.Context, was []int, maxTris int) (bo
 			fixed[k] = float64(len(own().Indices) / 3)
 			return
 		}
-		est[k], errs[k] = count(f.Shells[k].Field)
+		n := 0
+		if known {
+			n = counts.shells[k]
+		}
+		est[k], errs[k] = count(f.Shells[k].Field, n)
 		if f.Shells[k].Mirror >= 0 {
 			est[k] *= 2
 		}

@@ -61,6 +61,8 @@ type Want struct {
 	// Along lays a row of heads along the Edges of the part instead, Gap apart, 0 for what suits their size.
 	Along bool
 	Gap   float64
+	// Round asks for nails with round heads, as those of brass have.
+	Round bool
 }
 
 // Part is a finished part of the model.
@@ -74,6 +76,14 @@ type Part struct {
 	Lapped bool
 	// Edges are the faces a Want with Along lays its row along.
 	Edges []cadlay.Outline
+	// Planks are the boards that a broad piece of wood is drawn as, nil where it is one.
+	Planks *Planks
+}
+
+// Planks are boards side by side: there is a seam wherever Across·p is At and a whole number of Widths.
+type Planks struct {
+	Across    cadcore.Vec3
+	At, Width float64
 }
 
 // Joint is what holds part A on part B.
@@ -91,8 +101,8 @@ type Joint struct {
 type Options struct {
 	// All joins every pair that bears on each other and not only what a part wants.
 	All bool
-	// Metal is whether the file has a metal for nails.
-	Metal bool
+	// Metal is whether the file has a metal for nails, and Round whether that is brass.
+	Metal, Round bool
 }
 
 // The least and the largest head, as shares of the model's diagonal: a face with no room for the least gets none, and a larger one is a knob.
@@ -125,8 +135,8 @@ type taken struct {
 	on *face
 }
 
-// Join finds what holds parts together.
-func Join(parts []Part, opts Options) []Joint {
+// newJoiner is ready to join parts, or nil when they have no extent.
+func newJoiner(parts []Part, opts Options) *joiner {
 	j := &joiner{parts: parts, opts: opts, faces: map[int][]region{}, trees: make([]*cadcore.TriBVH, len(parts)), boxes: make([]cadcore.BBox, len(parts))}
 	all := cadcore.EmptyBBox()
 	for i := range parts {
@@ -138,6 +148,50 @@ func Join(parts []Part, opts Options) []Joint {
 	}
 	j.diag = all.Size().Len()
 	j.eps = bearGap * j.diag
+	return j
+}
+
+// First looks for what holds parts together in some pairs of them only, one for each part before the second of any, and says how many it worked out: tries at most, and none after the one whose joint enough says is the last it needs. It passes over the pairs skip reports.
+func First(parts []Part, opts Options, tries int, skip func(a, b int) bool, enough func(Joint) bool) int {
+	j := newJoiner(parts, opts)
+	if j == nil {
+		return 0
+	}
+	pairs := j.pairs()
+	// turn is how many pairs of the same first part come before each.
+	turn := map[[2]int]int{}
+	for i := 1; i < len(pairs); i++ {
+		if pairs[i][0] == pairs[i-1][0] {
+			turn[pairs[i]] = turn[pairs[i-1]] + 1
+		}
+	}
+	slices.SortStableFunc(pairs, func(x, y [2]int) int { return cmp.Compare(turn[x], turn[y]) })
+	done := 0
+	for _, p := range pairs {
+		if skip(p[0], p[1]) {
+			continue
+		}
+		if done == tries {
+			break
+		}
+		done++
+		g := j.pair(p[0], p[1])
+		if g.h.kind != "" {
+			g.done = g.f.lay(g.h, nil)
+		}
+		if slices.ContainsFunc(g.done, enough) {
+			break
+		}
+	}
+	return done
+}
+
+// Join finds what holds parts together.
+func Join(parts []Part, opts Options) []Joint {
+	j := newJoiner(parts, opts)
+	if j == nil {
+		return nil
+	}
 	// What the file asks for along an edge comes first and the rest keeps clear of it.
 	var jobs []job
 	for i := range parts {
@@ -197,6 +251,10 @@ func (j *joiner) may(a, b int) bool {
 	}
 	if j.wish(a, b) != nil || j.wish(b, a) != nil {
 		return true
+	}
+	if p.Want != nil && p.Want.Along && q.Stuff == Soft || q.Want != nil && q.Want.Along && p.Stuff == Soft {
+		// The row along the edge is what holds the leather.
+		return false
 	}
 	return j.opts.All && p.Stuff != Loose && q.Stuff != Loose && !p.Lapped && !q.Lapped && (p.Stuff != Stone || q.Stuff != Stone) && (p.Stuff != Living || q.Stuff != Living)
 }

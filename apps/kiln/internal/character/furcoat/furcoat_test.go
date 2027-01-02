@@ -133,7 +133,7 @@ func TestCoatFollowsPose(t *testing.T) {
 	n := len(coat) / st.Shells
 	for v, p := range coat {
 		_, away := bvh.Closest(array(p), nil)
-		most := 0.045 * (float64(v/n) + 1) / float64(st.Shells)
+		most := 0.045 * (float64(v/n) + 1 + swell) / float64(st.Shells)
 		if away > most+0.012 {
 			t.Fatalf("shell %d of %d is %.4f m off the posed surface, want at most %.4f", v/n+1, st.Shells, away, most)
 		}
