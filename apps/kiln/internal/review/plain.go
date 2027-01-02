@@ -73,12 +73,7 @@ func abs32(v float32) float32 {
 }
 
 // plainest finds up to plainMost places that have little to look at.
-func plainest(s *surface, sides []side, o Options) []Finding {
-	tones := make([][]tone, len(quarters))
-	p := newPainter(s)
-	for i, q := range quarters {
-		tones[i] = p.paint(s, &sides[q.side])
-	}
+func plainest(s *surface, sides []side, tones [][]tone, o Options) []Finding {
 	var out []Finding
 	for _, f := range []*Finding{openSeam(s, sides, o), oneGlow(s, sides, tones, o), bareSide(s, sides, tones, o), likePiecesOf(s, sides, tones, o), mirrorImage(s, sides, tones, o)} {
 		if f != nil && len(out) < plainMost {
@@ -504,6 +499,13 @@ type shrunkLevel struct {
 }
 
 func newPainter(s *surface) *painter {
+	return newPainterOf(s, func(m *scenemodel.Material) []*scenemodel.Texture {
+		return []*scenemodel.Texture{m.BaseColorTexture, m.EmissiveTexture}
+	})
+}
+
+// newPainterOf reads the maps of every material.
+func newPainterOf(s *surface, maps func(*scenemodel.Material) []*scenemodel.Texture) *painter {
 	p := &painter{maps: map[*scenemodel.Texture]*shrunk{}, density: make([]float64, len(s.parts))}
 	flat, area := make([]float64, len(s.parts)), make([]float64, len(s.parts))
 	for i := range s.faces {
@@ -520,7 +522,7 @@ func newPainter(s *surface) *painter {
 		if area[i] > 0 {
 			p.density[i] = math.Sqrt(flat[i] / area[i])
 		}
-		for _, t := range []*scenemodel.Texture{s.parts[i].material.BaseColorTexture, s.parts[i].material.EmissiveTexture} {
+		for _, t := range maps(s.parts[i].material) {
 			if t != nil && t.Image != nil && p.maps[t] == nil {
 				p.maps[t] = shrink(t.Image)
 			}
@@ -582,11 +584,8 @@ func (p *painter) paint(s *surface, v *side) []tone {
 		pt := &s.parts[f.part]
 		m := pt.material
 		q := v.at(i%v.size, i/v.size)
-		a, b, c := s.pos[f.v[0]], s.pos[f.v[1]], s.pos[f.v[2]]
-		w0 := b.Sub(q).Cross(c.Sub(q)).Dot(f.normal) / float32(2*f.area)
-		w1 := c.Sub(q).Cross(a.Sub(q)).Dot(f.normal) / float32(2*f.area)
-		w0, w1 = min(1, max(0, w0)), min(1, max(0, w1))
-		w2 := max(0, 1-w0-w1)
+		w := s.weights(f, q)
+		w0, w1, w2 := w[0], w[1], w[2]
 		base := [3]float32{m.BaseColor.X, m.BaseColor.Y, m.BaseColor.Z}
 		if len(pt.colors) == len(pt.mesh.Positions) && len(pt.colors) > 0 {
 			ca, cb, cc := pt.colors[f.corner[0]], pt.colors[f.corner[1]], pt.colors[f.corner[2]]

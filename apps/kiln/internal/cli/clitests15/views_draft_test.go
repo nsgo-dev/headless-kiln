@@ -13,9 +13,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clireview"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -36,10 +36,10 @@ func useBuildCache(t *testing.T) string {
 	return dir
 }
 
-func runViews(t *testing.T, args ...string) (int, clitexpack.ViewsResult) {
+func runViews(t *testing.T, args ...string) (int, clireview.ViewsResult) {
 	t.Helper()
 	code, stdout, stderr := clitest1.RunCapture(t, append([]string{"views", "-json"}, args...)...)
-	var doc clitexpack.ViewsResult
+	var doc clireview.ViewsResult
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 		t.Fatalf("%v: %v\n%s\n%s", args, err, stdout, stderr)
 	}

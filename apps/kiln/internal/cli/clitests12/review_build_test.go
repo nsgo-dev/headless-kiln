@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clireview"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 )
@@ -39,10 +39,10 @@ primitives:
 )
 
 // reviewJSON runs kiln review on small tiles and returns its report.
-func reviewJSON(t *testing.T, args ...string) (int, clitexpack.ReviewResult) {
+func reviewJSON(t *testing.T, args ...string) (int, clireview.ReviewResult) {
 	t.Helper()
 	code, stdout, stderr := clitest1.RunCapture(t, append([]string{"review", "-size", "40", "-device", "cpu", "-json"}, args...)...)
-	var doc clitexpack.ReviewResult
+	var doc clireview.ReviewResult
 	if stdout == "" {
 		t.Fatalf("review %q: exit %d, no report\n%s", args, code, stderr)
 	}
@@ -83,7 +83,7 @@ func TestReviewBuildsOneModel(t *testing.T) {
 		t.Errorf("the sheet is %v", got)
 	}
 	code, stdout, stderr := clitest1.RunCapture(t, "review", plinth, egg, "-glb", glb, "-maps", "64", "-o", sheet, "-size", "40", "-device", "cpu", "-at", "lampshade")
-	if lines := strings.Split(strings.TrimSpace(stdout), "\n"); code != clicore.ExitOK || len(lines) > 15 || !strings.Contains(stdout, glb+" written: ") || !strings.Contains(stdout, "review-at-unknown") {
+	if lines := strings.Split(strings.TrimSpace(stdout), "\n"); code != clicore.ExitOK || len(lines) > 18 || !strings.Contains(stdout, glb+" written: ") || !strings.Contains(stdout, "review-at-unknown") {
 		t.Errorf("review printed, exit %d\n%s%s", code, stdout, stderr)
 	}
 

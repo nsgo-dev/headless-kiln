@@ -1,4 +1,4 @@
-package clitexpack
+package clireview
 
 import (
 	"crypto/sha256"
