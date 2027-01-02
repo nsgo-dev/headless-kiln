@@ -354,7 +354,7 @@ func layRibs(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim, prims []sc
 	return out, nil
 }
 
-// wearOrnament lays the ornament of primitive p, compiled as cp and next after prims, or its trim's: a painted band becomes its ornament, and for any other wearer it returns the paint to follow it. nil without one.
+// wearOrnament lays the ornament of primitive p, compiled as cp and next after prims, or its trim's: a painted band becomes its ornament, and for any other wearer, or a painted band that is the ground of an ornament with a color of its own, it returns the paint to follow it. nil without one.
 func wearOrnament(sub func(parts ...any) string, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, cp *scenesculpt.CompiledPrim, at int, scale float64, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, surfaces []scenesculpt.SculptSurface, matByName map[string]int) (*scenesculpt.CompiledPrim, error) {
 	o, keys := scenesculpt.OrnamentOf(p)
 	if o == nil {
@@ -380,7 +380,7 @@ func wearOrnament(sub func(parts ...any) string, doc *scenesculpt.SculptDoc, p *
 	if err != nil {
 		return nil, err
 	}
-	if cp.Op == "paint" {
+	if cp.Op == "paint" && !o.Named() {
 		*cp = *out
 		return nil, nil
 	}

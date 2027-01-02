@@ -14,7 +14,7 @@ You write a YAML file, `kiln` builds and renders it, you look at the picture and
 | Task | Recipe | Examples |
 |---|---|---|
 | person, hero, knight, dwarf | `character` | hero, dwarf, gnome, coat, knight |
-| animal, monster, insect, statue, organic shape | `creature` | fox, drake, tortoise, crab, octopus, lantern |
+| animal, bird, monster, insect, statue, organic shape | `creature` | fox, jay, drake, tortoise, crab, octopus, lantern |
 | gadget, weapon, furniture, bricks, roof, vase, running machine, exact sizes | `hard-surface` | radio, blaster, nightstand, lamp, bracket, bakehouse, clock, jar |
 | room, landscape, level, light | `scene` | study, camp, living |
 | match a drawing, turnaround sheet or photo | `concept`, with one of the above | |
@@ -35,7 +35,7 @@ You write a YAML file, `kiln` builds and renders it, you look at the picture and
 kiln review lamp.cad.yaml bird.sculpt.yaml -o look.png -at shade -at 0,1.2,.1,.15
 ```
 
-It builds, textures and joins the files and draws one sheet: large, four sides, close-ups of each `-at` (a part, material, file or place x,y,z,radius) and the clips. Sculpts are built as a draft, in seconds.
+It builds, textures and joins the files and draws one sheet: large, four sides, close-ups of each `-at` (a part, material, file or place x,y,z,radius) and the clips. Sculpts are built as a draft.
 
 4. **Repair**: list everything that is wrong, in the picture and in the text, change all of it in one edit, and review again with `-at` on what you changed.
 5. **Judge it**, once a review shows no fault: two minutes that decide the result.

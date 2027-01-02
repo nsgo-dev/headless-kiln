@@ -1,7 +1,6 @@
 package scenesculpt
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -174,7 +173,12 @@ func OrnamentOf(p *SculptPrimitive) (*SculptOrnament, []any) {
 	return nil, nil
 }
 
-// CompileOrnament lays the ornament o, whose keys are at field, on cp, the primitive number at: on a painted band it cuts cp itself to the motif, and for any other wearer it returns the paint that draws it. on are the primitives the wearer lies on, whose lobes the ornament follows, and extra how far detail and blends may lift the surface over the wearer's own.
+// Named reports whether o says what it is drawn in.
+func (o *SculptOrnament) Named() bool {
+	return strings.TrimSpace(o.Color) != "" || strings.TrimSpace(o.Material) != ""
+}
+
+// CompileOrnament lays the ornament o, whose keys are at field, on cp, the primitive number at: for a painted band and an ornament that names no color or material it returns the band cut to the motif, and for any other the paint that draws the motif on its wearer. on are the primitives the wearer lies on, whose lobes the ornament follows, and extra how far detail and blends may lift the surface over the wearer's own.
 func CompileOrnament(field func(parts ...any) string, o *SculptOrnament, tr *SculptTrim, scale float64, cp *CompiledPrim, at int, on []*CompiledPrim, extra float64, surfaces []SculptSurface, matByName map[string]int) (*CompiledPrim, error) {
 	motif := strings.ToLower(strings.TrimSpace(o.Motif))
 	if !slices.Contains(SculptMotifs, motif) {
@@ -238,21 +242,16 @@ func CompileOrnament(field func(parts ...any) string, o *SculptOrnament, tr *Scu
 		}
 	}
 	color, material := strings.TrimSpace(o.Color), strings.TrimSpace(o.Material)
-	if painted {
-		if color != "" || material != "" {
-			key := "color"
-			if color == "" {
-				key = "material"
-			}
-			return nil, SculptFieldErrFix(field(key), fmt.Sprintf("move %s to the band, or drop op: paint so that the band is the ground", key), "a painted band's ornament is the band cut to the motif, so it has no %s of its own", key)
-		}
-		out := *cp
-		out.Lay = in
-		out.Relay = func(prims []CompiledPrim) scenelay.Layer { return in.On(prims) }
-		return &out, nil
-	}
 	out := &CompiledPrim{Shape: "band", Op: "paint", Pos: cp.Pos, MirrorAxis: cp.MirrorAxis, Bone: -1, MirrorBone: -1, Group: -1, Paints: true, Kept: true, Lay: in, Under: cp.Under}
+	if painted {
+		cut := *cp
+		cut.Lay = in
+		out = &cut
+	}
 	out.Relay = func(prims []CompiledPrim) scenelay.Layer { return in.On(prims) }
+	if painted && !o.Named() {
+		return out, nil
+	}
 	if material != "" {
 		m, ok := matByName[material]
 		if !ok {

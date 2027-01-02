@@ -263,11 +263,43 @@ func TestOrnamentErrors(t *testing.T) {
 		{body + "- {shape: tube, ribs: {on: body, count: 4}, radius: .01, from: [0,0,0]}\n", "primitives[1].from"},
 		{body + "- {shape: band, on: body, width: .05, thickness: .01, ornament: freet}\n", "primitives[1].ornament.motif"},
 		{body + "- {shape: band, on: body, width: .05, thickness: .01, ornament: {motif: fret, material: brass}}\n", "primitives[1].ornament.material"},
-		{body + "- {shape: band, op: paint, color: '#ffffff', on: body, width: .05, thickness: .01, ornament: {motif: fret, color: '#ff0000'}}\n", "primitives[1].ornament.color"},
+		{body + "- {shape: band, op: paint, color: '#ffffff', on: body, width: .05, thickness: .01, ornament: {motif: fret, color: redish}}\n", "primitives[1].ornament.color"},
 		{"- {name: body, shape: sphere, radius: .2, ornament: fret}\n", "primitives[0].ornament"},
 	} {
 		if _, err := tryCompile(t, tc.prims); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want an error on %s", strings.TrimSpace(tc.prims), err, tc.want)
+		}
+	}
+}
+
+// TestPaintedGround holds that a painted band keeps its own color as the ground of an ornament with another, and is the ornament in that color when it names none.
+func TestPaintedGround(t *testing.T) {
+	const body = "- {name: body, shape: ellipsoid, radii: [.2,.2,.2], color: '#00ff00'}\n"
+	const band = "- {shape: band, op: paint, on: body, width: .05, thickness: .01, "
+	colors := func(prims string) []string {
+		var out []string
+		for _, p := range compile(t, body+prims).Prims[1:] {
+			c := "green"
+			switch {
+			case p.Color.X > .9 && p.Color.Z < .1:
+				c = "red"
+			case p.Color.Z > .9 && p.Color.X < .1:
+				c = "blue"
+			}
+			if p.Inlay() != nil {
+				c += " motif"
+			}
+			out = append(out, c)
+		}
+		return out
+	}
+	for prims, want := range map[string]string{
+		band + "color: '#0000ff', ornament: {motif: cloud, color: '#ff0000'}}\n": "blue, red motif",
+		band + "ornament: {motif: cloud, color: '#ff0000'}}\n":                   "red motif",
+		band + "color: '#0000ff', ornament: cloud}\n":                            "blue motif",
+	} {
+		if got := strings.Join(colors(prims), ", "); got != want {
+			t.Errorf("%s is %s, want %s", strings.TrimSpace(prims), got, want)
 		}
 	}
 }
