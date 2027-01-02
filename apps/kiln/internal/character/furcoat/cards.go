@@ -28,7 +28,7 @@ const (
 	underPart  = 3
 	// tiedShare is underShare for hair drawn to a tie, tiedWidth how wide its locks are for their length and tiedLie how far they stand off for the same.
 	tiedShare = 0.004
-	tiedWidth = 0.045
+	tiedWidth = 0.055
 	tiedLie   = 0.13
 	// tiedLeast is the share of tiedLie it stands off everywhere, so that the short fur does not come through it.
 	tiedLeast = 0.05
@@ -56,7 +56,7 @@ const (
 	lockAcross = 3
 	archTurn   = 65 * math.Pi / 180
 	// combedBroad is half the width a lock of combed hair has at most for its length.
-	combedBroad = 0.03
+	combedBroad = 0.042
 	// strayShare is the part of the locks of a mane, a tail or a beard that cross the others, and strayLean how far they lean aside as they fall, for a lean of 1 at 45 degrees; the rest lean as far as evenLean on average.
 	strayShare = 0.15
 	strayLean  = 0.35
@@ -76,7 +76,7 @@ const (
 	// mostDense is how many times as many locks as it asks for a coat gets while the budget lasts.
 	mostDense = 4.3
 	// evener is the power of the locks a part such as a mane asks for that it gets.
-	evener = 0.25
+	evener = 0.38
 	// fewestLocks is the fewest locks a coat has.
 	fewestLocks = 4 * cardLayers
 	// deepest is how many times as many locks a part has whose hair hangs far past it, such as a tail, as a body has on the same surface, and hangPast how many of its widths the hair is long where it has as many: fewer for a mane or a beard, which all of its hair falls past.
@@ -1049,8 +1049,12 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	var path, lit [][3]float64
 	narrow := func(float64) float64 { return 1 }
 	if !h.body {
-		// It thins out to single hairs.
-		narrow = func(t float64) float64 { return 1 - 0.55*ease((t-0.5)/0.5) }
+		// It thins out to single hairs, the more the nearer to the outside it lies.
+		thin := 0.2
+		if rnd(i, 23) > topFrom {
+			thin = 0.55
+		}
+		narrow = func(t float64) float64 { return 1 - thin*ease((t-0.5)/0.5) }
 	}
 	tie, far := o.tie(p)
 	if far > 0 {
@@ -1371,7 +1375,7 @@ func (h *hide) draw(p, m, tie [3]float64, long, layer, sway, turn float64) (path
 		q := add(p, scale(left, step))
 		q = add(q, scale(unit(cross(left, m)), 6*sway*norm(left)*step*math.Sin(turn+5*t)))
 		d, n := h.over(q)
-		lift := (tiedShare + tiedLie*max(tiedLeast, (0.6+0.4*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
+		lift := (tiedShare + tiedLie*max(tiedLeast, (0.75+0.25*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
 		if t < 0.85 || d < lift {
 			q = add(q, scale(n, lift-d))
 		}

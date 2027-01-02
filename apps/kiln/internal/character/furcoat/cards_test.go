@@ -226,7 +226,7 @@ func TestCardsTied(t *testing.T) {
 	if far > 0.12 {
 		t.Errorf("a lock ends %.2f m from the tie", far)
 	}
-	if high > 0.64 {
+	if high > 0.68 {
 		t.Errorf("a lock stands %.2f m from the middle of a ball of 0.5 m", high)
 	}
 }
