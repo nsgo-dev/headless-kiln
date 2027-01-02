@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// TestTicked checks that ticked fur mixes dark hairs among pale ones by their share, that short hair differs less at the same mean, and that fur of one colour stays as it was.
+// TestTicked checks that ticked fur mixes dark hairs among pale ones by their share, that short hair differs less at the same mean and white hair not at all, and that fur of one colour stays as it was.
 func TestTicked(t *testing.T) {
 	o := Options{Length: 0.05, Clump: 0.5, Seed: 1}
-	plain := newPattern(o, 0)
+	plain, brown := newPattern(o, 0), [3]float64{0.5, 0.35, 0.2}
 	for i := range plain.high {
-		if plain.ticks(i, 1) != 1 {
+		if plain.ticks(i, brown, 1) != 1 {
 			t.Fatal("fur of one colour is ticked")
 		}
 	}
@@ -24,7 +24,7 @@ func TestTicked(t *testing.T) {
 			}
 			if h > undercoat {
 				all++
-				if p.ticks(i, 1) < 0.65 {
+				if p.ticks(i, brown, 1) < 0.65 {
 					n++
 				}
 			}
@@ -41,12 +41,17 @@ func TestTicked(t *testing.T) {
 	var mean, spread [2]float64
 	for k, c := range [2]float64{contrast(1), contrast(0.2)} {
 		for i := range p.high {
-			mean[k] += p.ticks(i, c) / float64(len(p.high))
-			spread[k] += math.Abs(p.ticks(i, c)-p.mean) / float64(len(p.high))
+			mean[k] += p.ticks(i, brown, c) / float64(len(p.high))
+			spread[k] += math.Abs(p.ticks(i, brown, c)-p.mean) / float64(len(p.high))
 		}
 	}
 	if math.Abs(mean[0]-mean[1]) > 1e-9 || spread[1] > 0.5*spread[0] {
 		t.Errorf("long hair is %.3f bright and differs by %.3f, short hair %.3f by %.3f", mean[0], spread[0], mean[1], spread[1])
+	}
+	for i := range p.high {
+		if v := p.ticks(i, [3]float64{0.95, 0.9, 0.85}, 1); v != 1 {
+			t.Fatalf("white fur has a hair %.2f bright", v)
+		}
 	}
 }
 

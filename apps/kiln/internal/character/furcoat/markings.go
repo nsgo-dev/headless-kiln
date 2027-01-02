@@ -236,12 +236,12 @@ func (s *source) draw(img *image.NRGBA, c *coarse, charts []chart, byStride []*s
 				// A strand that lies down carries the colour of its root along; the top of one that stands is over its root, and has the colour of the very place, or each marking would end in the blocks of the strands' cells.
 				far := min(float64(level)*strideStep/carryStride, 1)
 				col, own := roots.at((float64(tx)+0.5)/patternTexels+far*p.toRoot[at][0], (float64(ty)+0.5)/patternTexels+far*p.toRoot[at][1])
-				bright, rise := scale(p.shine(at, own), p.ticks(at, contrast(roots.long[root]))), high/float64(step*step)
+				bright, rise := scale(p.shine(at, own), p.ticks(at, own, contrast(roots.long[root]))), high/float64(step*step)
 				if plain != nil && plain[y*ch.size[0]+x].flat > 0 {
 					// Round a painted line the coat is the surface itself: no hair, no gap and nothing out of its place.
 					q := &plain[y*ch.size[0]+x]
 					col = add(scale(col, 1-q.flat), scale(q.col, q.flat))
-					bright, rise = add(scale(bright, 1-q.flat), scale(p.even(linearOf(col)), q.flat*p.mean)), rise+(1-rise)*q.flat
+					bright, rise = add(scale(bright, 1-q.flat), scale(p.even(linearOf(col)), q.flat*(1-(1-p.mean)*ticking(linearOf(col))))), rise+(1-rise)*q.flat
 				}
 				if plain != nil {
 					// The coat ends where the surface says and not along the edges of its triangles.
