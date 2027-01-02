@@ -393,6 +393,41 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				maxB[k] = hi[k]
 			}
 		}
+	} // spread widens the bounds of cp's group, and of the main solid when it is part of that, to cp and its reflection over axis.
+	spread := func(cp *scenesculpt.CompiledPrim, axis string) {
+		lo, hi := scenesculpt.PrimBounds(cp)
+		if cp.Group >= 0 {
+			if gdet := groups[cp.Group].Detail; gdet != nil {
+				// The group's detail moves every member's surface by up to its amplitude.
+				for c := range 3 {
+					lo[c] -= gdet.Amp
+					hi[c] += gdet.Amp
+				}
+			}
+		}
+
+		if cp.Group >= 0 && cp.Op == "union" {
+			gi := cp.Group
+			for c := range 3 {
+				groupMin[gi][c] = math.Min(groupMin[gi][c], lo[c])
+				groupMax[gi][c] = math.Max(groupMax[gi][c], hi[c])
+			}
+			if axis != "" {
+				ax := scenesculpt.AxisIdx(axis)
+				groupMin[gi][ax] = math.Min(groupMin[gi][ax], -hi[ax])
+				groupMax[gi][ax] = math.Max(groupMax[gi][ax], -lo[ax])
+			}
+		}
+
+		if cp.Op == "union" && (cp.Group < 0 || groups[cp.Group].Op == "union" && !groups[cp.Group].Separate) {
+			expandBounds(lo, hi)
+			if axis != "" {
+				mlo, mhi := lo, hi
+				ax := scenesculpt.AxisIdx(axis)
+				mlo[ax], mhi[ax] = -hi[ax], -lo[ax]
+				expandBounds(mlo, mhi)
+			}
+		}
 	}
 
 	for i := 0; i < len(expanded); i++ {
@@ -428,8 +463,11 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		}
 		if w := expanded[i].Worn; w != nil {
 			if w.Op != "paint" && w.Group >= 0 {
-				// A garment's hem is a part of its own beside it.
+				// The hem of a cloth is a part of its own beside it.
 				groups[w.Group].Members = append(groups[w.Group].Members, int32(i))
+			}
+			if w.Op != "paint" {
+				spread(w, w.MirrorAxis)
 			}
 			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
 			continue
@@ -822,6 +860,14 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			if e.Plate && len(p.Wrap) > 0 {
 				cp.Panel.Narrow()
 			}
+			if folds := p.Cloth().Folds; folds != nil {
+				if p.Conform != nil || p.Cover != nil || e.Plate {
+					return nil, scenesculpt.SculptFieldErrFix(field("folds"), "drop folds, or conform and cover", "a panel laid on a body lies flat on it")
+				}
+				if err := cp.Panel.Pleat(e.Sub, folds); err != nil {
+					return nil, err
+				}
+			}
 			if e.Skirt > 0 {
 				cp.Panel.Deepen(e.Skirt)
 			}
@@ -862,8 +908,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		}
-		if key := map[bool]string{true: "folds", false: "hem"}[p.Folds != nil]; !garment && (p.Folds != nil || p.Hem != nil) {
-			return nil, scenesculpt.SculptFieldErrFix(field(key), "write shape: garment, or drop "+key, "only a garment has %s, not a %s", key, p.Shape)
+		if key := map[bool]string{true: "folds", false: "hem"}[p.Folds != nil]; !garment && sh != "panel" && (p.Folds != nil || p.Hem != nil) {
+			return nil, scenesculpt.SculptFieldErrFix(field(key), "write shape: garment or panel, or drop "+key, "only a garment or a panel has %s, not a %s", key, p.Shape)
 		}
 		if !garment && p.Cut != nil {
 			return nil, scenesculpt.SculptFieldErrFix(field("cut"), "write shape: garment, or drop cut", "only a garment has cut, not a %s", p.Shape)
@@ -966,42 +1012,17 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		}
+		if hem := p.Cloth().Hem; sh == "panel" && hem != nil {
+			strip, err := panelHem(e, &p, &cp, hem.Width, surfaces, matByName)
+			if err != nil {
+				return nil, err
+			}
+			carried = append(carried, e.WornBy(strip)...)
+		}
 		if paint := coatFringe(&cp); paint != nil {
 			carried = append(carried, e.WornBy(paint)...)
 		}
-		lo, hi := scenesculpt.PrimBounds(&cp)
-		if cp.Group >= 0 {
-			if gdet := groups[cp.Group].Detail; gdet != nil {
-				// The group's detail moves every member's surface by up to its amplitude.
-				for c := range 3 {
-					lo[c] -= gdet.Amp
-					hi[c] += gdet.Amp
-				}
-			}
-		}
-
-		if cp.Group >= 0 && op == "union" {
-			gi := cp.Group
-			for c := range 3 {
-				groupMin[gi][c] = math.Min(groupMin[gi][c], lo[c])
-				groupMax[gi][c] = math.Max(groupMax[gi][c], hi[c])
-			}
-			if mAxis != "" {
-				ax := scenesculpt.AxisIdx(mAxis)
-				groupMin[gi][ax] = math.Min(groupMin[gi][ax], -hi[ax])
-				groupMax[gi][ax] = math.Max(groupMax[gi][ax], -lo[ax])
-			}
-		}
-
-		if op == "union" && groupOp == "union" && !sep {
-			expandBounds(lo, hi)
-			if mAxis != "" {
-				mlo, mhi := lo, hi
-				ax := scenesculpt.AxisIdx(mAxis)
-				mlo[ax], mhi[ax] = -hi[ax], -lo[ax]
-				expandBounds(mlo, mhi)
-			}
-		}
+		spread(&cp, mAxis)
 		if !paint {
 			if cp.Pairs, err = scenesculpt.SharpPairs(doc, prims, srcs, e.Src, cp.Group); err != nil {
 				return nil, err

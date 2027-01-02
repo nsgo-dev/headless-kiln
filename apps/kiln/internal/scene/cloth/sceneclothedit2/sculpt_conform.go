@@ -498,6 +498,35 @@ func garmentPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *sc
 	return notes, nil
 }
 
+// hemMaterial gives the hem cp of p the material it names, or leaves it that of the cloth.
+func hemMaterial(e *scenesculpt.ExpandedPrim, p *scenesculpt.SculptPrimitive, cp *scenesculpt.CompiledPrim, surfaces []scenesculpt.SculptSurface, matByName map[string]int) error {
+	name := strings.TrimSpace(p.Hem.Material)
+	if name == "" {
+		return nil
+	}
+	m, ok := matByName[name]
+	if !ok {
+		return scenesculpt.SculptFieldErrFix(e.Sub("hem", "material"), "write the name of one of the sculpt's materials", "unknown material %q", name)
+	}
+	cp.Mat, cp.Color, cp.Tint = m, surfaces[m].Mat.BaseColor, surfaces[m].Tint
+	return nil
+}
+
+// panelHem is the turned edge of the panel cp, a part that follows it in the list.
+func panelHem(e *scenesculpt.ExpandedPrim, p *scenesculpt.SculptPrimitive, cp *scenesculpt.CompiledPrim, width float64, surfaces []scenesculpt.SculptSurface, matByName map[string]int) (*scenesculpt.CompiledPrim, error) {
+	if cp.Op != "union" || p.Cover != nil || e.Plate {
+		return nil, scenesculpt.SculptFieldErrFix(e.Sub("hem"), "drop hem", "only a sheet of cloth that is added to the sculpt has a hem")
+	}
+	hem := *cp
+	// It lies on the sheet, and does not melt into it.
+	hem.Trim, hem.Detail, hem.K, hem.Cb = nil, nil, 0, 0
+	var err error
+	if hem.Panel, err = cp.Panel.Hemmed(e.Sub, width); err != nil {
+		return nil, err
+	}
+	return &hem, hemMaterial(e, p, &hem, surfaces, matByName)
+}
+
 // garmentCarries are the paints that follow garment cp, number at, in the list: its buttons, and the ornaments on its back, its chest and along its hem.
 func garmentCarries(e *scenesculpt.ExpandedPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, cp *scenesculpt.CompiledPrim, at int, groups []scenesculpt.CompiledGroup, surfaces []scenesculpt.SculptSurface, matByName map[string]int) ([]scenesculpt.ExpandedPrim, error) {
 	g := cp.Lay.(*scenelay.Garment)
@@ -509,14 +538,10 @@ func garmentCarries(e *scenesculpt.ExpandedPrim, doc *scenesculpt.SculptDoc, p *
 	var out []scenesculpt.ExpandedPrim
 	if s := g.Strip(); s != nil {
 		hem := *cp
-		hem.Lay, hem.Trim = s, nil
+		hem.Lay, hem.Trim, hem.K, hem.Cb = s, nil, 0, 0
 		hem.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer { return s.On(prims[at].Lay.(*scenelay.Garment)) }
-		if name := strings.TrimSpace(p.Hem.Material); name != "" {
-			m, ok := matByName[name]
-			if !ok {
-				return nil, scenesculpt.SculptFieldErrFix(e.Sub("hem", "material"), "write the name of one of the sculpt's materials", "unknown material %q", name)
-			}
-			hem.Mat, hem.Color, hem.Tint = m, surfaces[m].Mat.BaseColor, surfaces[m].Tint
+		if err := hemMaterial(e, p, &hem, surfaces, matByName); err != nil {
+			return nil, err
 		}
 		out = append(out, e.WornBy(&hem)...)
 	}

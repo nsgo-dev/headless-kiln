@@ -46,8 +46,8 @@ func (p *plan) suit(o *Folds) error {
 // maxFolds is the most folds a garment has round it, and a panel across it.
 const maxFolds = 96
 
-// fold is how far the folds round an axis lift the cloth at the angle a about it and the part t of the way from where it is held to its free end, 0 to 1, of n round the whole turn. What they are called parts those of one piece of the cloth from another's.
-func (o *Folds) fold(a, t float64, n int, piece string) float64 {
+// Round is how far the folds round an axis lift the cloth at the angle a about it and the part t of the way from where it is held to its free end, 0 to 1, of n round the whole turn. What they are called parts those of one piece of the cloth from another's.
+func (o *Folds) Round(a, t float64, n int, piece string) float64 {
 	u := a / (2 * math.Pi) * float64(n)
 	v := cadhand.FoldAt(u, t, o.Name+piece, o.Seed)
 	// The turn closes: over the last fold they go over into what lies before the first.
@@ -68,7 +68,7 @@ func (g *Garment) gathered(q Vec, up float64) float64 {
 	switch {
 	case p.style.low:
 		if d := p.top - q[1]; d > 0 {
-			lift = 2 * o.Depth * o.fold(a, .35+.65*d/(p.top-p.hem), o.Count, "") * smooth((d-.3*flat)/flat)
+			lift = 2 * o.Depth * o.Round(a, .35+.65*d/(p.top-p.hem), o.Count, "") * smooth((d-.3*flat)/flat)
 			if p.name == "trousers" {
 				// The seat is smooth.
 				lift *= .5 * smooth(1-d/(.4*p.tall))
@@ -76,14 +76,14 @@ func (g *Garment) gathered(q Vec, up float64) float64 {
 		}
 	case p.drawn:
 		if d := p.waist - q[1]; d > 0 {
-			lift = 2 * o.Depth * o.fold(a, .35+.65*d/max(p.waist-p.hem, d), o.Count, "") * smooth((d-.3*flat)/flat)
+			lift = 2 * o.Depth * o.Round(a, .35+.65*d/max(p.waist-p.hem, d), o.Count, "") * smooth((d-.3*flat)/flat)
 		} else {
 			// Over a belt the cloth blouses, and lies smooth again on the chest.
-			lift = 1.5 * o.Depth * o.fold(a, .4, o.Count, "/above") * smooth((-d-.3*flat)/flat) * smooth(1+d/(.65*max(p.throat-p.waist, flat)))
+			lift = 1.5 * o.Depth * o.Round(a, .4, o.Count, "/above") * smooth((-d-.3*flat)/flat) * smooth(1+d/(.65*max(p.throat-p.waist, flat)))
 		}
 	default:
 		if free := smooth((up - .04*p.half) / (.5 * p.half)); free > 0 {
-			lift = 2 * o.Depth * o.fold(a, (p.throat-q[1])/max(p.throat-p.hem, flat), o.Count, "") * free
+			lift = 2 * o.Depth * o.Round(a, (p.throat-q[1])/max(p.throat-p.hem, flat), o.Count, "") * free
 		}
 	}
 	return g.armpits(q, r, lift)
@@ -156,7 +156,7 @@ func (g *Garment) sleeve(q Vec, l *Limb, b bend, end float64, tight bool) float6
 	if tight {
 		if d := end - s; d > 0 {
 			n := max(int(math.Round(.45*float64(o.Count))), 6)
-			lift = 2 * min(o.Depth, .15*r) * o.fold(a, .45, n, "/cuff") * smooth((d-.2*r)/(.6*r)) * smooth(1-d/(2.8*r))
+			lift = 2 * min(o.Depth, .15*r) * o.Round(a, .45, n, "/cuff") * smooth((d-.2*r)/(.6*r)) * smooth(1-d/(2.8*r))
 		}
 	}
 	// The creases fan out from the inside of the bend.

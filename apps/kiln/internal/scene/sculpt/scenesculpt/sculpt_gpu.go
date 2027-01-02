@@ -159,7 +159,7 @@ func (c *CompiledDetail) PackGPU(recs []uint32, normals bool, region func(*Compi
 
 // PackGPU appends the panel's record to recs, whose length is a multiple of 4, and returns the vec4 it starts at. It reports false for a panel conforming to a body, whose grid the GPU does not hold.
 func (pn *compiledPanel) PackGPU(recs []uint32) ([]uint32, uint32, bool) {
-	if pn.Body != nil {
+	if pn.Body != nil || pn.pleats != nil || pn.hem > 0 {
 		return recs, 0, false
 	}
 	at := uint32(len(recs) / 4)

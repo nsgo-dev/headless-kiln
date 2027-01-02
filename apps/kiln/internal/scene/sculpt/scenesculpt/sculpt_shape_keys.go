@@ -19,7 +19,7 @@ var shapeKeys = map[string]string{
 	"box":       "pos, size (three full sizes) and round",
 	"torus":     "pos, radius and tubeRadius",
 	"tube":      "points, each a pos and a radius, or from, to, length and radius, or ribs and radius",
-	"panel":     "outline, thickness and wrap",
+	"panel":     "outline, thickness, wrap, folds and hem",
 	"band":      "on, pos, rot, width, thickness, around and ornament",
 	"beard":     "on, line, tips, thickness, tufts and fullness",
 	"layer":     "pos, radii, rot, thickness, ragged and on",

@@ -75,7 +75,7 @@ func (pn *compiledPanel) ConformBounds() bool {
 	b := pn.Body
 	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	reach := pn.half + pn.roll*2 + 2*math.Sqrt(3)*b.Cell
+	reach := pn.half + pn.stand() + pn.roll*2 + 2*math.Sqrt(3)*b.Cell
 	// The outline is measured around the wrap at the radius of the meridian point, which can stretch it by up to the aspect's inverse.
 	stretch := 2 / pn.Lip
 	for z := range b.Dims[2] - 1 {

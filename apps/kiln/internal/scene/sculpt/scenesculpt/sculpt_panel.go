@@ -2,9 +2,12 @@ package scenesculpt
 
 import (
 	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadhand"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 )
 
-// A panel is a thin sheet cut from a 2D outline, for cloth such as collars, sashes, capes and tabards. Its outline is a closed polygon in (u, v) metres, each corner optionally rounded by a third value, its radius. Flat, u runs along the panel's X, v along its Y and the sheet is thickness thick along Z, about pos and turned by rot. With wrap, a meridian of [r, y] points, the sheet instead lies on the surface the meridian sweeps about the panel's Y axis, its depth (Z) scaled by aspect: v is the distance along the meridian from its first point, u the distance around at that radius, from 0 at +Z, so an outline drawn flat bends over shoulders or flares into a skirt. The rim is rounded by half the thickness.
+// A panel is a thin sheet cut from a 2D outline, for cloth such as collars, sashes, capes and tabards. Its outline is a closed polygon in (u, v) metres, each corner optionally rounded by a third value, its radius. Flat, u runs along the panel's X, v along its Y and the sheet is thickness thick along Z, about pos and turned by rot. With folds it hangs from its upper edge in folds, and hem adds a strip over its outline. With wrap, a meridian of [r, y] points, the sheet instead lies on the surface the meridian sweeps about the panel's Y axis, its depth (Z) scaled by aspect: v is the distance along the meridian from its first point, u the distance around at that radius, from 0 at +Z, so an outline drawn flat bends over shoulders or flares into a skirt. The rim is rounded by half the thickness.
 
 // Panel limits: the corners of an outline and the points of a wrap.
 const (
@@ -31,6 +34,9 @@ type compiledPanel struct {
 	skirt float64
 	// narrow tells a small piece of a wide wrap, such as a plate of a cover.
 	narrow bool
+	// pleats are the folds the sheet is laid in, nil for none, and hem how wide it is when it is only the turned edge of another panel, standing out of that one's faces by rise, 0 for a whole sheet.
+	pleats    *pleats
+	hem, rise float64
 }
 
 // Deepen has the panel's solid go on by, in its frame's units, on its underside, which is the side towards the axis when it wraps up the way a cover's plates do.
@@ -144,6 +150,103 @@ func CompilePanel(field func(parts ...any) string, p *SculptPrimitive) (*compile
 	}
 	pn.Bounds()
 	return pn, nil
+}
+
+// pleats are the folds of a panel: n of them from the edge at from, across it or, when turn is set, round the whole of its wrap, each pitch wide and standing out to both sides by depth, or round a wrap outwards by twice that. They hang from the edge at held over long metres of v, which runs away from it when down is 1. inv scales the distance so that it changes by at most 1 per metre.
+type pleats struct {
+	scenelay.Folds
+	turn             bool
+	from, pitch      float64
+	held, down, long float64
+	inv              float64
+}
+
+func (c *pleats) at(u, v, angle float64) float64 {
+	t := ClampF64((v-c.held)*c.down/c.long, 0, 1)
+	if c.turn {
+		return 2 * c.Depth * c.Round(angle, .25+.75*t, c.Count, "")
+	}
+	return c.Depth * cadhand.FoldAt((u-c.from)/c.pitch, .25+.75*t, c.Name, c.Seed)
+}
+
+// stand is how far folds and a hem carry the sheet past its faces and its outline.
+func (pn *compiledPanel) stand() float64 {
+	if pn.pleats != nil {
+		return pn.rise + 2*pn.pleats.Depth
+	}
+	return pn.rise
+}
+
+// span is the box of the panel's outline.
+func (pn *compiledPanel) span() (ulo, uhi, vlo, vhi float64) {
+	ulo, uhi, vlo, vhi = math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for _, c := range pn.Poly {
+		ulo, uhi, vlo, vhi = min(ulo, c[0]), max(uhi, c[0]), min(vlo, c[1]), max(vhi, c[1])
+	}
+	return
+}
+
+// Pleat lays the panel in the folds o. They hang from its upper edge.
+func (pn *compiledPanel) Pleat(field func(parts ...any) string, o *scenelay.Folds) error {
+	if o == nil {
+		return nil
+	}
+	ulo, uhi, vlo, vhi := pn.span()
+	c := &pleats{Folds: *o, from: ulo, held: vhi, down: -1, long: vhi - vlo}
+	wide := uhi - ulo
+	if w := pn.Wrap; w != nil {
+		if w[0][1] >= w[len(w)-1][1] {
+			c.held, c.down = vlo, 1
+		}
+		least := w[0][0]
+		for _, q := range w {
+			least = min(least, q[0])
+		}
+		if c.turn = wide >= 2*math.Pi*least; c.turn {
+			wide = 2 * math.Pi * least
+		}
+	}
+	if c.Count < 0 || c.Count > 96 || c.turn && c.Count > 0 && c.Count < 4 {
+		return SculptFieldErrFix(field("folds"), "write folds: true for as many as suit it", "a panel has up to 96 folds, and one that goes round at least 4, got %d", c.Count)
+	}
+	if c.Count == 0 {
+		c.Count = int(ClampF64(math.Round(wide/(.13*c.long)), 3, 12))
+		if c.turn {
+			c.Count = 18
+		}
+	}
+	c.pitch = wide / float64(c.Count)
+	if c.Depth == 0 {
+		c.Depth = min(.2*c.pitch, .12*c.long)
+	}
+	if !(c.Depth > 0) || c.Depth > .6*c.pitch {
+		return SculptFieldErrFix(field("folds"), "drop depth, or give less of them", "%d folds of %.4g m stand out by up to %.4g m each, got %v", c.Count, c.pitch, .6*c.pitch, c.Depth)
+	}
+	c.inv = 1 / math.Hypot(1, 9*c.Depth/c.pitch)
+	pn.pleats = c
+	pn.Bounds()
+	return nil
+}
+
+// Hemmed is the turned edge of the panel, width wide or as wide as suits it at 0: a strip of its own that lies on both faces of the sheet.
+func (pn *compiledPanel) Hemmed(field func(parts ...any) string, width float64) (*compiledPanel, error) {
+	ulo, uhi, vlo, vhi := pn.span()
+	least := min(uhi-ulo, vhi-vlo)
+	if width == 0 {
+		width = min(max(.05*least, 4*pn.half), .3*least)
+	}
+	width /= pn.Scale
+	if !(width > 0) || width > .45*least {
+		return nil, SculptFieldErrFix(field("hem"), "write hem: true for what suits the panel, or a smaller width", "a hem is narrower than half the panel, got %v", width*pn.Scale)
+	}
+	c := *pn
+	c.hem, c.rise, c.roll, c.skirt = width, .8*pn.half, 0, 0
+	if c.Body == nil {
+		c.Bounds()
+	} else {
+		c.ConformBounds()
+	}
+	return &c, nil
 }
 
 // roundPolygon replaces each corner of the counter-clockwise polygon verts with a radius by the arc of that radius tangent to both its edges.
@@ -290,9 +393,17 @@ func (pn *compiledPanel) Dist(q [3]float64) float64 {
 		n = pn.Body.At(q) - pn.Body.Gap
 	}
 	o := pn.outline(u, v)
+	if pn.pleats != nil {
+		n -= pn.pleats.at(u, v, math.Atan2(q[0], q[2]/pn.aspect))
+	}
 	e := o + pn.half
 	var d float64
-	if e > 0 {
+	if pn.hem > 0 {
+		half := pn.half + pn.rise
+		r := .6 * half
+		a, b := math.Abs(n)-half+r, max(-o-pn.hem, o-pn.rise)+r
+		d = min(max(a, b), 0) + math.Hypot(max(a, 0), max(b, 0)) - r
+	} else if e > 0 {
 		d = math.Hypot(e, n) - pn.half
 	} else {
 		d = math.Abs(n) - pn.half
@@ -315,6 +426,9 @@ func (pn *compiledPanel) Dist(q [3]float64) float64 {
 	d *= pn.Lip
 	if pn.Body != nil {
 		d *= pn.Body.Inv
+	}
+	if pn.pleats != nil {
+		d *= pn.pleats.inv
 	}
 	if pn.Wrap != nil || pn.Body != nil {
 		// Measured around the axis at the radius of the nearest meridian point, the distance can exceed the true one where the radius changes along the meridian or near the axis; the floor keeps it no lower than a bound that never does, without moving the surface.
@@ -372,7 +486,7 @@ func (pn *compiledPanel) floor(q [3]float64) float64 {
 			best = min(best, segDist2(r, y, a, b))
 		}
 	}
-	shell := (math.Sqrt(best) - pn.half - 2*pn.roll - math.Abs(pn.skirt)) * pn.Lip
+	shell := (math.Sqrt(best) - pn.half - 2*pn.roll - math.Abs(pn.skirt) - pn.stand()) * pn.Lip
 	return max(shell, box)
 }
 
@@ -452,7 +566,7 @@ func (pn *compiledPanel) Bounds() {
 			}
 		}
 	}
-	pad := pn.half*1.5 + 2*pn.roll
+	pad := pn.half*1.5 + 2*pn.roll + pn.stand()
 	if pn.narrow {
 		// Between grid samples the sheet strays from their chord by less than a quarter of their distance.
 		pad += .25 * (uhi - ulo + vhi - vlo) / steps
