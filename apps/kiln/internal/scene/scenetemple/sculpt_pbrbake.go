@@ -134,36 +134,51 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	if needBlend && shader == nil {
 		blended = f
 	}
-	onGPU, err := at.BakeGPU(ctx, sceneclothedit2.SculptGPUSearch{Radius: aoRadius, AO: needAO, Curvature: opts.BakeORM || shader != nil}, blended)
-	if err != nil {
-		return res, err
-	}
-	var around *hollows
-	var wet *waters
-	if shader != nil {
-		if around, err = newHollows(ctx, f, at, onGPU, shader, aoRadius); err != nil {
-			return res, err
-		}
-		if wet, err = newWaters(ctx, f, at, shader); err != nil {
-			return res, err
-		}
-	}
-	// Without a GPU, finding the surface and measuring it is most of the bake, and the next build of these surfaces finds most texels where they are now.
+	// Finding the surface and measuring it is most of the bake, and the next build of these surfaces finds most texels where they are now.
 	var kept, fresh *sculptkeep.Texels
+	var known []bool
 	var measured atomic.Int64
 	keepAs := ""
-	if opts.Kept != nil && onGPU == nil {
+	if opts.Kept != nil {
 		keepAs = measuredAs(at, &opts, aoRadius, needAO, normals != nil, shader != nil || opts.BakeORM, toWorld, inv)
 		if data, ok := opts.Kept.Kept(keepAs); ok {
 			kept = sculptkeep.ReadTexels(data, size)
 		}
-		counts := make([]int, size)
+		counts, missing := make([]int, size), true
 		for o, own := range owner {
 			if own != scenesculpt.AtlasUncovered {
 				counts[o/size]++
 			}
 		}
-		fresh = sculptkeep.NewTexels(counts)
+		if kept != nil {
+			if known, missing, err = knownTexels(ctx, at, kept); err != nil {
+				return res, err
+			}
+		}
+		if missing {
+			fresh = sculptkeep.NewTexels(counts)
+		}
+	}
+	onGPU, err := at.BakeGPU(ctx, sceneclothedit2.SculptGPUSearch{Radius: aoRadius, AO: needAO, Curvature: opts.BakeORM || shader != nil}, blended, known)
+	if err != nil {
+		return res, err
+	}
+	var around *hollows
+	looksAs := ""
+	var wet *waters
+	if shader != nil {
+		if around, err = newHollows(ctx, f, at, onGPU, kept, shader, aoRadius); err != nil {
+			return res, err
+		}
+		if around != nil && keepAs != "" && opts.Looks != nil {
+			looksAs = around.keptAs(keepAs, aoRadius)
+			if data, ok := opts.Looks.Kept(looksAs); ok {
+				around.takeUp(data)
+			}
+		}
+		if wet, err = newWaters(ctx, f, at, shader); err != nil {
+			return res, err
+		}
 	}
 	var gpuTexels atomic.Int64
 	samplers := scenepagoda.Samplers()
@@ -199,17 +214,20 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 			var ok, same bool
 			var place uint64
 			var before sculptkeep.Texel
+			if t, ok = at.Place(x, y); ok && opts.Kept != nil {
+				place = sculptkeep.Place(t.Tag, t.Point, t.Normal)
+				before, same = was.Find(x, place)
+			}
 			if gs != nil {
-				t, ok = at.Place(x, y)
 				t.Found, t.Hit = gs.Found, [3]float64{float64(gs.Hit[0]), float64(gs.Hit[1]), float64(gs.Hit[2])}
 				row++
+				missed++
 			} else {
-				if t, ok = at.Place(x, y); ok && fresh != nil {
-					place = sculptkeep.Place(t.Tag, t.Point, t.Normal)
-					before, same = was.Find(x, place)
-				}
 				if same {
 					t.Hit, t.Found = before.Hit, before.Found
+					if before.GPU {
+						row++
+					}
 				} else if ok {
 					at.Settle(s, &t)
 					missed++
@@ -254,7 +272,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 				curv = evalSculptCurvature(s, hit, finest)
 			}
 			if fresh != nil {
-				now.Put(x, place, &sculptkeep.Texel{Hit: hit, Normal: normal, Open: ao, Curve: curv, Found: t.Found})
+				now.Put(x, place, &sculptkeep.Texel{Hit: hit, Normal: normal, Open: ao, Curve: curv, Found: t.Found, GPU: gs != nil || same && before.GPU})
 			}
 
 			var rough, metal, aoDark, curvRough float64
@@ -351,6 +369,9 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 
 	if fresh != nil && measured.Load() > 0 {
 		opts.Kept.Keep(keepAs, fresh.Bytes())
+	}
+	if looksAs != "" && around.fresh.Load() {
+		opts.Looks.Keep(looksAs, around.bytes())
 	}
 
 	// Compute deterministic statistics over covered texels before dilation alters buffer contents.
@@ -490,6 +511,24 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 		res.Normal = &nm
 	}
 	return res, nil
+}
+
+// knownTexels marks the texels of at's atlas that kept holds, and reports whether any is missing.
+func knownTexels(ctx context.Context, at *scenepagoda.AtlasBake, kept *sculptkeep.Texels) (known []bool, missing bool, err error) {
+	known = make([]bool, len(at.Owner))
+	var none atomic.Bool
+	err = scenesculpt.ParallelCtx(ctx, at.Size, func(y int) {
+		row := kept.Row(y)
+		for x := range at.Size {
+			if t, ok := at.Place(x, y); ok {
+				_, found := row.Find(x, sculptkeep.Place(t.Tag, t.Point, t.Normal))
+				if known[y*at.Size+x] = found; !found {
+					none.Store(true)
+				}
+			}
+		}
+	})
+	return known, none.Load(), err
 }
 
 // measuredAs names all but its place on the mesh that a texel's measurements depend on: the surfaces, how the mesh lies on them, how far a texel searches for them, and what is measured how.

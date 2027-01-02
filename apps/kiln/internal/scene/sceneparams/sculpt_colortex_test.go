@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -289,6 +290,63 @@ func TestBakeSculptColorsSmallAtlas(t *testing.T) {
 		t.Logf("size %d up to %d: packed for %d, %d of %d UV points off, worst %.3f", c.size, c.max, rep.UVAtlasSize, off, len(uvs), worst)
 		if off > 0 {
 			t.Errorf("size %d up to %d (packed for %d): %d of %d UV points sample a colour more than 0.1 outside the colours around them in their chart, worst %.3f", c.size, c.max, rep.UVAtlasSize, off, len(uvs), worst)
+		}
+	}
+}
+
+// TestDilateRows checks the margins of charts that lie apart, touch or fill a corner against passes that each look at every texel.
+func TestDilateRows(t *testing.T) {
+	const w, h = 61, 47
+	rnd := rand.New(rand.NewPCG(9, 10))
+	for _, charts := range []int{0, 1, 7, 40} {
+		owner := make([]int32, w*h)
+		for o := range owner {
+			owner[o] = scenesculpt.AtlasUncovered
+		}
+		for range charts {
+			x0, y0, dx, dy := rnd.IntN(w), rnd.IntN(h), 1+rnd.IntN(6), 1+rnd.IntN(6)
+			for y := y0; y < min(y0+dy, h); y++ {
+				for x := x0; x < min(x0+dx, w); x++ {
+					owner[y*w+x] = 0
+				}
+			}
+		}
+		for _, passes := range []int{0, 1, 2, 5, 80} {
+			got := make([]float32, 3*w*h)
+			for i := range got {
+				got[i] = rnd.Float32()
+			}
+			want, cov := slices.Clone(got), make([]bool, w*h)
+			for o := range cov {
+				cov[o] = owner[o] != scenesculpt.AtlasUncovered
+			}
+			for range passes {
+				was, old := slices.Clone(cov), slices.Clone(want)
+				for o := range cov {
+					var sum [3]float64
+					n := 0
+					for d := range 9 {
+						x, y := o%w+d%3-1, o/w+d/3-1
+						if x < 0 || x >= w || y < 0 || y >= h || !was[y*w+x] {
+							continue
+						}
+						n++
+						for k := range sum {
+							sum[k] += float64(old[3*(y*w+x)+k])
+						}
+					}
+					if was[o] || n == 0 {
+						continue
+					}
+					cov[o] = true
+					for k := range sum {
+						want[3*o+k] = float32(sum[k] / float64(n))
+					}
+				}
+			}
+			if c := scenesculpt.DilateRows(w, h, got, owner, passes); !slices.Equal(c, cov) || !slices.Equal(got, want) {
+				t.Errorf("%d charts grown %d texels differ from passes over every texel", charts, passes)
+			}
 		}
 	}
 }

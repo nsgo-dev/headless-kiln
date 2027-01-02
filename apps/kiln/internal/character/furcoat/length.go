@@ -27,10 +27,8 @@ const (
 	liftThin = 0.25
 )
 
-// lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place.
-func (s *source) lengths(c *coarse, full float64) {
-	near := c.neighbours()
-	c.keepColours(near)
+// lengths turns the wanted shares in c.len into metres of fur: no longer than the part under it bears, than the room to whatever lies near, and than the way down to the floor, changing gently from place to place. near is c.neighbours().
+func (s *source) lengths(c *coarse, near [][]uint32, full float64) {
 	thick := make([]float64, len(c.pos))
 	scenesculpt.Parallel(len(c.pos), func(i int) {
 		if c.len[i] > 0 {

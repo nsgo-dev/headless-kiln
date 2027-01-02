@@ -3,11 +3,16 @@ package scenetemple
 import (
 	"context"
 	"image"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sculptkeep"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -140,5 +145,147 @@ primitives:
 		if sh.Sees(c.ground, need); !slices.Equal(need, c.want) {
 			t.Errorf("shares %v need the reaches %v, want %v", c.ground, need, c.want)
 		}
+	}
+}
+
+// shelf is a store in memory that keeps the last thing it was given, as the one of a build does, and counts what was found in it and what it was given.
+type shelf struct {
+	name         string
+	data         []byte
+	found, given int
+}
+
+func (s *shelf) Kept(name string) ([]byte, bool) {
+	if s.data == nil || s.name != name {
+		return nil, false
+	}
+	s.found++
+	return s.data, true
+}
+
+func (s *shelf) Keep(name string, data []byte) {
+	s.name, s.data = name, data
+	s.given++
+}
+
+// reachSrc is hollowSrc with a coat that looks a distance of its own.
+var reachSrc = strings.Replace(hollowSrc, "amount: 0.5}", "amount: 0.5}, {color: '#0000ff', where: cavity, amount: 0.4, reach: 0.05}", 1)
+
+// TestKeptLooks checks that coats that take up the looks of an earlier bake settle where they do afresh, that an edit of colours and amounts looks nowhere again, and that one of another surface does.
+func TestKeptLooks(t *testing.T) {
+	bake := func(src string, texels, looks scenesculpt.SculptKept) []image.Image {
+		f := compilePBRSculpt(t, src)
+		doc, _ := sceneparams.ParseSculpt("test.sculpt.yaml", []byte(src))
+		name, ok := sculptkeep.Shape(doc, f)
+		if !ok {
+			t.Fatal("the sculpt has no name to be kept under")
+		}
+		sc, xf := prepSculptForBake(t, f, 256)
+		if _, err := BakeSculptPBRCtx(context.Background(), sc, f, xf, scenesculpt.SculptPBRBakeOptions{Size: 256, BakeAO: true, BakeORM: true, ModulateBaseColor: true, Kept: texels, Surfaces: name, Looks: looks}); err != nil {
+			t.Fatal(err)
+		}
+		m := &sc.Built.Drawables[0].Parts[0].Material
+		return []image.Image{m.BaseColorTexture.Image, m.OcclusionTexture.Image}
+	}
+	var texels, looks shelf
+	for _, c := range []struct {
+		name, from, to string
+		// measured and looked say what is done again.
+		measured, looked bool
+	}{
+		{"first", "", "", true, true},
+		{"colour", "#00ff00", "#4060a0", false, false},
+		{"amount", "amount: 0.5", "amount: 0.45", false, false},
+		{"reach", "reach: 0.05", "reach: 0.04", false, true},
+		{"the other surface", "pos: [0, 0.055, 0]", "pos: [0.05, 0.055, 0]", true, true},
+		{"resolution", "resolution: 48", "resolution: 40", true, true},
+	} {
+		src := strings.Replace(reachSrc, c.from, c.to, 1)
+		texels.found, texels.given, looks.found, looks.given = 0, 0, 0, 0
+		got := bake(src, &texels, &looks)
+		if (texels.found == 0) != c.measured || (texels.given > 0) != c.measured {
+			t.Errorf("%s: texels taken up %d times and written %d times", c.name, texels.found, texels.given)
+		}
+		if (looks.found == 0) != c.looked || (looks.given > 0) != c.looked {
+			t.Errorf("%s: looks taken up %d times and written %d times", c.name, looks.found, looks.given)
+		}
+		if !reflect.DeepEqual(got, bake(src, nil, nil)) {
+			t.Errorf("%s: the maps differ from those baked afresh", c.name)
+		}
+	}
+	bake(reachSrc, &texels, &looks)
+	looks.data = looks.data[:len(looks.data)-5]
+	if !reflect.DeepEqual(bake(reachSrc, &texels, &looks), bake(reachSrc, nil, nil)) {
+		t.Error("damaged looks change the maps")
+	}
+}
+
+// TestLooksStartFromKeptTexels checks that a coat looks round from the surface an earlier bake measured, which a GPU may have put a little beside where the processor finds it.
+func TestLooksStartFromKeptTexels(t *testing.T) {
+	const size = 128
+	f := compilePBRSculpt(t, reachSrc)
+	sc, xf := prepSculptForBake(t, f, size)
+	inv, _ := xf.Inverse()
+	var meshes []render3d.Mesh
+	for i := range sc.Built.Drawables[0].Parts {
+		meshes = append(meshes, sc.Built.Drawables[0].Parts[i].Mesh)
+	}
+	at, err := scenepagoda.NewAtlasBake(context.Background(), f, meshes, sc.SculptShellTags, xf, inv, size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := scenepagoda.Samplers().Get().(*scenepagoda.Sampler)
+	settled := func(x, y int) (b scenepagoda.BakeTexel, n [3]float64, ok bool) {
+		if b, ok = at.Place(x, y); ok {
+			at.Settle(s, &b)
+			n = at.ShadingAt(s, &b)
+			b.Hit = scenecore1.Add3(b.Hit, scenesculpt.Scale3(n, 0.02))
+		}
+		return b, n, ok
+	}
+	counts := make([]int, size)
+	for o, own := range at.Owner {
+		if own != scenesculpt.AtlasUncovered {
+			counts[o/size]++
+		}
+	}
+	kept := sculptkeep.NewTexels(counts)
+	for y := range size {
+		row := kept.Row(y)
+		for x := range size {
+			if b, n, ok := settled(x, y); ok {
+				row.Put(x, sculptkeep.Place(b.Tag, b.Point, b.Normal), &sculptkeep.Texel{Hit: b.Hit, Normal: n, Found: true, GPU: true})
+			}
+		}
+		row.End()
+	}
+	shader := f.NewSurfaceShader(meshes, inv, size)
+	var looks [2]hollowView
+	for i, k := range []*sculptkeep.Texels{nil, kept} {
+		h, err := newHollows(context.Background(), f, at, nil, k, shader, f.AORadius())
+		if err != nil {
+			t.Fatal(err)
+		}
+		looks[i] = h.view()
+	}
+	h, n, moved := looks[1].h, 0, 0
+	for gy := range h.side {
+		for gx := range h.side {
+			b, normal, ok := settled(gx*h.step, gy*h.step)
+			if !ok {
+				continue
+			}
+			i := slices.Index(h.reaches, 0.05)
+			got := looks[1].grid(i, gx, gy, nil, [3]float64{})
+			if want := looks[1].look(i, &b, normal); got != want {
+				t.Fatalf("the look from texel (%d, %d) is %v, from its kept surface %v", gx*h.step, gy*h.step, got, want)
+			}
+			if n++; got != looks[0].grid(i, gx, gy, nil, [3]float64{}) {
+				moved++
+			}
+		}
+	}
+	if moved < n/4 {
+		t.Errorf("only %d of %d looks tell the kept surface from the one the processor finds", moved, n)
 	}
 }
