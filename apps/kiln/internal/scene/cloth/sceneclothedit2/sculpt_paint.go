@@ -611,7 +611,7 @@ func paintWidth(cp *scenesculpt.CompiledPrim) float64 {
 		return 2 * (midOf(cp.HalfSize) + cp.Round)
 	case "eye":
 		return cp.Lay.(*scenelay.Eye).Detail()
-	case "wing", "fan", "plume", "plumage":
+	case "wing", "fan", "plume", "plumage", "crystals":
 		return cp.Lay.(*sceneplume.Plumage).Detail()
 	}
 	return scenesculpt.PrimThickness(cp)

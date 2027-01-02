@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
 )
@@ -318,6 +319,10 @@ func partSize(cp *CompiledPrim) float64 {
 		if g, ok := cp.Lay.(*scenelay.Garment); ok {
 			return g.Breadth()
 		}
+	case sceneplume.Crystals:
+		if c, ok := cp.Lay.(*sceneplume.Plumage); ok {
+			return c.Breadth()
+		}
 	case "tube":
 		w := 0.0
 		for i := range cp.Tube.Segs {
@@ -337,6 +342,8 @@ type GrainFrame struct {
 	Axes  [3][3]float64
 	Along float64
 	Long  float64
+	// Times is how many times larger than the sculpt Q is, 0 for no larger, and Edge how close to an edge of the shape the point lies, from 0 to 1.
+	Times, Edge float64
 }
 
 // Rounded reports whether the primitive is round about the third axis of its Grain.
@@ -358,6 +365,11 @@ func (cp *CompiledPrim) Rounded() bool {
 // Grain is the grain frame of (x, y, z) on the primitive itself, not its reflection. A tube's grain follows its centre line and twist and a capsule's its segment; an ellipsoid's or box's runs along its longest side and any other shape's along its own +Y.
 func (cp *CompiledPrim) Grain(x, y, z float64) GrainFrame {
 	p := [3]float64{x, y, z}
+	if c, ok := cp.Lay.(*sceneplume.Plumage); ok {
+		if l, ok := c.Lode(p); ok {
+			return GrainFrame{Q: l.P, Axes: l.Axes, Along: l.Along, Long: l.P[2], Times: l.Times, Edge: l.Edge}
+		}
+	}
 	switch {
 	case cp.Tube != nil:
 		best, _ := cp.Tube.Nearest(x, y, z)

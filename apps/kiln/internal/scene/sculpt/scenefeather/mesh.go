@@ -16,7 +16,7 @@ import (
 // resolution is what the feathers' group is sampled at where something asks: their mesh is their own.
 const resolution = 128
 
-// Complete is doc with what its eyes (sceneeyes.Complete) and its feathers leave out filled in: feathers without a group get a group of surfaces of their own, and those without a material the sheen of feathers. A document without either comes back as it is, and so does one that is complete.
+// Complete is doc with what its eyes (sceneeyes.Complete) and its feathers leave out filled in: feathers and crystals without a group get a group of surfaces of their own, and those without a material the sheen of feathers or the surface of crystal. A document without either comes back as it is, and so does one that is complete.
 func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 	doc = sceneeyes.Complete(doc)
 	if doc == nil || !slices.ContainsFunc(doc.Primitives, func(p scenesculpt.SculptPrimitive) bool {
@@ -26,10 +26,25 @@ func Complete(doc *scenesculpt.SculptDoc) *scenesculpt.SculptDoc {
 	}
 	d := *doc
 	d.Primitives = slices.Clone(doc.Primitives)
-	group, material := "", ""
+	group, material, druse, gem := "", "", "", ""
 	for i := range d.Primitives {
 		p := &d.Primitives[i]
 		if !Is(p) {
+			continue
+		}
+		if Crystals(p) {
+			if strings.TrimSpace(p.Group) == "" {
+				if druse == "" {
+					druse = crystalGroup(&d)
+				}
+				p.Group = druse
+			}
+			if strings.TrimSpace(p.Material) == "" {
+				if gem == "" {
+					gem = crystalMaterial(&d)
+				}
+				p.Material = gem
+			}
 			continue
 		}
 		if strings.TrimSpace(p.Group) == "" {

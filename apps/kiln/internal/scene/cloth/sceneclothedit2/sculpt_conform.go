@@ -146,7 +146,7 @@ func refuseLayKeys(p *scenesculpt.SculptPrimitive, field func(parts ...any) stri
 	for _, k := range []struct {
 		key, shapes string
 		set         bool
-	}{{"on", "a band, a beard, a layer, an eye, a garment or feathers", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}, {"ragged", "a layer", p.Ragged != nil && !strings.EqualFold(strings.TrimSpace(p.Shape), "layer")}} {
+	}{{"on", "a band, a beard, a layer, an eye, a garment, feathers or crystals", p.On != "" && !lies}, {"around", "a band", p.Around != nil}, {"line", "a beard", p.Line != nil}, {"tips", "a beard", p.Tips != nil}, {"tufts", "a beard", p.Tufts != nil}, {"fullness", "a beard", p.Fullness != nil}, {"ragged", "a layer", p.Ragged != nil && !strings.EqualFold(strings.TrimSpace(p.Shape), "layer")}} {
 		if k.set {
 			return scenesculpt.SculptFieldErr(field(k.key), "only %s has %s, not a %s", k.shapes, k.key, p.Shape)
 		}
@@ -823,12 +823,13 @@ func (f *SculptField) ownMesh(tag int32) func() render3d.Mesh {
 	return nil
 }
 
-// featherPrim lays the feathers p on the body its on names, or, a folded wing, on the main solid built before it, and reports whether they are whole as they are, with no reflection to make.
+// featherPrim lays the feathers or crystals p on the body its on names, or, a folded wing, on the main solid built before it, and reports whether they are whole as they are, with no reflection to make.
 func featherPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenesculpt.SculptPrimitive, xf *scenesculpt.RepeatXform, c *snapContext, bones []scenesculpt.InternalSculptBone, srcs []int, src int, groupByName map[string]int, field func(parts ...any) string) (whole bool, err error) {
 	if g := cp.Group; g >= 0 && !(c.groups[g].Separate && c.groups[g].PerMember) {
-		return false, scenesculpt.SculptFieldErrFix(field("group"), "drop group: kiln gives the feathers one, with a surface for each", "feathers are a surface of their own, and group %q melts its members together", c.groups[g].Name)
+		return false, scenesculpt.SculptFieldErrFix(field("group"), "drop group: kiln gives them one, with a surface for each", "%s are a surface of their own, and group %q melts its members together", featherNoun(p), c.groups[g].Name)
 	}
-	coat := cp.Shape == "plumage"
+	druse := cp.Shape == sceneplume.Crystals
+	coat := cp.Shape == "plumage" || druse
 	var bodies []scenefeather.Body
 	// The feathers may be laid again for a budget of triangles, when c is further on.
 	now := *c
@@ -874,6 +875,20 @@ func featherPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *sc
 			}
 		}
 	}
+	if druse {
+		lay, err := scenefeather.LayCrystals(p, xf, bodies, cp.Color, field)
+		if err != nil {
+			return false, err
+		}
+		cp.Lay = lay
+		if ax := cp.MirrorAxis; ax != "" {
+			// A clump to one side of the middle has its reflection on the other.
+			lo, hi := lay.Bounds()
+			k := scenesculpt.AxisIdx(ax)
+			whole = whole && lo[k] < 0 && hi[k] > 0
+		}
+		return whole, nil
+	}
 	lay, err := scenefeather.Lay(p, xf, bodies, cp.Color, field)
 	if err != nil {
 		return false, err
@@ -891,6 +906,14 @@ func featherPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *sc
 		whole = lo[ax] < 0 && hi[ax] > 0 && math.Abs(lo[ax]+hi[ax]) < .5*(hi[ax]-lo[ax])
 	}
 	return whole, nil
+}
+
+// featherNoun is what an error calls p.
+func featherNoun(p *scenesculpt.SculptPrimitive) string {
+	if scenefeather.Crystals(p) {
+		return sceneplume.Crystals
+	}
+	return "feathers"
 }
 
 // eyesAt reports whether p is in an eye built before.
@@ -916,7 +939,7 @@ func (c *snapContext) eyesAt(p [3]float64) bool {
 func (c *snapContext) feathersOver(p, n [3]float64) bool {
 	for i := range c.prims[:c.i] {
 		pl, ok := c.prims[i].Lay.(*sceneplume.Plumage)
-		if !ok || pl.Shape == "plumage" {
+		if !ok || pl.Shape == "plumage" || pl.Shape == sceneplume.Crystals {
 			continue
 		}
 		reach := .07 * pl.Size()

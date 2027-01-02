@@ -1329,7 +1329,7 @@ func FeathersUnder(expanded []expandedPrim) []expandedPrim {
 	shape := func(e *expandedPrim) string { return strings.ToLower(strings.TrimSpace(e.P.Shape)) }
 	last := -1
 	for i := range expanded {
-		if sh := shape(&expanded[i]); sh != "plumage" && slices.Contains(sceneplume.Shapes, sh) {
+		if sh := shape(&expanded[i]); sh != "plumage" && sh != sceneplume.Crystals && slices.Contains(sceneplume.Shapes, sh) {
 			last = i
 		}
 	}
