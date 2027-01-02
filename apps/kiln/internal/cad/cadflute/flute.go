@@ -97,16 +97,16 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	width := sum / float64(n) * r.Arc / float64(r.Count)
 	r.out = min(.35, width/2/((r.To-r.From)*(r.high-r.low)))
 
-	// The rows across come first, so that every edge lies inside the flutes or outside.
-	var ends []float64
+	// The lines across come first, so that every edge lies inside the flutes or outside.
+	var ends, rounds []float64
 	if r.From > 0 {
-		ends = append(ends, 0, r.out)
+		ends, rounds = append(ends, 0), append(rounds, r.out)
 	}
 	if r.To < 1 {
-		ends = append(ends, 1-r.out, 1)
+		ends, rounds = append(ends, 1), append(rounds, 1-r.out)
 	}
-	slices.Sort(ends)
-	out, corners := slice(m, corners(m), func(p, _ cadcore.Vec3) float64 { return r.run(p) }, slices.Compact(ends), func(cadcore.Vec3) bool { return true }, nil)
+	across := func(p, _ cadcore.Vec3) float64 { return r.run(p) }
+	out, corners := slice(m, corners(m), across, ends, func(cadcore.Vec3) bool { return true }, nil)
 	// A channel is round enough in four facets, and a broad one in six. The outer ones are narrow, which rounds its ends.
 	lines := []float64{0, .17, .5, .83}
 	if r.Arc/float64(r.Count) > .35 {
@@ -125,10 +125,13 @@ func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
 	}
 	levels = append(levels, float64(last))
 	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
-	out, corners = slice(out, corners, r.phase, levels, func(p cadcore.Vec3) bool {
+	inside := func(p cadcore.Vec3) bool {
 		t := r.run(p)
 		return (r.From == 0 || t > -1e-7) && (r.To == 1 || t < 1+1e-7)
-	}, ridge)
+	}
+	out, corners = slice(out, corners, r.phase, levels, inside, ridge)
+	// The round ends begin on the ridges, so their lines come after these.
+	out, corners = slice(out, corners, across, rounds, inside, nil)
 	// Curves from ridge to ridge lie round each end, the outermost where the flute begins.
 	for _, far := range [2]bool{false, true} {
 		if far && r.To == 1 || !far && r.From == 0 {
