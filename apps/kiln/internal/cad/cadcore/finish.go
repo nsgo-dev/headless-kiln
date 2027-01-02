@@ -20,6 +20,8 @@ const (
 	bevelTag, ownBevelTag, finishTag = "bevel", "own-bevel", "edge"
 	// FinishTag is finishTag for what builds its edges as Finish would.
 	FinishTag = finishTag
+	// FluteTag marks the faces of flutes, whose ridges stay as sharp as they are.
+	FluteTag = "flute"
 	// chamferTag marks the chamfers a primitive was built with, which a later bevel leaves as they are.
 	chamferTag = "chamfer"
 )
@@ -269,7 +271,7 @@ func (m *PolyMesh) realEdges() []EdgeKey {
 			continue
 		}
 		f, g := m.Faces[fs[0]], m.Faces[fs[1]]
-		if f.Tag == finishTag || g.Tag == finishTag {
+		if f.Tag == finishTag || g.Tag == finishTag || f.Tag == FluteTag && g.Tag == FluteTag {
 			continue
 		}
 		if m.cornerBetween(f, g, e, adj.faceNorms[fs[0]].Dot(adj.faceNorms[fs[1]])) {

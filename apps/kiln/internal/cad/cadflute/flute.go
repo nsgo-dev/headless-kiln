@@ -1,0 +1,239 @@
+// Package cadflute works flutes into a solid: a row of channels with sharp ridges between them, as on a fluted breastplate, a column or a scallop shell.
+package cadflute
+
+import (
+	"errors"
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+)
+
+// Options says how the flutes lie.
+type Options struct {
+	Count int
+	// Depth is how deep a channel is, or under 0 how high the bead that stands in its place.
+	Depth float64
+	// Axis is the line they stand round, 0 to 2 for x, y and z, through the origin.
+	Axis int
+	// Radial lays them out from the axis to the rim of a disc, sunk along the axis, in place of along the axis.
+	Radial bool
+	// From and To are where they start and end, as shares of the way along. At 0 and 1 they stay open, elsewhere they run out.
+	From, To float64
+	// Fan is how wide the row is at From as a share of its width at To.
+	Fan float64
+	// Arc is how much of the way round the row takes at To, in radians, and Turn where its middle is. An Arc of 0 is all of the part.
+	Arc, Turn float64
+}
+
+// gap is the widest opening in radians a part goes round with, and still counts as closed.
+const gap = 20 * math.Pi / 180
+
+// row is the flutes as they lie on one part.
+type row struct {
+	Options
+	low, high float64
+	// out is how far over the flutes' length they run out at their ends.
+	out float64
+	// closed is set when the last flute meets the first.
+	closed bool
+}
+
+// Work sinks the flutes into m. Both sides of a shell move alike, so that it keeps its thickness.
+func Work(m *cadcore.PolyMesh, o Options) (*cadcore.PolyMesh, error) {
+	switch {
+	case o.Count < 1 || o.Count > 200:
+		return nil, errors.New("flutes takes a count of 1 to 200")
+	case o.Depth == 0 || math.IsNaN(o.Depth) || math.IsInf(o.Depth, 0):
+		return nil, errors.New("flutes takes a depth other than 0")
+	case !(o.From >= 0 && o.From < o.To && o.To <= 1):
+		return nil, errors.New("between takes two shares from 0 to 1, the lower first")
+	case !(o.Fan > 0 && o.Fan <= 20):
+		return nil, errors.New("fan takes a share above 0, up to 20")
+	case !(o.Arc >= 0 && o.Arc <= 2*math.Pi+1e-9):
+		return nil, errors.New("the row takes at most 360 degrees")
+	}
+	r := &row{Options: o, low: math.Inf(1), high: math.Inf(-1)}
+	wide := 0.0
+	for _, v := range m.Verts {
+		r.low, r.high = min(r.low, r.along(v)), max(r.high, r.along(v))
+		wide = max(wide, r.radius(v))
+	}
+	if !(r.high > r.low) || wide == 0 {
+		return nil, errors.New("the part has no length the flutes could run along")
+	}
+	if r.Arc == 0 {
+		r.Turn, r.Arc = r.extent(m, 1e-6*wide)
+	}
+	r.closed = r.Arc > 2*math.Pi-1e-6 && r.Fan == 1
+	// A flute runs out over about its own width.
+	mean := (r.To + r.From) / 2
+	round := 0.0
+	n := 0
+	for _, v := range m.Verts {
+		if t := r.share(v); t >= r.From && t <= r.To {
+			round += r.radius(v)
+			n++
+		}
+	}
+	if n == 0 {
+		round, n = wide, 1
+		if r.Radial {
+			round *= mean
+		}
+	}
+	width := round / float64(n) * r.Arc / float64(r.Count)
+	r.out = min(.35, width/((r.To-r.From)*(r.high-r.low)))
+
+	// The rows across come first, so that every edge lies inside the flutes or outside.
+	var ends []float64
+	for _, t := range [3]float64{0, .3, 1} {
+		if r.From > 0 {
+			ends = append(ends, t*r.out)
+		}
+		if r.To < 1 {
+			ends = append(ends, 1-t*r.out)
+		}
+	}
+	slices.Sort(ends)
+	out := slice(m, func(p, _ cadcore.Vec3) float64 { return r.run(p) }, slices.Compact(ends), func(cadcore.Vec3) bool { return true }, nil)
+	// A channel is round enough in four facets, and a broad one in six.
+	cuts := 4
+	if r.Arc/float64(r.Count) > .35 {
+		cuts = 6
+	}
+	first, last := 0, r.Count*cuts
+	if r.closed {
+		// A face across the seam counts on past the last flute, or back before the first.
+		first, last = -last, 2*last
+	}
+	levels := make([]float64, 0, last-first+1)
+	for k := first; k <= last; k++ {
+		levels = append(levels, float64(k)/float64(cuts))
+	}
+	ridge := func(level float64) bool { return math.Abs(level-math.Round(level)) < 1e-9 }
+	out = slice(out, r.phase, levels, func(p cadcore.Vec3) bool { t := r.run(p); return t > -1e-7 && t < 1+1e-7 }, ridge)
+	moved := make([]bool, len(out.Verts))
+	for i, v := range out.Verts {
+		if d := r.depth(v); math.Abs(d) > 1e-12*wide {
+			out.Verts[i] = v.Sub(r.way(v).Scale(d))
+			moved[i] = true
+		}
+	}
+	if !slices.Contains(moved, true) {
+		return nil, errors.New("no flute meets the part: check between, angleDeg and turnDeg")
+	}
+	for i := range out.Faces {
+		f := &out.Faces[i]
+		if slices.ContainsFunc(f.Verts, func(v int) bool { return moved[v] }) {
+			f.Surface, f.Tag, f.Smooth = nil, cadcore.FluteTag, true
+		}
+	}
+	return out, nil
+}
+
+// parts are the coordinates of v along the axis and across it, the first of these the way turn counts from.
+func (r *row) parts(v cadcore.Vec3) (h, x, y float64) {
+	switch r.Axis {
+	case 0:
+		return v.X, v.Z, v.Y
+	case 2:
+		return v.Z, v.Y, v.X
+	}
+	return v.Y, v.Z, v.X
+}
+
+func (r *row) radius(v cadcore.Vec3) float64 {
+	_, x, y := r.parts(v)
+	return math.Hypot(x, y)
+}
+
+// along is how far v is along the flutes.
+func (r *row) along(v cadcore.Vec3) float64 {
+	if r.Radial {
+		return r.radius(v)
+	}
+	h, _, _ := r.parts(v)
+	return h
+}
+
+// share is along as a share of the part's whole length, and run as one of the flutes'.
+func (r *row) share(v cadcore.Vec3) float64 { return (r.along(v) - r.low) / (r.high - r.low) }
+func (r *row) run(v cadcore.Vec3) float64   { return (r.share(v) - r.From) / (r.To - r.From) }
+
+// turn is the angle of v from the middle of the row, within half a turn of near.
+func (r *row) turn(v cadcore.Vec3, near float64) float64 {
+	_, x, y := r.parts(v)
+	a := math.Atan2(y, x) - r.Turn
+	return a + 2*math.Pi*math.Round((near-a)/(2*math.Pi))
+}
+
+// phase is how many flutes of the row lie before p, seen from a place beside it on the same face.
+func (r *row) phase(p, beside cadcore.Vec3) float64 {
+	a := r.turn(p, r.turn(beside, 0))
+	t := min(max(r.run(p), 0), 1)
+	return float64(r.Count) * (.5 + a/(r.Arc*(r.Fan+(1-r.Fan)*t)))
+}
+
+// depth is how far the flutes sink v.
+func (r *row) depth(v cadcore.Vec3) float64 {
+	t := r.run(v)
+	if t < -1e-9 || t > 1+1e-9 || r.radius(v) == 0 {
+		return 0
+	}
+	x := r.phase(v, v)
+	if !r.closed && (x < 0 || x > float64(r.Count)) {
+		return 0
+	}
+	d := r.Depth * math.Abs(math.Sin(math.Pi*x))
+	if r.From > 0 {
+		d *= math.Sin(math.Pi / 2 * min(max(t/r.out, 0), 1))
+	}
+	if r.To < 1 {
+		d *= math.Sin(math.Pi / 2 * min(max((1-t)/r.out, 0), 1))
+	}
+	return d
+}
+
+// way is out of the part at v.
+func (r *row) way(v cadcore.Vec3) cadcore.Vec3 {
+	axis := [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}[r.Axis]
+	if r.Radial {
+		return axis
+	}
+	h, _, _ := r.parts(v)
+	return v.Sub(axis.Scale(h)).Norm()
+}
+
+// extent is the middle and the breadth of what m takes of the way round the axis.
+func (r *row) extent(m *cadcore.PolyMesh, near float64) (turn, arc float64) {
+	var at []float64
+	for _, f := range m.Faces {
+		for k, a := range f.Verts {
+			// An edge that goes far round is followed by the places along it.
+			p, q := m.Verts[a], m.Verts[f.Verts[(k+1)%len(f.Verts)]]
+			for s := range 8 {
+				if v := p.Lerp(q, float64(s)/8); r.radius(v) > near {
+					_, x, y := r.parts(v)
+					at = append(at, math.Atan2(y, x))
+				}
+			}
+		}
+	}
+	slices.Sort(at)
+	widest, from := 0.0, 0.0
+	for i, a := range at {
+		next := at[(i+1)%len(at)]
+		if i+1 == len(at) {
+			next += 2 * math.Pi
+		}
+		if next-a > widest {
+			widest, from = next-a, next
+		}
+	}
+	if widest < gap {
+		return 0, 2 * math.Pi
+	}
+	arc = 2*math.Pi - widest
+	return from + arc/2, arc
+}
