@@ -2,11 +2,15 @@ package cadcompile
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface/typefacetest"
 )
 
 // isoThreadVolume is the volume of an ISO 68-1 basic external thread of length l, faceted into n columns per turn: l·pi·<r^2>, the profile's mean squared radius over a pitch, scaled by the n-gon's area ratio.
@@ -324,5 +328,69 @@ parts:
 	}
 	if _, ds := compileSrc(t, "version: 1\nparts:\n  - {primitive: box, ops: [{op: remesh, resolution: 4}]}\n"); !strings.Contains(diagText(ds), "resolution must be") {
 		t.Errorf("resolution 4: got %v", ds)
+	}
+}
+
+// TestTextFromAFontFile letters a sign with a font beside the document, as relief, painted and by the brush where it has no strokes, and names what is missing.
+func TestTextFromAFontFile(t *testing.T) {
+	dir := t.TempDir()
+	was := typeface.Dirs
+	typeface.Dirs = func() []string { return []string{dir} }
+	defer func() { typeface.Dirs = was }()
+	made := typefacetest.Collect(typefacetest.Glyphs{'I': typefacetest.Letters['I']}, typefacetest.Letters)
+	for i, name := range []string{"one.ttf", "two.ttf", "both.ttc"} {
+		if err := os.WriteFile(filepath.Join(dir, name), made[i], 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	build := func(part string) (*CompiledAssembly, []diag.Diagnostic) {
+		t.Helper()
+		doc, ds := cadcore.Parse(filepath.Join(dir, "sign.cad.yaml"), []byte("version: 1\nedges: true\nparts:\n  - {name: board, primitive: box, size: [2, 1, 0.04]}\n  - "+part+"\n"))
+		if diag.HasErrors(ds) {
+			return nil, ds
+		}
+		return Compile(doc)
+	}
+	for _, c := range []struct {
+		part   string
+		volume float64
+	}{
+		{"{name: a, primitive: text, text: 口, size: 1, depth: .1, font: two.ttf, edges: false}", .0272},
+		{"{name: a, primitive: text, text: 田, size: 1, depth: .1, font: 'both.ttc#1', edges: false}", .0272 + .00864},
+		{"{name: a, primitive: text, text: 田々, size: 1, depth: .1, font: two.ttf, vertical: true, edges: false}", .0272 + .00864 + .032},
+		{"{name: a, primitive: text, text: 口, size: 1, depth: .1, font: {brush: two.ttf}}", .0272},
+		{"{name: a, primitive: text, text: 口, size: .5, depth: .1, font: 'brush:two.ttf', onto: board}", .0068},
+		{"{name: a, primitive: text, text: 口, font: two.ttf, onto: board}", 0},
+	} {
+		asm, ds := build(c.part)
+		if diag.HasErrors(ds) {
+			t.Errorf("%s: %s", c.part, diagText(ds))
+			continue
+		}
+		m := asm.Parts[len(asm.Parts)-1].Mesh
+		top := m.CheckTopology()
+		// The brush swells a thin line a little.
+		slack := .02
+		if strings.Contains(c.part, "brush") {
+			slack = .3
+		}
+		if !top.Watertight || top.NonManifoldEdges > 0 || c.volume > 0 && math.Abs(top.Volume-c.volume) > slack*c.volume {
+			t.Errorf("%s: volume %.5f, want %.5f; %+v", c.part, top.Volume, c.volume, top)
+		}
+	}
+	for part, want := range map[string]string{
+		"{primitive: text, text: 口, font: both.ttc}":         "has no 口; \"" + filepath.ToSlash(filepath.Join(dir, "both.ttc")) + "#1\" on this machine",
+		"{primitive: text, text: 々}":                         "has no glyph for '々'; \"" + filepath.ToSlash(filepath.Join(dir, "both.ttc")) + "#1\" on this machine",
+		"{primitive: text, text: 々, font: brush}":            "both.ttc#1",
+		"{primitive: text, text: 口, font: lost.ttf}":         "lost.ttf",
+		"{primitive: text, text: 口, font: {pen: two.ttf}}":   "brush:",
+		"{primitive: text, text: 口, font: two.woff}":         "a .ttf, .otf or .ttc file",
+		"{primitive: text, text: 麺, font: {brush: two.ttf}}": "font two.ttf has no 麺",
+		"{primitive: text, text: 口, font: 'two.ttf#3'}":      "one font",
+	} {
+		_, ds := build(part)
+		if got := strings.ReplaceAll(diagText(ds), `\\`, "/"); !diag.HasErrors(ds) || !strings.Contains(got, want) {
+			t.Errorf("%s: got %s, want %q", part, got, want)
+		}
 	}
 }

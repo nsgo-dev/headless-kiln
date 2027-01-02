@@ -132,7 +132,7 @@ func (w *Span) Joins(lo, plo, phi float64, op string) bool {
 
 // Sheet is the field of the sheet thick wide along the wall between a solid a and its cut c, joined over k. facing is the cosine of the angle between the directions in which a and c grow: -1 for the two sides of a wall, and 0 for the edge of a square rim, which has no sheet. share is how much of a wall the two are, 1 for the sides of one and 0 where there is no sheet.
 //
-// It is a capsule across the wall. m is the distance from its middle, and u how far the point lies beyond where the two sides meet, both read off a and c, which grow along the sides' normals; the capsule's round end stops where the sides meet, so a rim stands where it was written. The wider the angle between the sides, up to the edge of a block, the further back the end is drawn, to where it touches both of them and adds nothing: made thinner instead, it would be a thread between the samples.
+// It is a capsule across the wall. m is the distance from its middle, and u how far the point lies beyond where the wall ends, both read off a and c, which grow along the sides' normals; the capsule's round end stops there, so a rim stands where it was written. The wall ends where the sides meet or, since the blend takes k/4 off both, where they come within k/2 of each other: the blend has rounded off what was beyond, and a sheet that went on to where the sides meet would stand out of the solid as a lump. The wider the angle between the sides, up to the edge of a block, the further back the end is drawn, to where it touches both of them and adds nothing: made thinner instead, it would be a thread between the samples.
 func Sheet(a, c, k, thick, facing float64) (sheet, share float64) {
 	if !Reaches(a, c, k, thick) {
 		return math.Inf(1), 0
@@ -145,6 +145,6 @@ func Sheet(a, c, k, thick, facing float64) (sheet, share float64) {
 	r := thick / 2
 	m := (a - c) / 2 / math.Sqrt(1-sin*sin)
 	w *= w * (3 - 2*w)
-	u := max(0, r*(w+(1-w)/sin)+(a+c)/(2*sin))
+	u := max(0, r*(w+(1-w)/sin)+(a+c+k/2)/(2*sin))
 	return math.Sqrt(m*m+u*u) - r, w
 }

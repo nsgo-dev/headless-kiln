@@ -677,7 +677,7 @@ func RecomputeSmoothNormals(m *render3d.Mesh, vertToWeld []int, nW int) {
 	m.Normals = make([]math3d.Vec3, nV)
 	for i := range nV {
 		n := accum[vertToWeld[i]]
-		if n.LenSq() > 1e-12 {
+		if n.LenSq() > 0 {
 			m.Normals[i] = n.Norm()
 		} else {
 			m.Normals[i] = math3d.Vec3{Y: 1}

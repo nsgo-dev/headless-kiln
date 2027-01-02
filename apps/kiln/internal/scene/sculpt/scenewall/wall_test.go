@@ -165,3 +165,43 @@ func TestSheetEndsAtBlocks(t *testing.T) {
 		}
 	}
 }
+
+// TestRimOfBlend checks that the sheet of a wedge cut with a blend stands no further out than the wedge the blend leaves, which ends well before its sides meet, and is as thick as asked for behind that.
+func TestRimOfBlend(t *testing.T) {
+	const thick = 2.0
+	for _, k := range []float64{0, .5, 2, 6.5} {
+		for _, deg := range []float64{20, 35, 50} {
+			half := deg / 2 * math.Pi / 180
+			up, down := [2]float64{math.Sin(half), math.Cos(half)}, [2]float64{math.Sin(half), -math.Cos(half)}
+			facing := up[0]*down[0] + up[1]*down[1]
+			at := func(x, y float64) (bare, held float64) {
+				p := [2]float64{x, y}
+				a, c := plane(p, [2]float64{}, up), plane(p, [2]float64{}, down)
+				bare = scenesculpt.Smax(a, c, k)
+				return bare, min(bare, sheet(a, c, k, thick, facing))
+			}
+			rim, held := math.Inf(-1), math.Inf(-1)
+			for x := -20.0; x < 3; x += .005 {
+				b, h := at(x, 0)
+				if b < 0 {
+					rim = x
+				}
+				if h < 0 {
+					held = x
+				}
+			}
+			if held > rim+.01 {
+				t.Errorf("a wedge of %.0f degrees cut with a blend of %g ends at %.2f, and its sheet at %.2f", deg, k, rim, held)
+			}
+			width := 0.0
+			for y := -4.0; y < 4; y += .001 {
+				if _, h := at(rim-thick*1.5, y); h < 0 {
+					width += .001
+				}
+			}
+			if width < thick-.05 {
+				t.Errorf("a wedge of %.0f degrees cut with a blend of %g is %.2f thick behind its rim, want %g or more", deg, k, width, thick)
+			}
+		}
+	}
+}

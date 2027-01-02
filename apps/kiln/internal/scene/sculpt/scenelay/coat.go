@@ -27,8 +27,8 @@ const (
 	coatCalm = 1.9
 	// coatSwell is how much its depth varies over coatLobe, and coatTuft and coatTip how high its tufts and the tips on them stand, coatTuftWide and coatTipWide apart.
 	coatSwell              = .3
-	coatTuft, coatTuftWide = .38, 1.1
-	coatTip, coatTipWide   = .2, .45
+	coatTuft, coatTuftWide = .62, 1.35
+	coatTip, coatTipWide   = .3, .55
 	// coatHigh is the most it stands over the solid.
 	coatHigh = 1 + coatSwell + coatTuft/2 + coatTip/2
 )

@@ -27,7 +27,7 @@ func (j *joiner) rodsInto(a, b int) []ring {
 		return nil
 	}
 	tree := j.tree(b)
-	near := j.boxes[b]
+	near, eps := j.boxes[b], j.eps(a, b)
 	type cut struct {
 		p   cadcore.Vec3
 		dir cadcore.Vec3
@@ -47,24 +47,24 @@ func (j *joiner) rodsInto(a, b int) []ring {
 			box := cadcore.EmptyBBox()
 			box.Expand(p)
 			box.Expand(q)
-			if !cadcore.BoxesOverlap(box, near, j.eps) {
+			if !cadcore.BoxesOverlap(box, near, eps) {
 				continue
 			}
 			d := q.Sub(p)
 			l := d.Len()
-			if l < j.eps/4 {
+			if l < eps/4 {
 				continue
 			}
 			d = d.Scale(1 / l)
-			for at := -j.eps; ; {
-				h := tree.Raycast(p, d, at, l+j.eps)
+			for at := -eps; ; {
+				h := tree.Raycast(p, d, at, l+eps)
 				if !h.Hit {
 					break
 				}
 				if s := h.Normal.Dot(d); math.Abs(s) > .25 {
 					cuts[e] = append(cuts[e], cut{h.Point, d.Scale(math.Copysign(1, s))})
 				}
-				at = h.Dist + j.eps
+				at = h.Dist + eps
 			}
 		}
 	}
@@ -227,7 +227,7 @@ func (j *joiner) outline(a, b int, pts []cadcore.Vec3, dir cadcore.Vec3, faces m
 	r.c = c.Add(dir.Scale(up))
 	if !r.round {
 		r.corners(m, order)
-	} else if r.radius < .01*j.diag {
+	} else if r.radius < .01*j.scale(a, b) {
 		thin := make([]cadcore.Vec2, 0, n/2)
 		for i := 0; i < n; i += 2 {
 			thin = append(thin, r.line[i])
@@ -341,7 +341,7 @@ func (r *ring) point(q cadcore.Vec2, h float64) cadcore.Vec3 {
 // goRound lays a collar or a weld bead round each of the rings of rod in body.
 func (j *joiner) goRound(rings []ring, rod, body int, kind Kind, like int, want *Want) []Joint {
 	out := cadcore.NewPolyMesh()
-	n := 0
+	n, scale := 0, j.scale(rod, body)
 	for i := range rings {
 		r := &rings[i]
 		size := 0.0
@@ -353,7 +353,7 @@ func (j *joiner) goRound(rings []ring, rod, body int, kind Kind, like int, want 
 			if kind == Weld {
 				share = .26
 			}
-			if size = min(share*r.radius, mostHead*j.diag/2); size < leastHead*j.diag/2 {
+			if size = min(share*r.radius, mostHead*scale/2); size < leastHead*scale/2 {
 				continue
 			}
 		}

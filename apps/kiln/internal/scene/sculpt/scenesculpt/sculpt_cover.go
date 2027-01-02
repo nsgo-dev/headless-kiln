@@ -354,6 +354,8 @@ const (
 	coverTurn = .85
 	// coverHang is how much of its length the first row hangs over the rim.
 	coverHang = .22
+	// coverCap is how large the plate that caps the pole is, of a plate's width or length, the lesser: about what shows of each of its neighbours.
+	coverCap = .85
 )
 
 // coverStation is where the rays of one step of the map start and how they turn: from c towards the azimuth's direction in the plane of u and v, tipped to t by the angle whose cosine and sine are cos and sin.
@@ -646,10 +648,13 @@ func (cv *compiledCover) rows(mean float64, plan *CoverPlan) coverRows {
 	if cv.c.From == 0 && o >= 0 {
 		hang = coverHang
 	}
-	// tail is how many pitches lie beyond the last row's lower edge plus one: the rest of its plates, or half the cap.
+	// tail is how many pitches lie beyond the last row's lower edge plus one: the rest of its plates, or half the cap, which is as large as what shows of a plate.
 	tail := 1/(1-o) - 1
 	if r.cap {
 		tail = .5 / (1 - o)
+		if o >= 0 {
+			tail *= coverCap * math.Min(1, 1/cv.form.aspect)
+		}
 	}
 	switch {
 	case plan != nil:
@@ -786,16 +791,21 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 		if cv.full {
 			half = math.Min(half, ring.Length()/4)
 		}
+		end := frac(s0 + rows.length)
+		if rows.cap && cv.overlap >= 0 {
+			// Plates of opposite sides that reached over the pole would pierce each other under the cap.
+			end = math.Min(end, 1)
+		}
 		row = make([]coverPlate, n)
 		for j := range row {
 			pl := &row[j]
 			*pl = coverPlate{w: w, h: h, ring: r, j: j}
 			at := (float64(j) + shift + .15*jt*cv.rnd(bi, pl, 0)) * step
-			pl.place(cm, b, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), frac(s0+rows.length))
+			pl.place(cm, b, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), end)
 			if cv.overlap < 0 {
 				pl.l = rows.length
 			} else if cv.shape == "panel" {
-				pl.bend(cm, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), frac(s0+rows.length))
+				pl.bend(cm, ring.Azimuth(at), ring.Azimuth(at-half), ring.Azimuth(at+half), frac(s0), end)
 			}
 		}
 		for j := range row {
@@ -1186,7 +1196,7 @@ func BodyTarget(doc *SculptDoc, field, name, what string, src int, srcs []int, g
 			return nil, 0, SculptFieldErrFix(field, fix, "%s (%s) does not stand before the %s, which lies on what is built before it", at, name, what)
 		case op != "" && op != "union":
 			return nil, 0, SculptFieldErrFix(field, "name the solid it changes", "%s (%s) is a %s, not a solid", at, name, op)
-		case p.Cover != nil:
+		case p.Cover != nil && what != "layer" && what != "repeat":
 			return nil, 0, SculptFieldErrFix(field, "name the body under both", "%s (%s) is itself a cover", at, name)
 		}
 		for k, s := range srcs {

@@ -215,6 +215,33 @@ type stud struct {
 	at, normal Vec
 	size       float64
 	bars       [][2]Vec
+	// reach is how far from at any of it lies at most.
+	reach float64
+}
+
+// measure sets s.reach.
+func (s *stud) measure() {
+	// A disc stands up to .23 of its size off at, and half its size to the sides; a knot is a ball of .4 about a point .2 up.
+	s.reach = .61 * s.size
+	for _, b := range s.bars {
+		for _, end := range b {
+			s.reach = max(s.reach, norm(sub(end, s.at))+.16*s.size)
+		}
+	}
+}
+
+// nearStud is the least of d and p's distances from studs. Most places a garment is looked at are far from every button, so one that lies too far off to be nearer is not measured.
+func nearStud(studs []stud, p Vec, d float64) float64 {
+	for k := range studs {
+		s := &studs[k]
+		if room := d + s.reach; room > 0 {
+			if q := sub(p, s.at); dot(q, q) > room*room {
+				continue
+			}
+		}
+		d = min(d, s.dist(p))
+	}
+	return d
 }
 
 func (s *stud) dist(p Vec) float64 {
@@ -331,6 +358,7 @@ func (g *Garment) button() {
 					}
 				}
 			}
+			s.measure()
 			studs = append(studs, s)
 		}
 	}
@@ -422,11 +450,7 @@ func (c *Patch) Dist(p Vec) float64 { return c.Under(p, math.Inf(1)) }
 
 func (c *Patch) Under(p Vec, lose float64) float64 {
 	if c.kind == patchStuds {
-		d := math.Inf(1)
-		for k := range c.g.studs {
-			d = min(d, c.g.studs[k].dist(p))
-		}
-		return d
+		return nearStud(c.g.studs, p, math.Inf(1))
 	}
 	d := c.g.Under(p, lose)
 	if d > lose {

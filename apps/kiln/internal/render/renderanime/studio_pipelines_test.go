@@ -70,8 +70,8 @@ func TestStudioProbeSharesThePicturesPipeline(t *testing.T) {
 			tracer := new(rendercore.Tracer)
 			defer tracer.Close()
 			gap, err := rendercore.StudioDeviceGap(tracer, &lit, cam, opts, in)
-			if err != nil || gap != "" {
-				t.Fatalf("StudioDeviceGap = %q, %v", gap, err)
+			if err != nil || gap.Reason != "" {
+				t.Fatalf("StudioDeviceGap = %+v, %v", gap, err)
 			}
 			if n := pipelines(t, dir); n != 1 {
 				t.Errorf("the probe compiles %d pipelines, want 1", n)

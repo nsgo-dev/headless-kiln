@@ -216,7 +216,7 @@ func (c *compiler) join(built []CompiledPart, plan *partnodes.Plan, unitScale fl
 	steel, brass := c.metals(built, stuff)
 	parts := c.joinParts(built, plan, stuff, true)
 	c.planks(built, parts, unitScale)
-	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != "", Round: stuff[steel] == cadjoin.Brass})
+	joints := cadjoin.Join(parts, cadjoin.Options{All: c.doc.Joints, Metal: steel != "", Round: stuff[steel] == cadjoin.Brass, Metre: 1 / unitScale})
 	nodeOf := map[string]int{}
 	names := map[string]bool{}
 	for i, n := range plan.Nodes {

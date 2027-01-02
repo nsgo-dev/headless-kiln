@@ -2,13 +2,14 @@ package scenesurface
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehollow"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenewater"
@@ -69,6 +70,27 @@ type dressing struct {
 	material, part string
 }
 
+// noSource is the error of the i-th coat of material, which wants water from a name that none of the model's parts of has.
+func noSource(material string, i int, name string, of []dressing) error {
+	var has []string
+	for _, d := range of {
+		for _, n := range []string{d.material, d.part} {
+			if n != "" && !slices.Contains(has, n) {
+				has = append(has, n)
+			}
+		}
+	}
+	slices.Sort(has)
+	if len(has) > 12 {
+		has = append(has[:12], "...")
+	}
+	return &loaderr.Error{
+		Field:   loaderr.Path("materials", material, "coats", i, "from"),
+		Problem: fmt.Sprintf("from names %q, which is neither a material nor a part of this model; it has %s", name, strings.Join(has, ", ")),
+		Fix:     fmt.Sprintf("name one of those; a stain comes only from parts of the same file, so to have %s stain %s, move the part made of it into this file", name, material),
+	}
+}
+
 // newCoating measures the model of tris, longest side e, whose parts of begin at their first triangle, for the coats of o. It is nil without any.
 func newCoating(ctx context.Context, tris [][3]vec, of []dressing, e float64, o *Options) (*coating, error) {
 	if len(o.coats) == 0 {
@@ -97,7 +119,7 @@ func newCoating(ctx context.Context, tris [][3]vec, of []dressing, e float64, o 
 			}
 			for _, n := range names {
 				if from != "" && !slices.ContainsFunc(of, func(d dressing) bool { return d.material == n || d.part == n }) {
-					return nil, diag.Usagef("materials.%s.coats: from names %q, which is neither a material nor a part of the model", name, n)
+					return nil, noSource(name, slices.IndexFunc(o.coats[name], func(c scenelook.Coat) bool { return c.From == from }), n, of)
 				}
 			}
 			if water == nil {

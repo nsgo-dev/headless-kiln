@@ -29,6 +29,9 @@ func (k *Ink) Bounds() (lo, hi Pt) {
 
 // dist is how far p lies outside the mark, negative within, with where along the stroke that is and how far to its side, 1 at the edge.
 func (m *Mark) dist(p Pt) (d, at, side float64) {
+	if m.form != nil {
+		return m.form.dist(p)
+	}
 	d = math.Inf(1)
 	// Each end is cut on its own, so that its cut leaves alone what of the stroke comes past it.
 	var ends [2]float64

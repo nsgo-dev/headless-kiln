@@ -617,44 +617,13 @@ func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *RepeatXfo
 
 // repeatAlongCurve is the curve primitive i's repeat follows, in the coordinates of the primitive's frame (whose transform is frame): its own points, or the centre line of the tube along names, as that tube's rot and frame place it.
 func repeatAlongCurve(x *expandContext, i int, r *SculptRepeat, frame *RepeatXform) (*alongCurve, error) {
-	doc := x.doc
 	field := func(parts ...any) string { return SubPath(loaderr.Path("primitives", i, "repeat"), parts...) }
 	if name := strings.TrimSpace(r.Along.Name); name != "" || r.Along.Points == nil {
 		if r.Closed != nil {
 			return nil, SculptFieldErrFix(field("closed"), "drop closed: the tube's own closed says", "along follows tube %q, which is closed or open by its own closed", name)
 		}
-		k := -1
-		for c := range doc.Primitives {
-			if doc.Primitives[c].Name == name {
-				k = c
-				break
-			}
-		}
-		switch {
-		case k < 0:
-			return nil, SculptFieldErrFix(field("along"), "name a tube by its name key, or list the curve's points", "no primitive is named %q", name)
-		case strings.ToLower(strings.TrimSpace(doc.Primitives[k].Shape)) != "tube":
-			return nil, SculptFieldErrFix(field("along"), "name a tube, or list the curve's points", "primitives[%d] named %q is a %s, not a tube", k, name, doc.Primitives[k].Shape)
-		case doc.Primitives[k].Repeat != nil:
-			return nil, SculptFieldErrFix(field("along"), "name a tube without repeat, or list the curve's points", "tube %q repeats, so it has no one centre line to follow", name)
-		}
-		tube := doc.Primitives[k]
-		snaps := tube.Snap != nil && !tube.Snap.Off
-		for _, q := range tube.Points {
-			snaps = snaps || (q.Snap != nil && !q.Snap.Off)
-		}
-		if snaps {
-			return nil, SculptFieldErrFix(field("along"), "name a tube that does not snap, or list the curve's points", "tube %q snaps, which moves its centre line after the repeat is laid out", name)
-		}
-		if err := ResolveTubeParams(loaderr.Path("primitives", k), &tube, x.profiles); err != nil {
-			return nil, err
-		}
-		tube.pointFrames = x.pointFrames[k]
-		pts, err := tubeWorldPoints(k, &tube, x.frameOf)
+		pts, closed, err := x.tubeLine(field("along"), name, ", or list the curve's points")
 		if err != nil {
-			return nil, err
-		}
-		if err := checkAlongPoints(loaderr.Path("primitives", k, "points"), pts, tube.Closed); err != nil {
 			return nil, err
 		}
 		if frame != nil {
@@ -662,13 +631,61 @@ func repeatAlongCurve(x *expandContext, i int, r *SculptRepeat, frame *RepeatXfo
 				pts[j] = frame.unpoint(pts[j])
 			}
 		}
-		return NewAlongCurve(pts, tube.Closed), nil
+		return NewAlongCurve(pts, closed), nil
 	}
 	closed := r.Closed != nil && *r.Closed
 	if err := checkAlongPoints(field("along"), r.Along.Points, closed); err != nil {
 		return nil, err
 	}
 	pts := r.Along.Points
+	return NewAlongCurve(pts, closed), nil
+}
+
+// tubeLine is the centre line of the tube name names, in sculpt space, and whether it is closed; field is where it is named, and or ends a fix with what may stand there instead of a tube.
+func (x *expandContext) tubeLine(field, name, or string) ([][3]float64, bool, error) {
+	k := -1
+	for c := range x.doc.Primitives {
+		if x.doc.Primitives[c].Name == name {
+			k = c
+			break
+		}
+	}
+	switch {
+	case k < 0:
+		return nil, false, SculptFieldErrFix(field, "name a tube by its name key"+or, "no primitive is named %q", name)
+	case strings.ToLower(strings.TrimSpace(x.doc.Primitives[k].Shape)) != "tube":
+		return nil, false, SculptFieldErrFix(field, "name a tube"+or, "primitives[%d] named %q is a %s, not a tube", k, name, x.doc.Primitives[k].Shape)
+	case x.doc.Primitives[k].Repeat != nil:
+		return nil, false, SculptFieldErrFix(field, "name a tube without repeat"+or, "tube %q repeats, so it has no one centre line to follow", name)
+	}
+	tube := x.doc.Primitives[k]
+	snaps := tube.Snap != nil && !tube.Snap.Off
+	for _, q := range tube.Points {
+		snaps = snaps || (q.Snap != nil && !q.Snap.Off)
+	}
+	if snaps {
+		return nil, false, SculptFieldErrFix(field, "name a tube that does not snap"+or, "tube %q snaps, which moves its centre line after what runs along it is laid out", name)
+	}
+	if err := ResolveTubeParams(loaderr.Path("primitives", k), &tube, x.profiles); err != nil {
+		return nil, false, err
+	}
+	tube.pointFrames = x.pointFrames[k]
+	pts, err := tubeWorldPoints(k, &tube, x.frameOf)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := checkAlongPoints(loaderr.Path("primitives", k, "points"), pts, tube.Closed); err != nil {
+		return nil, false, err
+	}
+	return pts, tube.Closed, nil
+}
+
+// tubeCurve is the centre line of the tube name names as a curve, in sculpt space.
+func (x *expandContext) tubeCurve(field, name string) (*alongCurve, error) {
+	pts, closed, err := x.tubeLine(field, name, "")
+	if err != nil {
+		return nil, err
+	}
 	return NewAlongCurve(pts, closed), nil
 }
 

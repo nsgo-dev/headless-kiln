@@ -2598,6 +2598,19 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			if o.Caustics {
 				// NSGo Game's default photon budget, gather radius and bounce cap.
 				ptOpts.Caustics = &lightbake.CausticsOptions{}
+				if ptOpts.Hardware != nil && !o.stage.gpuOnly {
+					// Known before the photons are traced, which takes a while.
+					c.PathFallback(rendercore.Caustics)
+					ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
+				}
+			}
+			ptOpts.OnHost = func(p lightbake.CameraHostProgress) {
+				if p.Fallback.Reason != "" && c.PathDevice != nil && !o.stage.gpuOnly {
+					c.PathFallback(p.Fallback)
+				}
+				if c.HostClock != nil {
+					c.HostClock.Hear(p)
+				}
 			}
 			if o.SubsurfaceWalk {
 				// NSGo Game's default cap of scattering steps per walk.
@@ -2632,17 +2645,17 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			if studio, room, lamps := scenecore7.TracedStudio(sc.Built, ptOpts.Caustics != nil, o.look()); room != nil {
 				in := rendercore.Studio{Room: room, Lamps: lamps}
 				if ptOpts.Hardware != nil {
-					gap := ""
+					var gap lightbake.CameraFallback
 					if !o.stage.traced {
 						// The first frame of a run says whether the GPU can draw the scene.
 						if gap, err = rendercore.StudioDeviceGap(c.Tracer, studio, ptCam, ptOpts, in); err != nil {
 							return nil, nil, nil, renderlookdev.Stats{}, err
 						}
-						o.stage.traced = gap == ""
+						o.stage.traced = gap.Reason == ""
 					}
-					if gap != "" {
+					if gap.Reason != "" {
 						if o.stage.gpuOnly {
-							return nil, nil, nil, renderlookdev.Stats{}, notOnGPU(gap)
+							return nil, nil, nil, renderlookdev.Stats{}, notOnGPU(gap.Reason)
 						}
 						c.PathFallback(gap)
 						ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
@@ -2654,7 +2667,6 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 						return nil, nil, nil, renderlookdev.Stats{}, notOnGPU(ci.FallbackReason)
 					}
 					// Something came into view that the first frame did not have: the CPU draws this frame its own way too.
-					c.PathFallback(ci.FallbackReason)
 					o.stage.traced = false
 					ptOpts.Hardware, ptOpts.HardwareRayQuery, ptOpts.HardwareWholePaths = nil, false, false
 					ci, mask, err = rendercore.TraceStudio(c.Tracer, studio, ptCam, ptOpts, in, finish)
@@ -2670,9 +2682,6 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			}
 			if err != nil {
 				return nil, nil, nil, renderlookdev.Stats{}, err
-			}
-			if ci.FallbackReason != "" {
-				c.PathFallback(ci.FallbackReason)
 			}
 			readbacks, lightSamples := ci.HardwareReadbacks, ci.HardwareLightSamples
 			samples := SampleTotal(ci.SamplePlan) * uint64(traces)
