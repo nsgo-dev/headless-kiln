@@ -170,6 +170,10 @@ func (m *mesh) put(f *feather, id int32, level int) {
 		// There are few of these, and each is a part of the outline.
 		level = 0
 	}
+	if f.kind == contour && f.arched {
+		// One that bends over a wing shows the gaps long straight pieces would leave beside its neighbours.
+		level = -1
+	}
 	shaft, edge := f.stations(level)
 	up := sub(f.at(.5, 0, 1e-3*f.length), f.at(.5, 0, 0))
 	for _, top := range []bool{true, false} {

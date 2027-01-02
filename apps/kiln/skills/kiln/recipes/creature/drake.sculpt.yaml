@@ -41,17 +41,17 @@ primitives:
 - &claw {frame: foot, shape: tube, group: hard, material: horn, points: [{pos: [-.02,-.011,.115], radius: .017},{pos: [-.026,-.009,.15], radius: .012},{pos: [-.03,-.039,.18], radius: .0015}], repeat: *splay}
 - {<<: *claw, frame: hindFoot}
 - {name: spines, shape: tube, group: hard, material: horn, mirror: false, up: [1,0,0], points: [{pos: [0,-.03,.02], radius: .016, width: .045},{pos: [0,.03,-.005], radius: .012, width: .028},{pos: [0,.085,-.06], radius: .002, width: .002}], repeat: {count: 19, along: [[0,1.215,.68],[0,.98,.4],[0,.925,.22],[0,.835,-.38],[0,.52,-1],[0,.24,-1.58]], align: none, scale: [[0,.7],[.3,1.25],[1,.4]]}}
-# wings, drawn flat: arm, skin, thumb, fingers, veins
+# wings, drawn flat: arm, skin (x, y, radius of the corner), thumb, fingers, veins
 - {name: wingArm, bone: LeftWingUpper, frame: wing, shape: tube, points: [{pos: [-.08,-.08,0], radius: .07},{pos: [.1,.06,0], radius: .05},{pos: [.26,.2,0], radius: .036},{pos: [.52,.42,0], radius: .03}], k: .03}
-- {name: membrane, shape: panel, group: wings, material: membrane, thickness: .009, outline: [[0,-.04],[.26,.2],[.52,.42],[.72,.435],[.9,.4],[1.08,.29],[1.24,.16],[1.08,.13],[.98,.1],[.92,.05],[.88,-.03],[.86,-.16],[.75,-.11],[.67,-.1],[.6,-.12],[.54,-.19],[.46,-.3],[.38,-.22],[.3,-.18],[.21,-.16],[.12,-.16],[0,-.19]]}
+- {name: membrane, shape: panel, group: wings, material: membrane, thickness: .008, outline: [[0,-.04],[.26,.2],[.52,.42],[.72,.435],[.9,.4],[1.08,.29],[1.24,.16],[1.04,.13,.3],[.9,0,.27],[.86,-.16],[.73,-.085,.18],[.56,-.13,.21],[.46,-.3],[.34,-.17,.24],[.14,-.145,.33],[0,-.19]]}
 - {frame: wing, shape: tube, group: hard, material: horn, points: [{pos: [.52,.42,0], radius: .02},{pos: [.53,.5,.03], radius: .015},{pos: [.57,.55,.05], radius: .002}]}
 - &finger {group: wings, shape: tube, k: .008, points: [{pos: [.5,.405,0], radius: .028},{pos: [.72,.435,0], radius: .019},{pos: [1.08,.29,0], radius: .012},{pos: [1.26,.145,0], radius: .005}]}
 - {<<: *finger, points: [{pos: [.51,.415,0], radius: .024},{pos: [.75,.18,0], radius: .015},{pos: [.865,-.18,0], radius: .005}]}
 - {<<: *finger, points: [{pos: [.51,.415,0], radius: .024},{pos: [.53,.06,0], radius: .015},{pos: [.455,-.325,0], radius: .005}]}
-- {<<: *finger, material: vein, points: [{pos: [.56,.395,0], radius: .0075},{pos: [.79,.29,0], radius: .0065},{pos: [1,.145,0], radius: .005}], repeat: {count: 3, rot: [0,0,-1.45], pivot: [.51,.415,0]}}
+- {<<: *finger, material: vein, points: [{pos: [.56,.395,0], radius: .0075},{pos: [.79,.29,0], radius: .0065},{pos: [.97,.16,0], radius: .005}], repeat: {count: 3, rot: [0,0,-1.45], pivot: [.51,.415,0]}}
 - {shape: plumage, on: trunk, feathers: {style: scale, size: [.03,.085], range: [0,.46], around: [-2.25,2.25], colors: ['#2c6a62','#357a6c']}}
 - {shape: plumage, on: trunk, feathers: {style: scale, size: [.085,.03], range: [.46,.97], around: [-2.25,2.25], colors: ['#2b655f','#3f8a74']}}
-- {shape: plumage, on: trunk, feathers: {style: scale, count: 1, size: [.075,.06], range: [0,.9], around: [2.15,4.13], colors: ['#d8c495','#b39a68']}}
+- {shape: plumage, on: trunk, feathers: {style: scale, count: 1, size: [.075,.06], range: [0,.9], around: [2.2,4.08], colors: ['#d8c495','#b39a68']}}
 - {shape: plumage, on: skull, feathers: {style: scale, size: [.02,.036], around: [-1.9,1.9], colors: ['#33746a']}}
 - {shape: plumage, on: wingArm, feathers: {style: scale, size: [.04,.024], colors: ['#2c6159']}}
 - {shape: plumage, on: foreLeg, feathers: &leg {style: scale, size: [.06,.026], colors: ['#357a6c','#2c6159']}}
