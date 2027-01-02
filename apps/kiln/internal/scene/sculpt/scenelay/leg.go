@@ -412,19 +412,19 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 func (m *legMaker) paw(hind bool, slim float64) {
 	o, side := m.at-.05, m.p.Aside
 	// The skin between the toes, which part before it.
-	m.put(LegFoot, .010, [3]float64{0, 1, 0}, [5]float64{o + .020, .060, 0, .015 * slim, .018 * slim}, [5]float64{o + .050, .040, 0, .0115 * slim, .024 * slim}, [5]float64{o + .066, .030, 0, .0075 * slim, .024 * slim})
+	m.put(LegFoot, .010, [3]float64{0, 1, 0}, [5]float64{o + .020, .060, 0, .015 * slim, .018 * slim}, [5]float64{o + .050, .037, 0, .0135 * slim, .024 * slim}, [5]float64{o + .066, .026, 0, .0095 * slim, .024 * slim})
 	for _, d := range [4]struct{ x, back, turn, r float64 }{{-.0425, .026, .35, .0150}, {-.0155, 0, .10, .0160}, {.0155, 0, -.10, .0160}, {.0425, .026, -.35, .0150}} {
 		x, r := slim*d.x, slim*d.r
 		at := func(f, y, x, r float64) [5]float64 { return [5]float64{o + f, y, x, r, 0} }
-		tip := [3]float64{.104 - d.back, .0225, 1.13 * x}
-		m.put(LegFoot, .007, side, at(.014-.3*d.back, .088, .50*x, .72*r), at(.043-.7*d.back, .062, .84*x, .94*r), at(.072-d.back, .050, 1.02*x, 1.05*r), at(tip[0]-.014, .0295, 1.11*x, 1.02*r), at(tip[0], tip[1], tip[2], .86*r))
-		m.put(LegClaw, 0, side, at(tip[0]+.006, .0290, tip[2], .0062), at(tip[0]+.018, .0295, tip[2], .0056), at(tip[0]+.027, .0225, tip[2], .0036), at(tip[0]+.033, .0120, tip[2], .0012))
-		m.put(LegPad, 0, side, at(tip[0]-.017, .0110, tip[2], .0115*slim), at(tip[0]-.003, .0105, tip[2], .0105*slim))
+		tip := [3]float64{.104 - d.back, .0185, 1.13 * x}
+		m.put(LegFoot, .007, side, at(.014-.3*d.back, .088, .50*x, .72*r), at(.043-.7*d.back, .062, .84*x, .94*r), at(.072-d.back, .047, 1.02*x, 1.05*r), at(tip[0]-.014, .0250, 1.11*x, 1.02*r), at(tip[0], tip[1], tip[2], .86*r))
+		m.put(LegClaw, 0, side, at(tip[0]+.006, .0250, tip[2], .0062), at(tip[0]+.018, .0255, tip[2], .0056), at(tip[0]+.027, .0190, tip[2], .0036), at(tip[0]+.033, .0090, tip[2], .0012))
+		m.put(LegPad, 0, side, at(tip[0]-.017, .0088, tip[2], .0105*slim), at(tip[0]-.004, .0082, tip[2], .0092*slim))
 	}
 	for _, x := range []float64{-1, 1} {
-		m.put(LegPad, 0, side, [5]float64{o + .036, .0135, x * .0190 * slim, .0125 * slim, 0}, [5]float64{o + .050, .0125, x * .0120 * slim, .0130 * slim, 0})
+		m.put(LegPad, 0, side, [5]float64{o + .036, .0105, x * .0190 * slim, .0120 * slim, 0}, [5]float64{o + .050, .0100, x * .0120 * slim, .0120 * slim, 0})
 	}
-	m.put(LegPad, 0, side, [5]float64{o + .046, .0130, 0, .0135 * slim, 0}, [5]float64{o + .062, .0120, 0, .0125 * slim, 0})
+	m.put(LegPad, 0, side, [5]float64{o + .046, .0105, 0, .0125 * slim, 0}, [5]float64{o + .062, .0095, 0, .0112 * slim, 0})
 	if !hind {
 		m.put(LegFoot, .006, side, [5]float64{o + .000, .190, -.018, .011, 0}, [5]float64{o + .008, .160, -.034, .0100, 0})
 		m.put(LegClaw, 0, side, [5]float64{o + .013, .157, -.0385, .0052, 0}, [5]float64{o + .021, .147, -.041, .0040, 0}, [5]float64{o + .022, .135, -.040, .0008, 0})
@@ -452,7 +452,7 @@ func (m *legMaker) softPaw() {
 func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64) {
 	long, flat := front-back, [3]float64{0, 1, 0}
 	at := func(f, y, r, half float64) [5]float64 { return [5]float64{f, y, 0, r, math.Max(half-r, 0)} }
-	m.put(LegFoot, .05, flat, tubeCurve(at(back+.030, .034, .028, .56*wide), at(back+.055, .039, .033, .76*wide), at(back+.42*long, .6*high+.005, .6*high, .84*wide), at(back+.66*long, .041, .033, .92*wide), at(front-.066, .032, .024, .90*wide))...)
+	m.put(LegFoot, .05, flat, tubeCurve(at(back+.030, .031, .0275, .56*wide), at(back+.055, .036, .0325, .76*wide), at(back+.42*long, .6*high+.005, .6*high, .84*wide), at(back+.66*long, .038, .033, .92*wide), at(front-.066, .029, .0245, .90*wide))...)
 	side := m.p.Aside
 	for i := range n {
 		u := 2*float64(i)/float64(n-1) - 1
@@ -465,14 +465,14 @@ func (m *legMaker) sole(n int, back, front, high, wide, claw, clawR float64) {
 		if u*u == 1 {
 			r *= .9
 		}
-		m.put(LegFoot, .007, side, [5]float64{tip - .083, .042, .88 * x, .90 * r, 0}, [5]float64{tip - .040, .038, 1.02 * x, 1.0 * r, 0}, [5]float64{tip - .012, .0320, 1.07 * x, r, 0}, [5]float64{tip, .0275, 1.07 * x, .88 * r, 0})
+		m.put(LegFoot, .007, side, [5]float64{tip - .083, .040, .88 * x, .90 * r, 0}, [5]float64{tip - .040, .0355, 1.02 * x, 1.0 * r, 0}, [5]float64{tip - .012, .0280, 1.07 * x, r, 0}, [5]float64{tip, .0235, 1.07 * x, .88 * r, 0})
 		l := claw * (1 - .12*math.Abs(u))
-		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0360, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0400, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0300, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .009, 1.07 * x, .15 * clawR, 0})
-		m.put(LegPad, 0, side, [5]float64{tip - .018, .0125, 1.07 * x, .0130, 0}, [5]float64{tip - .003, .0120, 1.07 * x, .0120, 0})
+		m.put(LegClaw, 0, side, [5]float64{tip + .006, .0320, 1.07 * x, clawR, 0}, [5]float64{tip + .38*l, .0370, 1.07 * x, .95 * clawR, 0}, [5]float64{tip + .72*l, .0300, 1.07 * x, .62 * clawR, 0}, [5]float64{tip + l, .009, 1.07 * x, .15 * clawR, 0})
+		m.put(LegPad, 0, side, [5]float64{tip - .018, .0098, 1.07 * x, .0115, 0}, [5]float64{tip - .003, .0092, 1.07 * x, .0104, 0})
 	}
-	m.put(LegPad, 0, flat, [5]float64{front - .092, .0140, 0, .0145, .78*wide - .0145}, [5]float64{front - .068, .0135, 0, .0140, .80*wide - .0140})
+	m.put(LegPad, 0, flat, [5]float64{front - .092, .0105, 0, .0120, .78*wide - .0120}, [5]float64{front - .068, .0100, 0, .0115, .80*wide - .0115})
 	if long > .25 {
-		m.put(LegPad, 0, flat, [5]float64{back + .016, .0140, 0, .0140, .22 * wide}, [5]float64{back + .050, .0140, 0, .0145, .40 * wide}, [5]float64{back + .5*long, .0120, 0, .0125, .46 * wide})
+		m.put(LegPad, 0, flat, [5]float64{back + .022, .0105, 0, .0120, .22 * wide}, [5]float64{back + .052, .0105, 0, .0120, .40 * wide}, [5]float64{back + .5*long, .0092, 0, .0105, .46 * wide})
 	}
 }
 
