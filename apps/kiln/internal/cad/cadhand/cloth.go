@@ -1,6 +1,7 @@
 package cadhand
 
 import (
+	"fmt"
 	"math"
 	"slices"
 
@@ -442,9 +443,11 @@ func (s *Sheet) Hem(width float64) *cadcore.PolyMesh {
 			if h == nil {
 				continue
 			}
-			if n, _ := h.SelfIntersections(); n > 0 {
+			if n, at := h.SelfIntersections(); n > 0 {
+				println("hemtry", try, n, fmt.Sprint(at), s.thick)
 				continue
 			}
+			println("hemok", try, s.thick)
 			if top := h.CheckTopology(); top.Watertight && top.Volume > 0 {
 				out.Merge(h)
 				break
