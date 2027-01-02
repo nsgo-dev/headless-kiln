@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -664,12 +665,23 @@ func (f *SculptField) SweepTube(pc *scenesculpt.SculptPiece, tris int) render3d.
 // CoarseSkin is the mesh of pc, a tube laid without a grid, in at most tris triangles.
 func (f *SculptField) CoarseSkin(pc *scenesculpt.SculptPiece, tris int) render3d.Mesh {
 	sh, m := &f.Shells[pc.Tag-1], pc.Mesh
-	p, across := &f.Prims[sh.Member], sh.across()
+	coarse := func(m render3d.Mesh, tris int) render3d.Mesh {
+		p := &f.Prims[sh.Member]
+		if os.Getenv("KILN_LOCKS") == "rings" {
+			return p.Coarse(m, tris)
+		}
+		out, err := p.Thinned(m, tris)
+		if err != nil {
+			panic(err)
+		}
+		return out
+	}
+	across := sh.across()
 	if across < 0 {
-		return p.Coarse(m, tris)
+		return coarse(m, tris)
 	}
 	n := len(m.Positions) / 2
-	return scenesculpt.WithReflection(p.Coarse(render3d.Mesh{Positions: m.Positions[:n], Normals: m.Normals[:n], Indices: m.Indices[:len(m.Indices)/2]}, tris/2), across)
+	return scenesculpt.WithReflection(coarse(render3d.Mesh{Positions: m.Positions[:n], Normals: m.Normals[:n], Indices: m.Indices[:len(m.Indices)/2]}, tris/2), across)
 }
 
 // Lowered reports whether extracting f's shells sampled one at less than its resolution.
