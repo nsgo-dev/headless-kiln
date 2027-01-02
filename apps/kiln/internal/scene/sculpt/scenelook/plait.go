@@ -104,8 +104,8 @@ func drawStraw(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	x := 2*(u-math.Floor(u)) - 1
 	rows, straws := l.see(in, 0.6), l.see(in, 0.35)
-	braid := lerp(0.75, math.Sqrt(max(0, 1-away*away*away)), rows)
-	straw := lerp(0.8, math.Sqrt(max(0, 1-0.92*x*x))*(1-0.25*step(0.25, 0, away)), straws)
+	braid := held(math.Sqrt(max(0, 1-away*away*away)), 0.84, rows)
+	straw := held(math.Sqrt(max(0, 1-0.92*x*x))*(1-0.25*step(0.25, 0, away)), 0.785, straws)
 	s.Height += l.Scale * (0.26*braid + 0.13*straw*braid)
 	s.Shade = clamp01(0.75*(1-braid) + 0.35*(1-straw))
 	if s.heightOnly {
@@ -117,7 +117,7 @@ func drawStraw(s *Sample, in *Point, q [3]float64, l *Look) {
 	col := s.Color.times((0.52 + 0.28*braid + 0.28*straw) * (1 + 0.16*tone + 0.12*sun))
 	// Here and there a straw was cut green or has browned.
 	col = col.toward(col.mul(RGB{0.80, 0.86, 0.62}), straws*step(0.80, 0.95, unit01(id>>7)))
-	s.Color = col.toward(col.mul(RGB{0.62, 0.50, 0.36}), 0.55*rows*step(0.72, 1, away))
+	s.Color = col.toward(col.mul(RGB{0.62, 0.50, 0.36}), 0.55*held(step(0.72, 1, away), 0.14, rows))
 	s.Rough += -0.10*straw + 0.06*tone
 }
 
@@ -130,9 +130,12 @@ func drawWicker(s *Sample, in *Point, q [3]float64, l *Look) {
 	p.f += 0.07 * noise(scaled(q, 0.4), l.Seed+521)
 	row, y := p.row()
 	over := 0.5 + 0.5*math.Cos(math.Pi*(p.u+float64(row&1)))
+	// What the rods come to where the texels are too coarse for them: how high, how shaded and how brown, the last weighed by the light of the rods since the brown lies in their shade.
+	high, dark, brown := 0.557, 0.372, 0.117
 	if p.n > 0 && p.n < 6 {
 		// On a rim or a handle the rods only wind round.
 		over = 1
+		high, dark, brown = 0.795, 0.156, 0.025
 	}
 	see := l.see(in, 0.5)
 	round := math.Sqrt(max(0, 1-y*y))
@@ -141,7 +144,7 @@ func drawWicker(s *Sample, in *Point, q [3]float64, l *Look) {
 	stake := 0.62 * math.Sqrt(max(0, 1-x*x))
 	top := max(rod, stake)
 	s.Height += l.Scale * see * 0.42 * top
-	s.Shade = see * clamp01(0.95*(1-top)-0.05)
+	s.Shade = held(clamp01(0.95*(1-top)-0.05), dark, see)
 	if s.heightOnly {
 		return
 	}
@@ -160,7 +163,7 @@ func drawWicker(s *Sample, in *Point, q [3]float64, l *Look) {
 	tone := 2*unit01(id) - 1 + 0.9*noise(along, l.Seed+524)
 	// The bark's fine lines run along each rod.
 	fibre := l.see(in, 0.16) * noise([3]float64{t * 4, along[0] + along[2], along[1]}, l.Seed+525)
-	col := s.Color.times(lerp(0.86, 0.42+0.68*top, see) * (1 + 0.17*see*tone + 0.14*fibre))
-	s.Color = col.toward(col.mul(RGB{0.66, 0.50, 0.36}), 0.7*see*clamp01(1.3*(0.6-top)))
-	s.Rough += 0.10*(1-top)*see + 0.05*fibre
+	col := s.Color.times((0.42 + 0.68*held(top, high, see)) * (1 + 0.17*see*tone + 0.14*fibre))
+	s.Color = col.toward(col.mul(RGB{0.66, 0.50, 0.36}), 0.7*held(clamp01(1.3*(0.6-top)), brown, see))
+	s.Rough += 0.10*(1-held(top, high, see)) + 0.05*fibre
 }

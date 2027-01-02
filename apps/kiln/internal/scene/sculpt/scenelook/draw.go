@@ -145,8 +145,8 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	vein := l.fbm(in, q, 0.9, 3, 42)
 	c := cells(scaled(q, 7), l.Seed+43)
 	see := l.see(in, 0.12)
-	pore := see * step(0.16, 0.05, c.centre)
-	net := see * (1 - step(0, 0.2, c.edge))
+	pore := held(step(0.16, 0.05, c.centre), 0.005, see)
+	net := held(1-step(0, 0.2, c.edge), 0.454, see)
 	// Under slime or sweat it is taut and its pores are full: a gloss over bumps would glint like wet stone.
 	wet := step(0.45, 0.28, in.Rough)
 	fine := lerp(1, 0.25, wet)
@@ -182,7 +182,7 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 	see := l.see(in, 0.5)
 	// A ring rises slowly and drops off at its edge, into a groove no narrower than the texels can draw but shallower instead.
 	wide := min(0.45, max(0.32, 3*in.Texel/l.Scale))
-	groove := see * deep * (step(wide, 0, t) + step(1-0.55*wide, 1, t)) * lerp(0.35, 1, fresh) * math.Sqrt(0.32/wide)
+	groove := held(deep*(step(wide, 0, t)+step(1-0.55*wide, 1, t))*math.Sqrt(0.32/wide), 0.18, see) * lerp(0.35, 1, fresh)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.09}, 3.2, 3, 53)
 	h := 0.06*see*deep*t*lerp(0.3, 1, fresh) - 0.05*groove + 0.020*fibre
 	s.Height += h * l.Scale
@@ -253,9 +253,9 @@ func drawWood(s *Sample, in *Point, q [3]float64, l *Look) {
 	// Under a lacquer, which its gloss tells, the grain is filled and sanded flat and its contrast is quiet.
 	gloss := step(0.46, 0.38, in.Rough)
 	quiet := lerp(1, 0.5, gloss)
-	late := see * step(0.30, 0.92, t) * step(1.0, 0.95, t)
+	late := held(step(0.30, 0.92, t)*step(1.0, 0.95, t), 0.365, see)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.035}, 5.5, 3, 82)
-	pore := lerp(0.15, 1, side) * step(0.24, 0.46, l.see(in, 0.09)*noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83))
+	pore := lerp(0.15, 1, side) * held(step(0.24, 0.46, noise([3]float64{q[0] * 9, q[1] * 9, q[2] * 0.55}, l.Seed+83)), 0.107, l.see(in, 0.09))
 	h := 0.030*late + 0.035*fibre - 0.045*pore
 	s.Height += h * l.Scale * lerp(1, 0.15, gloss)
 	s.Shade = 0.4 * quiet * pore
@@ -298,7 +298,7 @@ func drawLeather(s *Sample, in *Point, q [3]float64, l *Look) {
 	// Leather creases where it bends, in soft folds: in the hollows of the form, never as lines across an open face.
 	wrinkle := step(0.28, 0.0, math.Abs(fold)) * clamp01(step(0.04, 0.4, -in.Curv)+step(0.2, 0.5, 1-in.Open))
 	see := l.see(in, 0.35)
-	seam := see * step(0.20, 0.02, c.edge)
+	seam := held(step(0.20, 0.02, c.edge), 0.49, see)
 	h := 0.07*see*math.Sqrt(clamp01(2.5*c.edge)) - 0.10*wrinkle + 0.06*big
 	s.Height += h * l.Scale
 	s.Shade = 0.6 * clamp01(0.5*seam+0.6*wrinkle)
@@ -328,8 +328,10 @@ func drawVelvet(s *Sample, in *Point, q [3]float64, l *Look) {
 func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 	big := l.fbm(in, q, 0.06, 3, 111)
 	see := l.see(in, 0.5)
-	weave, slub := 0.0, 0.0
+	const mean = math.Pi / 4 * 0.85
+	weave, slub := mean, 0.0
 	if see > 0 {
+		weave = 0
 		// The weave is laid from the three sides and mixed by how squarely each faces the surface.
 		p := l.bend(q, 0.35, 0.22, 112)
 		var sum float64
@@ -352,16 +354,15 @@ func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 			slub += w * (2*unit01(thread) - 1)
 			sum += w
 		}
-		weave, slub = weave/sum*see, slub/sum*see
+		weave, slub = held(weave/sum, mean, see), slub/sum*see
 	}
 	s.Height += (0.42*weave + 0.25*big) * l.Scale
-	s.Shade = 0.45 * see * (1 - weave)
+	s.Shade = 0.45 * (1 - weave)
 	if s.heightOnly {
 		return
 	}
 	lint := l.fbm(in, q, 0.5, 3, 115)
-	base := lerp(1, 0.45+0.72*weave, see)
-	col := s.Color.times(max(0.2, base*(1+0.16*slub+0.16*lint+0.18*big)))
+	col := s.Color.times(max(0.2, (0.45+0.72*weave)*(1+0.16*slub+0.16*lint+0.18*big)))
 	col = col.toward(col.times(1.5), 0.5*clamp01(1.3*in.Curv))
 	s.Color = col.toward(col.dark(0.45), 0.35*clamp01(1.5*(1-in.Open)))
 	s.Rough += 0.04 * lint
