@@ -168,7 +168,7 @@ func slice(m *cadcore.PolyMesh, corners [][]corner, value func(p, beside cadcore
 					from, to = min(from, c.f), max(to, c.f)
 				}
 			}
-			if len(slab) >= 3 && from < to {
+			if len(slab) >= 3 && (from < to || len(bounds) == 2) {
 				add(slab)
 			}
 		}
