@@ -892,7 +892,8 @@ primitives:
 			t.Fatal(err)
 		}
 		if pieces[1].Gridded == 0 {
-			t.Errorf("%s: not swept", c.name)
+			_, off := tube.Skin()
+			t.Errorf("%s: takes the grid of %.2g m, its skin is %.2g m off", c.name, field.InternalVoxel, off)
 			continue
 		}
 		for _, tris := range []int{140, 300, 1000, 4000} {

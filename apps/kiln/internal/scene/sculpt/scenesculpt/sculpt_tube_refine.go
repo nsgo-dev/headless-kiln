@@ -255,15 +255,16 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	off := 0.0
 	for i := 0; i < len(m.Indices); i += 3 {
 		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		if int(max(a, b, c)) >= end {
+			continue
+		}
 		pa, pb, pc := m.Positions[a], m.Positions[b], m.Positions[c]
 		mid, face := pa.Add(pb).Add(pc).Scale(1.0/3), pb.Sub(pa).Cross(pc.Sub(pa)).Norm()
 		// A triangle that lies the way its corners do is not turned over, and asking the field costs more.
 		if least := min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])); least < 0.5 && face.Len() > 0 && face.Dot(out(mid)) <= 0 {
 			return m, math.Inf(1)
 		}
-		if int(max(a, b, c)) < end {
-			off = max(off, math.Abs(at(mid)))
-		}
+		off = max(off, math.Abs(at(mid)))
 	}
 	return m, off
 }
