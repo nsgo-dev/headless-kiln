@@ -210,3 +210,172 @@ func TestNearStud(t *testing.T) {
 		}
 	}
 }
+
+// TestGarmentFolds lays a shirt in folds under a belt: it lies flat where the belt holds it, and over and under that it goes in and out round the body, over the seam at the back as well.
+func TestGarmentFolds(t *testing.T) {
+	for name, figure := range figures {
+		cloth := Cloth{Folds: &Folds{Name: "tunic"}}
+		f := figure()
+		belt := &Belt{At: f.Lo[1] + .4*(f.Hi[1]-f.Lo[1]), Half: .08 * (f.Hi[1] - f.Lo[1])}
+		cloth.Belt = belt
+		g, err := NewGarment(f, "shirt", nil, cloth)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := &g.plan
+		if p.waist != belt.At || p.pleats.Count != 18 || !(p.pleats.Depth > 0) {
+			t.Fatalf("%s: gathered at %.3f in %d folds %.4f deep", name, p.waist, p.pleats.Count, p.pleats.Depth)
+		}
+		// The folds alone, without the body's own shape under them.
+		round := func(y float64) (least, most, turns float64) {
+			least, most = math.Inf(1), math.Inf(-1)
+			up, last := false, 0.0
+			const steps = 720
+			for k := range steps + 1 {
+				s, c := math.Sincos(math.Pi + 2*math.Pi*float64(k)/steps)
+				v := g.gathered(Vec{p.c[0] + .1*s, y, p.c[2] + .1*c}, .5*p.half)
+				if k > 0 {
+					if math.Abs(v-last) > .25*p.pleats.Depth {
+						t.Errorf("%s: a step of %.4f in the folds at height %.3f", name, v-last, y)
+					}
+					if (v > last) != up {
+						up, turns = !up, turns+.5
+					}
+				}
+				least, most, last = min(least, v), max(most, v), v
+			}
+			return
+		}
+		if _, most, _ := round(belt.At - .9*belt.Half); most > .05*p.pleats.Depth {
+			t.Errorf("%s: under its belt the cloth stands out by %.4f", name, most)
+		}
+		for _, y := range []float64{p.hem + .01, p.waist + belt.Half + .05*p.tall} {
+			if least, most, turns := round(y); most-least < p.pleats.Depth || turns < 10 || turns > 30 {
+				t.Errorf("%s: %.0f folds from %.4f to %.4f at height %.3f", name, turns, least, most, y)
+			}
+		}
+		checkBall(t, name+" folded", g)
+	}
+}
+
+// checkBall checks that the bounds l gives hold in balls about places all over its box.
+func checkBall(t *testing.T, name string, l Layer) {
+	t.Helper()
+	rng := rand.New(rand.NewPCG(5, 8))
+	lo, hi := l.Bounds()
+	inside := 0
+	for range 20000 {
+		q := Vec{}
+		for k := range 3 {
+			q[k] = lo[k] + rng.Float64()*(hi[k]-lo[k])
+		}
+		r := .05 * (hi[1] - lo[1]) * rng.Float64()
+		least, most := l.Interval(q, r)
+		for range 3 {
+			o := Vec{rng.NormFloat64(), rng.NormFloat64(), rng.NormFloat64()}
+			at := add(q, mul(o, r*rng.Float64()/max(norm(o), 1e-9)))
+			d := l.Dist(at)
+			if d < least-1e-6 || d > most+1e-6 {
+				t.Fatalf("%s: %.5f at %v is outside %.5f to %.5f", name, d, at, least, most)
+			}
+			if d < 0 {
+				inside++
+			}
+		}
+	}
+	if inside == 0 {
+		t.Errorf("%s is empty", name)
+	}
+}
+
+// TestGarmentHem turns the edges of each garment over: the strip covers the cloth's edge, both faces of it, and nothing further in than it is wide.
+func TestGarmentHem(t *testing.T) {
+	for name, figure := range figures {
+		for _, style := range GarmentStyles {
+			g, err := NewGarment(figure(), style, nil, Cloth{Hem: &Hem{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := g.Strip()
+			if s == nil {
+				t.Errorf("%s %s has no hem", name, style)
+				continue
+			}
+			checkBall(t, name+" "+style+" hem", s)
+			rng := rand.New(rand.NewPCG(4, 4))
+			lo, hi := g.Bounds()
+			edge, bare, deep := 0, 0, 0
+			for range 60000 {
+				q := Vec{}
+				for k := range 3 {
+					q[k] = lo[k] + rng.Float64()*(hi[k]-lo[k])
+				}
+				pl, ok := g.find(q)
+				if !ok {
+					continue
+				}
+				in := g.read(g.strip, &pl)
+				if g.lap != nil {
+					in = min(in, g.read(g.lap, &pl))
+				}
+				h := math.Abs(g.read(g.h, &pl) - g.plan.ease - g.plan.thick/2)
+				if h < .4*g.plan.thick && in > 0 && in < .7*g.plan.hemWide && g.Dist(q) < 0 {
+					edge++
+					if s.Dist(q) > 0 {
+						bare++
+					}
+				}
+				if in > g.plan.hemWide+g.cell && g.lap == nil && s.Dist(q) < 0 {
+					deep++
+				}
+			}
+			if edge < 20 || bare > 0 || deep > 0 {
+				t.Errorf("%s %s: of %d places in the edge %d are bare, and the hem covers %d further in", name, style, edge, bare, deep)
+			}
+		}
+	}
+}
+
+// TestGarmentBodice cuts the sleeves off for a belt round the trunk, and leaves them for a band round an arm.
+func TestGarmentBodice(t *testing.T) {
+	f := figures["slender"]()
+	g, err := NewGarment(f, "shirt", nil, Cloth{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := g.Bodice(Vec{0, g.plan.waist, 0})
+	if b == nil {
+		t.Fatal("a belt at the waist goes round the sleeves")
+	}
+	at, _ := f.Arms[0].place(.6 * g.plan.cuffs[0].end)
+	sleeve := add(at, Vec{0, 0, f.Arms[0].Radius[0] + g.plan.ease + g.plan.thick/2})
+	if d := g.Dist(sleeve); d >= 0 {
+		t.Fatalf("the shirt has no sleeve there, but %.4f off", d)
+	}
+	if d := b.Dist(sleeve); d < 0 {
+		t.Errorf("the sleeve is still there, %.4f deep", -d)
+	}
+	if g.Bodice(at) != nil {
+		t.Error("a band round the sleeve finds none")
+	}
+}
+
+func TestGarmentRefusesFoldsTwice(t *testing.T) {
+	half := .5
+	for _, c := range []struct {
+		key   string
+		cut   *CutSpec
+		cloth Cloth
+	}{
+		{"folds", &CutSpec{Folds: &half}, Cloth{Folds: &Folds{}}},
+		{"folds", nil, Cloth{Folds: &Folds{Count: 2}}},
+		{"folds", nil, Cloth{Folds: &Folds{Depth: 1}}},
+		{"hem", nil, Cloth{Hem: &Hem{Width: 1}}},
+	} {
+		_, err := NewGarment(figures["slender"](), "shirt", c.cut, c.cloth)
+		var e *Error
+		if !errors.As(err, &e) || e.Key != c.key || e.Fix == "" {
+			t.Errorf("a wrong %s: %v", c.key, err)
+		}
+	}
+}

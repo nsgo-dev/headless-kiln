@@ -393,7 +393,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				maxB[k] = hi[k]
 			}
 		}
-	} // spread widens the bounds of cp's group, and of the main solid when it is part of that, to cp and its reflection over axis.
+	}
+	// spread widens the bounds of cp's group, and of the main solid when it is part of that, to cp and its reflection over axis.
 	spread := func(cp *scenesculpt.CompiledPrim, axis string) {
 		lo, hi := scenesculpt.PrimBounds(cp)
 		if cp.Group >= 0 {
