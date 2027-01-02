@@ -58,8 +58,9 @@ type SurfaceShader struct {
 	pieces *scenepiece.Set
 	// vanes are the feathers of each primitive, nil for one that has none.
 	vanes []*scenefeather.Vanes
-	// reaches are how far the coats look round on the whole sculpt.
+	// reaches are how far the coats look round on the whole sculpt, and sees the places in it of those of each material.
 	reaches []float64
+	sees    [][]int
 }
 
 // NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
@@ -98,6 +99,16 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 			}
 		}
 	}
+	sh.sees = make([][]int, len(f.Materials))
+	for m := range f.Materials {
+		if l := f.Materials[m].Look; l != nil {
+			for _, r := range l.Reaches() {
+				if i := slices.Index(sh.reaches, r); i >= 0 {
+					sh.sees[m] = append(sh.sees[m], i)
+				}
+			}
+		}
+	}
 	for i := range f.Prims {
 		if f.Prims[i].Tints {
 			sh.tints = append(sh.tints, int32(i))
@@ -111,6 +122,19 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 
 // Reaches are how far in metres the coats look round on the whole sculpt, each once and a first 0 for AORadius, or none when what each surface knows of itself is enough.
 func (sh *SurfaceShader) Reaches() []float64 { return sh.reaches }
+
+// Sees sets in need, which has a place for each of Reaches, those that Shade reads where the primitives hold the shares ground.
+func (sh *SurfaceShader) Sees(ground []float64, need []bool) {
+	clear(need)
+	for i, w := range ground {
+		if w == 0 || sh.f.Prims[i].Tints {
+			continue
+		}
+		for _, k := range sh.sees[sh.f.Prims[i].Mat] {
+			need[k] = true
+		}
+	}
+}
 
 // Waters are the materials from which coats take the water they grow by, as Look.Waters names them, each once.
 func (sh *SurfaceShader) Waters() []string {
@@ -176,7 +200,7 @@ func (sh *SurfaceShader) Tinted(w []float64) bool {
 	return false
 }
 
-// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv; wets is how wet it is, by Waters, and around what its coats see of the whole sculpt, by Reaches. It reports false where no primitive with a surface paints.
+// Shade draws the point p, whose colour weights are w and without the tinting paints ground, on the surface with unit normal n, open to the sky by ao and curved by curv; wets is how wet it is, by Waters, and around what its coats see of the whole sculpt, by Reaches, of which those that Sees leaves out may be missing. It reports false where no primitive with a surface paints.
 //
 // A pattern in sculpt space is drawn once for all the primitives of its material, so it runs on across their blends, and one that follows the grain, or lies on a piece of a cover, once per primitive. A paint that names only a colour tints what lies under it instead of covering its pattern.
 func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv float64, wets []scenelook.Water, around ...scenelook.Around) (ShadedTexel, bool) {

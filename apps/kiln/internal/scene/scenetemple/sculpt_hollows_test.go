@@ -3,10 +3,13 @@ package scenetemple
 import (
 	"context"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // hollowSrc is a floor with a tile lying on it, each a surface of its own, in red with a green coat.
@@ -102,5 +105,40 @@ func TestPatinaOnSculpt(t *testing.T) {
 	away, _ = greenOnTop(t, stone, 0.2, 0.29)
 	if foot < away+0.03 {
 		t.Errorf("the stone's share of green is %.3f at the foot of the bronze and %.3f away from it", foot, away)
+	}
+}
+
+// TestShaderSees checks that only the materials that hold a share of a texel say how far to look round from it, and a paint that names only a colour none.
+func TestShaderSees(t *testing.T) {
+	f := compilePBRSculpt(t, `version: 1
+resolution: 32
+materials:
+  - {name: straw, color: '#c0a050', coats: [{color: '#604020', where: cavity, amount: 0.5, reach: 0.01}, {color: '#806040', where: edge, amount: 0.2, reach: 0.05}]}
+  - {name: stone, color: '#808080', coats: [{color: '#304020', where: cavity, amount: 0.5, reach: 0.05}]}
+  - {name: fur, color: '#604020'}
+primitives:
+  - {shape: sphere, pos: [-0.3, 0, 0], radius: 0.2, material: straw}
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.2, material: stone}
+  - {shape: sphere, pos: [0.3, 0, 0], radius: 0.2, material: fur}
+  - {shape: sphere, op: paint, pos: [0, 0, 0.2], radius: 0.05, color: '#ff0000'}
+`)
+	mesh := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}, UVs: []math3d.Vec2{{}, {X: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2}}
+	sh := f.NewSurfaceShader([]render3d.Mesh{mesh}, math3d.Mat4Identity(), 64)
+	if got := sh.Reaches(); !slices.Equal(got, []float64{0.01, 0.05}) {
+		t.Fatalf("the coats look %v far", got)
+	}
+	for _, c := range []struct {
+		ground []float64
+		want   []bool
+	}{
+		{[]float64{0.5, 0, 0.5, 0}, []bool{true, true}},
+		{[]float64{0, 0.1, 0.9, 0}, []bool{false, true}},
+		{[]float64{0, 0, 1, 0}, []bool{false, false}},
+		{[]float64{0, 0, 0, 1}, []bool{false, false}},
+	} {
+		need := []bool{true, true}
+		if sh.Sees(c.ground, need); !slices.Equal(need, c.want) {
+			t.Errorf("shares %v need the reaches %v, want %v", c.ground, need, c.want)
+		}
 	}
 }
