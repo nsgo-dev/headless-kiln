@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"os"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -154,6 +156,9 @@ func (s *reviewShot) failed() error {
 func viewsAtOnce(n int, device rendercore.DeviceInfo) int {
 	if device.Device != rendercore.DeviceCPU {
 		return 1
+	}
+	if v, err := strconv.Atoi(os.Getenv("KPAINT")); err == nil {
+		return min(v, n)
 	}
 	return max(1, min(runtime.GOMAXPROCS(0)/viewCores, n, parallel.MaxReplicas))
 }
