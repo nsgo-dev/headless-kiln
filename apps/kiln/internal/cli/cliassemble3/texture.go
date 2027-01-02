@@ -29,6 +29,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -41,6 +42,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenesurface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -560,7 +562,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err := scenemeshops.ApplyTiledProcTex(context.Background(), sc.Built, res, name, scenelod.TileOptions{TileSize: tileSize, Strip: strip, Repeat: !hasBakedMasks}); err != nil {
 				return err
 			}
-			outBytes, eerr := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
+			outBytes, eerr := encodeTextured(sc, inPath)
 			if eerr != nil {
 				return eerr
 			}
@@ -856,7 +858,7 @@ func runTextureBake3D(a *cliassemble2.App, set map[string]bool, cfg climesh.Text
 		if err := sceneproctex.ApplyProcTexToBuilt(sc.Built, bres.ProcTexResult, matName, false); err != nil {
 			return err
 		}
-		outBytes, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
+		outBytes, err := encodeTextured(sc, cfg.Bake3DPath)
 		if err != nil {
 			return err
 		}
@@ -924,6 +926,25 @@ func surfaceNames() string {
 	return strings.Join(names, ", ")
 }
 
+// encodeTextured writes sc, the model at inPath in its new materials, as a .glb that keeps the names of its solids, by which kiln rig tells a figure's plates from its body.
+func encodeTextured(sc *sceneclothedit1.Scene, inPath string) ([]byte, error) {
+	out, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
+	if err != nil {
+		return nil, err
+	}
+	if clicore.IsCADFile(inPath) {
+		return sceneautorig.SetPartNames(out, clicore.CADPartNames(sc))
+	}
+	if strings.ToLower(filepath.Ext(inPath)) != ".glb" {
+		return out, nil
+	}
+	in, err := os.ReadFile(inPath)
+	if err != nil {
+		return nil, err
+	}
+	return sceneautorig.SetPartNames(out, sceneautorig.ReadPartNames(in))
+}
+
 // runTextureAuto gives the untextured materials of the model at inPath the maps of the surfaces they stand for and writes it to out.
 func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, preview, sizeStr string, tileSize float64, opts scenesurface.Options, strict, asJSON bool) error {
 	for _, f := range slices.Sorted(maps.Keys(set)) {
@@ -987,7 +1008,7 @@ func runTextureAuto(a *cliassemble2.App, set map[string]bool, inPath, out, previ
 	if err := unskipped(inPath, res, len(opts.Skip), strict, &doc); err != nil {
 		return err
 	}
-	raw, err := sceneexportglb.EncodeGLBFull(sc.Built, scenefbx.ModelAnimations(sc.Built))
+	raw, err := encodeTextured(sc, inPath)
 	if err != nil {
 		return err
 	}
