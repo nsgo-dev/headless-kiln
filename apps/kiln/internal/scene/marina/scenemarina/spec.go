@@ -32,7 +32,7 @@ var (
 	SculptOrients          = []string{"world", "bone"}
 )
 
-var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos, a or points to gap from the solid.", Fields: []formspec.Field{
+var SculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Puts pos, a or points gap off the solid.", Fields: []formspec.Field{
 	formspec.Key("gap", formspec.Num()).Def("0").In("m").Note("<0 sinks in"),
 	formspec.Key("dir", formspec.Vec(formspec.Num(), 3)).Note("default: closest"),
 	formspec.Key("mode", formspec.Enum(SculptSnapModes...)).Def("onto"),
@@ -55,7 +55,7 @@ var SculptCoatObj = &formspec.Object{Name: "Coat", Fields: []formspec.Field{
 
 // SculptFurObj is a fur key's mapping.
 var SculptFurObj = &formspec.Object{Name: "Fur", Fields: []formspec.Field{
-	formspec.Key("length", formspec.Num()).In("m").Def("3% of the model"),
+	formspec.Key("length", formspec.Num()).In("m").Def("3% of model"),
 	formspec.Key("density", formspec.Num()).In("/cm²"),
 	formspec.Key("clump", formspec.Num()).Def("0.5").Note("0 plush..1 shaggy"),
 	formspec.Key("colors", formspec.List(formspec.Str())).Note("[root,tip]"),
@@ -142,13 +142,13 @@ var SculptNotes = map[string]formspec.Note{
 
 	"SculptMaterial":                {Doc: "Unset keys: the file's."},
 	"SculptMaterial.name":           {Required: true},
-	"SculptMaterial.surface":        {Enum: scenelook.Names(), Doc: "baked"},
+	"SculptMaterial.surface":        {Enum: scenelook.Names()},
 	"SculptMaterial.surfaceScale":   {Default: "1"},
 	"SculptMaterial.surfaceRelief":  {Default: "1"},
 	"SculptMaterial.variation":      {Doc: "0..1"},
 	"SculptMaterial.transmission":   {Doc: "glass: 1"},
 	"SculptMaterial.colorDepth":     {Unit: "m"},
-	"SculptGlow":                    {Doc: "A lamp inside."},
+	"SculptGlow":                    {Doc: "Lamp inside."},
 	"SculptGlow.color":              {Required: true},
 	"SculptGlow.strength":           {Default: "1"},
 	"SculptBone.name":               {Required: true},
@@ -235,9 +235,9 @@ var SculptNotes = map[string]formspec.Note{
 	"SculptDeform.amplitude":        {Unit: "m"},
 	"SculptDeform.frequency":        {Doc: "1/m"},
 	"SculptDeform.phase":            {Unit: "rad", Default: "0"},
-	"SculptDeform.ribs":             {Doc: "billow: paths from pos"},
+	"SculptDeform.ribs":             {Doc: "billow: from pos"},
 	"SculptFlow":                    {Doc: "One key."},
-	"SculptFlow.tube":               {Doc: "centre; of a group: each tube's"},
+	"SculptFlow.tube":               {Doc: "centre; group: each tube's"},
 	"SculptRegion.shape":            {Enum: SculptRegions, Required: true},
 	"SculptRegion.rot":              {Unit: "rad"},
 	"AssemblyDoc.version":           {Required: true, Doc: "1"},
@@ -343,11 +343,10 @@ var SculptNotes = map[string]formspec.Note{
 	"HandSpec.spread":                 {Default: "1"},
 	"HandSpec.broad":                  {Default: "1"},
 	"HandSpec.side":                   {Enum: scenelay.HandSides},
-	"LegSpec.hind":                    {Doc: "rear one if unset"},
+	"LegSpec.hind":                    {Doc: "rear if unset"},
 	"LegSpec.broad":                   {Default: "1"},
 	"LegSpec.foot":                    {Doc: "size", Default: "1"},
 	"LegSpec.sock":                    {Doc: "foot colour"},
-	"LegSpec.claw":                    {Default: "dark horn"},
 	"CutSpec":                         {Doc: "hem, top, waist: heights"},
 	"CutSpec.neckline":                {Enum: scenelay.CutWords["neckline"]},
 	"CutSpec.collar":                  {Enum: scenelay.CutWords["collar"]},
