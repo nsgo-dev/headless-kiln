@@ -4,9 +4,9 @@ A scene is a folder of .glb pieces and one `*.scene.yaml` that places and lights
 
 ## Files
 
-- Living room: `scene/living.sh` (furniture from generators), `scene/living-shell.cad.yaml` (two walls, window hole, skirting), `scene/living-lid.cad.yaml` (ceiling and the other walls, for pictures from inside), `scene/living-picture.cad.yaml` (print on the wall), `scene/living.scene.yaml` (placing, light, camera).
+- Living room: `scene/living.sh` (furniture from generators), `scene/living-shell.cad.yaml`, `scene/living-lid.cad.yaml` (ceiling and the other walls), `scene/living-picture.cad.yaml`, `scene/living.scene.yaml`.
 - Study, closed on three sides, with a fire: `scene/pieces.sh`, `scene/shell.cad.yaml`, `scene/study.scene.yaml`; the same commands.
-- Outdoors: `scene/forest.sh` (props, trees, ground), `scene/forest.yaml` (what grows where), `scene/camp.scene.yaml` (night camp in a clearing).
+- Outdoors: `scene/forest.sh`, `scene/forest.yaml`, `scene/camp.scene.yaml` (night camp).
 - Level: `scene/level.txt` (map drawn in characters).
 
 ## A room
@@ -82,7 +82,7 @@ kiln gen kit ground -biome meadow -size 9 -prop tent.glb@-0.7,-1.9,12 -o site.gl
 kiln render site.glb -size 1280x720 -orbit 30,14 -o site.png
 ```
 
-`-prop file@x,z,yaw,scale` may be repeated; `-at x,z` prints the height of the ground there. The tent is complete, with floor, flaps and pegs: add none by hand. A material that must stay as it is: `kiln texture -auto x.glb -skip brass -o x.glb`, one read wrongly: `-as body=brushed`, all of it weaker: `-strength 0.5`.
+`-prop file@x,z,yaw,scale` may be repeated; `-at x,z` prints the height of the ground there. The tent has its floor, flaps and pegs. A material that must stay as it is: `kiln texture -auto x.glb -skip brass -o x.glb`, one read wrongly: `-as body=brushed`, all of it weaker: `-strength 0.5`.
 
 ## A level from a map
 
@@ -99,11 +99,12 @@ Add props, brighter lights and a camera at eye height to the scene it wrote. Col
 
 ## Good numbers
 
-The sun through the window, with a patch of it on the sofa or the rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; no black corners (raise `exposure`); things near and far; something on every table and a picture on a bare wall; chairs turned the way people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
+The sun through the window, with a patch of it on sofa or rug that keeps its pattern (a white patch: less `intensity`), or one main light, and one or two small ones of another colour; no black corners (raise `exposure`); things near and far; something on every table, a picture on a bare wall; chairs turned as people leave them; camera 1.3 to 1.6 m high, fov 35 to 45, the furniture filling the frame. `tonemapping: agx` keeps sunlit patches from burning out.
 
 ## What goes wrong
 
 - `extra-shadow-light`: only the first point light with `shadows: true` casts any; give it to the main lamp alone.
-- Lamps and flames glow but light nothing: put a `point` light at each, over embers an `area` light facing up (`rotX: 1.57`), for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. A `floorlamp` with `shadows: true` on that light throws hard cones on the walls: leave it off.
+- Lamps and flames glow but light nothing: put a `point` light in each; over embers an `area` light facing up (`rotX: 1.57`), for a fire `#ffa25c` to `#ffb473` (deeper orange dyes stone and wood), with `aces`: `agx` turns coals pink. No `shadows: true` in a `floorlamp`: it throws hard cones on the walls.
+- `lamp-glint`: water or polish shows a lamp's light as a white dot. Water of its own mesh: `layers: 2`, the lights `lightMask: 1`; one with the ground: the lights `specular: 0`, more glow. Drafts mirror lamps with `environment` `ssr: {}`.
 
 Stop when nothing floats or cuts another piece and the picture reads as a thumbnail.
