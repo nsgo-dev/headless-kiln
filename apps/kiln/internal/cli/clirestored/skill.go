@@ -33,7 +33,7 @@ const skillName = "kiln"
 
 func defineSkill(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	install := fs.String("install", "", "install the skill as a directory named kiln in each of the comma-separated skills `dirs`, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln")
-	start := fs.Bool("start", false, "print all that a first model needs in one go, for each recipe/example: the recipe, the example and the keys of the example's file format; for a recipe alone, the recipe and the keys of the format its examples have")
+	start := fs.Bool("start", false, "print all that a first model needs in one go, for each recipe/example: the recipe, the example and the keys of the example's file format, with those of a clip's poses for what moves; for a recipe alone, the recipe and the keys of the format its examples have")
 	return func(args []string) error {
 		if *install != "" && len(args) != 0 {
 			return clicore.Usagef("-install installs the whole skill; leave out %s", args[0])
@@ -109,6 +109,7 @@ func skillStart(names []string) ([]byte, error) {
 		out.Write(text)
 	}
 	var formats []string
+	moves := false
 	for _, name := range names {
 		p, err := skillPath(name)
 		if err != nil {
@@ -126,12 +127,19 @@ func skillStart(names []string) ([]byte, error) {
 				return nil, err
 			}
 			section(f, text)
+			// A recipe that has clips made of poses needs the keys of those too.
+			if f == recipe && bytes.Contains(text, []byte(".tween.yaml")) {
+				moves = true
+			}
 		}
 		for _, format := range clibakemaps.FormatNames {
 			if strings.HasSuffix(example, "."+format+".yaml") && !slices.Contains(formats, format) {
 				formats = append(formats, format)
 			}
 		}
+	}
+	if moves && !slices.Contains(formats, "tween") {
+		formats = append(formats, "tween")
 	}
 	for _, format := range formats {
 		text, err := clibakemaps.FormatSpec(format)
