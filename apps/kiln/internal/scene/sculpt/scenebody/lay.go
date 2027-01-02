@@ -133,7 +133,7 @@ func (b *body) measure() {
 	}
 	line(b.hip, b.knee, b.thigh, .006*u)
 	top := b.sides[0]
-	b.sides = append([]row{{vec{.93 * top.p[0], top.p[1] + .055*u, top.p[2]}, .80 * top.side, .84 * top.deep}}, b.sides...)
+	b.sides = append([]row{{vec{.93 * top.p[0], top.p[1] + .060*u, top.p[2]}, .84 * top.side, .88 * top.deep}}, b.sides...)
 	line(b.knee, b.ankle, b.shin[1:], -.002)
 	for _, r := range b.sides {
 		b.legLine = append(b.legLine, node{p: r.p, r: min(r.side, r.deep), wide: max(r.deep-r.side, 0), s: r.p[1]})
@@ -169,6 +169,9 @@ func between(line []node, s0, s1, gap float64) []node {
 // torso lays the trunk from the height lo up, as a tube of elliptic sections.
 func (b *body) torso(name string, lo float64) {
 	nodes := []node{section3(b, lo)}
+	if lo <= b.trunk[0][0] {
+		nodes = b.seatEnd()
+	}
 	for _, r := range b.stations() {
 		if r[0] > lo+.01 {
 			nodes = append(nodes, section3(b, r[0]))
@@ -371,6 +374,15 @@ func (b *body) belly() {
 	b.put("bellyLine", part{nodes: line, up: &vec{1, 0, 0}, single: true, cut: true, k: .030 * u})
 	_, deep, z := b.trunkRow(navel)
 	b.put("navel", part{pos: vec{0, navel, z + deep + .003*u}, radii: vec{.0065 * u, .0100 * u, .0120 * u}, single: true, cut: true, k: .012 * u})
+}
+
+// seatEnd is the lower end of the trunk's tube, which goes straight down into the pelvis: twice the same section, as a slope up to it would leave a corner all round.
+func (b *body) seatEnd() []node {
+	n := section3(b, b.trunk[0][0])
+	up := n
+	up.p[1] += .012 * b.u
+	up.s = up.p[1]
+	return []node{n, up}
 }
 
 // pelvis closes the trunk below its broadest place, where the tube ends flat and the two are one surface. It is hardly blended, since a blend of two surfaces that lie in each other stands out as a ledge.

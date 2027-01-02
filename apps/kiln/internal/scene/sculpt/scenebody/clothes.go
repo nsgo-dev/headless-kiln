@@ -35,8 +35,11 @@ func (b *body) cloth(name, material string, grow float64) {
 func (b *body) trousers(material string, top, cuff float64) {
 	u := b.u
 	b.cloth("trousers", material, 0)
-	var nodes []node
-	for _, r := range b.stations() {
+	nodes := b.seatEnd()
+	for i := range nodes {
+		nodes[i].r += .0022
+	}
+	for _, r := range b.stations()[1:] {
 		if r[0] < top-.02*u {
 			n := section3(b, r[0])
 			n.r += .0022
