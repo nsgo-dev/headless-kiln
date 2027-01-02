@@ -1217,7 +1217,7 @@ kiln gen tex denim [flags]
 | `-out-mask file` |  | optional extra grayscale warp/weft or yarn/gap mask PNG file |
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
 | `-repeat repeat` | `4` | with -style indigo, stonewash or charcoal, twill weave pattern repeat count per tile (1..64); with -style selvedge, faded or duck-canvas 1..16 |
-| `-scale frequency` | `32` | thread repeat frequency across the tile (4..256) |
+| `-scale frequency` | `96` | thread repeat frequency across the tile (4..256); with a style other than denim default 32 |
 | `-seed seed` | `1` | deterministic integer seed; with -style indigo, stonewash, charcoal, selvedge, faded or duck-canvas default 42 |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height; with -style indigo, stonewash or charcoal 16..4096; with -style selvedge, faded or duck-canvas 32..2048 |
 | `-style style` | `denim` | woven textile style (denim, canvas, ripstop, tweed, burlap), or indigo, stonewash, charcoal, selvedge, faded or duck-canvas; indigo and the styles after it write a normal map too; kiln gen tex canvas, burlap and herringbone are the full versions of canvas, burlap and tweed, and kiln gen tex kevlarweave makes ripstop nylon as five PBR maps |

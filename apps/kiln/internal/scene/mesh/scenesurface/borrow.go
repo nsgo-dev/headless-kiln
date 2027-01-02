@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexheight2normal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexmagic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexnormal2height"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexsandstone"
@@ -26,6 +27,8 @@ var lent = map[Surface]borrowed{
 	Slate:   {maps: roof(mediatexsandstone.TexRoofModeSlate, mediatexsandstone.TexRoofPresetEnglishSlate, 8, 8), contrast: 0.7, hue: 0.6, bump: 1.4, rough: 0.9},
 	Thatch:  {maps: roof(mediatexsandstone.TexRoofModeThatch, mediatexsandstone.TexRoofPresetCottageThatch, 8, 6), contrast: 1, hue: 1, bump: 1.6, rough: 0.97},
 	Shingle: {maps: shingle, contrast: 0.9, hue: 0.8, bump: 1.4, rough: 0.94},
+	Grass:   {maps: blades(12), contrast: 0.55, hue: 0, bump: 1.6, rough: 0.95},
+	Straw:   {maps: blades(7), contrast: 0.5, hue: 0, bump: 2, rough: 0.96},
 	Marble:  {maps: marble, contrast: 0.6, hue: 0.8, rough: 0.9},
 	Knit:    {maps: knit(mediatexmagic.TexKnitStockinette), contrast: 0.45, hue: 1, bump: 1.6, rough: 0.97},
 	Wicker:  {maps: knit(mediatexmagic.TexKnitWicker), contrast: 0.7, hue: 1, bump: 2, rough: 0.85},
@@ -50,6 +53,20 @@ func shingle(size int, seed int64) (colour, height *image.NRGBA, err error) {
 	o.Width, o.Height, o.MossAmount, o.Seed = size, size, 0, seed+1
 	m, _, err := mediatexspecaa.GenerateTexShingleSet(o)
 	return m.Albedo, m.Height, err
+}
+
+// blades draws blades of grass that lie this way and that, or as dry ones the stalks of straw, scale clumps to a side.
+func blades(scale int) func(int, int64) (*image.NRGBA, *image.NRGBA, error) {
+	return func(size int, seed int64) (colour, height *image.NRGBA, err error) {
+		o := mediatexheight2normal.DefaultTexGrassOptions()
+		o.Width, o.Height, o.Scale, o.Density, o.Seed = size, size, scale, 1, seed+1
+		if colour, _, err = mediatexheight2normal.GenerateTexGrass(o); err != nil {
+			return nil, nil, err
+		}
+		o.HeightMap = true
+		height, _, err = mediatexheight2normal.GenerateTexGrass(o)
+		return colour, height, err
+	}
 }
 
 func marble(size int, seed int64) (colour, height *image.NRGBA, err error) {

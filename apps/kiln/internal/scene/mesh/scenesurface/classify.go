@@ -48,6 +48,8 @@ const (
 	Leather Surface = "leather"
 	Rope    Surface = "rope"
 	Foliage Surface = "foliage"
+	Grass   Surface = "grass"
+	Straw   Surface = "straw"
 	Paint   Surface = "paint"
 	// PolishedWood is the wood of furniture, instruments and cases, sanded fine under oil or lacquer: a close, quiet grain in one piece, without boards, cracks or sawn ends.
 	PolishedWood Surface = "polished-wood"
@@ -66,7 +68,7 @@ const (
 )
 
 // Surfaces are the surfaces a material can be given, in the order a message lists them.
-var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Marble, Concrete, Plaster, Terracotta, Brick, Masonry, Tiles, Roof, Slate, Shingle, Thatch, Bark, Soil, Sand, Moss, Cloth, Twill, Knit, Wicker, Velvet, Leather, Rope, Foliage, Paint, PaintedWood, Glaze, Bread, Ember, Sky, Plain}
+var Surfaces = []Surface{Wood, PolishedWood, Metal, Polished, Brushed, Cast, Worn, Stone, Marble, Concrete, Plaster, Terracotta, Brick, Masonry, Tiles, Roof, Slate, Shingle, Thatch, Bark, Soil, Sand, Moss, Cloth, Twill, Knit, Wicker, Velvet, Leather, Rope, Foliage, Grass, Straw, Paint, PaintedWood, Glaze, Bread, Ember, Sky, Plain}
 
 // surfaceWords are the words of a material's name that tell its surface.
 var surfaceWords = map[Surface]string{
@@ -92,8 +94,10 @@ var surfaceWords = map[Surface]string{
 	Knit:       "knit knitted knitwear crochet crocheted sweater jumper pullover cardigan beanie mitten mittens",
 	Velvet:     "velvet velour velveteen felt baize nap plush fleece chenille",
 	Leather:    "leather hide rawhide suede strap straps saddle holster",
-	Rope:       "rope ropes twine cord cordage rigging hemp straw string",
-	Foliage:    "leaf leaves foliage grass bush hedge ivy vine canopy turf fern shrub",
+	Rope:       "rope ropes twine cord cordage rigging hemp string",
+	Foliage:    "leaf leaves foliage bush hedge ivy vine canopy fern shrub",
+	Grass:      "grass turf lawn meadow pasture sod",
+	Straw:      "straw hay reeds haystack",
 	Moss:       "moss lichen",
 	Soil:       "dirt mud soil earth ground",
 	Sand:       "sand dune dunes",

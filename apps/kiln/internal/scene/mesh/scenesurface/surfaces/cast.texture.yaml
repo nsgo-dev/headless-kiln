@@ -2,12 +2,11 @@ version: 1
 name: cast
 size: 512
 color: '#ffffff'
-roughness: 0.8
+roughness: 0.72
 metallic: 1
-bump: 0.7
-occlusion: 0.2
+bump: 0.5
+occlusion: 0.1
 layers:
-  - {name: cast, pattern: fbm, period: 6, octaves: 5, levels: [0.25, 0.75], color: ['#cfcfd2', '#ffffff'], blend: multiply, opacity: 0.8, roughness: [1, 0.66]}
-  - {name: fine, pattern: noise, period: 72, height: 0.18, color: ['#e2e2e4', '#ffffff'], blend: multiply, opacity: 0.5}
-  - {name: smudge, pattern: fbm, period: 3, octaves: 4, levels: [0.5, 0.75], roughness: 0.96, color: '#b9b4ae', blend: multiply, opacity: 0.45}
-  - {name: scuffs, pattern: scratches, period: 5, count: 3, length: 0.6, width: 0.006, jitter: 1, height: -0.25, color: '#ffffff', roughness: 0.6, opacity: 0.35}
+  - {name: tone, pattern: perlin, period: 3, octaves: 2, color: ['#e6e6e8', '#ffffff'], blend: multiply, opacity: 0.8}
+  - {name: sandy, pattern: perlin, period: 60, octaves: 3, levels: [0.2, 0.8], height: 0.5, color: ['#dcdcde', '#ffffff'], blend: multiply, opacity: 0.7}
+  - {name: pits, pattern: perlin, period: 44, octaves: 2, levels: [0.66, 0.8], height: -0.4, color: '#8c8c90', blend: multiply, opacity: 0.6, roughness: 0.85}

@@ -52,7 +52,7 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim)
 	fs.StringVar(&styleStr, "style", string(mediacore.DefaultTexDenimStyle), "woven textile `style` ("+strings.Join(mediacore.ListTexDenimStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexDenimMode), "primary output `mode` ("+strings.Join(mediacore.ListTexDenimModes(), ", ")+")")
-	fs.IntVar(&scale, "scale", mediacore.DefaultTexDenimScale, fmt.Sprintf("thread repeat `frequency` across the tile (%d..%d)", mediacore.MinTexDenimScale, mediacore.MaxTexDenimScale))
+	fs.IntVar(&scale, "scale", mediacore.TwillTexDenimScale, fmt.Sprintf("thread repeat `frequency` across the tile (%d..%d); with a style other than denim default %d", mediacore.MinTexDenimScale, mediacore.MaxTexDenimScale, mediacore.DefaultTexDenimScale))
 	fs.Float64Var(&wear, "wear", mediacore.DefaultTexDenimWear, fmt.Sprintf("stonewash fading and fuzz distress `intensity` (%g..%g)", mediacore.MinTexDenimWear, mediacore.MaxTexDenimWear))
 	fs.StringVar(&warpColor, "warp-color", "", "warp yarn `#RRGGBB` hex color (defaults per style)")
 	fs.StringVar(&weftColor, "weft-color", "", "weft yarn `#RRGGBB` hex color (defaults per style)")
@@ -97,6 +97,12 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if err := tdnmCheckFloatRange("wear", wear, mediacore.MinTexDenimWear, mediacore.MaxTexDenimWear); err != nil {
 			return err
+		}
+
+		given := false
+		fs.Visit(func(f *flag.Flag) { given = given || f.Name == "scale" })
+		if !given && style != mediacore.TexDenimStyleDenim {
+			scale = mediacore.DefaultTexDenimScale
 		}
 
 		opts := mediacore.TexDenimOptions{

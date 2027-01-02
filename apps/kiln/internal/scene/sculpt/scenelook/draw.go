@@ -147,7 +147,11 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	see := l.see(in, 0.12)
 	pore := see * step(0.16, 0.05, c.centre)
 	net := see * (1 - step(0, 0.2, c.edge))
-	h := 0.030*vein - 0.010*net - 0.030*pore
+	// Under slime or sweat it is taut and its pores are full: a gloss over bumps would glint like wet stone.
+	wet := step(0.45, 0.28, in.Rough)
+	fine := lerp(1, 0.25, wet)
+	pore, net = pore*fine, net*fine
+	h := 0.030*vein*lerp(1, 0.15, wet) - 0.010*net - 0.030*pore
 	s.Height += h * l.Scale
 	s.Shade = 0.25 * clamp01(0.3*net+pore)
 	if s.heightOnly {
@@ -159,9 +163,9 @@ func drawSkin(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{1.10, 0.74, 0.66}), blood*0.42)
 	col = col.toward(col.mul(RGB{0.94, 0.98, 0.84}), 0.6*step(0.0, 0.45, -big))
 	spot := step(0.50, 0.62, l.see(in, 0.25)*noise(scaled(q, 2.7), l.Seed+44))
-	col = col.toward(col.mul(RGB{0.62, 0.48, 0.38}), 0.6*spot)
+	col = col.toward(col.mul(RGB{0.62, 0.48, 0.38}), 0.6*spot*lerp(1, 0.5, wet))
 	s.Color = col.toward(col.dark(0.55), 0.30*clamp01(0.3*net+pore))
-	s.Rough += 0.05*net - 0.07*step(0, 0.5, vein) - 0.08*clamp01(in.Curv)
+	s.Rough += fine * (0.05*net - 0.07*step(0, 0.5, vein) - 0.08*clamp01(in.Curv))
 }
 
 func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -170,51 +174,48 @@ func drawHorn(s *Sample, in *Point, q [3]float64, l *Look) {
 		along = 0.5
 	}
 	// Rings crowd and spread along the horn and wobble around it.
-	a := q[2]*1.5 + 0.55*noise([3]float64{q[0] * 0.5, q[1] * 0.5, q[2] * 0.5}, l.Seed+51)
+	a := q[2]*2.1 + 0.40*noise([3]float64{q[0] * 0.5, q[1] * 0.5, q[2] * 0.5}, l.Seed+51)
 	n := math.Floor(a)
 	t := a - n
 	deep := 0.45 + 0.55*unit01(hash3(int64(n), 0, 0, l.Seed+52))
 	fresh := step(1.0, 0.35, along)
 	see := l.see(in, 0.5)
 	// A ring rises slowly and drops off at its edge, into a groove no narrower than the texels can draw but shallower instead.
-	wide := min(0.4, max(0.18, 2.2*in.Texel/l.Scale))
-	groove := see * deep * (step(wide, 0, t) + step(1-0.55*wide, 1, t)) * lerp(0.35, 1, fresh) * math.Sqrt(0.18/wide)
+	wide := min(0.45, max(0.32, 3*in.Texel/l.Scale))
+	groove := see * deep * (step(wide, 0, t) + step(1-0.55*wide, 1, t)) * lerp(0.35, 1, fresh) * math.Sqrt(0.32/wide)
 	fibre := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.09}, 3.2, 3, 53)
-	h := 0.14*see*deep*t*lerp(0.3, 1, fresh) - 0.12*groove + 0.045*fibre
+	h := 0.06*see*deep*t*lerp(0.3, 1, fresh) - 0.05*groove + 0.020*fibre
 	s.Height += h * l.Scale
-	s.Shade = 0.7 * clamp01(groove)
+	s.Shade = 0.25 * clamp01(groove)
 	if s.heightOnly {
 		return
 	}
 	tone := 2*unit01(hash3(int64(n), 1, 0, l.Seed+52)) - 1
-	col := s.Color.times(lerp(0.34, 1.22, step(0.0, 0.75, along)) * (1 + 0.13*tone*see + 0.50*fibre))
+	col := s.Color.times(lerp(0.50, 1.12, step(0.0, 0.8, along)) * (1 + 0.05*tone*see + 0.11*fibre))
 	col = col.toward(col.mul(RGB{1.08, 0.94, 0.76}), step(0, 0.4, noise(scaled(q, 0.6), l.Seed+54)))
 	col = col.toward(col.times(1.5), 0.5*clamp01(in.Curv))
-	s.Color = col.toward(s.Color.dark(0.12), 0.85*clamp01(groove))
-	s.Rough += 0.30*groove - 0.10*step(0.5, 1, along) - 0.12*fibre
+	s.Color = col.toward(col.dark(0.50), 0.36*clamp01(groove))
+	s.Rough += 0.18*groove - 0.10*step(0.5, 1, along) - 0.06*fibre
 }
 
 func drawBone(s *Sample, in *Point, q [3]float64, l *Look) {
 	long := [3]float64{q[0], q[1], q[2] * 0.16}
 	big := l.fbm(in, q, 0.8, 3, 61)
 	fibre := l.fbm(in, long, 4, 3, 62)
-	c := cells(l.bend([3]float64{q[0] * 1.6, q[1] * 1.6, q[2] * 0.30}, 1.5, 0.2, 63), l.Seed+64)
-	crack := step(0, 0.35, noise(scaled(q, 0.9), l.Seed+65)) * l.line(in, c.edge/1.6, 0.012)
-	h := 0.04*big + 0.030*fibre - 0.030*crack
+	h := 0.03*big + 0.012*fibre
 	s.Height += h * l.Scale
-	s.Shade = 0.5 * crack
 	if s.heightOnly {
 		return
 	}
-	col := s.Color.times(1 + 0.14*big + 0.22*fibre)
-	stain := clamp01(0.75*step(0.0, 0.5, big) + 1.3*(1-in.Open) - 0.6*in.Curv)
+	col := s.Color.times(1 + 0.06*big + 0.03*fibre)
+	stain := clamp01(0.35*step(-0.1, 0.7, big) + 1.3*(1-in.Open) - 0.6*in.Curv)
 	if in.Along >= 0 {
 		// Teeth, claws and bones are stained where they leave the flesh.
 		stain = clamp01(stain + 0.8*step(0.45, 0.0, in.Along))
 	}
 	col = col.toward(col.mul(RGB{0.70, 0.50, 0.29}), 0.8*stain)
-	s.Color = col.toward(s.Color.dark(0.2), 0.75*crack)
-	s.Rough += 0.2*crack + 0.15*stain + 0.1*fibre
+	s.Color = col
+	s.Rough += 0.12*stain + 0.04*fibre
 }
 
 func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -402,7 +403,8 @@ func drawPainted(s *Sample, in *Point, q [3]float64, l *Look) {
 	chipNoise := l.fbm(in, q, 5, 4, 132)
 	// Paint goes first where hands and corners knock: on edges, then in stray chips.
 	w := l.soft(in, 0.05)
-	m := 1.5*max(0, in.Curv) + 0.95*chipNoise + 0.30*big
+	edge := max(0, in.Curv)
+	m := 1.5*edge + lerp(0.5, 0.95, clamp01(4*edge))*chipNoise + 0.30*big - 0.06*step(0.1, 0, edge)
 	chip := step(0.58, 0.58+w, m)
 	rim := step(0.42, 0.58, m) * (1 - chip)
 	scratch := l.scratches(in, q, 133)
@@ -424,10 +426,11 @@ func drawPainted(s *Sample, in *Point, q [3]float64, l *Look) {
 }
 
 func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
-	big := l.fbm(in, q, 1.1, 4, 141)
+	big := l.fbm(in, q, 1.9, 4, 141)
 	fine := l.fbm(in, q, 7, 4, 142)
-	w := l.soft(in, 0.18)
-	m := 1.25*big + 0.30*fine + 1.1*(1-in.Open) + 0.10
+	// It has crept over the steel from the hollows, thin and freckled at its edges, and has worn off where things rub.
+	w := l.soft(in, 0.60)
+	m := 0.75*big + 0.45*fine + 1.1*(1-in.Open) - 1.2*max(0, in.Curv) + 0.66
 	rust := step(0.0, w, m)
 	thick := step(0.28, 0.62, m)
 	h := rust*(0.010*fine+0.004) + 0.010*thick*(1+fine) - 0.0025*(1-rust)*l.scratches(in, q, 143)
@@ -436,7 +439,7 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	if s.heightOnly {
 		return
 	}
-	tone := clamp01(0.5 + 1.1*fine + 0.5*noise(scaled(q, 3.1), l.Seed+144))
+	tone := clamp01(0.45 + 0.9*fine + 0.5*big + 0.4*noise(scaled(q, 3.1), l.Seed+144))
 	col := RGB{0.105, 0.030, 0.011}.toward(RGB{0.30, 0.105, 0.030}, tone)
 	col = col.toward(RGB{0.045, 0.020, 0.013}, 0.65*thick*(1-tone))
 	bare := s.Color.times(1+0.14*fine-0.25*step(-0.5, 0, m)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*step(-0.35, 0, m))

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenepiece"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -55,6 +56,8 @@ type SurfaceShader struct {
 	fine []int32
 	// pieces are those of the sculpt's covers, nil without any.
 	pieces *scenepiece.Set
+	// vanes are the feathers of each primitive, nil for one that has none.
+	vanes []*scenefeather.Vanes
 	// reaches are how far the coats look round on the whole sculpt.
 	reaches []float64
 }
@@ -65,6 +68,10 @@ func (f *SculptField) NewSurfaceShader(meshes []render3d.Mesh, inv math3d.Mat4, 
 		return nil
 	}
 	sh := &SurfaceShader{f: f, texel: MapTexel(meshes, inv, size), relit: make([]bool, len(f.Materials)), pieces: scenepiece.New(f.Prims)}
+	sh.vanes = make([]*scenefeather.Vanes, len(f.Prims))
+	for i := range f.Prims {
+		sh.vanes[i] = f.vanesOf(i)
+	}
 	sh.foot, sh.top = math.Inf(1), math.Inf(-1)
 	for i := range meshes {
 		for _, p := range meshes[i].Positions {
@@ -218,7 +225,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 			}
 		default:
 			k := 0
-			for k < count && (looks[k].mat != cp.Mat || ((surf.Look.Kind.Grain || piece) && looks[k].prim != i)) {
+			for k < count && (looks[k].mat != cp.Mat || ((surf.Look.Kind.Grain || surf.Look.Kind.Rows || piece) && looks[k].prim != i)) {
 				k++
 			}
 			if k == count {
@@ -263,19 +270,32 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}
+		if g := f.Prims[l.prim].Group; g >= 0 && f.Groups[g].Separate && f.Groups[g].PerMember {
+			in.Piece = uint64(l.prim) + 1
+		}
+		if v := sh.vanes[l.prim]; v != nil {
+			var id int
+			id, in.Nest, in.Rim = v.Lie(v.Written(p))
+			in.Piece = uint64(l.prim+1)<<32 + uint64(id)
+		}
 		if sh.relit[l.mat] {
 			in.Low = f.reliefAt(w, p)
 		}
 		var g scenesculpt.GrainFrame
 		var jac *[3][3]float64
 		flip := -1
-		if surf.Look.Kind.Grain {
+		framed := surf.Look.Kind.Grain || surf.Look.Kind.Rows
+		if framed {
 			var q, m [3]float64
 			q, m, jac = sh.undeformed(l.prim, p, n)
 			if flip = f.reflected(l.prim, q); flip >= 0 {
 				q[flip], m[flip] = -q[flip], -m[flip]
 			}
-			g = f.Prims[l.prim].Grain(q[0], q[1], q[2])
+			if surf.Look.Kind.Rows {
+				g, in.Shape = f.Prims[l.prim].Rows(q[0], q[1], q[2])
+			} else {
+				g = f.Prims[l.prim].Grain(q[0], q[1], q[2])
+			}
 			in.P, in.Along = g.Q, g.Along
 			if in.Own != nil {
 				along := in.Own.Along()
@@ -288,7 +308,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 			}
 		}
 		s, d := surf.Look.At(&in)
-		if surf.Look.Kind.Grain {
+		if framed {
 			var v [3]float64
 			for a := range 3 {
 				v[a] = d[0]*g.Axes[0][a] + d[1]*g.Axes[1][a] + d[2]*g.Axes[2][a]

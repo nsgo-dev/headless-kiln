@@ -59,6 +59,20 @@ func (p *Plumage) Beneath(q Vec) (RGB, float64) {
 	return p.Color(q), 1 - smooth(.5*reach, reach, math.Sqrt(s.d2))
 }
 
+// Lie is the number of the feather at q from 1, or 0 on a wing's arm, how far q lies in under the feathers over it and how near it is to the feather's free edge, each from 0 to 1.
+func (p *Plumage) Lie(q Vec) (id int, nest, rim float64) {
+	n := p.near(q)
+	f, s, _, t, top := p.place(n)
+	if f == nil {
+		return 0, 0, 0
+	}
+	id = int(p.mesh.owner[n.tri]) + 1
+	if !top {
+		return id, .7, 0
+	}
+	return id, 1 - smooth(.25, .7, s), smooth(.78, .97, max(math.Abs(t), smooth(.55, 1, s)*.98))
+}
+
 // Color is the colour at q.
 func (p *Plumage) Color(q Vec) RGB {
 	f, s, y, t, top := p.place(p.near(q))

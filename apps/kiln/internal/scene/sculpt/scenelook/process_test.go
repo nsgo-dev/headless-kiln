@@ -7,6 +7,11 @@ import (
 
 // bronzed is the mean of a bronze's surface with the coat c on a steep face that is so open and so wet.
 func bronzed(c Coat, open float64, w Water) (s Sample, spread float64) {
+	return bronzedAt(c, Point{Open: open}, w)
+}
+
+// bronzedAt is bronzed where in says how open the face is and where it lies on a feather.
+func bronzedAt(c Coat, in Point, w Water) (s Sample, spread float64) {
 	l := NewLook(Named(Plain), 1, 0, []Coat{c}, 7)
 	l.Fit(1, 0.4)
 	const n = 64
@@ -15,7 +20,7 @@ func bronzed(c Coat, open float64, w Water) (s Sample, spread float64) {
 		p := [3]float64{float64(i%n) * 0.006, float64(i/n) * 0.006, 0.31}
 		w.At = p
 		w.From = c.From
-		v := l.eval(&Point{P: p, Open: open, Side: [3]float64{0, 0, 1}, Along: -1, Low: -1, Base: bronze, Rough: 0.35, Metal: 1, Texel: 0.002, Waters: []Water{w}}, false)
+		v := l.eval(&Point{P: p, Open: in.Open, Nest: in.Nest, Rim: in.Rim, Side: [3]float64{0, 0, 1}, Along: -1, Low: -1, Base: bronze, Rough: 0.35, Metal: 1, Texel: 0.002, Waters: []Water{w}}, false)
 		for k := range s.Color {
 			s.Color[k] += v.Color[k] / (n * n)
 		}
@@ -38,7 +43,7 @@ func TestPatinaGrows(t *testing.T) {
 		if k := rubbed.Color; k.luma() < bronze.luma() || k[0] < 1.5*k[1] || rubbed.Metal < 0.95 {
 			t.Errorf("a rubbed place is %.3f and %.2f metal", k, rubbed.Metal)
 		}
-		if film, _ := bronzed(Coat{On: c.On, Name: c.Name, Amount: 0.18}, 0.85, Water{Source: 0.2, Run: 0.2}); film.Color.luma() > 0.75*bronze.luma() || film.Color[1] > film.Color[0] {
+		if film, _ := bronzed(Coat{On: c.On, Name: c.Name, Amount: 0.18}, 0.85, Water{Source: 0.2, Run: 0.2}); film.Color.luma() > 0.92*bronze.luma() || film.Color[1] > film.Color[0] {
 			t.Errorf("where little water stands the metal is %.3f, want it darker than %.3f and not green", film.Color, bronze)
 		}
 	}
@@ -52,6 +57,32 @@ func TestPatinaGrows(t *testing.T) {
 	}
 	if last > 0.05 {
 		t.Errorf("amount 1 leaves %.3f of the metal", last)
+	}
+}
+
+// TestPatinaFollowsForm checks that the shape says where patina grows and noise only varies it: an open face keeps its metal all over, what is a little sheltered is brown before a hollow is green, and a feather is green where it lies in among the others and bright along its edge.
+func TestPatinaFollowsForm(t *testing.T) {
+	c := Coat{Name: "patina", Amount: 0.5}
+	open, spread := bronzed(c, 1, Water{Run: 0.16})
+	if open.Metal < 0.7 || open.Color[1] > 0.75*open.Color[0] || spread > 0.3 {
+		t.Errorf("an open face is %.3f and %.2f metal with a spread of %.2f", open.Color, open.Metal, spread)
+	}
+	last := open.Color[1] / open.Color[0]
+	for _, o := range []float64{0.75, 0.55, 0.3} {
+		s, _ := bronzed(c, o, Water{Run: 0.16})
+		green := s.Color[1] / s.Color[0]
+		if green < last {
+			t.Errorf("%v open, the metal is %.3f, less green than where it is more open", o, s.Color)
+		}
+		last = green
+	}
+	if last < 1.2 {
+		t.Errorf("a hollow has %.2f times as much green as red", last)
+	}
+	in, _ := bronzedAt(c, Point{Open: 0.85, Nest: 1}, Water{Run: 0.16})
+	rim, _ := bronzedAt(c, Point{Open: 0.85, Rim: 1}, Water{Run: 0.16})
+	if in.Color[1]/in.Color[0] < 1.3*rim.Color[1]/rim.Color[0] || rim.Color.luma() < bronze.luma() || rim.Metal < 0.95 {
+		t.Errorf("a feather is %.3f among the others and %.3f and %.2f metal along its edge", in.Color, rim.Color, rim.Metal)
 	}
 }
 

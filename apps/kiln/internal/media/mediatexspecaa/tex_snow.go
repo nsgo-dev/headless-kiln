@@ -467,7 +467,7 @@ func tsnwEvalPowder(u, v float64, p tsnwParams) tsnwSurfaceSample {
 	pillow = pillow * (0.65 + 0.35*pillow)
 
 	// Fine granular snowfall surface texture.
-	fine := tsnwFBM(u+0.19, v+0.43, p.scale*4, p.scale*4, 3, p.seed+409)
+	fine := tsnwFBM(u+0.19, v+0.43, p.scale*10, p.scale*10, 4, p.seed+409)
 
 	height := tsnwClamp01(0.58*mounds + 0.30*pillow + 0.12*fine)
 	trough := 1.0 - tsnwSmoothstep(0.18, 0.72, height)
@@ -599,9 +599,20 @@ func tsnwEvalSlush(u, v float64, p tsnwParams) tsnwSurfaceSample {
 func tsnwShadeAlbedo(s tsnwSurfaceSample, slopeLit float64, p tsnwParams) [3]float64 {
 	pal := p.palette
 	d := p.depth
+	grainAmount := 0.06
+	if p.mode == TexSnowPowder {
+		// Fresh snow is white all over: its hollows are barely bluer than its crests, and what shows is its grain.
+		pal.trough = tsnwLerpRGB(pal.trough, pal.mid, 0.8)
+		pal.mid = tsnwLerpRGB(pal.mid, pal.crest, 0.6)
+		s.trough *= 0.5
+		grainAmount = 0.3
+	}
 
 	// Map height + directional relief slope into snow illumination.
 	h := tsnwApplyDepth(s.height, d)
+	if p.mode == TexSnowPowder {
+		h = tsnwLerp(0.74, h, 0.4)
+	}
 	lit := tsnwClamp01(h + slopeLit*0.30*d)
 
 	// Base snow transition from ambient trough shadow -> mid snow -> sunlit crest.
@@ -619,7 +630,7 @@ func tsnwShadeAlbedo(s tsnwSurfaceSample, slopeLit float64, p tsnwParams) [3]flo
 	}
 
 	// Subtle micro-grain luminance variation so fresh snow is never flat.
-	grainDelta := (s.microFine - 0.5) * 0.06 * (0.4 + 0.6*d)
+	grainDelta := (s.microFine - 0.5) * grainAmount * (0.4 + 0.6*d)
 	rgb = [3]float64{
 		tsnwClamp01(rgb[0] + grainDelta),
 		tsnwClamp01(rgb[1] + grainDelta),
