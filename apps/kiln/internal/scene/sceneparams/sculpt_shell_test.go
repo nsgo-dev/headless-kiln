@@ -904,7 +904,7 @@ primitives:
 		var rim []math3d.Vec3
 		first := 0
 		if len(pieces[1].Mesh.Positions)%40 == 2 {
-			// The middles of both ends are corners too, the first of them before the rings.
+			// The middles of both ends are corners here, the first of them before the rings; a bent section has none at its first end.
 			first = 1
 		}
 		rings := len(pieces[1].Mesh.Positions) / 40

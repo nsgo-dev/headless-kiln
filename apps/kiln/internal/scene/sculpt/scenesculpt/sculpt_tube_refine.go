@@ -364,7 +364,7 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 		m.Positions = append(m.Positions, math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])})
 		return uint32(len(m.Positions) - 1)
 	}
-	// The middle of a bent section lies outside it, so its flat ends are closed from rim to rim instead of from a corner in the middle.
+	// The middle of a bent section lies outside it, so its flat first end is closed from rim to rim instead of from a corner in the middle. The last end is too thin for that to matter.
 	bent := t.curl > 0
 	if !bent {
 		vertex(rings[0].Pos)
@@ -390,9 +390,7 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 		}
 	}
 	end := uint32(len(m.Positions))
-	if point || !bent {
-		vertex(over)
-	}
+	vertex(over)
 	n := uint32(around)
 	top := first + uint32(len(rings)-1)*n
 	for k := range n {
@@ -404,9 +402,7 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 			a, b := first+i*n, first+(i+1)*n
 			m.Indices = append(m.Indices, a+k, a+next, b+k, a+next, b+next, b+k)
 		}
-		if point || !bent {
-			m.Indices = append(m.Indices, end, top+k, top+next)
-		}
+		m.Indices = append(m.Indices, end, top+k, top+next)
 	}
 	if bent {
 		for k := range n / 2 {
@@ -416,15 +412,6 @@ func (p *CompiledPrim) sweep(tris, around int, root, tip []float64) (render3d.Me
 			}
 			if b != d {
 				m.Indices = append(m.Indices, first+b, first+c, first+d)
-			}
-			if point {
-				continue
-			}
-			if a != c {
-				m.Indices = append(m.Indices, top+a, top+b, top+c)
-			}
-			if b != d {
-				m.Indices = append(m.Indices, top+c, top+b, top+d)
 			}
 		}
 	}
@@ -561,10 +548,18 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 	if bent {
 		first = 0
 	}
-	rings := (len(m.Positions) - first) / around
-	apex := (len(m.Positions)-first)%around == 1
-	at := func(i, k int) math3d.Vec3 { return m.Positions[first+i*around+k%around] }
-	faces := func(i, k int) math3d.Vec3 { return m.Normals[first+i*around+k%around] }
+	// The corner at the last end is a ring without a size.
+	rings := (len(m.Positions)-first)/around + 1
+	spread := func(of []math3d.Vec3) []math3d.Vec3 {
+		out := slices.Grow(slices.Clone(of[first:len(of)-1]), around)
+		for range around {
+			out = append(out, of[len(of)-1])
+		}
+		return out
+	}
+	fine, faces := spread(m.Positions), spread(m.Normals)
+	at := func(i, k int) math3d.Vec3 { return fine[i*around+k%around] }
+	facing := func(i, k int) math3d.Vec3 { return faces[i*around+k%around] }
 	widest := 0.0
 	for _, st := range p.Tube.Stations(0) {
 		widest = max(widest, st.R+st.W)
@@ -590,8 +585,8 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 			h = min(max(v.Sub(a).Dot(ab)/l, 0), 1)
 		}
 		d := v.Sub(a.Add(ab.Scale(h)))
-		na, nb := faces(ia, ka), faces(ib, kb)
-		n := faces(i, k).Sub(na.Add(nb.Sub(na).Scale(h)))
+		na, nb := facing(ia, ka), facing(ib, kb)
+		n := facing(i, k).Sub(na.Add(nb.Sub(na).Scale(h)))
 		return (float64(d.Dot(d)) + shade*float64(n.Dot(n))) * cell[i*around+k%around]
 	}
 
@@ -623,14 +618,12 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 	best, keptRings, keptLines := math.Inf(1), []int(nil), []int(nil)
 	for n := 2; n <= half; n++ {
 		sides := 2 * n
-		caps := 2 * sides
+		// The end at the corner takes half the triangles of two rings.
+		root := sides
 		if bent {
-			caps = 2 * (sides - 2)
-			if apex {
-				caps = sides - 2 + sides
-			}
+			root = sides - 2
 		}
-		most := min((tris-caps)/(2*sides), rings-1)
+		most := min((tris-root+sides)/(2*sides), rings-1)
 		if most < 2 {
 			break
 		}
@@ -659,22 +652,25 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 	}
 
 	out := render3d.Mesh{}
-	keep := func(v int) uint32 {
-		out.Positions, out.Normals = append(out.Positions, m.Positions[v]), append(out.Normals, m.Normals[v])
-		return uint32(len(out.Positions) - 1)
-	}
 	if !bent {
-		keep(0)
+		out.Positions, out.Normals = append(out.Positions, m.Positions[0]), append(out.Normals, m.Normals[0])
 	}
 	n := len(keptLines)
 	for _, i := range keptRings {
 		for _, k := range keptLines {
-			keep(first + i*around + k)
+			out.Positions, out.Normals = append(out.Positions, at(i, k)), append(out.Normals, facing(i, k))
 		}
 	}
-	fitRings(out.Positions[first:], m.Positions[first:first+rings*around], cell, keptRings, keptLines)
-	corner := func(i, k int) uint32 { return uint32(first + i*n + k%n) }
-	for r := range len(keptRings) - 1 {
+	fitRings(out.Positions[first:], fine, cell, keptRings, keptLines)
+	last := len(keptRings) - 1
+	out.Positions, out.Normals = out.Positions[:first+last*n+1], out.Normals[:first+last*n+1]
+	corner := func(i, k int) uint32 {
+		if i == last {
+			k = 0
+		}
+		return uint32(first + i*n + k%n)
+	}
+	for r := range last {
 		i, j := keptRings[r], keptRings[r+1]
 		for c := range n {
 			k, l := keptLines[c], keptLines[(c+1)%n]
@@ -682,6 +678,10 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 				l = around
 			}
 			a, b, d, e := corner(r, c), corner(r, c+1), corner(r+1, c), corner(r+1, c+1)
+			if d == e {
+				out.Indices = append(out.Indices, a, b, d)
+				continue
+			}
 			// Of the two diagonals, the one that lies closer to what was between them.
 			mid := at((i+j)/2, (k+l)/2)
 			if one, other := at(i, l).Add(at(j, k)).Scale(0.5).Sub(mid), at(i, k).Add(at(j, l)).Scale(0.5).Sub(mid); one.Dot(one) <= other.Dot(other) {
@@ -691,34 +691,17 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 			}
 		}
 	}
-	last := len(keptRings) - 1
-	end := uint32(0)
-	if apex {
-		end = keep(len(m.Positions) - 1)
-	}
 	for c := range n {
 		if !bent {
 			out.Indices = append(out.Indices, 0, corner(0, c+1), corner(0, c))
-		}
-		if apex {
-			out.Indices = append(out.Indices, end, corner(last, c), corner(last, c+1))
-		}
-	}
-	if bent {
-		// The flat ends of a bent section are closed from side to side, as sweep closes them.
-		for c := range n / 2 {
-			a, b, d, e := c, c+1, (n-c)%n, n-c-1
+		} else if c < n/2 {
+			// The flat end of a bent section is closed from side to side, as sweep closes it.
+			a, b, d, e := corner(0, c), corner(0, c+1), corner(0, n-c), corner(0, n-c-1)
 			if a != d {
-				out.Indices = append(out.Indices, corner(0, b), corner(0, a), corner(0, d))
-				if !apex {
-					out.Indices = append(out.Indices, corner(last, a), corner(last, b), corner(last, d))
-				}
+				out.Indices = append(out.Indices, b, a, d)
 			}
 			if b != e {
-				out.Indices = append(out.Indices, corner(0, b), corner(0, d), corner(0, e))
-				if !apex {
-					out.Indices = append(out.Indices, corner(last, d), corner(last, b), corner(last, e))
-				}
+				out.Indices = append(out.Indices, b, d, e)
 			}
 		}
 	}
