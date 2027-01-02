@@ -51,6 +51,14 @@ func fade(t float64) float64 { return t * t * t * (t*(t*6-15) + 10) }
 
 func lerp(a, b, t float64) float64 { return a + t*(b-a) }
 
+// held is a pattern v of which the texels hold the share see, where the rest of it shows as mean, what the pattern comes to over a patch: a surface is then as light in a coarse map as in a fine one.
+func held(v, mean, see float64) float64 {
+	if see >= 1 {
+		return v
+	}
+	return lerp(mean, v, see)
+}
+
 // noise is gradient noise in [-1, 1], mostly within ±0.7, one lattice cell per unit.
 func noise(p [3]float64, seed uint64) float64 {
 	fx, fy, fz := math.Floor(p[0]), math.Floor(p[1]), math.Floor(p[2])
