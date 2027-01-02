@@ -433,12 +433,14 @@ func (s *Sheet) Hem(width float64) *cadcore.PolyMesh {
 	out := cadcore.NewPolyMesh()
 	for _, l := range s.loops() {
 		// On the inside of a tight fold what stands out too far crosses itself: one that lies closer is tried before a narrower one.
-		for try := range 12 {
-			turn := s.band
+		for try := range 24 {
+			w, close, halfway := width/math.Pow(1.5, float64(try/6)), math.Pow(.4, float64(try/2%3)), try%2 == 0
+			var h *cadcore.PolyMesh
 			if s.bend != nil {
-				turn = s.laid
+				h = s.laid(l, level, w, close, halfway)
+			} else if halfway {
+				h = s.band(l, level, w, close)
 			}
-			h := turn(l, level, width/math.Pow(1.5, float64(try/3)), math.Pow(.4, float64(try%3)))
 			if h == nil {
 				continue
 			}
@@ -508,7 +510,7 @@ func (s *Sheet) border(l []int, level []cadcore.Vec3) *border {
 }
 
 // laid is the hem along one border of a cloth in folds. Between two corners each rail is parted in the same way, so that the hem is as wide all along and bends with the folds and not over them where the border runs slantwise across them.
-func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.PolyMesh {
+func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64, halfway bool) *cadcore.PolyMesh {
 	l = s.straight(l, 1e-4*w)
 	n := len(l)
 	if n < 3 {
@@ -518,8 +520,12 @@ func (s *Sheet) laid(l []int, level []cadcore.Vec3, w, close float64) *cadcore.P
 	t := s.thick
 	h := t/2 + close*max(.25*t, .06*w, min(s.rise, .2*w))
 	out := h - t/2
-	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle. A rail halfway lets it bend with a fold that runs along it.
-	ring := [][2]float64{{-out, .6 * h}, {.12 * w, h}, {.52 * w, h}, {.92 * w, h}, {w, .3 * t}, {w, -.3 * t}, {.92 * w, -h}, {.52 * w, -h}, {.12 * w, -h}, {-out, -.6 * h}}
+	// Round the edge and down again, seen along the border: how far into the sheet and how far over its middle.
+	ring := [][2]float64{{-out, .6 * h}, {.12 * w, h}, {.92 * w, h}, {w, .3 * t}, {w, -.3 * t}, {.92 * w, -h}, {.12 * w, -h}, {-out, -.6 * h}}
+	if halfway {
+		// One more rail lets it bend with a fold that runs along it.
+		ring = slices.Insert(slices.Insert(ring, 6, [2]float64{.52 * w, -h}), 2, [2]float64{.52 * w, h})
+	}
 	m := cadcore.NewPolyMesh()
 	var rows [][]int
 	// put lays the ring where at takes each of its points on the flat cloth.

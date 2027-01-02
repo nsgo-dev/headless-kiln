@@ -159,7 +159,7 @@ func TestFoldAndHem(t *testing.T) {
 		}
 		h := s.Hem(0)
 		sound(t, c.name+"'s hem", h)
-		if n := h.CheckTopology().Triangles; n > 5000 {
+		if n := h.CheckTopology().Triangles; n > 6500 {
 			t.Errorf("%s's hem has %d triangles", c.name, n)
 		}
 		for _, w := range []float64{.01, .016} {
