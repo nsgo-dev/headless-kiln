@@ -3,11 +3,13 @@ package scenetemple
 import (
 	"context"
 	"image"
+	"math"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
@@ -297,4 +299,56 @@ func TestLooksStartFromKeptTexels(t *testing.T) {
 	if moved < n/4 {
 		t.Errorf("only %d of %d looks tell the kept surface from the one the processor finds", moved, n)
 	}
+}
+
+// TestCavityReachFollowsTheParts holds the reach of a coat in the cavities to the thickness of the parts that wear it: a plinth under a figure changes nothing, an aoRadius or a reach in the file says it instead, and a sculpt of thick parts looks as far as its occlusion.
+func TestCavityReachFollowsTheParts(t *testing.T) {
+	reaches := func(head, coat, more string) []float64 {
+		f := compilePBRSculpt(t, `version: 1
+resolution: 256
+`+head+`materials: [{name: bronze, color: '#7a5230', coats: [`+coat+`]}]
+primitives:
+  - {shape: capsule, a: [0, 0.02, 0], b: [0, 1, 0], radius: 0.03, material: bronze}
+  - {shape: capsule, a: [0, 0.02, 0], b: [0.1, 0.02, 0.1], radius: 0.012, material: bronze}
+  - {shape: capsule, a: [0, 0.02, 0], b: [-0.1, 0.02, 0.1], radius: 0.012, material: bronze}
+  - {shape: capsule, a: [0, 0.02, 0], b: [0, 0.02, -0.1], radius: 0.012, material: bronze}
+`+more)
+		return coatReaches(f)
+	}
+	const plain, edge = "{color: '#56937f', where: cavity}", "{color: '#d0a050', where: edge}"
+	for _, c := range []struct {
+		name, head, coat, more string
+		want                   []float64
+	}{
+		{"toes", "", plain, "", []float64{0.012}},
+		{"plinth", "", plain, "  - {shape: box, pos: [0, -0.5, 0], size: [0.6, 1, 0.6], material: bronze}\n", []float64{0.012}},
+		{"dirt beside wear", "", "dirt, " + edge, "", []float64{0.012, 0}},
+		{"reach", "", "{color: '#56937f', where: cavity, reach: 0.05}", "", []float64{0.05}},
+		{"aoRadius", "aoRadius: 0.07\n", plain, "", []float64{0}},
+	} {
+		if got := reaches(c.head, c.coat, c.more); !slices.EqualFunc(got, c.want, func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }) {
+			t.Errorf("%s: the coats look %v far, want %v", c.name, got, c.want)
+		}
+	}
+	thick := compilePBRSculpt(t, `version: 1
+resolution: 32
+materials: [{name: clay, color: '#7a5230', coats: [dirt]}]
+primitives: [{shape: sphere, radius: 0.5, material: clay}]
+`)
+	if got := coatReaches(thick); !slices.Equal(got, []float64{0}) {
+		t.Errorf("a ball's dirt looks %v far, want as far as its occlusion", got)
+	}
+}
+
+// coatReaches are those of the coats of every material of f, in order.
+func coatReaches(f *sceneclothedit2.SculptField) []float64 {
+	var out []float64
+	for _, m := range f.UsedMaterials() {
+		if l := f.Materials[m].Look; l != nil {
+			for _, c := range l.Coats {
+				out = append(out, c.Reach)
+			}
+		}
+	}
+	return out
 }

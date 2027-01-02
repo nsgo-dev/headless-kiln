@@ -21,7 +21,7 @@ type SculptCoat struct {
 	Metallic  *float64 `yaml:"metallic"`  // 0..1
 	Where     string   `yaml:"where"`     // the mask: up, cavity, edge, low, high, noise, patina, rust or weather
 	Amount    *float64 `yaml:"amount"`    // 0..1, how much of the surface it covers (0.5 when nil)
-	Reach     *float64 `yaml:"reach"`     // metres, how wide a hollow or an edge it sees (the document's aoRadius when nil)
+	Reach     *float64 `yaml:"reach"`     // metres, how wide a hollow or an edge it sees (the document's aoRadius when nil, or less in the cavities, BoundCavities)
 	Film      string   `yaml:"film"`      // sRGB #rrggbb of the dark film that patina and rust start with
 	From      coatFrom `yaml:"from"`      // the materials whose patina or rust runs down on this one
 }
@@ -277,6 +277,31 @@ func FitLooks(surfaces []SculptSurface, prims []CompiledPrim, span float64) {
 			}
 		}
 		look.Fit(span, size)
+	}
+}
+
+// BoundCavities has the coats that settle in the cavities and name no reach look no further than half the thickness of the parts that wear them, each primitive's copies counted once and the middle one taken. What shelters a point from as far off as most, in metres, is no joint on a part much thinner, and a coat that looks as far covers a toe whole. One primitive more, a plinth, hardly moves the middle. least is the shortest reach there is anything to see in.
+func BoundCavities(surfaces []SculptSurface, prims []CompiledPrim, srcs []int, least, most float64) {
+	for m := range surfaces {
+		look := surfaces[m].Look
+		if look == nil || !look.Settles() {
+			continue
+		}
+		var thick []float64
+		for i := range prims {
+			cp := &prims[i]
+			if cp.Mat != m || !cp.Paints || cp.Op == "paint" || cp.Op == "subtract" || i > 0 && srcs[i] == srcs[i-1] {
+				continue
+			}
+			thick = append(thick, PrimThickness(cp))
+		}
+		if len(thick) == 0 {
+			continue
+		}
+		slices.Sort(thick)
+		if r := max(least, thick[(len(thick)-1)/2]/2); r < most {
+			look.Settle(r)
+		}
 	}
 }
 
