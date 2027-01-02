@@ -1,6 +1,8 @@
 package clitexpack
 
 import (
+	"encoding/binary"
+	"fmt"
 	"image"
 	"testing"
 
@@ -36,5 +38,33 @@ func TestBlurredCloseUps(t *testing.T) {
 	}
 	if set(2 * draftMaps); blurred(b, near, 270) {
 		t.Error("larger maps are replaced by themselves")
+	}
+}
+
+// TestBodyHash checks that the motion of a model is named by its mesh, skin and clips: other images of another size, which move what lies behind them in the file, and other materials keep the name, and a vertex that moved does not.
+func TestBodyHash(t *testing.T) {
+	glb := func(image, mesh, rough string) []byte {
+		pad := func(s string, with byte) string {
+			for len(s)%4 != 0 {
+				s += string(with)
+			}
+			return s
+		}
+		bin := pad(image, 0)
+		at := len(bin)
+		bin = pad(bin+mesh, 0)
+		doc := pad(fmt.Sprintf(`{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],"materials":[{"pbrMetallicRoughness":{"roughnessFactor":%s}}],"images":[{"bufferView":0,"mimeType":"image/png"}],"bufferViews":[{"buffer":0,"byteLength":%d},{"buffer":0,"byteOffset":%d,"byteLength":%d}],"accessors":[{"bufferView":1,"componentType":5126,"count":1,"type":"VEC3"}],"buffers":[{"byteLength":%d}]}`, rough, len(image), at, len(mesh), len(bin)), ' ')
+		le := binary.LittleEndian
+		out := le.AppendUint32([]byte("glTF"), 2)
+		out = le.AppendUint32(out, uint32(28+len(doc)+len(bin)))
+		out = append(le.AppendUint32(out, uint32(len(doc))), "JSON"+doc...)
+		return append(le.AppendUint32(out, uint32(len(bin))), "BIN\x00"+bin...)
+	}
+	was := bodyHash(glb("a small image", "0123456789ab", "0.5"))
+	if got := bodyHash(glb("an image of another, larger size", "0123456789ab", "0.9")); got != was {
+		t.Error("other maps and another roughness name other motion")
+	}
+	if got := bodyHash(glb("a small image", "0123456789ac", "0.5")); got == was {
+		t.Error("another mesh has the name of the first")
 	}
 }

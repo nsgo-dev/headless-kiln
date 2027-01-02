@@ -142,8 +142,8 @@ func (pm *pieceMesh) leaving(rest *surfaces, at [][][3]float64, h float64) []Loo
 		gap   float64
 	}
 	const most = 48
-	var links []*touching
-	for i := range pm.pieces {
+	from := make([][]*touching, len(pm.pieces))
+	eachPiece(len(pm.pieces), func(i int) {
 		p := &pm.pieces[i]
 		on := map[int][]int32{}
 		var hosts []int
@@ -168,42 +168,43 @@ func (pm *pieceMesh) leaving(rest *surfaces, at [][][3]float64, h float64) []Loo
 				if !in {
 					continue
 				}
-				if _, ok := rest.nearest(q, looseReach*h, func(x int) bool { return x == j }); ok || rest.inside(j, q) {
+				if rest.touches(q, looseReach*h, j) || rest.inside(j, q) {
 					add(j, w)
 				}
 			}
 		}
 		for _, j := range hosts {
-			links = append(links, &touching{a: i, b: j, verts: on[j], stay: 1})
+			from[i] = append(from[i], &touching{a: i, b: j, verts: on[j], stay: 1})
 		}
-	}
+	})
+	links := slices.Concat(from...)
 	if len(links) == 0 {
 		return nil
 	}
 	for q := range at {
 		surf := newSurfaces(pm.moved(at[q]), 0.03*h)
-		for _, l := range links {
-			on := func(x int) bool { return x == l.b }
+		eachPiece(len(links), func(i int) {
+			l := links[i]
 			var off []int32
 			for _, w := range l.verts {
-				if _, ok := surf.nearest(at[q][w], (looseReach+looseGap)*h, on); !ok && !surf.inside(l.b, at[q][w]) {
+				if !surf.touches(at[q][w], (looseReach+looseGap)*h, l.b) && !surf.inside(l.b, at[q][w]) {
 					off = append(off, w)
 				}
 			}
 			stay := 1 - float64(len(off))/float64(len(l.verts))
 			if stay >= l.stay {
-				continue
+				return
 			}
 			l.stay = stay
 			if stay < looseStay {
 				gap := 0.0
 				for _, w := range off {
-					f, _ := surf.nearest(at[q][w], 0.25*h, on)
+					f, _ := surf.nearest(at[q][w], 0.25*h, func(x int) bool { return x == l.b })
 					gap += f.dist
 				}
 				l.gap = gap / float64(len(off))
 			}
-		}
+		})
 	}
 	join := func(least float64) unionFind {
 		u := newUnionFind(len(pm.pieces))

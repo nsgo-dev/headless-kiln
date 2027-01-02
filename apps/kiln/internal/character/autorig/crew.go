@@ -67,7 +67,7 @@ func (d *dressed) touching(a, b int) bool {
 		verts, other := d.pieces[pair[0]].verts, pair[1]
 		for k := 0; k < len(verts); k += max(1, len(verts)/96) {
 			v := d.pos[verts[k]]
-			if _, ok := d.surf.nearest(v, tol, func(i int) bool { return i == other }); ok || d.surf.inside(other, v) {
+			if d.surf.touches(v, tol, other) || d.surf.inside(other, v) {
 				return true
 			}
 		}
