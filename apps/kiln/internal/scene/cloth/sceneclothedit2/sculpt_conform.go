@@ -545,8 +545,8 @@ func panelHem(e *scenesculpt.ExpandedPrim, p *scenesculpt.SculptPrimitive, cp *s
 		return nil, scenesculpt.SculptFieldErrFix(e.Sub("hem"), "drop hem", "only a sheet of cloth that is added to the sculpt has a hem")
 	}
 	hem := *cp
-	// It lies on the sheet, and does not melt into it.
-	hem.Trim, hem.Detail, hem.K, hem.Cb = nil, nil, 0, 0
+	// It lies on the sheet, and does not melt into it. A trim of the sheet is along the edge, so the hem has that too.
+	hem.Detail, hem.K, hem.Cb = nil, 0, 0
 	var err error
 	if hem.Panel, err = cp.Panel.Hemmed(e.Sub, width); err != nil {
 		return nil, err
@@ -565,7 +565,7 @@ func garmentCarries(e *scenesculpt.ExpandedPrim, doc *scenesculpt.SculptDoc, p *
 	var out []scenesculpt.ExpandedPrim
 	if s := g.Strip(); s != nil {
 		hem := *cp
-		hem.Lay, hem.Trim, hem.K, hem.Cb = s, nil, 0, 0
+		hem.Lay, hem.K, hem.Cb = s, 0, 0
 		hem.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer { return s.On(prims[at].Lay.(*scenelay.Garment)) }
 		if err := hemMaterial(e, p, &hem, surfaces, matByName); err != nil {
 			return nil, err

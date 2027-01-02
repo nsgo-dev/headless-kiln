@@ -2789,17 +2789,19 @@ primitives:
 | `neckline`, `depth` | `round` or `v`, and how far below the throat the v or a crossed front reaches. |
 | `collar` | `none`, `stand`, `shawl` or `fold`. |
 | `front`, `open` | `open`, `closed`, `buttoned` or `crossed`, and how far apart the edges of an open one stand. |
-| `hem`, `top`, `waist` | The heights of the lower edge, of a skirt's or trousers' waistband, and of where the cloth is drawn in, as under a belt. |
+| `hem`, `top`, `waist` | The heights of the lower edge, of a skirt's or trousers' waistband, and of where the cloth is drawn in, which a belt says by itself. |
 | `flare` | How far out it goes for each metre it falls; below 0 it follows the body in. |
 | `slits`, `corner` | How far the sides are open up from the hem, and the radius of the front's lower corners. |
 | `sleeves`, `sleeveFlare` | How much of the arm they cover, 0 to 1, and how far they widen for each metre of it. |
-| `ease`, `folds` | The room between body and cloth, and how strongly the cloth gathers, 0 to 1. |
+| `ease` | The room between body and cloth. |
 | `pockets` | `none`, `welt` or `patch`. |
 | `buttons`, `buttonStyle`, `buttonSize`, `buttonColor` | How many run down the front, `round` or `knot`, how wide, and a colour or material: gilt, or horn on a jacket and shell on a shirt. |
 | `back`, `chest`, `hemBand` | The [motif](#ornaments) of a round ornament on the back or the left breast, and of a band along the hem. |
 | `emblemSize`, `motifColor` | How wide the round one is, and a colour or material for all of them, gilt when absent. |
 | `arms`, `legs`, `head` | Names of parts or groups, when their own names do not say what they are. |
 
+- `folds: true` lays the cloth in folds: gathered under a belt and blousing over it, drawn into the cuffs, creased inside bent elbows and knees, and fluted where it hangs free. A level `shape: band` with the garment's name in `on` is the belt. `folds: {count: 14, depth: 0.012, seed: 2}` sets how many go round the body, how far they stand out to each side and how they fall.
+- `hem: true` turns every edge over: neckline, front, cuffs and lower edge get a strip with a thickness of its own, whose border is a clean edge however coarse the mesh. `hem: {width: 0.018, material: gold}` makes it a border in another material, and `trim: {stitch: {}}` sews it. `cut.hem` is something else: how high the lower edge is.
 - It is worn on the parts called torso, chest, belly, waist, hips and the like; `on` names others, separated by spaces. Write it once, after the body; arm, leg and head are found wherever they stand.
 - `trim` runs along every edge, `trim: {width: 0.02, ornament: fret}` as a border and `trim: {stitch: {}}` as a seam. `thickness` sets the cloth's and `roll` a bead along its edges; both are chosen for the body when absent.
 - Without a `group` each garment becomes a surface of its own, so its edges stay crisp, and without a `material` it is cloth in its `color`.
@@ -3344,7 +3346,7 @@ primitives:
 | `gather` | On a ribbon tube, moves the ribbon along its normal by f^`falloff` · (`flare` + `depth` · sin(2π · `count` · t + `phase`)), f rising from 0 at the edge against cross(tangent, `up`) to 1 at the other: the waves die out at the gathered edge and open towards the free one, which `flare` turns out like a hem. A closed tube needs a whole `count`. The gathered distance is scaled down to stay smooth, so blends with it reach further than their `k`; give it `k: 0` or a separate surface. Few deep waves on tiers that widen down the skirt cascade; per-point `width`s that dip at the sides make a handkerchief hem. |
 | `trim` | On a ribbon tube or panel, colours the band `width` m wide starting `inset` m in from the edge: a tube's free edge (the gather's), or a panel's outline, as a hem band or a collar's stripes. Its `stitch` sews the edge; see [Belts, straps and stitches](#belts-straps-and-stitches). |
 | `jitter` | In a repeat, `offset`, `rot`, `scale` and `length` (a tube or capsule's, from its first point or `a`) vary each copy by up to ± that much, hashed from the file's `seed`, the jitter's `seed` and the copy's index. |
-| `panel` | A shape: the `outline` polygon of `[u, v]` corners, or `[u, v, r]` to round one by r, `thickness` thick. Without `wrap` it lies in XY; with `wrap`, a list of `[r, y]` points, v runs down that meridian and u round the Y axis at its radius, from +Z, so a flat cut becomes a collar, sleeve or skirt panel; `aspect` below 1 flattens its depth. An outline wider than the circumference closes into a seamless band. |
+| `panel` | A shape: the `outline` polygon of `[u, v]` corners, or `[u, v, r]` to round one by r, `thickness` thick. Without `wrap` it lies in XY; with `wrap`, a list of `[r, y]` points, v runs down that meridian and u round the Y axis at its radius, from +Z, so a flat cut becomes a collar, sleeve or skirt panel; `aspect` below 1 flattens its depth. An outline wider than the circumference closes into a seamless band. `folds: true` lets it fall in folds from its upper edge, as a flag or a skirt does, and `hem: {width: 0.02, material: gold}` turns its edges over; both are written as for a [garment](#clothes-cut-to-the-body). |
 | `conform` | On a panel, lays the sheet that many metres off the solid the primitives before it built, wherever that solid lies within 0.3 times the wrap's largest radius of it, or off the nearest separate group before it where the main solid is out of reach, as for a patch on a hat: the wrap only places the outline, and the collar, sash or cuff drapes over the body's own shape. Keep it under half the thickness, or give the panel a `k`, so the sheet sinks into the body instead of trapping slivers of air along its rim. |
 | `roll` | On a panel, rolls its rim outwards into a bead of that radius, a folded or piped edge. |
 
