@@ -34,6 +34,8 @@ type legShape struct {
 	// elbow is the point of the elbow, and heel that of the hock with the calf its cord runs up to, each f, y and a radius; cord is the cord's, 0 for a leg without one.
 	elbow, heel, calf [3]float64
 	cord              float64
+	// joints are where the bones meet, each f, y and how far outward: the shoulder or hip, the elbow or knee, the wrist or hock and the ball of the foot. A leg of another build than a quadruped's has none.
+	joints [4][3]float64
 	// at is where the middle of the foot stands.
 	at float64
 }
@@ -41,33 +43,33 @@ type legShape struct {
 // The measures follow photographs and mounted skeletons of a red fox, a goat and a brown bear, and for the others the same bones at their own lengths.
 var legShapes = map[string][2]legShape{
 	"paw": {
-		{joint: .72, lean: -.02, split: .15, at: .05, elbow: [3]float64{-.088, .535, .022}, sections: []legSection{
+		{joint: .72, lean: -.02, split: .15, at: .05, elbow: [3]float64{-.088, .535, .022}, joints: [4][3]float64{{.045, .68, 0}, {-.066, .535, 0}, {.006, .205, 0}, {.040, .065, 0}}, sections: []legSection{
 			{-.01, .80, .055, .085, .040, -.01}, {.03, .70, .080, .125, .060, 0}, {.005, .60, .074, .118, .058, 0}, {-.022, .52, .062, .078, .048, 0}, {-.012, .45, .053, .052, .040, 0}, {0, .36, .040, .037, .031, 0}, {.004, .27, .030, .029, .0255, 0}, {.007, .205, .031, .034, .029, 0}, {.016, .145, .0265, .029, .0275, 0}, {.031, .09, .0275, .034, .034, 0}, {.043, .06, .024, .034, .036, 0}, {.047, .045, .021, .030, .032, 0}, {.049, .034, .012, .018, .021, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.032, .440, .022}, cord: .0095, sections: []legSection{
+		{joint: .80, lean: 0, split: .15, at: -.022, heel: [3]float64{-.118, .312, .0155}, calf: [3]float64{-.032, .440, .022}, cord: .0095, joints: [4][3]float64{{0, .80, 0}, {.095, .55, 0}, {-.095, .305, 0}, {-.030, .060, 0}}, sections: []legSection{
 			{-.005, .87, .090, .090, .050, -.01}, {.015, .75, .140, .122, .074, 0}, {.045, .63, .125, .108, .068, 0}, {.07, .535, .078, .112, .054, 0}, {.038, .46, .056, .088, .043, 0}, {-.010, .385, .036, .045, .030, 0}, {-.055, .325, .026, .026, .022, 0}, {-.083, .27, .029, .032, .026, 0}, {-.078, .205, .024, .027, .0225, 0}, {-.062, .14, .0235, .027, .0245, 0}, {-.043, .09, .0265, .034, .032, 0}, {-.029, .06, .024, .034, .035, 0}, {-.025, .045, .021, .030, .031, 0}, {-.023, .034, .012, .018, .020, 0}}},
 	},
 	"cat": {
-		{joint: .72, lean: -.02, split: .135, at: .045, elbow: [3]float64{-.090, .51, .027}, sections: []legSection{
-			{-.06, .955, .035, .05, .022, -.04}, {-.03, .86, .062, .085, .042, -.025}, {0, .77, .082, .11, .06, -.008}, {.02, .67, .09, .12, .068, 0}, {0, .58, .08, .112, .066, 0}, {-.02, .5, .067, .084, .058, 0}, {-.012, .43, .058, .06, .05, 0}, {-.004, .34, .048, .047, .043, 0}, {0, .25, .042, .041, .039, 0}, {.004, .17, .042, .043, .04, 0}, {.012, .115, .039, .042, .041, 0}, {.026, .078, .038, .044, .045, 0}, {.036, .052, .028, .038, .041, 0}, {.04, .036, .014, .02, .025, 0}}},
-		{joint: .80, lean: .02, split: .135, at: -.027, heel: [3]float64{-.110, .285, .021}, calf: [3]float64{-.032, .395, .030}, cord: .015, sections: []legSection{
+		{joint: .72, lean: -.02, split: .135, at: .045, elbow: [3]float64{-.090, .51, .027}, joints: [4][3]float64{{.050, .67, 0}, {-.068, .51, 0}, {.004, .17, 0}, {.034, .058, 0}}, sections: []legSection{
+			{-.05, .945, .065, .075, .020, -.038}, {-.03, .86, .070, .090, .040, -.025}, {0, .77, .082, .11, .06, -.008}, {.02, .67, .09, .12, .068, 0}, {0, .58, .08, .112, .066, 0}, {-.02, .5, .067, .084, .058, 0}, {-.012, .43, .058, .06, .05, 0}, {-.004, .34, .048, .047, .043, 0}, {0, .25, .042, .041, .039, 0}, {.004, .17, .042, .043, .04, 0}, {.012, .115, .039, .042, .041, 0}, {.026, .078, .038, .044, .045, 0}, {.036, .052, .028, .038, .041, 0}, {.04, .036, .014, .02, .025, 0}}},
+		{joint: .80, lean: .02, split: .135, at: -.027, heel: [3]float64{-.110, .285, .021}, calf: [3]float64{-.032, .395, .030}, cord: .015, joints: [4][3]float64{{0, .78, 0}, {.100, .56, 0}, {-.085, .28, 0}, {-.038, .058, 0}}, sections: []legSection{
 			{-.005, .87, .09, .09, .05, -.01}, {.015, .74, .15, .125, .08, 0}, {.05, .61, .132, .112, .08, 0}, {.068, .51, .092, .116, .066, 0}, {.038, .43, .066, .095, .056, 0}, {-.008, .355, .047, .057, .043, 0}, {-.048, .295, .039, .039, .036, 0}, {-.07, .245, .041, .042, .038, 0}, {-.07, .18, .035, .037, .035, 0}, {-.06, .12, .035, .038, .036, 0}, {-.045, .08, .037, .043, .042, 0}, {-.036, .052, .028, .037, .04, 0}, {-.032, .036, .014, .019, .024, 0}}},
 	},
 	"bear": {
-		{joint: .72, lean: -.03, split: .20, at: .055, elbow: [3]float64{-.11, .49, .035}, sections: []legSection{
+		{joint: .72, lean: -.03, split: .20, at: .055, elbow: [3]float64{-.11, .49, .035}, joints: [4][3]float64{{.050, .66, 0}, {-.080, .49, 0}, {.005, .14, 0}, {.060, .060, 0}}, sections: []legSection{
 			{.0, .80, .100, .120, .075, -.01}, {.04, .69, .130, .175, .112, 0}, {.02, .59, .115, .155, .105, 0}, {-.012, .48, .100, .115, .090, 0}, {-.008, .39, .094, .092, .083, 0}, {0, .30, .082, .080, .075, 0}, {.005, .21, .070, .070, .069, 0}, {.010, .15, .062, .067, .068, 0}, {.018, .11, .056, .066, .069, 0}, {.028, .08, .045, .060, .068, 0}}},
-		{joint: .78, lean: 0, split: .20, at: .01, sections: []legSection{
+		{joint: .78, lean: 0, split: .20, at: .01, joints: [4][3]float64{{0, .76, 0}, {.100, .50, 0}, {-.035, .10, 0}, {.070, .045, 0}}, sections: []legSection{
 			{-.005, .87, .120, .120, .080, -.01}, {.02, .72, .185, .165, .118, 0}, {.055, .58, .170, .150, .115, 0}, {.08, .46, .118, .130, .099, 0}, {.055, .37, .093, .098, .085, 0}, {.012, .28, .073, .077, .071, 0}, {-.020, .19, .063, .070, .064, 0}, {-.028, .12, .062, .068, .065, 0}, {-.02, .08, .055, .060, .064, 0}}},
 	},
 	"cloven": {
-		{joint: .72, lean: -.02, split: .15, at: .035, elbow: [3]float64{-.083, .565, .021}, sections: []legSection{
+		{joint: .72, lean: -.02, split: .15, at: .035, elbow: [3]float64{-.083, .565, .021}, joints: [4][3]float64{{.050, .70, 0}, {-.062, .565, 0}, {.004, .277, 0}, {.004, .10, 0}}, sections: []legSection{
 			{.0, .81, .065, .090, .045, -.01}, {.045, .71, .078, .150, .064, 0}, {.015, .61, .070, .125, .058, 0}, {-.015, .545, .058, .072, .047, 0}, {-.004, .475, .046, .047, .037, 0}, {0, .39, .033, .033, .0275, 0}, {.001, .325, .0265, .026, .0235, 0}, {.004, .277, .030, .0295, .0285, 0}, {.003, .235, .0225, .026, .0215, 0}, {.003, .175, .0175, .0215, .0172, 0}, {.003, .13, .019, .0235, .0195, 0}, {.005, .098, .0245, .0285, .025, 0}, {.016, .070, .0215, .022, .0235, 0}, {.022, .056, .018, .019, .022, 0}}},
-		{joint: .80, lean: 0, split: .15, at: -.036, heel: [3]float64{-.124, .345, .015}, calf: [3]float64{-.036, .468, .020}, cord: .008, sections: []legSection{
+		{joint: .80, lean: 0, split: .15, at: -.036, heel: [3]float64{-.124, .345, .015}, calf: [3]float64{-.036, .468, .020}, cord: .008, joints: [4][3]float64{{0, .80, 0}, {.090, .57, 0}, {-.105, .345, 0}, {-.068, .10, 0}}, sections: []legSection{
 			{-.005, .88, .090, .090, .050, -.01}, {.015, .76, .145, .120, .074, 0}, {.042, .65, .122, .102, .065, 0}, {.06, .565, .076, .104, .050, 0}, {.024, .485, .052, .076, .039, 0}, {-.028, .41, .032, .037, .027, 0}, {-.065, .352, .0245, .022, .0205, 0}, {-.086, .295, .029, .032, .0255, 0}, {-.084, .245, .0235, .026, .0215, 0}, {-.076, .18, .0185, .021, .0172, 0}, {-.071, .13, .020, .0235, .0195, 0}, {-.067, .098, .0245, .0285, .025, 0}, {-.055, .070, .0215, .022, .0235, 0}, {-.049, .056, .018, .019, .022, 0}}},
 	},
 	"hare": {
-		{joint: .66, lean: -.01, split: .15, at: .05, elbow: [3]float64{-.075, .42, .020}, sections: []legSection{
+		{joint: .66, lean: -.01, split: .15, at: .05, elbow: [3]float64{-.075, .42, .020}, joints: [4][3]float64{{.035, .60, 0}, {-.055, .42, 0}, {.008, .15, 0}, {.038, .060, 0}}, sections: []legSection{
 			{-.01, .74, .060, .080, .045, -.01}, {.02, .62, .078, .105, .058, 0}, {.0, .50, .066, .090, .052, 0}, {-.018, .41, .052, .064, .042, 0}, {-.008, .33, .042, .042, .034, 0}, {.002, .24, .033, .031, .029, 0}, {.008, .17, .029, .029, .028, 0}, {.02, .115, .027, .029, .029, 0}, {.036, .07, .025, .032, .033, 0}, {.044, .052, .021, .030, .034, 0}, {.048, .034, .012, .018, .020, 0}}},
-		{joint: .62, lean: .02, split: .16, at: .03, sections: []legSection{
+		{joint: .62, lean: .02, split: .16, at: .03, joints: [4][3]float64{{-.005, .60, 0}, {.150, .37, 0}, {-.110, .085, 0}, {.100, .035, 0}}, sections: []legSection{
 			{-.02, .74, .100, .110, .060, -.01}, {.02, .62, .165, .160, .086, 0}, {.06, .49, .185, .175, .090, 0}, {.10, .37, .145, .175, .078, 0}, {.095, .27, .095, .150, .058, 0}, {.02, .195, .062, .090, .043, 0}, {-.07, .135, .046, .056, .036, 0}, {-.125, .09, .042, .044, .034, 0}, {-.14, .06, .034, .034, .032, 0}}},
 	},
 }
@@ -79,7 +81,7 @@ func init() {
 		{.03, .92, .080, .090, .060, 0}, {.06, .79, .118, .122, .080, 0}, {.05, .66, .082, .096, .060, 0}, {-.015, .55, .044, .056, .037, 0}, {-.058, .465, .0275, .030, .0245, 0}, {-.048, .39, .0175, .020, .0165, 0}, {-.025, .23, .0150, .0165, .0145, 0}, {-.004, .10, .0160, .0180, .0165, 0}, {.0, .05, .018, .020, .020, 0}}}
 	legShapes["bird"] = [2]legShape{bird, bird}
 	lizard := func(knee float64) legShape {
-		return legShape{joint: 1, lean: 0, split: .18, at: 0, sections: []legSection{
+		return legShape{joint: 1, lean: 0, split: .18, at: 0, joints: [4][3]float64{{0, .95, 0}, {knee, .50, .105}, {.20 * knee, .15, .02}, {.02, .05, 0}}, sections: []legSection{
 			{0, 1.06, .085, .085, .080, 0}, {.25 * knee, .88, .098, .098, .092, .03}, {.85 * knee, .66, .088, .088, .082, .085}, {knee, .50, .074, .074, .070, .105}, {.80 * knee, .36, .066, .066, .062, .085}, {.35 * knee, .20, .050, .050, .047, .035}, {.10 * knee, .10, .043, .043, .046, .01}, {0, .055, .034, .034, .044, 0}}}
 	}
 	legShapes["lizard"] = [2]legShape{lizard(-.17), lizard(.19)}
@@ -278,6 +280,43 @@ func (m *legMaker) oval(kind LegKind, up [3]float64, points ...[5]float64) {
 	m.parts[len(m.parts)-1].Oval = true
 }
 
+// LegJoint is a joint of a leg and where it is, named as kiln rig names a quadruped's landmarks, without the side.
+type LegJoint struct {
+	Name string
+	Pos  [3]float64
+}
+
+// LegJoints are the joints of a leg of a style, standing as p does, from the body down to the tips of the toes; none for a leg that is not a quadruped's.
+func LegJoints(style string, hind bool, o *LegSpec, p LegPose) []LegJoint {
+	m, names := newLegMaker(style, hind, o, p), [5]string{"shoulder", "elbow", "wrist", "frontPaw", "frontToe"}
+	if m.joints[0][1] == 0 {
+		return nil
+	}
+	if hind {
+		names = [5]string{"hip", "knee", "hock", "hindPaw", "hindToe"}
+	}
+	out := make([]LegJoint, 0, len(names))
+	for i, v := range m.joints {
+		at := m.place(v[0], v[1], v[2])
+		if i == len(m.joints)-1 {
+			at = m.onFoot(v[0], v[1], v[2])
+		}
+		out = append(out, LegJoint{names[i], at})
+	}
+	reach := 0.0
+	for _, q := range Leg(style, hind, o, p) {
+		if q.Kind != LegFoot && q.Kind != LegHoof {
+			continue
+		}
+		for _, v := range q.Points {
+			reach = max(reach, dot(sub([3]float64{v[0], v[1], v[2]}, p.Foot), p.Ahead)+.5*v[3])
+		}
+	}
+	toe := add(p.Foot, mul(p.Ahead, reach))
+	toe[1] += .025 * m.size
+	return append(out, LegJoint{names[4], toe})
+}
+
 // FootFillet is how far in metres the surface of the foot of a leg of a style, standing as p does, runs over into the leg's.
 func FootFillet(style string, hind bool, p LegPose) float64 {
 	s := legShapes[style][0]
@@ -296,13 +335,9 @@ func SockAt(p LegPose, q [3]float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
-// Leg is the solids of an animal's leg of a style, standing as p does, in the order they join.
-func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
-	shapes, ok := legShapes[style]
-	if !ok {
-		style = LegStyles[0]
-		shapes = legShapes[style]
-	}
+// newLegMaker is the maker of a leg of a style, standing as p does.
+func newLegMaker(style string, hind bool, o *LegSpec, p LegPose) *legMaker {
+	shapes := legShapes[style]
 	m := &legMaker{legShape: shapes[0], p: p, broad: 1, foot: 1}
 	if hind {
 		m.legShape = shapes[1]
@@ -315,6 +350,15 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 		m.foot = *o.Foot
 	}
 	m.size = p.Length / m.joint
+	return m
+}
+
+// Leg is the solids of an animal's leg of a style, standing as p does, in the order they join.
+func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
+	if _, ok := legShapes[style]; !ok {
+		style = LegStyles[0]
+	}
+	m := newLegMaker(style, hind, o, p)
 	m.limb(LegSkin, 2, m.split-shared)
 	side, b := p.Aside, m.broad
 	if e := m.elbow; e[2] > 0 {

@@ -186,6 +186,14 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	for name, p := range o.Landmarks {
 		over[name] = sceneautorig.Turn(r, p)
 	}
+	// The joints a sculpt knows of its legs are a quadruped's, and one the caller places comes before them.
+	if template == autorig.TemplateQuadruped {
+		for name, p := range o.PartNames.JointsIn(mesh, func(p [3]float64) [3]float64 { return sceneautorig.Turn(r, p) }) {
+			if _, ok := over[name]; !ok && slices.Contains(autorig.QuadrupedLandmarkNames, name) {
+				over[name] = p
+			}
+		}
+	}
 	if !anySkin {
 		bareSkin = nil
 	}

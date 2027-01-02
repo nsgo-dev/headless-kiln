@@ -126,3 +126,37 @@ func TestPoseLeg(t *testing.T) {
 		t.Error("a right leg bends its elbow to the left")
 	}
 }
+
+// TestLegJoints has the joints of a leg run down from the body to the toes, the elbow and the hock behind the line from the joint above to the one below and the knee before it.
+func TestLegJoints(t *testing.T) {
+	for _, style := range []string{"paw", "cat", "bear", "cloven", "hoof", "hare", "lizard"} {
+		for _, hind := range []bool{false, true} {
+			j := LegJoints(style, hind, nil, standing(t))
+			if len(j) != 5 {
+				t.Fatalf("%s, hind %t: %d joints", style, hind, len(j))
+			}
+			for i := 1; i < len(j); i++ {
+				if j[i].Pos[1] >= j[i-1].Pos[1] || j[i].Pos[1] <= 0 {
+					t.Errorf("%s, hind %t: the %s at %.3f is not below the %s", style, hind, j[i].Name, j[i].Pos[1], j[i-1].Name)
+				}
+			}
+			// bend is how far the joint i lies before the line between its neighbours.
+			bend := func(i int) float64 {
+				a, b, c := j[i-1].Pos, j[i].Pos, j[i+1].Pos
+				return b[2] - a[2] - (c[2]-a[2])*(b[1]-a[1])/(c[1]-a[1])
+			}
+			if b := bend(1); hind && b < .03 || !hind && b > -.03 {
+				t.Errorf("%s, hind %t: the %s lies %.3f before its neighbours", style, hind, j[1].Name, b)
+			}
+			if b := bend(2); hind && style != "lizard" && b > -.02 {
+				t.Errorf("%s: the hock lies %.3f before its neighbours", style, b)
+			}
+			if toe, paw := j[4].Pos, j[3].Pos; toe[2] <= paw[2] {
+				t.Errorf("%s, hind %t: the toes at %.3f do not reach before the ball of the foot at %.3f", style, hind, toe[2], paw[2])
+			}
+		}
+	}
+	if j := LegJoints("bird", false, nil, standing(t)); j != nil {
+		t.Errorf("a bird's leg has a quadruped's joints: %v", j)
+	}
+}

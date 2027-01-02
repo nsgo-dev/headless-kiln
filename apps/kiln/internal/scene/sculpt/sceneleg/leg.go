@@ -223,6 +223,7 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 		}
 		out = append(out, e.Made(q))
 	}
+	out[0].Joints = joints(style, &o, pose, e)
 	if p.FootGroup != "" && p.FootGroup != strings.TrimSpace(p.Group) {
 		none, size := 0.0, pose.Length
 		q := *p
@@ -233,6 +234,19 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 		out = append(out, e.Made(q))
 	}
 	return out, nil
+}
+
+// joints are where the bones of the leg e meet in the sculpt, for kiln rig to put its own there. The animal looks along +z, so its left is at +x.
+func joints(style string, o *scenelay.LegSpec, pose scenelay.LegPose, e *scenesculpt.ExpandedPrim) map[string][3]float64 {
+	out := map[string][3]float64{}
+	side := ".L"
+	if e.At(pose.Foot)[0] < 0 {
+		side = ".R"
+	}
+	for _, j := range scenelay.LegJoints(style, o.Hind != nil && *o.Hind, o, pose) {
+		out[j.Name+side] = e.At(j.Pos)
+	}
+	return out
 }
 
 // sockOf gives the colour of the leg p by how much of its sock's it has, nil for a leg without a sock.

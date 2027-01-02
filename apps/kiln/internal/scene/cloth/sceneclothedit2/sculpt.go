@@ -66,6 +66,8 @@ type SculptField struct {
 	// names is each authored primitive's name, "" for one without, indexed like the file's primitives list; label prints a path with it. tags is the name, or sculptTag's label of a primitive without one, which tag prints a path with for diagnostics and legends.
 	Names []string `json:"-" yaml:"-" xml:"-"`
 	tags  []string
+	// Joints are where the joints of the sculpt's legs are, by kiln rig's names for its landmarks.
+	Joints map[string][3]float64 `json:"-" yaml:"-" xml:"-"`
 	// shells are the separate groups' shells in group declaration order, then member order (sculpt_shell.go), and primShell each primitive's surface tag: 0 for the main solid, k for shells[k-1]; both nil without separate groups. noMain is whether every solid primitive is in a separate group, so the main solid has no surface. resKey is the field that set res, "" for the document's resolution.
 	Shells    []sculptShell `json:"-" yaml:"-" xml:"-"`
 	primShell []int32
@@ -374,6 +376,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	tubeSegs := 0
 	var snaps []scenesculpt.SculptSnapUse
 	coverPlans := map[int][]scenesculpt.CoverPlan{}
+	joints := map[string][3]float64{}
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -962,6 +965,12 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		}
 		prims = append(prims, cp)
+		for name, at := range e.Joints {
+			scenesculpt.PutJoint(joints, name, at)
+			if mAxis == "x" {
+				scenesculpt.PutJoint(joints, scenesculpt.OtherSide(name), [3]float64{-at[0], at[1], at[2]})
+			}
+		}
 		paths = append(paths, e.Path)
 		srcs = append(srcs, e.Src)
 		if worn != nil {
@@ -1035,6 +1044,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
 	f.Draft = draft
+	if docDeform == nil {
+		f.Joints = joints
+	}
 	f.solid.lo, f.solid.hi, f.solid.k = minB, maxB, maxK
 	f.setGrid(dims)
 	f.compileShells(res, docMirror)

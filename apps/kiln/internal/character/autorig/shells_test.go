@@ -306,6 +306,13 @@ func TestPartNames(t *testing.T) {
 			t.Errorf("piece %d is %v, want %s", i+1, got[i], want)
 		}
 	}
+	joint := [3]float64{.1, .2, .3}
+	n = n.WithJoints(m, map[string][3]float64{"elbow.L": joint})
+	at := n.JointsIn(turned, func(p [3]float64) [3]float64 { return [3]float64{-p[0], p[1], -p[2]} })["elbow.L"]
+	// The turn stands the model, which faces -Z, in the canonical frame, where its joint is turned with it.
+	if want := [3]float64{-2 * joint[0], 2*joint[1] + 5, -2 * joint[2]}; length(sub(at, want)) > .01 {
+		t.Errorf("the elbow of the turned model is at %v, want %v", at, want)
+	}
 	n.Version = 99
 	if n.In(m, func(p [3]float64) [3]float64 { return p }) != nil {
 		t.Error("names of an unknown version are read")

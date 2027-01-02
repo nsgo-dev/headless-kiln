@@ -20,6 +20,28 @@ type PartName struct {
 type PartNames struct {
 	Version int         `json:"version"`
 	Solids  []SolidName `json:"solids"`
+	// Joints are the joints the sculpt knows, by the names of landmarks, each in shares of the model's box as the solids' boxes are.
+	Joints map[string][3]float64 `json:"joints,omitempty"`
+}
+
+// WithJoints is n, nil for none, with the joints at of m in it.
+func (n *PartNames) WithJoints(m Mesh, at map[string][3]float64) *PartNames {
+	if len(at) == 0 || len(m.Positions) == 0 {
+		return n
+	}
+	if n == nil {
+		n = &PartNames{Version: partNamesVersion}
+	}
+	lo, hi := bounds(m)
+	n.Joints = make(map[string][3]float64, len(at))
+	for name, p := range at {
+		var s [3]float64
+		for a, x := range boxShare(p, lo, hi) {
+			s[a] = math.Round(x*1e4) / 1e4
+		}
+		n.Joints[name] = s
+	}
+	return n
 }
 
 // SolidName is one solid of PartNames.
@@ -115,15 +137,7 @@ func (n *PartNames) In(m Mesh, turn func(p [3]float64) [3]float64) []PartName {
 	if n == nil || n.Version != partNamesVersion || len(m.Positions) == 0 {
 		return nil
 	}
-	lo, hi := bounds(m)
-	// back is turn undone: the turn is orthogonal, so its rows are where it takes the axes.
-	ex, ey, ez := turn([3]float64{1, 0, 0}), turn([3]float64{0, 1, 0}), turn([3]float64{0, 0, 1})
-	back := func(p [3]float64) [3]float64 { return [3]float64{dot(p, ex), dot(p, ey), dot(p, ez)} }
-	a, b := back(lo), back(hi)
-	var from, to [3]float64
-	for k := range 3 {
-		from[k], to[k] = math.Min(a[k], b[k]), math.Max(a[k], b[k])
-	}
+	from, to := boxBefore(m, turn)
 	var out []PartName
 	for _, s := range n.Solids[:min(len(n.Solids), partNamesMost)] {
 		var c [2][3]float64
@@ -140,6 +154,36 @@ func (n *PartNames) In(m Mesh, turn func(p [3]float64) [3]float64) []PartName {
 		out = append(out, PartName{Name: s.Name, Box: &box})
 	}
 	return out
+}
+
+// JointsIn returns the joints in m, a mesh as In takes it, by the names of their landmarks.
+func (n *PartNames) JointsIn(m Mesh, turn func(p [3]float64) [3]float64) map[string][3]float64 {
+	if n == nil || n.Version != partNamesVersion || len(m.Positions) == 0 || len(n.Joints) == 0 {
+		return nil
+	}
+	from, to := boxBefore(m, turn)
+	out := make(map[string][3]float64, len(n.Joints))
+	for name, s := range n.Joints {
+		var p [3]float64
+		for k := range 3 {
+			p[k] = from[k] + s[k]*(to[k]-from[k])
+		}
+		out[name] = turn(p)
+	}
+	return out
+}
+
+// boxBefore is the box of m, a mesh that turn stood in the canonical frame, before that turn.
+func boxBefore(m Mesh, turn func(p [3]float64) [3]float64) (from, to [3]float64) {
+	lo, hi := bounds(m)
+	// back is turn undone: the turn is orthogonal, so its rows are where it takes the axes.
+	ex, ey, ez := turn([3]float64{1, 0, 0}), turn([3]float64{0, 1, 0}), turn([3]float64{0, 0, 1})
+	back := func(p [3]float64) [3]float64 { return [3]float64{dot(p, ex), dot(p, ey), dot(p, ez)} }
+	a, b := back(lo), back(hi)
+	for k := range 3 {
+		from[k], to[k] = math.Min(a[k], b[k]), math.Max(a[k], b[k])
+	}
+	return from, to
 }
 
 // partKind is what a solid of a dressed figure is, as far as a name or its shape says.
