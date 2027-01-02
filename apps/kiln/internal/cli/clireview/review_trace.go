@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"slices"
 	"sync/atomic"
 	"time"
 
@@ -58,25 +57,10 @@ func traceBeside(id string, b *scenemodel.Built, cam *scene3d.Camera, size image
 		}
 	}
 	// The path tracer changes the surroundings and, for a while, the materials of what it draws.
-	own := *b
-	own.Drawables = make([]*scenemodel.Drawable, len(b.Drawables))
-	for i, d := range b.Drawables {
-		if d != nil {
-			c := *d
-			c.Parts = slices.Clone(d.Parts)
-			own.Drawables[i] = &c
-			// A node works out where it is when it is first asked.
-			d.Node.WorldMatrix()
-			if d.Skin != nil {
-				for _, j := range d.Skin.Joints {
-					j.WorldMatrix()
-				}
-			}
-		}
-	}
+	own := drawingCopy(b)
 	go func() {
 		defer close(t.done)
-		t.done <- t.trace(&own, cam, size, slot)
+		t.done <- t.trace(own, cam, size, slot)
 	}()
 	return t
 }

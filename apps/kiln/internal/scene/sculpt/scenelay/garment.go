@@ -16,7 +16,7 @@ type Garment struct {
 	bounds          *pyramid
 	studs           []stud
 	loops           []loop
-	buckets         map[[3]int32][]int32
+	places          edgePlaces
 	body            skin
 	cuff            []Limb
 }

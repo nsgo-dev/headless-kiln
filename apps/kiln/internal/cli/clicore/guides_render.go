@@ -104,8 +104,9 @@ var renderGuides = map[string]*clikit.Guide{
 	"review": {
 		About: "Build a model and look at it in one go: one .glb of one or more files, textured and checked, and one sheet with a large picture, four sides, close-ups and clips, with what is measurably wrong and how to fix it",
 		Examples: []string{
+			"kiln review tree.sculpt.yaml hut.cad.yaml -o look.png -at door -at 0,1.2,0.3,0.15   # while you work: sculpts are drafts",
+			"kiln review tree.sculpt.yaml hut.cad.yaml -glb scene.glb -o look.png   # to hand in: built in full, which takes several times as long",
 			"kiln review lamp.cad.yaml -glb lamp.glb -o look.png -at shade",
-			"kiln review tree.sculpt.yaml hut.cad.yaml -glb scene.glb -o look.png -at door -at 0,1.2,0.3,0.15",
 			"kiln review hero-rig.glb -o look.png                      # its clips too, where their poses differ most",
 			"kiln review hero-rig.glb -o look.png -at 'clip=walk t=0.3 on=knee' -at 'clip=attack t=40% on=right hand'",
 		},
