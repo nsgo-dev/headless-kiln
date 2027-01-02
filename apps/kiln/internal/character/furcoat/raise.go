@@ -2,7 +2,9 @@ package furcoat
 
 import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
@@ -15,6 +17,7 @@ func (s *source) raise(c *coarse, limit float64) {
 		return
 	}
 	flat, outs := make([][3][3]float64, len(c.idx)/3), make([][3]float64, len(c.idx)/3)
+	stands := make([]stand, len(s.tris))
 	for range raisePasses {
 		for t := range flat {
 			for k, i := range c.idx[3*t : 3*t+3] {
@@ -23,33 +26,19 @@ func (s *source) raise(c *coarse, limit float64) {
 			outs[t] = unit(cross(sub(flat[t][1], flat[t][0]), sub(flat[t][2], flat[t][0])))
 		}
 		shells := scenecore8.NewSurfaceBVH(flat)
+		s.standing(shells, outs, limit, stands)
 		raised, want := false, make([]float64, len(c.pos))
-		over := func(q, n [3]float64) {
-			// The far side of a thin part is not what this side of it has to cover.
-			ti, _ := shells.ClosestWithin(q, func(t int32) bool { return dot(n, outs[t]) > 0 }, limit)
-			if ti < 0 {
-				return
+		for i := range stands {
+			for k, e := range stands[i].by {
+				if e <= 1e-6 {
+					continue
+				}
+				raised = true
+				ti := stands[i].tri[k]
+				for _, v := range c.idx[3*ti : 3*ti+3] {
+					want[v] = max(want[v], e)
+				}
 			}
-			e := dot(sub(q, flat[ti][0]), outs[ti])
-			if e <= 1e-6 {
-				return
-			}
-			raised = true
-			for _, i := range c.idx[3*ti : 3*ti+3] {
-				want[i] = max(want[i], e)
-			}
-		}
-		for ti, t := range s.tris {
-			if s.edge(t) {
-				continue
-			}
-			w := &s.world[ti]
-			var mid [3]float64
-			for k, v := range t.v {
-				over(w[k], s.normals[t.part][v])
-				mid = add(mid, scale(w[k], 1.0/3))
-			}
-			over(mid, unit(cross(sub(w[1], w[0]), sub(w[2], w[0]))))
 		}
 		if !raised {
 			break
@@ -63,6 +52,40 @@ func (s *source) raise(c *coarse, limit float64) {
 			c.lift[i] = min(c.lift[i]+e, most)
 		}
 	}
+}
+
+// stand is how far a furry triangle's corners and its middle stand out of a coarse mesh, each over the triangle of it in tri, -1 for none.
+type stand struct {
+	tri [4]int32
+	by  [4]float64
+}
+
+// standing measures into how far the furry skin, but for its edge, stands out of mesh, whose triangles face outs; nothing farther than reach from it counts.
+func (s *source) standing(mesh *scenecore7.SurfaceBVH, outs [][3]float64, reach float64, into []stand) {
+	over := func(q, n [3]float64) (int32, float64) {
+		// The far side of a thin part is not what this side of it has to cover.
+		ti, _ := mesh.ClosestWithin(q, func(t int32) bool { return dot(n, outs[t]) > 0 }, reach)
+		if ti < 0 {
+			return -1, 0
+		}
+		return ti, dot(sub(q, mesh.Tris[ti][0]), outs[ti])
+	}
+	scenesculpt.ParallelChunks(len(s.tris), func(lo, hi int) {
+		for ti := lo; ti < hi; ti++ {
+			t, o := s.tris[ti], &into[ti]
+			if s.edge(t) {
+				*o = stand{tri: [4]int32{-1, -1, -1, -1}}
+				continue
+			}
+			w := &s.world[ti]
+			var mid [3]float64
+			for k, v := range t.v {
+				o.tri[k], o.by[k] = over(w[k], s.normals[t.part][v])
+				mid = add(mid, scale(w[k], 1.0/3))
+			}
+			o.tri[3], o.by[3] = over(mid, unit(cross(sub(w[1], w[0]), sub(w[2], w[0]))))
+		}
+	})
 }
 
 // edge reports whether t is at the edge of the fur, which runs out flat on the skin.

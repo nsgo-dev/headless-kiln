@@ -1,8 +1,10 @@
 package scenecore8
 
 import (
+	"cmp"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -92,5 +94,71 @@ func TestSurfaceBVHAgainstEveryTriangle(t *testing.T) {
 	}
 	if met < 100 {
 		t.Errorf("only %d of 2000 rays met a triangle near them", met)
+	}
+}
+
+// The build, which finds medians and shares the work out, makes the tree that sorting every node's triangles one after the other makes.
+func TestSurfaceBVHIsTheSortedTree(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(3, 9))
+	for _, n := range []int{1, 4, 5, 37, 900, 40000} {
+		tris := make([][3][3]float64, n)
+		for i := range tris {
+			// On a coarse grid, so that many centres tie, with a heap of copies at one place.
+			c := [3]float64{float64(rnd.IntN(40)) / 8, float64(rnd.IntN(60)) / 8, -float64(rnd.IntN(3)) / 8}
+			if i%7 == 0 {
+				c = [3]float64{1, 2, -.125}
+			}
+			tris[i] = [3][3]float64{c, scenecore1.Add3(c, [3]float64{.25}), scenecore1.Add3(c, [3]float64{0, .5})}
+		}
+		var order []int32
+		var nodes []scenecore3.SurfaceNode
+		cent := make([][3]float64, n)
+		for i, t := range tris {
+			order = append(order, int32(i))
+			for a := range 3 {
+				cent[i][a] = (t[0][a] + t[1][a] + t[2][a]) / 3
+			}
+		}
+		var grow func(start, end int) int32
+		grow = func(start, end int) int32 {
+			lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+			hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+			from, to := lo, hi
+			for _, ti := range order[start:end] {
+				for a := range 3 {
+					for _, v := range tris[ti] {
+						lo[a], hi[a] = min(lo[a], v[a]), max(hi[a], v[a])
+					}
+					from[a], to[a] = min(from[a], cent[ti][a]), max(to[a], cent[ti][a])
+				}
+			}
+			at := int32(len(nodes))
+			nodes = append(nodes, scenecore3.SurfaceNode{Lo: lo, Hi: hi, Left: -1, Right: -1, Start: int32(start), Count: int32(end - start)})
+			axis := 0
+			for a := 1; a < 3; a++ {
+				if to[a]-from[a] > to[axis]-from[axis] {
+					axis = a
+				}
+			}
+			if end-start <= scenecore3.SurfaceLeafSize || to[axis]-from[axis] <= 0 {
+				return at
+			}
+			slices.SortFunc(order[start:end], func(x, y int32) int {
+				return cmp.Or(cmp.Compare(cent[x][axis], cent[y][axis]), cmp.Compare(x, y))
+			})
+			mid := (start + end) / 2
+			l := grow(start, mid)
+			r := grow(mid, end)
+			nodes[at].Left, nodes[at].Right, nodes[at].Count = l, r, 0
+			return at
+		}
+		grow(0, n)
+		b := NewSurfaceBVH(tris)
+		if !slices.Equal(b.Order, order) {
+			t.Errorf("%d triangles are in another order than sorted", n)
+		}
+		if !slices.Equal(b.Nodes, nodes) {
+			t.Errorf("%d triangles make other nodes than sorted", n)
+		}
 	}
 }
