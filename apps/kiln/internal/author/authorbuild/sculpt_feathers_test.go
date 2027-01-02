@@ -33,11 +33,16 @@ primitives:
 - {name: crest, shape: plume, points: [{pos: [0,.03,.19]},{pos: [0,.06,.15]},{pos: [0,.06,.1]}]}
 `
 
-func buildFledgling(t *testing.T, wing, coat string) (*authorbuild.SculptBuild, *authorbuild.SculptReport) {
+// smallMaps is the size of the maps of a bird whose maps no test reads: baking them full size takes nearly all of a build.
+const smallMaps = "256"
+
+// buildFledgling builds the bird with maps of a size, as kiln sculpt's flags take it.
+func buildFledgling(t *testing.T, wing, coat, maps string) (*authorbuild.SculptBuild, *authorbuild.SculptReport) {
 	t.Helper()
 	var rep authorbuild.SculptReport
 	o := authorbuild.DefaultSculptOptions()
 	o.Format = "glb"
+	o.ColorTexture, o.NormalMap, o.AOMap, o.ORMMap = maps, maps, maps, maps
 	b, err := authorbuild.BuildSculpt(context.Background(), "fledgling.sculpt.yaml", []byte(strings.NewReplacer("WING", wing, "COAT", coat).Replace(fledgling)), o, &rep)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +55,7 @@ func buildFledgling(t *testing.T, wing, coat string) (*authorbuild.SculptBuild, 
 
 // TestSculptFeathers builds a bird with all four shapes: its feathers are in the surface, the wings on both sides, each of a wing's moves as one piece with a wing's bone, no warning comes with them, and a second build has the same bytes.
 func TestSculptFeathers(t *testing.T) {
-	b, rep := buildFledgling(t, "", "")
+	b, rep := buildFledgling(t, "", "", smallMaps)
 	for _, d := range rep.Diagnostics {
 		if d.Severity != diag.Info {
 			t.Errorf("%s: %s", d.Code, d.Message)
@@ -81,7 +86,7 @@ func TestSculptFeathers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _ := buildFledgling(t, "", "")
+	again, _ := buildFledgling(t, "", "", smallMaps)
 	if second, err := authorglb.EncodeSculptGLB(again.Scene, nil); err != nil || !bytes.Equal(first, second) {
 		t.Errorf("a second build has other bytes: %v", err)
 	}
@@ -89,7 +94,7 @@ func TestSculptFeathers(t *testing.T) {
 
 // TestFeatherMaps covers the maps of a bird feathered all over: its thousands of charts fill the texture instead of the gaps between them, and its eyes get several times the texels of its feathers.
 func TestFeatherMaps(t *testing.T) {
-	b, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "")
+	b, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "", "auto")
 	var uv, area [2]float64
 	for _, p := range b.Scene.Built.Drawables[0].Parts {
 		m := p.Mesh
@@ -121,8 +126,8 @@ func TestFeatherMaps(t *testing.T) {
 
 // TestFoldedWingHidesCoat folds the wings on the body: the wing lies within the reach of the body, and the coat leaves out what it hides.
 func TestFoldedWingHidesCoat(t *testing.T) {
-	spread, _ := buildFledgling(t, "", "")
-	folded, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "")
+	spread, _ := buildFledgling(t, "", "", smallMaps)
+	folded, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "", smallMaps)
 	wide := func(b *authorbuild.SculptBuild) (x float32, tris int) {
 		for _, p := range b.Scene.Built.Drawables[0].Parts {
 			for _, q := range p.Mesh.Positions {
@@ -146,6 +151,7 @@ func TestFeatherBudget(t *testing.T) {
 		var rep authorbuild.SculptReport
 		o := authorbuild.DefaultSculptOptions()
 		o.Format = "glb"
+		o.ColorTexture, o.NormalMap, o.AOMap, o.ORMMap = smallMaps, smallMaps, smallMaps, smallMaps
 		src := strings.NewReplacer("WING", "", "COAT", "", "resolution: 48", fmt.Sprintf("resolution: 48\ntriangles: %d", budget)).Replace(fledgling)
 		b, err := authorbuild.BuildSculpt(context.Background(), "fledgling.sculpt.yaml", []byte(src), o, &rep)
 		if err != nil || b == nil {
