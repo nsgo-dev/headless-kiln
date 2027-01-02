@@ -1,3 +1,3 @@
 ### Changed
 
-- Grow the fur of a sculpt on every core (#0 by @houko)
+- Grow the fur of a sculpt on every core (#3808 by @houko)
