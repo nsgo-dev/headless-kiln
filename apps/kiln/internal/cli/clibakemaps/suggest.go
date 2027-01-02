@@ -164,7 +164,7 @@ func SuggestPrimPaths(doc *scenesculpt.SculptDoc, i int, axes []int, delta float
 			break
 		}
 		out = append(comps("points[*].pos", turned, delta), suggestCand{base + ".points[*].radius", delta})
-	case "band":
+	case "band", "wing", "fan":
 		out = comps("pos", turned, delta)
 	case "beard":
 		for n := range p.Tips {

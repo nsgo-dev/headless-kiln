@@ -465,6 +465,16 @@ func TestSkillExamplesBuild(t *testing.T) {
 			}
 		}
 	}
+	// The bird that flies: the edit the recipe makes with sed, without maps.
+	spread := regexp.MustCompile(`(?m)^.*perch.*\n`).ReplaceAllString(coarse.ReplaceAllString(skillFile(t, "recipes/creature/jay.sculpt.yaml"), "resolution: 128"), "")
+	if err := os.WriteFile("fly.sculpt.yaml", []byte(strings.Replace(spread, "fold: 1", "fold: 0", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runSkill(t, "sculpt", "fly.sculpt.yaml", "-color-texture", "off", "-o", "fly.glb")
+	runSkill(t, "rig", "fly.glb", "-template", "bird", "-o", "fly.glb")
+	for _, g := range []string{"flap", "glide"} {
+		runSkill(t, "clip", "creature", "-gait", g, "fly.glb", "-o", "fly.glb")
+	}
 	runSkill(t, "clip", "quadruped", "-gait", "gallop", "-travel-speed", "4", "drake.glb", "-o", "drake.glb")
 	runSkill(t, "clip", "creature", "-gait", "flap", "drake.glb", "-o", "drake.glb")
 	runSkill(t, "clip", "quadruped", "-gait", "walk", "tortoise.glb", "-o", "tortoise.glb")

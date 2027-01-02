@@ -24,6 +24,10 @@ var shapeKeys = map[string]string{
 	"beard":     "on, line, tips, thickness, tufts and fullness",
 	"eye":       "pos, radius, style, color and eye",
 	"garment":   "style, on, cut, thickness and trim",
+	"wing":      "pos (the shoulder), length, on, dir, rot, points and feathers",
+	"fan":       "pos, length, on, dir, rot and feathers",
+	"plume":     "points, on, up and feathers",
+	"plumage":   "on, points, dir and feathers",
 }
 
 // shapeAliases say how to write the shapes other tools have in the ones a sculpt knows.
@@ -67,6 +71,11 @@ var shapeAliases = map[string]string{
 	"cuff":       "write shape: band with on, the sleeve it goes round, pos, rot, width and thickness",
 	"eyeball":    "write shape: eye with pos, radius (half its height), style and color: one makes both eyes of a mirrored head",
 	"eyes":       "write shape: eye with pos, radius (half its height), style and color: one makes both eyes of a mirrored head",
+	"feather":    "write shape: wing for a wing, fan for a tail, plume for a crest or long single feathers, or plumage for a cover of feathers over a body",
+	"feathers":   "write shape: plumage with on, the body they cover",
+	"wings":      "write shape: wing with pos, the shoulder, length, on and feathers: {fold: 1}; mirror: x on the document makes both",
+	"tail":       "write shape: fan with pos, length and feathers for a bird's tail, or shape: tube with points for an animal's",
+	"crest":      "write shape: plume with points from its root to its tip",
 	"hair":       "write shape: tube with locks for hair, or shape: beard for a beard",
 }
 
@@ -74,9 +83,9 @@ var shapeAliases = map[string]string{
 func UnknownShapeError(shape string) (msg, fix string) {
 	key := strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(shape))
 	if fix = shapeAliases[key]; fix == "" {
-		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye", "garment"}, "")
+		fix = formspec.ValueFix("shape", shape, []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel", "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage"}, "")
 	}
-	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard, eye or garment)", shape), fix
+	return fmt.Sprintf("unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube, panel, band, beard, eye, garment, wing, fan, plume or plumage)", shape), fix
 }
 
 // unknownPrimitiveKeys rewrites the errors ds about the primitive at field, the mapping n, whose keys it does not know: when its shape is unknown too they all come from that, so one error on the shape takes their place, and otherwise a key with no likely spelling is answered with the keys the shape takes.

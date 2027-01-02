@@ -68,7 +68,7 @@ func boneNames(specs []BoneSpec, prefix string) []string {
 	return out
 }
 
-// fitBird places a bird's landmarks. It splits the body into its trunk and the appendages off it (see splitCore): the two reaching the ground are the legs, one reaching out to each side a wing, and of the rest the largest reaching forward is the neck with the head and the largest reaching back the tail. The spine runs along the medial path through the trunk from the tail to the neck: the pelvis, spine and chest at 25%, 50% and 75% of the way. The neck's joints follow its medial path to the head, at the narrowest point before the skull, and on to the beak's tip; the tail's base, middle (40% of the way) and tip, the middle of its far end, follow its path, and the fan's left and right tips are its outermost voxels on either side past 60% of the way. A wing's elbow, wrist and hand tip sit at 30%, 55% and 78% of the way along its path to the tip, the voxel farthest out to the side, and its trailing primary ends at the rearmost voxel of its outer quarter, the outermost among equals. A leg's knee is where it leaves the body and its hip inside the body toward the pelvis, 40%, 60% and 50% of the way across, up and along; its path runs to the toe at the front of the foot, the ball is where it comes down to the ground and the hock at the leg's bend between the knee and the ball.
+// fitBird places a bird's landmarks. It splits the body into its trunk and the appendages off it (see splitCore): the two reaching the ground are the legs, one reaching out to each side a wing, and of the rest the largest reaching forward is the neck with the head and the largest reaching back the tail. The spine runs along the medial path through the trunk from the tail to the neck: the pelvis, spine and chest at 25%, 50% and 75% of the way, or at 20%, 40% and 60% when no neck stands off the trunk and the path ends in the head. The neck's joints follow its medial path to the head, at the narrowest point before the skull, and on to the beak's tip; the tail's base, middle (40% of the way) and tip, the middle of its far end, follow its path, and the fan's left and right tips are its outermost voxels on either side past 60% of the way. A wing's elbow, wrist and hand tip sit at 30%, 55% and 78% of the way along its path to the tip, the voxel farthest out to the side, and its trailing primary ends at the rearmost voxel of its outer quarter, the outermost among equals. A leg's knee is where it leaves the body and its hip inside the body toward the pelvis, 40%, 60% and 50% of the way across, up and along; its path runs to the toe at the front of the foot, the ball is where it comes down to the ground and the hock at the leg's bend between the knee and the ball.
 func (c *creatureFitter) fitBird() error {
 	g := c.g
 	groundJ := c.j0 + max(1, c.frac(0.04))
@@ -101,8 +101,14 @@ func (c *creatureFitter) fitBird() error {
 		}
 		return 1
 	}
+	standing := 0
 	for _, p := range parts {
 		if p.minJ <= groundJ {
+			standing++
+		}
+	}
+	for _, p := range parts {
+		if p.minJ <= groundJ && !(standing > 2 && c.trails(p, cc)) {
 			s := side(p.contact[0])
 			legs[s] = bigger(legs[s], p)
 			continue
@@ -120,6 +126,14 @@ func (c *creatureFitter) fitBird() error {
 			neck = bigger(neck, p)
 		default:
 			tail = bigger(tail, p)
+		}
+	}
+
+	if neck != nil {
+		// A thin spike right at the head is the bill of a bird that shows no neck.
+		c.trace(neck, neck.tip)
+		if last := len(neck.arc) - 1; neck.arc[last] < 1.6*deep*g.h && neck.depth[last/2] < 0.35*deep {
+			neck = nil
 		}
 	}
 
@@ -143,9 +157,14 @@ func (c *creatureFitter) fitBird() error {
 	}
 	arc := arcLengths(path)
 	total := arc[len(arc)-1]
-	pelvis, chest := pointAt(path, arc, 0.25*total), pointAt(path, arc, 0.75*total)
+	shares := [3]float64{0.25, 0.5, 0.75}
+	if neck == nil {
+		// The path runs on into the head.
+		shares = [3]float64{0.2, 0.4, 0.6}
+	}
+	pelvis, chest := pointAt(path, arc, shares[0]*total), pointAt(path, arc, shares[2]*total)
 	c.set("pelvis", pelvis, Detected)
-	c.set("spine", pointAt(path, arc, 0.5*total), Detected)
+	c.set("spine", pointAt(path, arc, shares[1]*total), Detected)
 	c.set("chest", chest, Detected)
 
 	c.fitBirdNeck(neck, path)
@@ -161,15 +180,22 @@ func (c *creatureFitter) fitBird() error {
 	return nil
 }
 
-// fitBirdNeck places the neck, its two joints, the head and the beak along the neck's medial path, or, when no neck stands off the trunk, from the front of the trunk (the end of path) to the body's foremost voxel.
+// trails says whether p, which reaches the ground, is a tail that hangs to it and no leg: it leaves the body near the middle and reaches farther back than down.
+func (c *creatureFitter) trails(p *limbPart, trunk [3]float64) bool {
+	d := sub(c.g.center(p.tip), p.contact)
+	return math.Abs(p.contact[0]-trunk[0]) < 0.3*c.coreRadius && d[2] < 0 && -d[2] > math.Abs(d[1])
+}
+
+// fitBirdNeck places the neck, its two joints, the head and the beak along the neck's medial path, or, when no neck stands off the trunk, as on a small songbird, along the last quarter of the trunk's path, which ends in the head, and at the body's foremost voxel.
 func (c *creatureFitter) fitBirdNeck(neck *limbPart, path [][3]float64) {
 	names := []string{"neck", "neck1", "neck2", "head", "beak"}
 	if neck == nil {
-		base, beak := path[len(path)-1], c.g.center(c.extreme(c.body, 2, 1))
-		for i, n := range names {
-			c.set(n, lerp(base, beak, [5]float64{0, 0.25, 0.5, 0.7, 1}[i]), Estimated)
+		arc := arcLengths(path)
+		for i, n := range names[:4] {
+			c.set(n, pointAt(path, arc, [4]float64{0.76, 0.79, 0.82, 0.85}[i]*arc[len(arc)-1]), Estimated)
 		}
-		c.warn(Estimated, "no neck stands off the front of the trunk, so the neck and head were placed from the front of the trunk to the foremost point of the body; set the neck, head and beak landmarks to place them", names...)
+		c.set("beak", c.g.center(c.extreme(c.body, 2, 1)), Estimated)
+		c.warn(Estimated, "no neck stands off the front of the trunk, so the neck and head were placed in its last quarter; set the neck, head and beak landmarks to place them", names...)
 		return
 	}
 	c.trace(neck, neck.tip)
@@ -321,6 +347,71 @@ func (c *creatureFitter) fitWing(s int, w *limbPart, chest, pelvis [3]float64) {
 	c.claim(w, regionLimb+int8(s), boneNames(BirdBones, side+"Wing")...)
 }
 
+// toes moves what lies below a bird's hocks off the shank and the thigh, near which a toe that points back or curls round a perch may come, onto the foot.
+func toes(m Mesh, bones []Bone, infl []Influence) {
+	for _, side := range []string{"Left", "Right"} {
+		var upper, lower, foot, toe uint16
+		for i, b := range bones {
+			switch b.Name {
+			case side + "UpperLeg":
+				upper = uint16(i)
+			case side + "LowerLeg":
+				lower = uint16(i)
+			case side + "Foot":
+				foot = uint16(i)
+			case side + "Toe":
+				toe = uint16(i)
+			}
+		}
+		if toe == 0 {
+			continue
+		}
+		hock, ball := bones[foot].Head, bones[toe].Head
+		// The ankle bends over a stretch to both sides of the joint.
+		soft := math.Max(0.35*(hock[1]-ball[1]), 1e-9)
+		for v := range infl {
+			down := math.Min(math.Max((hock[1]-m.Positions[v][1])/soft, 0), 1)
+			if down == 0 {
+				continue
+			}
+			in, moved, at := &infl[v], float32(0), -1
+			for k, j := range in.Joints {
+				if in.Weights[k] > 0 && (j == upper || j == lower) {
+					part := in.Weights[k] * float32(down)
+					in.Weights[k] -= part
+					moved += part
+				}
+			}
+			if moved == 0 {
+				continue
+			}
+			for k, j := range in.Joints {
+				if in.Weights[k] > 0 && j == foot {
+					at = k
+				}
+			}
+			for k := range in.Joints {
+				if at < 0 && in.Weights[k] == 0 {
+					at = k
+				}
+			}
+			if at < 0 {
+				// All four are taken: the least of them gives way.
+				at = 0
+				for k := range in.Joints {
+					if in.Weights[k] < in.Weights[at] {
+						at = k
+					}
+				}
+				moved += in.Weights[at]
+				in.Weights[at] = 0
+			}
+			in.Joints[at] = foot
+			in.Weights[at] += moved
+		}
+	}
+}
+
 // fitBirdLeg places side s's leg joints along leg's medial path from where it leaves the body to the front of its foot.
 func (c *creatureFitter) fitBirdLeg(s int, l *limbPart, pelvis [3]float64) error {
 	g := c.g
@@ -360,6 +451,10 @@ func (c *creatureFitter) fitBirdLeg(s int, l *limbPart, pelvis [3]float64) error
 			sBall = l.arc[i]
 			break
 		}
+	}
+	if sBall > 0.95*total {
+		// Feet of a voxel or two, as of a small bird with wide wings, come to the ground only at their tips.
+		sBall = 0.85 * total
 	}
 	ball := pointAt(l.path, l.arc, sBall)
 	hock := pointAt(l.path, l.arc, 0.5*sBall)

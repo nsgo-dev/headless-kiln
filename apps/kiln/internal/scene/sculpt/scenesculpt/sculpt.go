@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenemotif"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -255,6 +257,8 @@ type SculptPrimitive struct {
 	Eye   *scenelay.EyeSpec `yaml:"eye"`
 	// Cut is what a garment changes of its Style (scenelay.CutSpec); On then lists the parts it is worn on.
 	Cut *scenelay.CutSpec `yaml:"cut"`
+	// Feathers says what the feathers of a wing, a fan, a plume or a plumage are like (sceneplume).
+	Feathers *sceneplume.Spec `yaml:"feathers"`
 	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
 	Locks   *SculptLocks   `yaml:"locks"`
@@ -276,6 +280,11 @@ type SculptPrimitive struct {
 
 // sets reports whether the primitive sets key: the file names it, or its value is not zero (nonZero).
 func (p *SculptPrimitive) Sets(key string, nonZero bool) bool { return nonZero || p.keys[key] }
+
+// OwnMesh reports whether the primitive is a surface with a mesh of its own, which no grid samples: an eye that stands out of a face, or feathers.
+func (p *CompiledPrim) OwnMesh() bool {
+	return p.Shape == "eye" || slices.Contains(sceneplume.Shapes, p.Shape)
+}
 
 type CompiledPrim struct {
 	Shape string `json:"-" yaml:"-" xml:"-"`
@@ -331,9 +340,11 @@ type CompiledPrim struct {
 	SeamOnly bool    `json:"-" yaml:"-" xml:"-"`
 	// trim colours a band along the edge of a tube's ribbon or a panel (sculpt_trim.go), nil for none.
 	Trim *compiledTrim `json:"-" yaml:"-" xml:"-"`
-	// Lay is a band, a beard, an eye or a garment, nil for every other shape, and Under the primitives of the solid it lies on, whose bones move it when it names none.
+	// Lay is a band, a beard, an eye, a garment or feathers, nil for every other shape, and Under the primitives of the solid it lies on, whose bones move it when it names none.
 	Lay   scenelay.Layer `json:"-" yaml:"-" xml:"-"`
 	Under []int32        `json:"-" yaml:"-" xml:"-"`
+	// Coats are the plumages that lie on the primitive, whose colours it takes beneath them.
+	Coats []int32 `json:"-" yaml:"-" xml:"-"`
 	// Relay is Lay over the same solid as prims, a copy of the sculpt's primitives, build it.
 	Relay func(prims []CompiledPrim) scenelay.Layer `json:"-" yaml:"-" xml:"-"`
 	// sdf replaces the shape's distance with an outside signed distance field (PolygonizeSDF), the shape then only bounding it.
@@ -733,7 +744,7 @@ func PrimThickness(cp *CompiledPrim) float64 {
 		return 2 * cp.Tube.Rmax
 	case "panel":
 		return 2 * cp.Panel.half * cp.Panel.Scale
-	case "band", "beard", "eye", "garment":
+	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return cp.Lay.Thickness()
 	}
 	return math.Inf(1)
@@ -997,7 +1008,7 @@ func primShapeBounds(cp *CompiledPrim) (lo, hi [3]float64) {
 		return tubeBounds(cp.Tube)
 	case "panel":
 		return panelBounds(cp)
-	case "band", "beard", "eye", "garment":
+	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return cp.Lay.Bounds()
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
@@ -1101,7 +1112,7 @@ func evalPlain(p *CompiledPrim, x, y, z float64) float64 {
 	case "panel":
 		lx, ly, lz := p.Local(x, y, z)
 		return p.Panel.Dist([3]float64{lx, ly, lz})
-	case "band", "beard", "eye", "garment":
+	case "band", "beard", "eye", "garment", "wing", "fan", "plume", "plumage":
 		return p.Lay.Dist([3]float64{x, y, z})
 	default:
 		return 1e9

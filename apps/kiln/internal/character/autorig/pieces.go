@@ -270,6 +270,51 @@ func (pm *pieceMesh) carryLoose(infl []Influence) {
 	}
 }
 
+const (
+	// vaneThin is the most a feather is thick, as a share of the side of a square of its area, and vanesLeast the fewest pieces as thin that make a plumage: a wing's skin or a fin is thin as well, and bends.
+	vaneThin   = 0.07
+	vanesLeast = 20
+)
+
+// stiffen gives each feather of a winged body wholly to the bone that holds most of it, so that a beating wing opens and closes its feathers instead of bending them.
+func (pm *pieceMesh) stiffen(m Mesh, infl []Influence) {
+	var vanes []*Piece
+	for i := range pm.pieces {
+		p := &pm.pieces[i]
+		area, volume := 0.0, 0.0
+		for _, t := range p.of {
+			a, b, c := m.Positions[m.Triangles[t][0]], m.Positions[m.Triangles[t][1]], m.Positions[m.Triangles[t][2]]
+			n := cross(sub(b, a), sub(c, a))
+			area += length(n) / 2
+			volume += dot(sub(a, p.Center), n) / 6
+		}
+		if area > 0 && 2*math.Abs(volume)/area < vaneThin*math.Sqrt(area/2) {
+			vanes = append(vanes, p)
+		}
+	}
+	if len(vanes) < vanesLeast {
+		return
+	}
+	for _, p := range vanes {
+		sum := map[uint16]float64{}
+		for _, v := range p.Vertices {
+			for k, w := range infl[v].Weights {
+				sum[infl[v].Joints[k]] += float64(w)
+			}
+		}
+		best, most := uint16(0), -1.0
+		for j, w := range sum {
+			if w > most || w == most && j < best {
+				best, most = j, w
+			}
+		}
+		for _, v := range p.Vertices {
+			infl[v] = Influence{}
+			infl[v].Joints[0], infl[v].Weights[0] = best, 1
+		}
+	}
+}
+
 // joinFlat joins each collapsed triangle with one that shares a vertex with it, or else the place of one.
 func (pm *pieceMesh) joinFlat(m Mesh, u unionFind, flat []int32) {
 	if len(flat) == 0 {

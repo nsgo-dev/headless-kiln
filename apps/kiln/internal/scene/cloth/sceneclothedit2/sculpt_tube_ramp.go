@@ -40,7 +40,11 @@ func (f *SculptField) primColorAt(i int, x, y, z float64) [3]float64 {
 			pc = math3d.Vec4{X: pc.X + (tr.Color.X-pc.X)*s, Y: pc.Y + (tr.Color.Y-pc.Y)*s, Z: pc.Z + (tr.Color.Z-pc.Z)*s, W: 1}
 		}
 	}
-	return [3]float64{float64(pc.X), float64(pc.Y), float64(pc.Z)}
+	c := [3]float64{float64(pc.X), float64(pc.Y), float64(pc.Z)}
+	if len(f.Prims[i].Coats) > 0 {
+		return f.coatColor(i, [3]float64{x, y, z}, c)
+	}
+	return c
 }
 
 // blendColorAt is blendColor at (x, y, z) in sculpt space, where a tube with a colour ramp gives the ramp's colour at the nearest point of its length.

@@ -30,6 +30,8 @@ func buildFormats() {
 				return "Eye"
 			case "CutSpec":
 				return "Cut"
+			case "Spec":
+				return "Feathers"
 			case "SculptTubeGather":
 				return "Gather"
 			}
@@ -72,6 +74,10 @@ func buildFormats() {
 		{Name: "beard", Params: []formspec.Param{formspec.PReq("on"), formspec.PReq("line"), formspec.PReq("tips"), formspec.PReq("thickness"), formspec.P("tufts", "12"), formspec.P("fullness", "3.2")}},
 		{Name: "eye", Params: []formspec.Param{formspec.PReq("pos"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "half height"}, {Name: "style", Default: "cartoon", Type: formspec.Enum(scenelay.EyeStyleNames...)}, formspec.P("eye", "")}, Doc: "both eyes, on the face nearest pos; color: iris; op: paint: flat"},
 		{Name: "garment", Params: []formspec.Param{{Name: "style", Default: "waistcoat", Type: formspec.Enum(scenelay.GarmentStyles...)}, formspec.P("cut", ""), formspec.P("on", ""), formspec.P("thickness", ""), formspec.P("roll", "0"), formspec.P("trim", "")}, Doc: "cut to the body; no pos"},
+		{Name: "wing", Params: []formspec.Param{formspec.PDoc("pos", "shoulder"), formspec.PReq("length"), formspec.P("dir", ""), formspec.P("feathers", "")}},
+		{Name: "fan", Params: []formspec.Param{formspec.PReq("pos"), formspec.PReq("length")}, Doc: "tail"},
+		{Name: "plume", Params: []formspec.Param{formspec.P("points", ""), formspec.P("up", "")}, Doc: "crest"},
+		{Name: "plumage", Params: []formspec.Param{formspec.PReq("on")}},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{
 		Name:  "sculpt",

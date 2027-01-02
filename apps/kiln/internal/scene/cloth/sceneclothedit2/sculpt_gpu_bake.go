@@ -1005,7 +1005,7 @@ func (b *sculptGPUBake) blendBlock(sf *sculptGPUBakeSurface, k int, at [3]int) *
 func (p *sculptGPUField) gpuBlend(f *SculptField, keep *scenesculpt.SculptKeep) bool {
 	for _, i := range keep.Prims {
 		cp := &f.Prims[i]
-		if !p.shape[i] || (cp.Paints && (cp.Trim != nil || cp.Tint != nil || (cp.Tube != nil && cp.Tube.Colors != nil))) {
+		if !p.shape[i] || (cp.Paints && (cp.Trim != nil || cp.Tint != nil || len(cp.Coats) > 0 || (cp.Tube != nil && cp.Tube.Colors != nil))) {
 			return false
 		}
 	}

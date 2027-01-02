@@ -237,16 +237,19 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 					normals.Put(x, y, &t, normal)
 				}
 			} else if needAO || normals != nil {
-				sn := scenepagoda.BakeUnit(s.Shading(hit))
+				sn := at.ShadingAt(s, &t)
 				if needAO {
 					ao = evalSculptAO(s, hit, sn, aoRadius)
+					if v := s.Own(); v != nil {
+						ao = 1 - (1-ao)*v.Shade()
+					}
 				}
 				if normals != nil && shader == nil {
 					normals.Put(x, y, &t, sn)
 				}
 				normal = sn
 			}
-			if gs == nil && !same && (shader != nil || opts.BakeORM) {
+			if gs == nil && !same && (shader != nil || opts.BakeORM) && s.Own() == nil {
 				curv = evalSculptCurvature(s, hit, finest)
 			}
 			if fresh != nil {

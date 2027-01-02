@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneeyes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneplume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -135,7 +135,7 @@ func (f *SculptField) UniformColor() (math3d.Vec4, bool) {
 		if !f.Prims[i].Paints {
 			continue
 		}
-		if t := f.Prims[i].Tube; (t != nil && t.Colors != nil) || f.Prims[i].Trim != nil || f.Prims[i].Tint != nil || f.Prims[i].Shape == "eye" {
+		if t := f.Prims[i].Tube; (t != nil && t.Colors != nil) || f.Prims[i].Trim != nil || f.Prims[i].Tint != nil || f.Prims[i].OwnMesh() {
 			return math3d.Vec4{}, false
 		}
 		if first {
@@ -591,6 +591,8 @@ func paintWidth(cp *scenesculpt.CompiledPrim) float64 {
 		return 2 * (midOf(cp.HalfSize) + cp.Round)
 	case "eye":
 		return cp.Lay.(*scenelay.Eye).Detail()
+	case "wing", "fan", "plume", "plumage":
+		return cp.Lay.(*sceneplume.Plumage).Detail()
 	}
 	return scenesculpt.PrimThickness(cp)
 }
@@ -604,21 +606,25 @@ func (f *SculptField) PaintedTriangles(m *render3d.Mesh, inv math3d.Mat4, width 
 		}
 	}
 	out := make([]bool, len(m.Indices)/3)
-	var lenses []*sceneeyes.Lens
+	// tops are whether a place is on the outer face of an eye, or the upper side of a feather, that has such a drawing.
+	var tops []func([3]float64) bool
 	for k := range f.Shells {
 		if l := f.Lens(int32(k + 1)); l != nil && l.Eye.Detail() < width {
-			lenses = append(lenses, l)
+			tops = append(tops, l.OnTop)
+		}
+		if v := f.Vanes(int32(k + 1)); v != nil && v.Detail() < width {
+			tops = append(tops, func(p [3]float64) bool { return v.OnTop(v.Written(p)) })
 		}
 	}
 	for t := range out {
-		if len(lenses) == 0 {
+		if len(tops) == 0 {
 			break
 		}
 		var p [3][3]float64
 		for k := range p {
 			p[k] = scenecore3.V64(inv.TransformPoint(m.Positions[m.Indices[3*t+k]]))
 		}
-		out[t] = slices.ContainsFunc(lenses, func(l *sceneeyes.Lens) bool { return l.OnTop(p[0]) && l.OnTop(p[1]) && l.OnTop(p[2]) })
+		out[t] = slices.ContainsFunc(tops, func(top func([3]float64) bool) bool { return top(p[0]) && top(p[1]) && top(p[2]) })
 	}
 	if len(paints) == 0 {
 		return out
@@ -652,7 +658,7 @@ func (f *SculptField) PaintWidth() float64 {
 	}
 	width := math.Inf(1)
 	for i := range f.Prims {
-		if f.Prims[i].Op == "paint" || f.Prims[i].Shape == "eye" {
+		if f.Prims[i].Op == "paint" || f.Prims[i].OwnMesh() {
 			width = min(width, paintWidth(&f.Prims[i]))
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -69,7 +70,7 @@ func BakeSculptNormalsCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *sce
 				return
 			}
 			if t, ok := at.Texel(s, x, y); ok {
-				nt.Put(x, y, &t, BakeUnit(s.Shading(t.Hit)))
+				nt.Put(x, y, &t, at.ShadingAt(s, &t))
 			}
 		}
 	}); err != nil {
@@ -113,6 +114,8 @@ type bakeSurface struct {
 	reach float64
 	Eps   float64 `json:"-" yaml:"-" xml:"-"`
 	step  float64
+	// own are the feathers the surface is made of, whose mesh is the surface itself, nil for any other.
+	own *scenefeather.Vanes
 	// smooth is the surface with its tubes divided finer (SculptField.SmoothTubes), nil when they need not be.
 	smooth *bakeSurface
 }
@@ -136,6 +139,7 @@ func NewNormalBaker(f *sceneclothedit2.SculptField, toWorld, inv math3d.Mat4) *n
 		if smooth != nil {
 			bs.smooth = surface(smooth.SurfaceField(int32(tag)))
 		}
+		bs.own = f.Vanes(int32(tag))
 		b.surf = append(b.surf, bs)
 	}
 	for i := range 16 {
@@ -345,6 +349,9 @@ type AtlasBake struct {
 	Cage   float64
 	tris   []scenesculpt.AtlasTri
 	tags   [][]int32
+	// texel is TexelSize once texelOnce has measured it.
+	texel     float64
+	texelOnce sync.Once
 }
 
 // CoarseMaps is how many texels apart along each side a bake reads the surface; the texels between take the colour of their neighbours, as the gaps between charts do. It is 1 for everything that is made; tests that build many sculpts without looking at their maps, which take most of the time, raise it to at most ColorTextureDilation.
@@ -392,8 +399,23 @@ func (at *AtlasBake) Texel(s *Sampler, x, y int) (BakeTexel, bool) {
 // Settle finds the detailed surface from t, which Place placed, and leaves s on t's surface.
 func (at *AtlasBake) Settle(s *Sampler, t *BakeTexel) {
 	s.On(at.normalBaker, t.Tag)
+	if s.S.own != nil {
+		t.Hit, t.Found = t.Point, true
+		return
+	}
 	t.Hit, t.Found = at.Search(s, t.Point, BakeUnit(at.NormalToSculpt(t.Normal)), at.Cage)
 }
+
+// ShadingAt is the unit normal the maps store at the texel t, which s is on: the detailed surface's, or for feathers, which stand closer than a field tells them apart, their own.
+func (at *AtlasBake) ShadingAt(s *Sampler, t *BakeTexel) [3]float64 {
+	if v := s.S.own; v != nil {
+		return v.Normal(t.Point, BakeUnit(at.NormalToSculpt(t.Normal)), at.TexelSize())
+	}
+	return BakeUnit(s.Shading(t.Hit))
+}
+
+// Own are the feathers the surface s is on is made of, nil when it is no feathers.
+func (s *Sampler) Own() *scenefeather.Vanes { return s.S.own }
 
 // On points s at the surface of tag, for a caller that measures there itself.
 func (at *AtlasBake) On(s *Sampler, tag int32) { s.On(at.normalBaker, tag) }

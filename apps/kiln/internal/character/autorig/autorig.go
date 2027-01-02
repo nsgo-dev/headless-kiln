@@ -682,6 +682,12 @@ func bindMesh(template string, m Mesh, o Options) (*bound, error) {
 	}
 	if fig == nil {
 		settle(m, out.Bones, pinned, out.Influences, below, drs)
+		if _, wings := index["LeftWingUpper"]; wings {
+			if template == TemplateBird {
+				toes(m, out.Bones, out.Influences)
+			}
+			pm.stiffen(m, out.Influences)
+		}
 	}
 	if drs == nil && fig == nil && f.stubs != nil {
 		f.stubs.bind(m, out.Bones, pinned, out.Influences)

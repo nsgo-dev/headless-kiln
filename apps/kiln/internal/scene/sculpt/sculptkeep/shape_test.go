@@ -82,4 +82,13 @@ func TestShapeNamesTheSurfacesAlone(t *testing.T) {
 	if shape(t, figure) != was {
 		t.Error("one file has two names")
 	}
+	doc, ds := sceneparams.ParseSculptVars("figure.sculpt.yaml", []byte(figure+"- {name: wing, shape: wing, pos: [.1, 0, 0], length: .5}\n"), scenecore3.Vars{})
+	if len(ds) > 0 {
+		t.Fatalf("%v", ds)
+	}
+	if f, err := sceneclothedit2.CompileSculpt(doc, 0); err != nil {
+		t.Fatal(err)
+	} else if _, ok := Shape(doc, f); ok {
+		t.Error("surfaces with feathers may be kept")
+	}
 }
