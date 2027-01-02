@@ -198,6 +198,10 @@ func lay(doc *scenesculpt.SculptDoc, e *scenesculpt.ExpandedPrim) ([]scenesculpt
 		}
 		if part.Oval {
 			q.Section = "ellipse"
+			if part.Kind == scenelay.LegSkin || part.Kind == scenelay.LegFoot {
+				// A rounded rim would stand out at each of a limb's sections, where its thickness changes, as a ring (#3836).
+				q.Edge = new(float64)
+			}
 		}
 		if part.Kind != scenelay.LegSkin {
 			q.Group = p.FootGroup
