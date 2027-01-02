@@ -210,16 +210,20 @@ func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
 			around = n[1]
 		}
 	}
-	m, _ := p.sweep(tris, around, true)
+	m, _ := p.sweep(tris, around, []float64{0.6, 0.95}, true)
 	return m
 }
 
 const (
 	// skinTriangles and skinAround are how finely Skin lays a tube: as few hundred triangles as a lock ships in are then as close to it as those of a grid, and a few thousand too.
 	skinTriangles, skinAround = 12000, 40
+	// skinDomes is how many rings round off an end there.
+	skinDomes = 8
 	// pointShare is how thin the last end of a tube is at most, as a share of its widest place, for Skin to draw it out to a point as Sweep does. A thicker one ends round, as the field has it.
 	pointShare = 0.15
 )
+
+var SkinTrace func(i int, a, b, c uint32, pa, pb, pc math3d.Vec3, least float32)
 
 // Skin is the surface of p, a tube Thinnest knows, without a grid: a fine Sweep with each corner moved onto the surface its distance field has, and how far the middles of its triangles then lie off that at most, leaving out an end drawn out to a point. That is +Inf where a triangle is turned over, as in a bend tighter than the tube is wide.
 func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
@@ -229,17 +233,21 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 		widest = max(widest, sts[i].R+sts[i].W)
 	}
 	last := &sts[len(sts)-1]
-	m, end := p.sweep(skinTriangles, skinAround, last.R+last.W <= pointShare*widest)
+	domes := make([]float64, skinDomes)
+	for i := range domes {
+		domes[i] = math.Sin(math.Pi / 2 * float64(i+1) / (skinDomes + 1))
+	}
+	m, end := p.sweep(skinTriangles, skinAround, domes, last.R+last.W <= pointShare*widest)
 	at := func(v math3d.Vec3) float64 { return EvalPrim(p, float64(v.X), float64(v.Y), float64(v.Z)) }
 	h := float32(1e-3 * widest)
 	ways := [4]math3d.Vec3{{X: h, Y: -h, Z: -h}, {X: -h, Y: -h, Z: h}, {X: -h, Y: h, Z: -h}, {X: h, Y: h, Z: h}}
-	// out is the way the distance grows at v.
-	out := func(v math3d.Vec3) math3d.Vec3 {
+	// grad is how the distance grows at v: by less than 1 per metre where the section is bent.
+	grad := func(v math3d.Vec3) math3d.Vec3 {
 		var g math3d.Vec3
 		for _, w := range ways {
 			g = g.Add(w.Scale(float32(at(v.Add(w)))))
 		}
-		return g.Norm()
+		return g.Scale(1 / (4 * h * h))
 	}
 	for i := range m.Positions[:end] {
 		v := &m.Positions[i]
@@ -248,7 +256,8 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 			if math.Abs(d) < 1e-3*widest {
 				break
 			}
-			*v = v.Sub(out(*v).Scale(float32(d)))
+			g := grad(*v)
+			*v = v.Sub(g.Scale(float32(d) / max(g.Dot(g), 0.1)))
 		}
 	}
 	m.Normals = cornerNormals(m.Positions, m.Indices)
@@ -261,7 +270,11 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 		pa, pb, pc := m.Positions[a], m.Positions[b], m.Positions[c]
 		mid, face := pa.Add(pb).Add(pc).Scale(1.0/3), pb.Sub(pa).Cross(pc.Sub(pa)).Norm()
 		// A triangle that lies the way its corners do is not turned over, and asking the field costs more.
-		if least := min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])); least < 0.5 && face.Len() > 0 && face.Dot(out(mid)) <= 0 {
+		if least := min(face.Dot(m.Normals[a]), face.Dot(m.Normals[b]), face.Dot(m.Normals[c])); least < 0.5 && face.Len() > 0 && face.Dot(grad(mid)) <= 0 {
+			if SkinTrace != nil {
+				SkinTrace(i/3, a, b, c, pa, pb, pc, float32(least))
+				continue
+			}
 			return m, math.Inf(1)
 		}
 		off = max(off, math.Abs(at(mid)))
@@ -269,8 +282,8 @@ func (p *CompiledPrim) Skin() (render3d.Mesh, float64) {
 	return m, off
 }
 
-// sweep is Sweep with rings of around corners, whose last end runs out to a point or is as round as the first, and the number of corners before a point.
-func (p *CompiledPrim) sweep(tris, around int, point bool) (render3d.Mesh, int) {
+// sweep is Sweep with rings of around corners and ends rounded by rings beyond them at domes, as shares of the radius, whose last end runs out to a point or is as round as the first, and the number of corners before a point.
+func (p *CompiledPrim) sweep(tris, around int, domes []float64, point bool) (render3d.Mesh, int) {
 	t := p.Tube
 	sts := t.Stations(0)
 	at := make([]float64, len(sts))
@@ -304,8 +317,6 @@ func (p *CompiledPrim) sweep(tris, around int, point bool) (render3d.Mesh, int) 
 		}
 		return q
 	}
-	// The first end is round, as the field has it: the rings beyond it, as shares of the radius.
-	domes := []float64{0.6, 0.95}
 	last := &sts[len(sts)-1]
 	run := ClampF64(tipRun*(last.R+last.W), long/50, long/5)
 	points := []float64{0.75, 0.5, 0.3, 0.14, 0.04}
@@ -347,7 +358,12 @@ func (p *CompiledPrim) sweep(tris, around int, point bool) (render3d.Mesh, int) 
 		m.Positions = append(m.Positions, math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])})
 		return uint32(len(m.Positions) - 1)
 	}
-	root := vertex(rings[0].Pos)
+	// The middle of a bent section lies outside it, so its flat ends are closed from rim to rim instead of from a corner in the middle.
+	bent := t.curl > 0
+	if !bent {
+		vertex(rings[0].Pos)
+	}
+	first := uint32(len(m.Positions))
 	curl := tubeSeg{curl: t.curl}
 	for i := range rings {
 		q := &rings[i]
@@ -367,22 +383,49 @@ func (p *CompiledPrim) sweep(tris, around int, point bool) (render3d.Mesh, int) 
 			vertex([3]float64{q.Pos[0] + u*side[0] + v*down[0], q.Pos[1] + u*side[1] + v*down[1], q.Pos[2] + u*side[2] + v*down[2]})
 		}
 	}
-	end := vertex(tip)
+	end := uint32(len(m.Positions))
+	if point || !bent {
+		vertex(tip)
+	}
 	n := uint32(around)
+	top := first + uint32(len(rings)-1)*n
 	for k := range n {
 		next := (k + 1) % n
-		m.Indices = append(m.Indices, root, 1+next, 1+k)
+		if !bent {
+			m.Indices = append(m.Indices, 0, first+next, first+k)
+		}
 		for i := range uint32(len(rings) - 1) {
-			a, b := 1+i*n, 1+(i+1)*n
+			a, b := first+i*n, first+(i+1)*n
 			m.Indices = append(m.Indices, a+k, a+next, b+k, a+next, b+next, b+k)
 		}
-		top := 1 + uint32(len(rings)-1)*n
-		m.Indices = append(m.Indices, end, top+k, top+next)
+		if point || !bent {
+			m.Indices = append(m.Indices, end, top+k, top+next)
+		}
+	}
+	if bent {
+		for k := range n / 2 {
+			a, b, c, d := k, k+1, (n-k)%n, n-k-1
+			if a != c {
+				m.Indices = append(m.Indices, first+b, first+a, first+c)
+			}
+			if b != d {
+				m.Indices = append(m.Indices, first+b, first+c, first+d)
+			}
+			if point {
+				continue
+			}
+			if a != c {
+				m.Indices = append(m.Indices, top+a, top+b, top+c)
+			}
+			if b != d {
+				m.Indices = append(m.Indices, top+c, top+b, top+d)
+			}
+		}
 	}
 	m.Normals = cornerNormals(m.Positions, m.Indices)
 	before := len(m.Positions)
 	if point {
-		before = 1 + around*(len(rings)-len(points))
+		before = int(first) + around*(len(rings)-len(points))
 	}
 	return m, before
 }
