@@ -235,6 +235,7 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 	}
 	type fold struct {
 		a, b         int32
+		from, to     int32
 		turn, length float64
 	}
 	var folds []fold
@@ -268,7 +269,7 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 					parent[max(x, y)] = min(x, y)
 				}
 			case math.Abs(turn) < 2.6: // past that they are the two sides of a sheet
-				folds = append(folds, fold{int32(t), other.tri, turn, l})
+				folds = append(folds, fold{int32(t), other.tri, a, b, turn, l})
 			}
 		}
 	}
@@ -344,6 +345,38 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 			worn[t] = ease(8, 14, bend[f]*thick(t))
 		}
 	}
+	// The sides of a flute or a rib are as narrow as a bevel, but one of their long edges is hollow. Light on them would show their facets, so it lies on the ridges between them and fades down the sides.
+	hollow := make([]float64, len(tri))
+	for _, h := range folds {
+		if h.turn < -0.03 {
+			hollow[face(h.a)] += h.length
+			hollow[face(h.b)] += h.length
+		}
+	}
+	ribbed := make([]bool, len(tri))
+	for f := range tri {
+		ribbed[f] = hollow[f] > 0.25*around[f]
+	}
+	for _, h := range folds {
+		// A facet may be two triangles that lie a little out of one plane.
+		if a, b := face(h.a), face(h.b); math.Abs(h.turn) < 0.1 && max(whole[a], whole[b]) < 4*min(whole[a], whole[b]) {
+			ribbed[h.a] = ribbed[h.a] || hollow[b] > 0.25*around[b]
+			ribbed[h.b] = ribbed[h.b] || hollow[a] > 0.25*around[a]
+		}
+	}
+	ribs := map[int32]bool{}
+	for t := range tri {
+		if worn[t] > 0 && (ribbed[t] || ribbed[face(int32(t))]) {
+			worn[t], ribs[tri[t]] = 0, true
+		}
+	}
+	ridge := make([]float64, len(at))
+	for _, h := range folds {
+		if ribs[tri[h.a]] && (ribbed[face(h.a)] || ribbed[h.a]) && (ribbed[face(h.b)] || ribbed[h.b]) {
+			w := ease(0.2, 1.2, h.turn)
+			ridge[h.from], ridge[h.to] = max(ridge[h.from], w), max(ridge[h.to], w)
+		}
+	}
 	sum, count := make([]float64, len(at)), make([]float64, len(at))
 	any := false
 	for t, w := range worn {
@@ -357,8 +390,12 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 			count[v]++
 		}
 	}
+	edge := make([]float64, len(m.Positions))
+	for v := range edge {
+		edge[v] = ridge[id[v]]
+	}
 	if !any {
-		return make([]float64, len(m.Positions))
+		return edge
 	}
 	if len(m.Indices) < 3 {
 		m.Indices = make([]uint32, len(tri)*3)
@@ -379,7 +416,6 @@ func splitEdges(p *scenemodel.Part, world math3d.Mat4) []float64 {
 			}
 		}
 	}
-	edge := make([]float64, len(m.Positions))
 	twin := make([]uint32, len(m.Positions))
 	for v := range len(twin) {
 		if !strip[v] {
