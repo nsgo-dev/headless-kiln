@@ -555,7 +555,8 @@ func (s *strike) pose(a *action, g *gaitPose, t, drop float64) (animcore.BodyPos
 	}
 	b.Detail = func(d *animcore.DetailState) {
 		grip := animcore.RelaxedCurl + 0.5
-		d.Hand = [2]float64{animcore.RelaxedCurl + 0.2, animcore.RelaxedCurl + 0.2}
+		// A free hand hangs loosely open: closed on nothing it looks as if it had missed the weapon.
+		d.Hand = [2]float64{animcore.RelaxedCurl, animcore.RelaxedCurl}
 		if s.weapon.kind == WeaponUnarmed || s.weapon.kind == WeaponTwoHand || s.weapon.kind == WeaponSpear {
 			d.Hand = [2]float64{grip, grip}
 		}

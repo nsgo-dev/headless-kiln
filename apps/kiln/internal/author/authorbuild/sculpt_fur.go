@@ -129,6 +129,8 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 	// Hair leaves the thin lines of a face clear, whatever they are painted in. Fur with colours of its own has no picture to draw them in, so they are bare skin there.
 	lines := newFaceLines(sc, field, look, inv, scale)
 	coloured := slices.ContainsFunc(wearers, func(w furWearer) bool { return w.fur.Root != nil || w.fur.Tip != nil })
+	// A hand's nails are painted in the material of its skin, and are as bare as the hand where only its name is fur.
+	hands := named && slices.ContainsFunc(field.Groups, func(g scenesculpt.CompiledGroup) bool { return g.Hand != nil })
 	keeps := field.NewKeeps(scenesculpt.BlendColour, 0)
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
@@ -168,7 +170,7 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 						continue
 					}
 					over := line || named && cp.Op == "paint" && w[i] > 0 && look.marks[cp.Mat]
-					if !over && (!grouped || cp.Op != "paint" || w[i] == 0 || field.Materials[cp.Mat].Fur != nil && cp.Mat > 0) {
+					if !over && (cp.Op != "paint" || w[i] == 0 || !hands && (!grouped || field.Materials[cp.Mat].Fur != nil && cp.Mat > 0)) {
 						wear(cp.Mat, int(cp.Group), w[i])
 						continue
 					}
