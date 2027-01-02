@@ -2642,7 +2642,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			var mask *image.Alpha
 			var err error
 			traces := 1
-			if studio, room, lamps := scenecore7.TracedStudio(sc.Built, ptOpts.Caustics != nil, o.look()); room != nil {
+			if studio, room, lamps := scenecore7.TracedStudio(sc.Built, ptOpts.Caustics != nil, o.look(), ptCam.Right()); room != nil {
 				in := rendercore.Studio{Room: room, Lamps: lamps}
 				if ptOpts.Hardware != nil {
 					var gap lightbake.CameraFallback

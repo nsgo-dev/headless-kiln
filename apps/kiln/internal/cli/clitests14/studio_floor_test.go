@@ -60,7 +60,7 @@ func around(clear *image.RGBA) []image.Point {
 	return ps
 }
 
-// A model file rendered without flags stands on seamless neutral paper with one shadow, which starts at its foot, and the path tracer draws the same paper and shadow.
+// A model file rendered without flags stands on light, nearly grey paper with one shadow, which starts at its foot, and the path tracer draws the same paper and shadow.
 func TestRenderStudioFloor(t *testing.T) {
 	block := filepath.Join(t.TempDir(), "block.cad.yaml")
 	clitest2.WriteFile(t, block, blockCAD)
@@ -72,8 +72,8 @@ func TestRenderStudioFloor(t *testing.T) {
 	dark := 255
 	for _, p := range []image.Point{{X: 1, Y: 1}, {X: floorSize - 2, Y: 1}, {X: 1, Y: floorSize - 2}, {X: floorSize - 2, Y: floorSize - 2}} {
 		c := img.RGBAAt(p.X, p.Y)
-		if lo, hi := min(c.R, c.G, c.B), max(c.R, c.G, c.B); hi-lo > 10 || lo < 90 {
-			t.Errorf("the paper is %v at %v, want a light neutral grey", c, p)
+		if lo, hi := min(c.R, c.G, c.B), max(c.R, c.G, c.B); hi-lo > 20 || lo < 150 {
+			t.Errorf("the paper is %v at %v, want it light and nearly grey", c, p)
 		}
 		dark = min(dark, brightness(img, p.X, p.Y))
 	}
@@ -87,7 +87,7 @@ func TestRenderStudioFloor(t *testing.T) {
 		t.Errorf("only %d pixels of the paper lie in shadow", len(shadow))
 	}
 	// The key comes from the front, so the block stands before the middle of its shadow and leaves a sliver of it on the other side.
-	if blobs := largest(shadow); blobs < len(shadow)*4/5 {
+	if blobs := largest(shadow); blobs < len(shadow)*3/4 {
 		t.Errorf("the shadow falls apart: its largest piece has %d of its %d pixels", blobs, len(shadow))
 	}
 

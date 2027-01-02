@@ -26,6 +26,12 @@ const (
 	roughMetal, polishedMetal = 0.28, 0.14
 	// looseSurface is how many times the surface of a ball of its size a model may have before its parts shade each other, as furniture and figures do not, and furSurface how many times fur made of strands or shells has at least.
 	looseSurface, furSurface = 4, 8
+	// shadesItself is how many times the surface of a ball of its size a model has before its parts take light from each other, and mostShade the share they take from looseSurface times on, as fur does between its hairs.
+	shadesItself, mostShade = 1.5, 0.2
+	// liftLevel is how bright the liftShare of its surface on which a model is brightest shows in the default studio, a little under white, and mostLift how many times brighter than it is lit a dark model shows at most, so that it stays dark. whiteLift adds to that for a white one and metalLift for one of metal, which shows the room and not the key.
+	liftLevel, liftShare, mostLift, whiteLift, metalLift = 0.96, 0.3, 1.5, 0.3, 0.25
+	// blackFill is how much more light than others a model that is black all over gets from everything but the key, which makes it a third to half a stop brighter as a whole.
+	blackFill = 0.9
 )
 
 // StudioLook is what the studio does for the model it shows. It follows from the model's surfaces and the rig, not from the camera, so it is the same for every view, and a run measures it once for all its frames.
@@ -35,6 +41,8 @@ type StudioLook struct {
 	Drawn float32
 	// Card, 0 to 1, is how much of the card that flat metal mirrors TracedStudio hangs there.
 	Card float32
+	// Glass, 0 to 1, is how much of the dark flags that draw the edges of glass TracedStudio puts up.
+	Glass float32
 }
 
 // StudioExposure keeps the shading of white surfaces, which the lamps and the room of a studio light beyond what a picture can hold: it takes the light back, and rolls off what is left above a knee. The zero value leaves a picture as it is, and so does the exposure of a model without white.
@@ -80,19 +88,23 @@ func (e StudioExposure) roll(v float32) float32 {
 	return e.knee + room*t*(1+t/(top*top))/(1+t)
 }
 
-// exposureFor is the exposure for a model that shows white of radiance level over a share of 0 to 1 of its surface. A little white among other colours is rolled off where it is, and a white model is exposed for. Both grow from nothing with the level and the share. White fur, which fur of 1 stands for, keeps more of its light, or it would turn grey, since its hairs shade each other; and it has no highlights to leave room for.
-func exposureFor(level, share, fur float32) StudioExposure {
+// exposureFor is the exposure for a model that shows white of radiance level over a share of 0 to 1 of its surface. A little white among other colours is rolled off where it is, and a white model is exposed for. Both grow from nothing with the level and the share. White fur, which fur of 1 stands for, keeps more of its light, or it would turn grey, since its hairs shade each other; and it has no highlights to leave room for. lift is how many times brighter than it is lit the whole model shows.
+func exposureFor(level, share, fur, lift float32) StudioExposure {
+	level *= lift
+	if lift > 1.01 && !(level > whiteLevel && share > 0) {
+		return StudioExposure{scale: lift, knee: 0.9, clip: 2.5}
+	}
 	if !(level > whiteLevel) || !(share > 0) {
 		return StudioExposure{}
 	}
 	scale := float32(math.Pow(float64(whiteLevel/level), float64((0.7-0.35*fur)*softStep(share/0.25))))
 	level *= scale
 	knee := 1 - (0.55-0.25*fur)*softStep(share/0.05)*softStep((level-whiteLevel)/0.4)
-	if scale > 0.99 && knee > 0.97 {
+	if scale*lift > 0.99 && scale*lift < 1.01 && knee > 0.97 {
 		// Nothing the eye would see.
 		return StudioExposure{}
 	}
-	return StudioExposure{scale: scale, knee: min(knee, 0.99), clip: (2.5 - 0.9*fur) * level}
+	return StudioExposure{scale: scale * lift, knee: min(knee, 0.99), clip: (2.5 - 0.9*fur) * level}
 }
 
 // StudioLookOf measures the look for b as it is lit now, or returns the zero look when b is not lit by a softbox room. A picture that is not bare, which shows the background of b, must have a plain backdrop, since a sky would darken with the model.
@@ -102,11 +114,7 @@ func StudioLookOf(b *scenemodel.Built, bare bool) StudioLook {
 		return StudioLook{}
 	}
 	lightOn, most := lightOnSurfaces(b, room.SkyCubemap)
-	type patch struct {
-		light float32
-		area  float64
-	}
-	var patches []patch
+	var patches, shown []patch
 	var area, white, lit, albedo, metal, polished, glass, spread float64
 	var middle math3d.Vec3
 	eachSurface(b, func(s surface) {
@@ -115,12 +123,13 @@ func StudioLookOf(b *scenemodel.Built, bare bool) StudioLook {
 		off := s.at.Sub(middle)
 		middle = middle.Add(off.Scale(float32(s.area / area)))
 		spread += s.area * float64(off.Dot(s.at.Sub(middle)))
+		light := lightOn(s.normal)
+		if s.twoSided {
+			light = max(light, lightOn(s.normal.Scale(-1)))
+		}
+		shown = append(shown, patch{light: light * s.albedo / math.Pi, area: s.area})
 		if w := s.area * float64(softStep((s.albedo*most/math.Pi-0.85*whiteLevel)/(0.3*whiteLevel))); w > 0 {
 			white += w
-			light := lightOn(s.normal)
-			if s.twoSided {
-				light = max(light, lightOn(s.normal.Scale(-1)))
-			}
 			patches = append(patches, patch{light: light, area: w})
 			lit += w * float64(light)
 			albedo += w * float64(light*s.albedo)
@@ -133,24 +142,59 @@ func StudioLookOf(b *scenemodel.Built, bare bool) StudioLook {
 	if !(area > 0) {
 		return StudioLook{}
 	}
-	shown := func(part float64) float32 { return softStep((float32(part/area) - 0.02) / 0.1) }
+	part := func(part float64) float32 { return softStep((float32(part/area) - 0.02) / 0.1) }
 	// The card changes nothing but metal and gloss, so a handle of brass is enough for it. Through glass it would show behind the model as a white cloud.
-	look := StudioLook{Drawn: shown(polished), Card: softStep(float32(metal/area)/0.005) * (1 - shown(glass))}
-	if lit > 0 && !scenecore5.AllToonShaded(b) && b.Environment.ToneMap.Operator == render3d.ToneMapNone {
-		slices.SortStableFunc(patches, func(a, b patch) int { return cmp.Compare(b.light, a.light) })
-		left := brightestShare * white
-		var light float64
-		for _, p := range patches {
-			a := min(p.area, left)
-			light += a * float64(p.light)
-			if left -= a; left <= 0 {
-				break
-			}
+	look := StudioLook{Drawn: part(polished), Card: softStep(float32(metal/area)/0.005) * (1 - part(glass)), Glass: part(glass)}
+	ball := 4 * math.Pi * spread / area
+	fur := softStep(float32((area/ball - looseSurface) / (furSurface - looseSurface)))
+	lift, shade := float32(1), float32(0)
+	if inDefaultStudio(b) {
+		shade = mostShade * min(max(float32(area/ball-shadesItself)/(looseSurface-shadesItself), 0), 1)
+		highest := mostLift + max(whiteLift*softStep(float32(white/area)/0.25), metalLift*softStep(float32(metal/area)/0.5))
+		lift = min(max(liftLevel/max(brightest(shown, liftShare*area)*(1-shade), 1e-3), 1), highest)
+	}
+	if !scenecore5.AllToonShaded(b) && b.Environment.ToneMap.Operator == render3d.ToneMapNone {
+		var level float32
+		if lit > 0 {
+			level = float32(albedo/lit) * brightest(patches, brightestShare*white) / math.Pi * (1 - shade*(1-fur))
 		}
-		ball := 4 * math.Pi * spread / area
-		look.Exposure = exposureFor(float32(albedo/lit*light/(brightestShare*white)/math.Pi), float32(white/area), softStep(float32((area/ball-looseSurface)/(furSurface-looseSurface))))
+		look.Exposure = exposureFor(level, float32(white/area), fur, lift)
 	}
 	return look
+}
+
+// nearBlack is 0 for a model with less than a third of its surface near black and 1 from two thirds on.
+func nearBlack(b *scenemodel.Built) float32 {
+	var area, black float64
+	eachSurface(b, func(s surface) {
+		area += s.area
+		black += s.area * float64(1-s.glass) * float64(softStep((0.06-luminance(s.color))/0.04))
+	})
+	if !(area > 0) {
+		return 0
+	}
+	return softStep((float32(black/area) - 0.33) / 0.34)
+}
+
+// patch is a piece of a surface and how bright it is.
+type patch struct {
+	light float32
+	area  float64
+}
+
+// brightest is the mean light of the brightest of patches that make up area.
+func brightest(patches []patch, area float64) float32 {
+	slices.SortStableFunc(patches, func(a, b patch) int { return cmp.Compare(b.light, a.light) })
+	left := area
+	var light float64
+	for _, p := range patches {
+		a := min(p.area, left)
+		light += a * float64(p.light)
+		if left -= a; left <= 0 {
+			break
+		}
+	}
+	return float32(light / area)
 }
 
 // lightOnSurfaces is the light that room and the lamps of b lay on a surface of normal n, and the most they lay on any surface.
@@ -186,10 +230,10 @@ func lightOnSurfaces(b *scenemodel.Built, room *render3d.HDRCubemap) (on func(n 
 
 func luminance(c math3d.Vec3) float32 { return 0.2126*c.X + 0.7152*c.Y + 0.0722*c.Z }
 
-// surface is a piece of a model: its area without what alpha cuts out, its middle and normal, the luminance of the light it scatters back, how much it is metal, how rough and how much it lets through, and whether its back shows too.
+// surface is a piece of a model: its area without what alpha cuts out, its middle, normal and colour, the luminance of the light it scatters back, how much it is metal, how rough and how much it lets through, and whether its back shows too.
 type surface struct {
 	area                            float64
-	at, normal                      math3d.Vec3
+	at, normal, color               math3d.Vec3
 	albedo, metal, roughness, glass float32
 	twoSided                        bool
 }
@@ -280,6 +324,7 @@ func eachSurface(b *scenemodel.Built, f func(surface)) {
 					}
 					s.area *= float64(min(1, alpha))
 				}
+				s.color = color
 				s.albedo = luminance(color) * (1 - s.metal) * (1 - m.Transmission)
 				f(s)
 			}

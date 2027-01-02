@@ -29,7 +29,7 @@ import (
 const StudioFloorHelp = "stand a model file under kiln's studio lights on a seamless paper floor with one soft shadow (lit and clay shading, png); false leaves a plain backdrop"
 
 // PaperHelp is the help of -paper.
-const PaperHelp = "`#rrggbb` colour of the paper a model file stands on under kiln's studio lights, which also tints the light it throws back (default a light neutral grey, or the backdrop of a -studio-preset that has one)"
+const PaperHelp = "`#rrggbb` colour of the paper a model file stands on under kiln's studio lights, which also tints the light it throws back (default the one of warm oat, slate and light mist that sets the model off, or the backdrop of a -studio-preset that has one)"
 
 // ErrNoPaper is the usage error of -paper where no studio floor is drawn.
 func ErrNoPaper() error {
@@ -86,7 +86,7 @@ func NewStudioFloor(b *scenemodel.Built, shading string, paper *color.RGBA) *Stu
 	if f.Y, ok = f.lowest(b, nil); !ok {
 		return nil
 	}
-	sheet := scenecore7.StudioPaper(b)
+	sheet := scenecore7.PaperFor(b)
 	if paper != nil {
 		sheet = core.RGB(uint32(paper.R)<<16 | uint32(paper.G)<<8 | uint32(paper.B))
 	}
@@ -254,10 +254,14 @@ func (o *OutputFlags) targetBounds(b *scenemodel.Built, clip *animimport.Clip) (
 
 // fitCamera is cam moved until -frame-object, or the whole model without it, fills the frame in its present pose, or in all of them for a clip.
 func (o *OutputFlags) fitCamera(b *scenemodel.Built, clip *animimport.Clip, bounds math3d.AABB, cam *scene3d.Camera, aspect float32) *scene3d.Camera {
-	if clip == nil {
-		return scenecore8.FitCameraOn(b, o.FrameObject, bounds, cam, aspect)
+	margin := float32(scenecore8.FitMargin)
+	if o.stage.floor != nil && o.FrameObject == "" {
+		margin = scenecore8.StageMargin(bounds)
 	}
-	return scenecore6.FitCamera(cam, aspect, scenecore8.FitMargin, func(fn func(math3d.Vec3)) {
+	if clip == nil {
+		return scenecore8.FitCameraWithin(b, o.FrameObject, bounds, cam, aspect, margin)
+	}
+	return scenecore6.FitCamera(cam, aspect, margin, func(fn func(math3d.Vec3)) {
 		for _, p := range o.stage.points {
 			fn(p)
 		}

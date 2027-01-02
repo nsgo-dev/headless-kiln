@@ -15,11 +15,13 @@ const (
 	// studioFloorShadow is the share of its light the studio floor loses where neither the lamp nor the room reaches it.
 	studioFloorShadow = 0.95
 	// studioFloorLamp is the lamp's share of the light on the floor; the rest comes from the room.
-	studioFloorLamp = 0.55
+	studioFloorLamp = 0.6
+	// studioFloorContact is how much more of its light the floor loses right under what stands on it, where hardly any of the room reaches it.
+	studioFloorContact = 0.55
 	// The backdrop is lit from its middle, where it is a little brighter than its colour, and falls off to the corners.
-	studioPoolCentre, studioPoolCorner = 1.05, 0.72
+	studioPoolCentre, studioPoolCorner = 1.03, 0.86
 	// studioKeySlope is the least height of the key light over its distance along the ground.
-	studioKeySlope = 1.4
+	studioKeySlope = 1.7
 )
 
 // StudioFloorOptions describes the picture ApplyStudioFloor completes.
@@ -87,6 +89,7 @@ func ApplyStudioFloor(dst image.Image, cam *scene3d.Camera, shadow *GroundShadow
 					hit := orig.Add(dir.Scale((shadow.Y - orig.Y) / dir.Y))
 					lamp, room := shadow.At(hit.X, hit.Z)
 					light *= 1 - studioFloorShadow*(studioFloorLamp*float64(lamp)+(1-studioFloorLamp)*float64(room))
+					light *= 1 - studioFloorContact*float64(room*room)
 				}
 			}
 			for c := range 3 {

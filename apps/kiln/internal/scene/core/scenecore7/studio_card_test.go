@@ -22,8 +22,8 @@ func onGrey() (b *scenemodel.Built, key roomKey) {
 // TestCardRunsAcrossPlates checks that an upright plate mirrors a run from bright to dark by both renderers, from the usual cameras, where plain paper showed it one grey.
 func TestCardRunsAcrossPlates(t *testing.T) {
 	b, _ := onGrey()
-	_, room, _ := TracedStudio(b, false, StudioLook{Card: 1})
-	_, drawn, _ := TracedStudio(b, false, StudioLook{Drawn: 1, Card: 1})
+	_, room, _ := TracedStudio(b, false, StudioLook{Card: 1}, math3d.Vec3{})
+	_, drawn, _ := TracedStudio(b, false, StudioLook{Drawn: 1, Card: 1}, math3d.Vec3{})
 	baked := func(toward math3d.Vec3) float32 {
 		// Of its four levels the last is for a roughness of 1.
 		return b.Environment.IBLPrefilter.SampleLOD(toward, 3*0.25)[1]

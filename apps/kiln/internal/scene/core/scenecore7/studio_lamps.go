@@ -28,6 +28,10 @@ const (
 	stripBoxHeight, stripBoxWidth = 0.66, 0.045
 	// lampHorizon is the sine of the height below which a lamp has no softbox: it would stand on the paper, or under it.
 	lampHorizon = 0.12
+	// flagShade is what a flag beside glass takes of the room's light, and flagFrom the cosine of the angle to the side of the picture at which it begins. The edge of a glass bends the light from there into the picture, so it draws itself dark before bright paper.
+	flagShade, flagFrom = 0.9, 0.62
+	// backFrom is the cosine of the angle from the middle of the picture within which glass shows the paper as bright as it is drawn beside it.
+	backFrom = 0.45
 )
 
 // roomLamp is a studio lamp as the room hangs it: the direction toward it and the light it lays on a surface that faces it.
@@ -40,6 +44,9 @@ type tracedRoomKey struct {
 	room                   *render3d.HDRCubemap
 	lamps                  [4]roomLamp
 	intensity, drawn, card float32
+	// flags is how much of the paper behind glass and of the flags beside it there is, side the direction to the right of the picture, and behind the light of that paper.
+	flags        float32
+	side, behind math3d.Vec3
 }
 
 // tracedRoom keeps the last room TracedStudio built, which every frame of a turntable shares.
@@ -50,12 +57,16 @@ var tracedRoom struct {
 }
 
 // TracedStudio is b and the room around it as a path tracer should see them, and the softboxes that hang there on their own, or a nil room when b is not lit by one and nil softboxes when none hang in it. Its lamps hang in the room as softboxes, which glossy surfaces show whole, instead of shining from a point each, and the room's own panels are spread out into soft light without edges. bareLamps keeps the lamps as they are, for the photons of caustics, which start from lamps alone. look says how much of that soft room gives way to the one drawRoom draws for polished metal, and how much of the card hangs in it.
-func TracedStudio(b *scenemodel.Built, bareLamps bool, look StudioLook) (built *scenemodel.Built, room, lamps *render3d.HDRCubemap) {
+func TracedStudio(b *scenemodel.Built, bareLamps bool, look StudioLook, side math3d.Vec3) (built *scenemodel.Built, room, lamps *render3d.HDRCubemap) {
 	key, lit, ok := roomOf(b)
 	if !ok {
 		return b, nil, nil
 	}
 	tkey := tracedRoomKey{room: lit.SkyCubemap, intensity: b.Environment.IBLIntensity, drawn: look.Drawn, card: look.Card}
+	if side.Y = 0; look.Glass > 0 && side.Len() > 0.1 {
+		tkey.flags, tkey.side = look.Glass, side.Norm()
+		tkey.behind = look.Exposure.Behind(key.sheet.Scale(1 / tkey.intensity))
+	}
 	if bareLamps || len(b.Lights) > len(tkey.lamps) {
 		return b, lit.SkyCubemap, nil
 	}
@@ -84,6 +95,17 @@ func TracedStudio(b *scenemodel.Built, bareLamps bool, look StudioLook) (built *
 		}
 		if look.Card > 0 {
 			hangCard(room, key, look.Card)
+		}
+		if tkey.flags > 0 {
+			away := math3d.Vec3{Y: 1}.Cross(tkey.side)
+			eachTexel(room, func(c *[3]float32, toward math3d.Vec3, _ float32) {
+				across := toward.Dot(tkey.side)
+				paper := tkey.flags * softStep((toward.Dot(away)-backFrom)/0.2)
+				dark := 1 - flagShade*tkey.flags*softStep((max(across, -across)-flagFrom)/0.15)
+				for k, p := range [3]float32{tkey.behind.X, tkey.behind.Y, tkey.behind.Z} {
+					c[k] = (c[k] + (p-c[k])*paper) * dark
+				}
+			})
 		}
 		lamps = hangLamps(hung, tkey.intensity)
 		for face := range room.Faces {

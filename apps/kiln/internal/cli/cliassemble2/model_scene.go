@@ -18,7 +18,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -151,7 +150,7 @@ func LoadModelScene(path, camera string, aspect float32, vars clicore.ModelVars,
 	if !ok {
 		return sc, ds, use, nil
 	}
-	cam := scenecore7.OrbitCamera(bounds, 32, 22, 0, 38, aspect)
+	cam := scenecore8.ModelCamera(bounds, aspect)
 	n := scene3d.NewNode(climesh.ModelCameraID)
 	n.SetPosition(cam.Pos)
 	n.SetRotation(cam.Rot)

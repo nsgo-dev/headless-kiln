@@ -41,7 +41,7 @@ var StageClear = core.RGB(stageGrey)
 
 func StudioRigFor(preset string) scenecore5.StudioRigSpec {
 	rig := studioRig(preset)
-	rig.StageColor, rig.StageClear = rig.SkyColor, rig.SkyClear
+	rig.StageColor, rig.StageClear, rig.Fill = rig.SkyColor, rig.SkyClear, 1
 	switch preset {
 	case scenecore3.StudioPresetRembrandt, scenecore3.StudioPresetRim:
 		rig.Softbox = 0.3
@@ -52,6 +52,10 @@ func StudioRigFor(preset string) scenecore5.StudioRigSpec {
 	default:
 		rig.Softbox = 1
 		rig.StageColor, rig.StageClear = math3d.Vec3{X: 0.22, Y: 0.23, Z: 0.25}, StageClear
+		if preset != scenecore3.StudioPresetProduct && preset != scenecore3.StudioPresetFlat {
+			// The key gives the model its form, so the shadow side has about a third of its light.
+			rig.Fill = 0.33
+		}
 	}
 	return rig
 }
@@ -134,9 +138,9 @@ func studioRig(preset string) scenecore5.StudioRigSpec {
 	default: // StudioPreset3Point
 		return scenecore5.StudioRigSpec{
 			Lights: []scenecore3.StudioLightSpec{
-				{Name: "_studio_key", Color: "#fff4e6", Intensity: 2.6, Shadows: true, Pitch: -0.65, Yaw: -0.60, Beside: 3.6},
-				{Name: "_studio_fill", Color: "#c8dcff", Intensity: 0.9, Shadows: false, Pitch: -0.35, Yaw: 0.85},
-				{Name: "_studio_rim", Color: "#ffe8d0", Intensity: 1.3, Shadows: false, Pitch: -0.55, Yaw: 2.75, Beside: 2.5},
+				{Name: "_studio_key", Color: "#fff4e6", Intensity: 2.6, Shadows: true, Pitch: -0.65, Yaw: -0.60, Beside: 3.24},
+				{Name: "_studio_fill", Color: "#c8dcff", Intensity: 0.9, Shadows: false, Pitch: -0.35, Yaw: 0.85, Beside: 0.65},
+				{Name: "_studio_rim", Color: "#ffe8d0", Intensity: 1.3, Shadows: false, Pitch: -0.55, Yaw: 2.75, Beside: 3},
 			},
 			AmbientColor: math3d.Vec3{X: 0.92, Y: 0.95, Z: 1.0},
 			AmbientInt:   0.25,
