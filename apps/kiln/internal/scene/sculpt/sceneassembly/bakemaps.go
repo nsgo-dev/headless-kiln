@@ -1700,7 +1700,7 @@ func EnsureFlatNormals(m *render3d.Mesh) {
 			continue
 		}
 		fn := m.Positions[i1].Sub(m.Positions[i0]).Cross(m.Positions[i2].Sub(m.Positions[i0]))
-		if fn.LenSq() > 1e-12 {
+		if fn.LenSq() > 0 {
 			fn = fn.Norm()
 		} else {
 			fn = math3d.Vec3{Y: 1}

@@ -55,3 +55,53 @@ func TestWeightedNormalModes(t *testing.T) {
 		}
 	}
 }
+
+// TestNormalsOfSmallTriangles checks that the normals made from a mesh's triangles lie along its surface however small the triangles are: those of a finely sampled model have areas far below a square millimetre.
+func TestNormalsOfSmallTriangles(t *testing.T) {
+	for _, radius := range []float32{1, .03, .005} {
+		m := ball(radius, 48)
+		for name, out := range map[string]render3d.Mesh{
+			"smoothed":      TaubinSmoothMesh(m, 2, false),
+			"with creases":  TaubinSmoothMesh(m, 2, true),
+			"by area":       WeightedNormalsMesh(m, WeightedNormalArea),
+			"by both":       WeightedNormalsMesh(m, WeightedNormalAreaAngle),
+			"by the angles": WeightedNormalsMesh(m, WeightedNormalAngle),
+		} {
+			off := 0
+			for i, n := range out.Normals {
+				if n.Dot(out.Positions[i].Norm()) < .87 {
+					off++
+				}
+			}
+			if off > 0 {
+				t.Errorf("a ball of %g m, normals %s: %d of %d are more than 30 degrees off its surface", radius, name, off, len(out.Normals))
+			}
+		}
+	}
+}
+
+// ball is a cube of n by n quads a side blown up to a sphere, with its normals. The sides share no vertices.
+func ball(radius float32, n int) render3d.Mesh {
+	var m render3d.Mesh
+	for side := range 6 {
+		first := uint32(len(m.Positions))
+		for i := range n + 1 {
+			for j := range n + 1 {
+				u, v, w := 2*float32(i)/float32(n)-1, 2*float32(j)/float32(n)-1, float32(1)
+				if side > 2 {
+					u, w = -u, -w
+				}
+				d := [3]math3d.Vec3{{X: u, Y: v, Z: w}, {X: w, Y: u, Z: v}, {X: v, Y: w, Z: u}}[side%3].Norm()
+				m.Positions, m.Normals = append(m.Positions, d.Scale(radius)), append(m.Normals, d)
+			}
+		}
+		for i := range n {
+			for j := range n {
+				a := first + uint32(i*(n+1)+j)
+				b := a + uint32(n) + 1
+				m.Indices = append(m.Indices, a, b, b+1, a, b+1, a+1)
+			}
+		}
+	}
+	return m
+}
