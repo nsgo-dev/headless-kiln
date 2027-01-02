@@ -845,7 +845,7 @@ func featherPrim(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *sc
 		for k := range lie {
 			b := &lie[k]
 			whole = whole && b.Side < 0
-			body := scenefeather.Body{Dist: b.Dist, Skin: b.Dist, Lo: b.Lo, Hi: b.Hi, Line: b.Line, Blocked: b.Blocked, Bare: now.eyesAt, Hidden: now.feathersOver}
+			body := scenefeather.Body{Dist: b.Dist, Skin: b.Dist, Lo: b.Lo, Hi: b.Hi, Line: b.Line, Blocked: b.Blocked, Bare: now.eyesAt, Hidden: now.feathersOver, Over: now.wingOver}
 			for _, m := range on {
 				body.Coated = body.Coated || len(c.prims[m].Coats) > 0
 			}
@@ -929,6 +929,25 @@ func (c *snapContext) feathersOver(p, n [3]float64) bool {
 		}
 	}
 	return false
+}
+
+// wingOver is how high a folded wing laid before stands over the place p of a body whose way out is n, and how much the plumage there goes over it.
+func (c *snapContext) wingOver(p, n [3]float64) (high, share float64) {
+	for i := range c.prims[:c.i] {
+		pl, ok := c.prims[i].Lay.(*sceneplume.Plumage)
+		if !ok || pl.Shape != "wing" {
+			continue
+		}
+		h, s := pl.Tucked(p, n)
+		if m := c.prims[i].MirrorAxis; m != "" && s == 0 {
+			ax := scenesculpt.AxisIdx(m)
+			p[ax], n[ax] = -p[ax], -n[ax]
+			h, s = pl.Tucked(p, n)
+			p[ax], n[ax] = -p[ax], -n[ax]
+		}
+		high, share = max(high, h), max(share, s)
+	}
+	return high, share
 }
 
 // coatColor is c, the colour of primitive i at p, or under a plumage that of the feathers there, so that what shows between them when they move is no other colour.
