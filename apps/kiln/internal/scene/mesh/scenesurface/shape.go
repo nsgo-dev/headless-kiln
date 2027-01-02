@@ -28,9 +28,10 @@ type shape struct {
 	bound []bound
 }
 
-// form is what the shape does at a point: how sharp the convex edge beside it is, the slope of that per metre, and how deep it lies in a crevice.
+// form is what the shape does at a point: how sharp the convex edge beside it is, the slope of that per metre, how deep it lies in a crevice and how far it is from the face across that, infinite without one.
 type form struct {
 	edge, crevice float64
+	gap           float64
 	slope         vec
 }
 

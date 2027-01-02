@@ -386,8 +386,36 @@ func (f *feather) pitch() float64 { return .022 * f.length }
 // Fine is nothing: the relief of feathers is in Normal.
 func (p *Plumage) Fine(Vec, float64) scenelay.Fine { return scenelay.Fine{} }
 
-// relief is how high the shaft and the barbs stand, or a plate's bevel and rivets, for maps of a texel's size.
-func (p *Plumage) relief(f *feather, s, y, t float64, top bool, texel float64) float64 {
+// beside are the ways Beside looks, as the cosine and the sine of the angle round the normal: near the surface, where the step up to the next feather is.
+var beside = func() (d [10]vec2) {
+	for i := range d {
+		d[i][1], d[i][0] = math.Sincos(2 * math.Pi * float64(i) / float64(len(d)))
+	}
+	return d
+}()
+
+// Beside is how close to q, a place of the mesh that looks along n, another feather stands over the one it is on, from 0 as far off as reach to 1 where they touch. Small feathers have narrower seams: they look no further than a share of their own width.
+func (p *Plumage) Beside(q, n Vec, reach float64) float64 {
+	own := p.mesh.owner[p.facing(q, n).tri]
+	if own >= 0 {
+		reach = min(reach, .35*p.feathers[own].half[1])
+	}
+	u := off(Vec{0, 1, 0}, n, off(Vec{1, 0, 0}, n, Vec{0, 0, 1}))
+	v := cross(n, u)
+	const low, up = .94, .34
+	at, near := add(q, mul(n, 1e-5)), reach
+	other := func(id int) bool { return p.mesh.owner[id] != own }
+	for _, d := range beside {
+		w := add(mul(add(mul(u, d[0]), mul(v, d[1])), low), mul(n, up))
+		if hit, ok := p.tree.ClosestOf(at, w, 0, near, other); ok {
+			near = hit.T
+		}
+	}
+	return 1 - near/reach
+}
+
+// relief is how high the shaft and the barbs stand, or a plate's bevel and rivets, for maps of a texel's size. In a cast feather the barbs are cut by hand, fewer and deeper.
+func (p *Plumage) relief(f *feather, s, y, t float64, top bool, texel float64, cast bool) float64 {
 	half := f.half[0]
 	if y > 0 {
 		half = f.half[1]
@@ -418,31 +446,51 @@ func (p *Plumage) relief(f *feather, s, y, t float64, top bool, texel float64) f
 		rim := clamp(min((1-math.Abs(t))*f.half[1]*f.outline(s), (1-s)*f.length)/round, 0, 1)
 		return h - .1*half*(1-rim)*(1-rim)
 	}
-	h, pitch := 0.0, f.pitch()
-	if show := smooth(1.5, 3, pitch/texel); show > 0 {
-		h = .05 * pitch * show * math.Sin(2*math.Pi*f.leaves(s, y)*f.length/pitch)
+	h, pitch, deep := 0.0, f.pitch(), .05
+	show := smooth(1.5, 3, pitch/texel)
+	if cast {
+		pitch, deep = min(1.7*pitch, .2*f.half[1]), .035
+		// Barbs of fewer texels would be bars, and a smooth feather with a clear shaft is better than a ribbed one.
+		show = smooth(3.5, 5.5, pitch/texel)
+	}
+	if show > 0 {
+		h = deep * pitch * show * math.Sin(2*math.Pi*f.leaves(s, y)*f.length/pitch)
+		if cast {
+			// The burin runs out before the edge.
+			h *= 1 - smooth(.8, .97, math.Abs(t))
+		}
 	}
 	// A shaft thinner than the map draws is wider there and as much lower, so that it stays a line and no string of beads.
-	r := max(1.3*f.shaftAt(s), 2.5*texel)
+	shaft := f.shaftAt(s)
+	if cast {
+		// The one line a smooth feather has is cut boldly.
+		shaft *= 2.2
+	}
+	r := max(1.3*shaft, 2.5*texel)
 	if d := math.Abs(y); d < r {
 		lift := .6
 		if !top {
 			lift = .4
 		}
-		h += lift * (1 - .7*f.soft) * f.shaftAt(s) * (1 + math.Cos(math.Pi*d/r)) / 2
+		h += lift * (1 - .7*f.soft) * shaft * (1 + math.Cos(math.Pi*d/r)) / 2
 	}
 	return h
 }
 
 // Normal is the way out of the feather at q, a place of its mesh that looks along n, with the curve of the vane and its relief, both of which the mesh leaves out, as maps of a texel's size show them. The normal of a wing's arm is n.
-func (p *Plumage) Normal(q, n Vec, texel float64) Vec {
+func (p *Plumage) Normal(q, n Vec, texel float64) Vec { return p.normal(q, n, texel, false) }
+
+// CastNormal is Normal for feathers of metal or stone.
+func (p *Plumage) CastNormal(q, n Vec, texel float64) Vec { return p.normal(q, n, texel, true) }
+
+func (p *Plumage) normal(q, n Vec, texel float64, cast bool) Vec {
 	f, s, y, _, top := p.place(p.facing(q, n))
 	if f == nil {
 		return n
 	}
 	at := func(s, y float64) Vec {
 		t := clamp(y/max(f.edge(clamp(s, 0, .995), y), 1e-9), -1, 1)
-		return f.at(s, y, (1-f.soft)*f.high(s, t, top)+p.relief(f, s, y, t, top, texel))
+		return f.at(s, y, (1-f.soft)*f.high(s, t, top)+p.relief(f, s, y, t, top, texel, cast))
 	}
 	h := max(.5*texel, 1e-4*f.length)
 	if p.plate {

@@ -755,6 +755,10 @@ func (f *SculptField) vanesOf(i int) *scenefeather.Vanes {
 		return nil
 	}
 	v := &scenefeather.Vanes{Plumage: pl, Axis: -1}
+	if int(cp.Mat) < len(f.Materials) {
+		m := &f.Materials[cp.Mat]
+		v.Cast = m.Mat.Metallic >= 0.5 || m.Look != nil && m.Look.Kind.Carved()
+	}
 	if cp.MirrorAxis != "" {
 		v.Axis = scenesculpt.AxisIdx(cp.MirrorAxis)
 	}

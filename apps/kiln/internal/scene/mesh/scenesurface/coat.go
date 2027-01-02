@@ -2,6 +2,7 @@ package scenesurface
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strings"
 
@@ -48,6 +49,10 @@ type coating struct {
 	looks map[string]*scenelook.Look
 	// wet has the model's waters by their waterKey.
 	wet map[string]*scenewater.Wet
+	// foot and top are the lowest and the highest point of the model.
+	foot, top float64
+	// seam is how wide the grooves are that a coat sits in first.
+	seam float64
 }
 
 // waterKey tells apart the water a coat of material takes from others and that of the material itself, which a part may share its name with.
@@ -69,7 +74,12 @@ func newCoating(ctx context.Context, tris [][3]vec, of []dressing, e float64, o 
 	if len(o.coats) == 0 {
 		return nil, nil
 	}
-	c := &coating{looks: map[string]*scenelook.Look{}, wet: map[string]*scenewater.Wet{}}
+	c := &coating{looks: map[string]*scenelook.Look{}, wet: map[string]*scenewater.Wet{}, foot: math.Inf(1), top: math.Inf(-1), seam: scenelook.GrooveReach(e)}
+	for i := range tris {
+		for _, p := range tris[i] {
+			c.foot, c.top = min(c.foot, p[1]), max(c.top, p[1])
+		}
+	}
 	var water *scenewater.Model
 	for i := range of {
 		name := of[i].material
@@ -116,6 +126,9 @@ func newCoating(ctx context.Context, tris [][3]vec, of []dressing, e float64, o 
 	return c, nil
 }
 
+// groove is how deep in a groove a point lies that is so far from the face across it, on maps of a texel's size.
+func (c *coating) groove(gap, texel float64) float64 { return max(0, 1-gap/max(c.seam, 2.5*texel)) }
+
 // lay lays the coats of the material name on a point of it, as scenelook.Look.At does.
 func (c *coating) lay(name string, in *scenelook.Point) (scenelook.Sample, vec) {
 	l := c.looks[name]
@@ -125,7 +138,7 @@ func (c *coating) lay(name string, in *scenelook.Point) (scenelook.Sample, vec) 
 		f := c.wet[waterKey(from, name)].At(in.P, in.Side)
 		wet = append(wet, scenelook.Water{From: from, Source: f.Source, Run: f.Run, Hang: f.Hang, Rub: f.Rub, Worn: f.Worn, At: in.P})
 	}
-	in.Waters = wet
+	in.Waters, in.Foot, in.Top = wet, c.foot, c.top
 	s, slope := l.At(in)
 	return s, slope
 }
