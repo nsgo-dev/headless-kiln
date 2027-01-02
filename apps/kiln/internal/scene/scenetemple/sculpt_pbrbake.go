@@ -131,10 +131,14 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	}
 
 	var spots []colorSpot
+	var faded []bool
 	if opts.ModulateBaseColor && opts.ColorSize > size {
 		spots = make([]colorSpot, size*size)
 		for i := range spots {
 			spots[i].mesh = -1
+		}
+		if shader != nil {
+			faded = shader.Faded(res.Texel * float64(size) / float64(opts.ColorSize))
 		}
 	}
 
@@ -323,6 +327,13 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 					// A paint that only tints hides the weights of what lies under it, whose surface still shows.
 					ground = under
 					f.SurfaceField(tag).BlendOf(cKeep, sp[0], sp[1], sp[2], 0, ground, nil, scenesculpt.BlendGround)
+				}
+				if faded != nil {
+					for i, g := range ground {
+						if g > 0.05 && faded[f.Prims[i].Mat] {
+							spots[o].faded = true
+						}
+					}
 				}
 				seen := near.at(x, y, &t, normal, ao, ground)
 				if len(seen) > 0 && seen[0].Reach == 0 {

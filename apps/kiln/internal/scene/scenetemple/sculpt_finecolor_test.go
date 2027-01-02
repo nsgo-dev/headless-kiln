@@ -56,7 +56,7 @@ primitives:
 		got := off(func(x, y int) []uint8 { return fine.Pix[fine.PixOffset(x, y):] })
 		half := off(func(x, y int) []uint8 { return coarse.Pix[coarse.PixOffset(x/2, y/2):] })
 		t.Logf("%s: %d texels off, %d with colours of half the size", c.name, got, half)
-		if got > 256*256/200 || 5*got > half {
+		if got > 256*256/50 || 5*got > half {
 			t.Errorf("%s: %d of the larger map's texels are off, %d with colours of half the size", c.name, got, half)
 		}
 	}

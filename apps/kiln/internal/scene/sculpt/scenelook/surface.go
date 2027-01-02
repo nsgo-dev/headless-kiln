@@ -337,6 +337,11 @@ func (l *Look) Lost(texel, full float64) string {
 	return k.pattern
 }
 
+// Fades reports whether maps of texels this wide show the surface's pattern fainter than ones of texels full wide do.
+func (l *Look) Fades(texel, full float64) bool {
+	return l.Kind.pattern != "" && l.see(&Point{Texel: full}, l.Kind.across)-l.see(&Point{Texel: texel}, l.Kind.across) > 0.05
+}
+
 // see is how much of a feature of the given size, in units of the look's scale, the texels can hold: all of it from two texels across, none at two thirds of one, for a texel of noise still reads as grain.
 func (l *Look) see(in *Point, size float64) float64 {
 	if in.Texel <= 0 {

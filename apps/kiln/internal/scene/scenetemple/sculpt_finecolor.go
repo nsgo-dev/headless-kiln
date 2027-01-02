@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"os"
+	"strconv"
 	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -24,9 +25,11 @@ type colorSpot struct {
 	open      float32
 	curv      float32
 	shown     [3]uint8
+	// faded is set where the texels of the smaller maps are too coarse for the pattern of the surface.
+	faded bool
 }
 
-// fineColors is the base colour map of a bake at a larger size than its other maps, in linear light, with the triangle each of its texels belongs to. Where the colours of the smaller maps (base, at the texels spots) change little it lies between them; where they change, at the edge of a stripe or a patch, it finds the surface and lays the colour itself.
+// fineColors is the base colour map of a bake at a larger size than its other maps, in linear light, with the triangle each of its texels belongs to. Where the colours of the smaller maps (base, at the texels spots) change little it lies between them; where they change, at the edge of a stripe or a patch, or where the smaller maps are too coarse for the weave of a cloth, it finds the surface and lays the colour itself.
 func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, spots []colorSpot) ([]float32, []int32, error) {
 	at, f := b.at.Resized(size), b.f
 	shader := f.NewSurfaceShader(at.Meshes, b.inv, size)
@@ -44,6 +47,10 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 		}
 	}
 	out := make([]float32, size*size*3)
+	colorStep := uint8(colorStep)
+	if v, err := strconv.Atoi(os.Getenv("KILN_STEP")); err == nil {
+		colorStep = uint8(v)
+	}
 	samplers := scenepagoda.Samplers()
 	scale, side := float64(b.at.Size)/float64(size), b.at.Size
 	far := 3 * b.at.TexelSize()
@@ -73,6 +80,7 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 			var c [3]float64
 			var open, curv, sum float64
 			lo, hi := [3]uint8{255, 255, 255}, [3]uint8{}
+			faded := false
 			for k := range 4 {
 				qx, qy := cx+k&1, cy+k>>1
 				if qx < 0 || qy < 0 || qx >= side || qy >= side {
@@ -90,6 +98,7 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 					wy = fy
 				}
 				p := wx * wy
+				faded = faded || q.faded
 				sum += p
 				open, curv = open+p*float64(q.open), curv+p*float64(q.curv)
 				for a := range 3 {
@@ -97,7 +106,7 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 					lo[a], hi[a] = min(lo[a], q.shown[a]), max(hi[a], q.shown[a])
 				}
 			}
-			if sum > 0 && os.Getenv("KILN_DM") != "all" && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
+			if sum > 0 && !faded && os.Getenv("KILN_DM") != "all" && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
 				for a := range 3 {
 					out[3*o+a] = float32(c[a] / sum)
 				}

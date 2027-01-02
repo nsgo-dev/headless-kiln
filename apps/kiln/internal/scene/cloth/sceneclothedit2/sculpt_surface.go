@@ -152,6 +152,20 @@ func (sh *SurfaceShader) Grooves(ground []float64) bool {
 	return false
 }
 
+// Faded are the materials whose pattern maps of this shader's texels show fainter than ones of texels full wide do, nil when there are none.
+func (sh *SurfaceShader) Faded(full float64) []bool {
+	var faded []bool
+	for i := range sh.f.Materials {
+		if l := sh.f.Materials[i].Look; l != nil && l.Fades(sh.texel, full) {
+			if faded == nil {
+				faded = make([]bool, len(sh.f.Materials))
+			}
+			faded[i] = true
+		}
+	}
+	return faded
+}
+
 // Waters are the materials from which coats take the water they grow by, as Look.Waters names them, each once.
 func (sh *SurfaceShader) Waters() []string {
 	var out []string
