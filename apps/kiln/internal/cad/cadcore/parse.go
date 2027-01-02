@@ -338,8 +338,10 @@ type PartDecl struct {
 	// Axis turns a cylinder, cone or pipe from Y onto x or z.
 	Axis string
 	// Text is a text primitive's string, Font its typeface and TextAlign where the line sits on the origin.
-	Text      string
-	Font      string
+	Text string
+	Font string
+	// FontFile is the font file that Font names, or with BrushFont the one for letters the brush does not know; as written, relative to the document.
+	FontFile  string
 	TextAlign string
 	Vertical  bool
 	// Length, Internal, LeftHand and Chamfer shape an ISO thread.
@@ -1762,11 +1764,16 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		case "text":
 			part.Text, _ = p.parseString(vn, kf)
 		case "font":
-			if f, ok := p.parseString(vn, kf); ok {
-				if f == BrushFont || slices.Contains(fontNames, f) {
-					part.Font = f
+			if vn.Kind == yaml.MappingNode {
+				if len(vn.Content) == 2 && vn.Content[0].Value == BrushFont {
+					part.Font = BrushFont
+					part.FontFile, _ = p.parseString(vn.Content[1], kf)
 				} else {
-					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", ")+", or "+BrushFont+" for lettering painted by hand")
+					p.schemaErr(vn, kf, "font takes one key here, brush: the font file for letters the brush does not know", "")
+				}
+			} else if f, ok := p.parseString(vn, kf); ok {
+				if part.Font, part.FontFile, ok = ParseFont(f); !ok {
+					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", ")+", a .ttf, .otf or .ttc file, or "+BrushFont+" for lettering painted by hand")
 				}
 			}
 		case "vertical":

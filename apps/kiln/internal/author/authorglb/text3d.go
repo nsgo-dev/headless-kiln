@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvupright"
@@ -39,6 +40,8 @@ type Text3DOptions struct {
 	Text string
 	// Font is the TrueType or OpenType data; nil uses the embedded Go Regular.
 	Font []byte
+	// Face is the font when it was read from a file, instead of Font.
+	Face *sfnt.Font
 	// FontName names the font in the report.
 	FontName string
 	// Size is the em size.
@@ -171,20 +174,22 @@ func BuildText3D(o Text3DOptions) (*scenemodel.Built, Text3DReport, error) {
 	if err := o.Validate(); err != nil {
 		return nil, Text3DReport{}, err
 	}
-	ttf := o.Font
-	if ttf == nil {
-		ttf, _ = cadcore.TextFont("")
-	}
-	f, err := sfnt.Parse(ttf)
-	if err != nil {
-		return nil, Text3DReport{}, fmt.Errorf("font %s: %w", o.FontName, err)
+	f, ttf := o.Face, o.Font
+	if f == nil {
+		if ttf == nil {
+			ttf, _ = cadcore.TextFont("")
+		}
+		var err error
+		if f, err = sfnt.Parse(ttf); err != nil {
+			return nil, Text3DReport{}, fmt.Errorf("font %s: %w", o.FontName, err)
+		}
 	}
 	shapes, rep, err := text3dLayout(f, o)
 	if err != nil {
 		return nil, Text3DReport{}, err
 	}
 	if len(shapes) == 0 {
-		return nil, Text3DReport{}, fmt.Errorf("text %q has no glyph outlines in font %s", o.Text, o.FontName)
+		return nil, Text3DReport{}, fmt.Errorf("text %q has no glyph outlines in font %s%s", o.Text, o.FontName, typeface.Hint(o.Text, false))
 	}
 	upem := float64(f.UnitsPerEm())
 	face, side, err := text3dMeshes(shapes, o, upem)

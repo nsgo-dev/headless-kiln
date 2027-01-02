@@ -2272,7 +2272,7 @@ kiln gen tex lensflare [flags]
 
 ## kiln gen tex lettering
 
-Write words with a brush, Latin or Japanese, across or down, as a see-through PNG for a sign, lantern, banner or menu board.
+Write words with a brush, Latin or Japanese, or in any script from a font file, across or down, as a see-through PNG for a sign, lantern, banner or menu board.
 
 ```sh
 kiln gen tex lettering [flags]
@@ -2283,6 +2283,8 @@ kiln gen tex lettering [flags]
 | `-align side` | `center` | the side on which lines of unequal length line up: left, center or right |
 | `-dry dry` | `0.35` | how far the brush runs dry, 0 (full and even) to 1 (streaked) |
 | `-em pixels` | `256` | height of a letter's square in pixels (16..1024) |
+| `-font file` | `brush` | who writes: the brush, a .ttf, .otf or .ttc file in the brush's ink (-dry 0 prints it clean), or brush:file for the brush with a font for the letters it has no strokes for; fonts.ttc#2 is font 2 of a collection, from 0 |
+| `-fonts` |  | only list the fonts of this machine that have every letter of -text, for -font and for the font of a CAD text, and write nothing |
 | `-ink #RRGGBB` | `#1e1a1e` | #RRGGBB of the ink |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin heights` | `0.25` | ground left round the words, in letter heights (0..4) |

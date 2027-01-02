@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadjoin"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadlay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/expr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/glassvolume"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
@@ -162,6 +163,7 @@ func CompileWith(doc *cadcore.Doc, opts CompileOptions) (*CompiledAssembly, []di
 		opts:      opts,
 		tight:     make(map[cadcore.Span]string),
 		lofts:     make(map[cadcore.Span][][]cadcore.Vec3),
+		faces:     make(map[string]*typeface.Face),
 	}
 
 	unitScale, ok := cadcore.UnitScale(doc.Units)
@@ -367,6 +369,8 @@ type compiler struct {
 	// tight says of the sweeps that cross themselves in a bend which one it is, and lofts are the sections of the lofts, to find where one of them does.
 	tight map[cadcore.Span]string
 	lofts map[cadcore.Span][][]cadcore.Vec3
+	// faces are the font files read so far.
+	faces map[string]*typeface.Face
 	// sealed holds the materials that are no glass for all their name says (sealGlass).
 	sealed map[string]bool
 }
@@ -1102,7 +1106,11 @@ func (c *compiler) buildPrimitive(pd cadcore.PartDecl, vars map[string]float64, 
 		if !okD || !okS {
 			return nil, false
 		}
-		mesh, err = cadcore.Text(cadcore.TextOptions{Text: pd.Text, Font: pd.Font, Size: size, Depth: depth, Align: pd.TextAlign, Segs: segs, Vertical: pd.Vertical})
+		face, ok := c.face(pd, obj)
+		if !ok {
+			return nil, false
+		}
+		mesh, err = cadcore.Text(cadcore.TextOptions{Text: pd.Text, Font: pd.Font, Face: face, Size: size, Depth: depth, Align: pd.TextAlign, Segs: segs, Vertical: pd.Vertical})
 
 	default:
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj,
