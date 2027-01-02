@@ -121,27 +121,28 @@ func TestStudioExposure(t *testing.T) {
 	}
 }
 
-// TestDrawnRoom checks that polished metal alone gets a room with drawing in it, and that the room lights matte surfaces as the soft one does.
+// TestDrawnRoom checks that polished metal alone gets a room with drawing in it and metal alone the card, and that the room lights matte surfaces as the soft one does.
 func TestDrawnRoom(t *testing.T) {
 	for _, c := range []struct {
-		name     string
-		m        scenemodel.Material
-		min, max float32
+		name        string
+		m           scenemodel.Material
+		drawn, card float32
 	}{
 		{"chrome", metal(0.05), 1, 1},
-		{"brushed steel", metal(0.35), 0, 0},
+		{"brushed steel", metal(0.35), 0, 1},
 		{"car paint", scenemodel.Material{BaseColor: math3d.Vec4{X: 0.01, Y: 0.01, Z: 0.01, W: 1}, Metallic: 0.35, Roughness: 0.18}, 0, 0},
 		{"gloss", scenemodel.Material{BaseColor: math3d.Vec4{X: 0.01, Y: 0.01, Z: 0.01, W: 1}, Roughness: 0.05}, 0, 0},
+		{"glass", scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Transmission: 1}, 0, 0},
 	} {
-		if d := StudioLookOf(balls(t, scenecore3.StudioPreset3Point, c.m), false).Drawn; d < c.min || d > c.max {
-			t.Errorf("%s: %.2f of the room is drawn", c.name, d)
+		if l := StudioLookOf(balls(t, scenecore3.StudioPreset3Point, c.m), false); l.Drawn != c.drawn || l.Card != c.card {
+			t.Errorf("%s: %.2f of the room is drawn and %.2f of the card hangs in it", c.name, l.Drawn, l.Card)
 		}
 	}
 	for _, preset := range scenecore5.StudioPresets {
 		b := balls(t, preset, metal(0.05))
 		StandOnPaper(b, math3d.Vec3{X: 0.6, Y: 0.6, Z: 0.6})
 		before := StudioRoom(b)
-		studio, room, _ := TracedStudio(b, false, 1)
+		studio, room, _ := TracedStudio(b, false, StudioLook{Drawn: 1, Card: 1})
 		for _, n := range []math3d.Vec3{{Y: 1}, {Z: 1}, {X: 1}, {X: -1}, {Z: -1}, {X: 0.5, Y: 0.6, Z: 0.62}, {X: -0.5, Y: 0.6, Z: 0.62}} {
 			was, is := laid(b, before, n.Norm()), laid(studio, room, n.Norm())
 			if ratio := is.Y / was.Y; ratio < 0.83 || ratio > 1.17 {
