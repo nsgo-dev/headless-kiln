@@ -1002,11 +1002,19 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	notes = append(notes, materialEdgeNotes(surfaces, prims, srcs)...)
 	notes = append(notes, coverNotes(covers, prims, groups, srcs, names)...)
 	notes = append(notes, footNotes(doc, prims, groups, srcs, paths, names)...)
+	mirAx := -1
+	if docMirror != "" {
+		mirAx = scenesculpt.AxisIdx(docMirror)
+	}
 	for gi := range groups {
 		if len(doc.Groups[gi].Deform) == 0 || groupMin[gi][0] > groupMax[gi][0] {
 			continue
 		}
-		groups[gi].Deform = scenesculpt.CompileSculptDeforms(doc.Groups[gi].Deform, groupMin[gi], groupMax[gi])
+		gx, err := frames.Xform(loaderr.Path("groups", gi, "frame"), doc.Groups[gi].Frame)
+		if err != nil {
+			return nil, err
+		}
+		groups[gi].Deform = scenesculpt.CompileSculptDeforms(doc.Groups[gi].Deform, groupMin[gi], groupMax[gi], gx, mirAx)
 		if !groups[gi].Separate && groups[gi].Op == "union" && groups[gi].Deform != nil {
 			dlo, dhi := groups[gi].Deform.Bounds(groupMin[gi], groupMax[gi])
 			expandBounds(dlo, dhi)
@@ -1030,10 +1038,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if err != nil {
 		return nil, err
 	}
-	mirAx := -1
-	if docMirror != "" {
-		mirAx = scenesculpt.AxisIdx(docMirror)
-	}
 	docDetail, err := scenesculpt.CompileDetail("", doc.Detail, scenesculpt.DetailFrame{S: 1, Fold: mirAx}, 0, nil)
 	if err != nil {
 		return nil, err
@@ -1050,7 +1054,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			maxB[c] += docDetail.Amp
 		}
 	}
-	docDeform := scenesculpt.CompileSculptDeforms(doc.Deform, minB, maxB)
+	docDeform := scenesculpt.CompileSculptDeforms(doc.Deform, minB, maxB, nil, mirAx)
 	if docDeform != nil {
 		minB, maxB = docDeform.Bounds(minB, maxB)
 	}
