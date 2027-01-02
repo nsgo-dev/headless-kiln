@@ -61,6 +61,9 @@ var mapStyles = map[string][]string{
 	"wood":         {"-pattern", "timber"},
 }
 
+// imageArgs are the flags a generator of one image cannot do without.
+var imageArgs = map[string][]string{"lettering": {"-text", "A"}}
+
 // TestTextureGeneratorsNameTheirOutputAlike runs every texture generator with -o d/, -o d and -o x.png: a set of maps is the folder d of albedo.png, normal.png and so on, or x.png with x_normal.png and so on beside it, and a single image needs the .png.
 func TestTextureGeneratorsNameTheirOutputAlike(t *testing.T) {
 	for i := range cligen.Catalog {
@@ -71,7 +74,7 @@ func TestTextureGeneratorsNameTheirOutputAlike(t *testing.T) {
 		t.Run(g.Kind, func(t *testing.T) {
 			switch g.Command.Out {
 			case clikit.OutImage:
-				checkImageOut(t, g.Kind, nil)
+				checkImageOut(t, g.Kind, imageArgs[g.Kind])
 			case clikit.OutMaps:
 				checkMapsOut(t, g.Kind, nil)
 			case clikit.OutFolder:

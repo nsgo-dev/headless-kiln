@@ -121,6 +121,16 @@ type OnSpec struct {
 	Span   Span
 }
 
+// OntoSpec lays a flat part on the side Face of Target, At right and up of its middle and turned by TurnDeg.
+type OntoSpec struct {
+	Set     bool
+	Target  string
+	Face    string
+	At      Vec2Expr
+	TurnDeg Expr
+	Span    Span
+}
+
 // AxisAlignSpec describes alignment along a single axis (X, Y, or Z).
 type AxisAlignSpec struct {
 	Set       bool
@@ -289,6 +299,7 @@ type PartDecl struct {
 	Text      string
 	Font      string
 	TextAlign string
+	Vertical  bool
 	// Length, Internal, LeftHand and Chamfer shape an ISO thread.
 	Length   Expr
 	Internal bool
@@ -312,6 +323,7 @@ type PartDecl struct {
 
 	// Relational placement & repetition.
 	On       OnSpec
+	Onto     OntoSpec
 	Align    AlignSpec
 	Patterns []PatternSpec
 
@@ -1661,12 +1673,14 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Text, _ = p.parseString(vn, kf)
 		case "font":
 			if f, ok := p.parseString(vn, kf); ok {
-				if slices.Contains(fontNames, f) {
+				if f == BrushFont || slices.Contains(fontNames, f) {
 					part.Font = f
 				} else {
-					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", "))
+					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", ")+", or "+BrushFont+" for lettering painted by hand")
 				}
 			}
+		case "vertical":
+			part.Vertical, _ = p.parseBool(vn, kf)
 		case "textAlign":
 			if a, ok := p.parseString(vn, kf); ok {
 				if slices.Contains(textAligns, a) {
@@ -1729,6 +1743,8 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Mirror = p.parseMirror(vn, kf)
 		case "on":
 			part.On = p.parseOn(vn, kf)
+		case "onto":
+			part.Onto = p.parseOnto(vn, kf)
 		case "align":
 			part.Align = p.parseAlign(vn, kf)
 		case "pattern":
@@ -1878,6 +1894,47 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 		}
 	default:
 		p.schemaErr(n, field, "on must be a target part name or mapping {target, face, offset}", "")
+	}
+	return spec
+}
+
+func (p *yamlParser) parseOnto(n *yaml.Node, field string) OntoSpec {
+	spec := OntoSpec{Set: true, Face: "front", Span: Span{Line: n.Line, Col: n.Column}}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		spec.Target = strings.TrimSpace(n.Value)
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			key := kn.Value
+			kf := loaderr.Join(field, key)
+			if !cadOntoObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown onto key %q", key), "allowed keys: target, face, at, turnDeg")
+				continue
+			}
+			if cadOntoObj.Off(key, vn) {
+				continue
+			}
+			switch key {
+			case "target", "part":
+				spec.Target, _ = p.parseString(vn, kf)
+			case "face":
+				spec.Face, _ = p.parseString(vn, kf)
+			case "at":
+				spec.At, _ = p.parseVec2Expr(vn, kf)
+			case "turnDeg":
+				spec.TurnDeg = p.parseExpr(vn, kf)
+			}
+		}
+	default:
+		p.schemaErr(n, field, "onto must be the name of a part beside it, or a mapping {target, face, at, turnDeg}", "")
+		return spec
+	}
+	if spec.Target == "" {
+		p.schemaErr(n, loaderr.Join(field, "target"), "onto names the part to lie on", "")
+	}
+	if !validFaceName(spec.Face) {
+		p.schemaErr(n, loaderr.Join(field, "face"), fmt.Sprintf("unknown face %q", spec.Face), "use front, back, left, right, top or bottom")
 	}
 	return spec
 }

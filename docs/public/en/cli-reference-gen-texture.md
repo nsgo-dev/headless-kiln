@@ -2270,6 +2270,27 @@ kiln gen tex lensflare [flags]
 | `-style style` | `sun` | optical flare style (sun, anamorphic, bokeh, sparkle, ring) |
 | `-transparent` |  | encode flare intensity into alpha for standard alpha-blended quads instead of additive RGB on black |
 
+## kiln gen tex lettering
+
+Write words with a brush, Latin or Japanese, across or down, as a see-through PNG for a sign, lantern, banner or menu board.
+
+```sh
+kiln gen tex lettering [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align side` | `center` | the side on which lines of unequal length line up: left, center or right |
+| `-dry dry` | `0.35` | how far the brush runs dry, 0 (full and even) to 1 (streaked) |
+| `-em pixels` | `256` | height of a letter's square in pixels (16..1024) |
+| `-ink #RRGGBB` | `#1e1a1e` | #RRGGBB of the ink |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin heights` | `0.25` | ground left round the words, in letter heights (0..4) |
+| `-o file` |  | output PNG file (required) |
+| `-paper #RRGGBB` |  | #RRGGBB of the ground; without it the ground is see-through |
+| `-text words` |  | the words; \\n starts a new line (required) |
+| `-vertical` |  | write down the page, with lines from right to left |
+
 ## kiln gen tex lightning
 
 Synthesize procedural lightning bolt, forked electric arc, Tesla orb, and storm web VFX sprites.

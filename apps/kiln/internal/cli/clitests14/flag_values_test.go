@@ -83,14 +83,15 @@ func refused(code int, msg string, f *flag.Flag, value string) bool {
 
 // generatorArgs are the flags a generator needs before it looks at any other.
 var generatorArgs = map[string][]string{
-	"gen mesh text3d":  {"-text", "A"},
-	"gen mesh vfx":     {"-type", "slash-arc"},
-	"gen mesh weather": {"-type", "rain-sheets"},
+	"gen mesh text3d":   {"-text", "A"},
+	"gen mesh vfx":      {"-type", "slash-arc"},
+	"gen mesh weather":  {"-type", "rain-sheets"},
+	"gen tex lettering": {"-text", "A"},
 }
 
 // generatorText are the text flags of the generators that take any value.
 var generatorText = []string{
-	"gen kit floorplan -graph", "gen mesh billboard -material", "gen mesh grid -material", "gen mesh sign -text", "gen mesh text3d -text", "gen tex cookie -prefix",
+	"gen kit floorplan -graph", "gen mesh billboard -material", "gen mesh grid -material", "gen mesh sign -text", "gen mesh text3d -text", "gen tex cookie -prefix", "gen tex lettering -text",
 }
 
 // fileValue are the placeholders of flags that name a file or folder, whose error exits 1 when it is the file that fails.

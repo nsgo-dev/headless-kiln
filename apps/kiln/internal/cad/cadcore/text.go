@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/brush"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/gofont/gobolditalic"
@@ -24,15 +25,63 @@ var (
 	fontTTFs   = map[string][]byte{"regular": goregular.TTF, "bold": gobold.TTF, "italic": goitalic.TTF, "bolditalic": gobolditalic.TTF, "mono": gomono.TTF, "monobold": gomonobold.TTF}
 )
 
-// TextOptions describes one line of extruded text.
+// BrushFont is the typeface that is no font: lettering by brush strokes of kiln's own (draw/brush), for signs, lanterns and menus painted by hand.
+const BrushFont = "brush"
+
+// TextOptions describes one line of extruded text, or with BrushFont one or more.
 type TextOptions struct {
 	Text  string
-	Font  string  // one of fontNames, "" for regular
+	Font  string  // one of fontNames or BrushFont, "" for regular
 	Size  float64 // em size
 	Depth float64 // extrusion
 	Align string  // left, center or right of the origin, "" for center
 	// Segs is how many straight pieces approximate each curve of a glyph outline.
 	Segs int
+	// Vertical runs BrushFont's lines downwards, each to the left of the last.
+	Vertical bool
+}
+
+// brushText is Text by brush: all its ink is one field, so strokes that cross or touch are one outline.
+func brushText(o TextOptions) (*PolyMesh, error) {
+	ink, err := brush.Text{Text: o.Text, Vertical: o.Vertical, Align: o.Align}.Ink()
+	if err != nil {
+		return nil, err
+	}
+	var loops [][]Vec2
+	for _, l := range ink.Outlines(1/(18*float64(o.Segs)), .005/float64(o.Segs)) {
+		loop := make([]Vec2, len(l))
+		for i, p := range l {
+			loop[i] = Vec2{p.X, p.Y}.Scale(o.Size)
+		}
+		// What is smaller than a dot of the brush's tip is a crumb of the grid, which no one sees.
+		if math.Abs(signedArea2D(loop)) > 1e-5*o.Size*o.Size {
+			loops = append(loops, loop)
+		}
+	}
+	parents := NestLoops(loops)
+	out := NewPolyMesh()
+	for i, l := range loops {
+		if parents[i] != -1 {
+			continue
+		}
+		var holes [][]Vec2
+		for j, h := range loops {
+			if parents[j] == i {
+				holes = append(holes, h)
+			}
+		}
+		g, err := Extrude2D(l, holes, o.Depth)
+		if err != nil {
+			return nil, fmt.Errorf("text %q: %w", o.Text, err)
+		}
+		for fi := range g.Faces {
+			if tag := g.Faces[fi].Tag; tag == "sides" || tag == "inner" {
+				g.Faces[fi].Smooth = true
+			}
+		}
+		out.Merge(g)
+	}
+	return out, nil
 }
 
 // Text builds a line of text as a solid: the glyph outlines lie in the XZ plane, reading from above with the baseline along +X and letters rising toward -Z, extruded along Y and centred on Y=0 like extrude2d. The line sits on the origin by textAlign along X and by half its cap height along Z. Each outline with its counters is one watertight shell, and touching letters are unioned.
@@ -40,14 +89,23 @@ func Text(o TextOptions) (*PolyMesh, error) {
 	if strings.TrimSpace(o.Text) == "" {
 		return nil, fmt.Errorf("text is empty")
 	}
-	if strings.ContainsAny(o.Text, "\n\r") {
-		return nil, fmt.Errorf("text is one line; use one part per line")
-	}
 	if !(o.Size > 0) || !(o.Depth > 0) {
 		return nil, fmt.Errorf("text size and depth must be positive, got size %g and depth %g", o.Size, o.Depth)
 	}
 	if o.Segs < 1 || o.Segs > 64 {
 		return nil, fmt.Errorf("text segments must be 1 to 64, got %d", o.Segs)
+	}
+	if o.Font == BrushFont {
+		if o.Segs > 16 {
+			return nil, fmt.Errorf("brush text takes 1 to 16 segments, got %d", o.Segs)
+		}
+		return brushText(o)
+	}
+	if o.Vertical {
+		return nil, fmt.Errorf("vertical text needs font: brush")
+	}
+	if strings.ContainsAny(o.Text, "\n\r") {
+		return nil, fmt.Errorf("text is one line; use one part per line, or font: brush, which writes several")
 	}
 	name := o.Font
 	if name == "" {
@@ -81,7 +139,7 @@ func Text(o TextOptions) (*PolyMesh, error) {
 	for i, r := range o.Text {
 		gi, err := f.GlyphIndex(&buf, r)
 		if err != nil || gi == 0 {
-			return nil, fmt.Errorf("font %s has no glyph for %q", name, r)
+			return nil, fmt.Errorf("font %s has no glyph for %q%s", name, r, brushHint(o.Text))
 		}
 		if i > 0 {
 			if k, err := f.Kern(&buf, prev, gi, upem, font.HintingNone); err == nil {
@@ -154,6 +212,14 @@ func Text(o TextOptions) (*PolyMesh, error) {
 		out.Merge(g)
 	}
 	return out, nil
+}
+
+// brushHint names BrushFont when it writes all of text, which a font could not.
+func brushHint(text string) string {
+	if len(brush.Missing(text)) > 0 {
+		return ""
+	}
+	return "; font: brush writes it"
 }
 
 // TextFont returns the embedded Go font a text primitive names, "" for regular.
