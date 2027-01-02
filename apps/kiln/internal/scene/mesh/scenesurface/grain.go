@@ -386,8 +386,8 @@ const leastRoof = 0.2
 // meridian is the way up the outside of a round shell, for each height along its axis that has corners, lowest first. On a cone or a dome the courses are laid by it, so that they meet from face to face.
 type meridian []struct{ height, radius, length float64 }
 
-// rim is a corner of a round shell: how high along its axis it lies and how far from it.
-type rim struct{ height, radius float64 }
+// ringed is a corner of a round shell: how high along its axis it lies and how far from it.
+type ringed struct{ height, radius float64 }
 
 // length is how far up the height h lies.
 func (m meridian) length(h float64) float64 {
@@ -414,13 +414,13 @@ func (w *wrap) meridian(sides []int, centre vec) meridian {
 		}
 		leans = leans || math.Abs(dot(unit(w.face[t]), w.axis)) > 0.35
 		for _, p := range w.pos[3*t : 3*t+3] {
-			cs = append(cs, rim{dot(p, w.axis), flatLength(sub(p, centre), w.axis)})
+			cs = append(cs, ringed{dot(p, w.axis), flatLength(sub(p, centre), w.axis)})
 		}
 	}
 	if !leans {
 		return nil
 	}
-	slices.SortFunc(cs, func(a, b rim) int { return cmp.Or(cmp.Compare(a.height, b.height), cmp.Compare(a.radius, b.radius)) })
+	slices.SortFunc(cs, func(a, b ringed) int { return cmp.Or(cmp.Compare(a.height, b.height), cmp.Compare(a.radius, b.radius)) })
 	// The corners of one ring lie at one height, or about it on what is made by hand: taken one by one those would lead in and out over and over.
 	var first meridian
 	for near := 1e-4; near < 0.1; near *= 3 {
