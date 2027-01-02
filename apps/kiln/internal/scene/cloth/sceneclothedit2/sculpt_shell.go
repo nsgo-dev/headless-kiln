@@ -530,19 +530,69 @@ func (f *SculptField) sweptShell(tag int32) (render3d.Mesh, int) {
 	return m, max(int(3*scenesculpt.MeshArea(m)/(sh.Field.InternalVoxel*sh.Field.InternalVoxel)), 1)
 }
 
-// TurnedOver counts the triangles of m, a mesh of the surface tag names, that face into it: those whose corners all say so, for the middle of one may lie deep in a thin rim, where another side is nearer.
-func (f *SculptField) TurnedOver(tag int32, m render3d.Mesh) int {
+// turned tells of a triangle whether it faces into the surface tag names: whether all its corners say so, for the middle of one may lie deep in a thin rim, where another side is nearer.
+func (f *SculptField) turned(tag int32) func(a, b, c math3d.Vec3) bool {
 	sf := f.SurfaceField(tag)
 	at := func(p math3d.Vec3) float64 { return sf.SDF(float64(p.X), float64(p.Y), float64(p.Z)) }
-	n := 0
-	for i := 0; i < len(m.Indices); i += 3 {
-		a, b, c := m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]
+	return func(a, b, c math3d.Vec3) bool {
 		step := b.Sub(a).Cross(c.Sub(a)).Norm().Scale(float32(sf.InternalVoxel / 25))
-		if !slices.ContainsFunc([]math3d.Vec3{a, b, c}, func(p math3d.Vec3) bool { return at(p.Add(step)) >= at(p.Sub(step)) }) {
+		for _, p := range [3]math3d.Vec3{a, b, c} {
+			if at(p.Add(step)) >= at(p.Sub(step)) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
+// TurnedOver counts the triangles of m, a mesh of the surface tag names, that face into it.
+func (f *SculptField) TurnedOver(tag int32, m render3d.Mesh) int {
+	turned, n := f.turned(tag), 0
+	for i := 0; i < len(m.Indices); i += 3 {
+		if turned(m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]) {
 			n++
 		}
 	}
 	return n
+}
+
+// TurnBack turns the triangles of m, a closed mesh of the surface tag names, that face into it: one and a neighbour are replaced by the two the other diagonal makes of them, where both of those face out.
+func (f *SculptField) TurnBack(tag int32, m render3d.Mesh) {
+	turned := f.turned(tag)
+	out := func(a, b, c uint32) bool { return !turned(m.Positions[a], m.Positions[b], m.Positions[c]) }
+	// across is the corner that the edge from a to b has on its left, and where its triangle is.
+	across := func(a, b uint32) (corner uint32, at int) {
+		for i := 0; i < len(m.Indices); i += 3 {
+			for k := range 3 {
+				if m.Indices[i+k] == a && m.Indices[i+(k+1)%3] == b {
+					return m.Indices[i+(k+2)%3], i
+				}
+			}
+		}
+		return 0, -1
+	}
+	for i := 0; i < len(m.Indices); i += 3 {
+		if t := m.Indices[i : i+3]; out(t[0], t[1], t[2]) {
+			continue
+		}
+		for k := range 3 {
+			a, b, c := m.Indices[i+k], m.Indices[i+(k+1)%3], m.Indices[i+(k+2)%3]
+			d, at := across(b, a)
+			if at < 0 || d == c || !out(a, d, c) || !out(d, b, c) {
+				continue
+			}
+			// The other diagonal may be an edge of other triangles already.
+			if _, there := across(c, d); there >= 0 {
+				continue
+			}
+			if _, there := across(d, c); there >= 0 {
+				continue
+			}
+			copy(m.Indices[i:], []uint32{a, d, c})
+			copy(m.Indices[at:], []uint32{d, b, c})
+			break
+		}
+	}
 }
 
 // sweepable reports whether the shell tag names is one tube that thins out to an end, with no more to its shape.

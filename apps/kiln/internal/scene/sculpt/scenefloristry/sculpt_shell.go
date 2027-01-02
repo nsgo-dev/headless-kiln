@@ -165,28 +165,15 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	return sc, rep, nil
 }
 
-// skinTries is how many times a tube laid without a grid is decimated at most, each time to a pair of triangles fewer.
-const skinTries = 5
-
-// ThinSkin is pc, a tube laid without a grid, in target triangles. A tube that curls tighter than it is thick may come out with a triangle turned over, and a pair of triangles fewer takes another way there.
+// ThinSkin is pc, a tube laid without a grid, in target triangles. Where it curls tighter than it is thick, decimating may turn one over, which is turned back.
 func ThinSkin(ctx context.Context, f *sceneclothedit2.SculptField, pc *scenesculpt.SculptPiece, target int) (render3d.Mesh, error) {
-	var best render3d.Mesh
-	least := math.MaxInt
-	for try := range skinTries {
-		ws := sceneclothedit2.WrapSculptAsScene("", []scenemodel.Part{{Mesh: pc.Mesh}})
-		if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target - 2*try}); err != nil {
-			return pc.Mesh, err
-		}
-		m := ws.Built.Drawables[0].Parts[0].Mesh
-		n := f.TurnedOver(pc.Tag, m)
-		if n < least {
-			best, least = m, n
-		}
-		if n == 0 || target-2*try <= scenesculpt.SculptMinShellTriangles {
-			break
-		}
+	ws := sceneclothedit2.WrapSculptAsScene("", []scenemodel.Part{{Mesh: pc.Mesh}})
+	if _, err := scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: target}); err != nil {
+		return pc.Mesh, err
 	}
-	return best, nil
+	m := ws.Built.Drawables[0].Parts[0].Mesh
+	f.TurnBack(pc.Tag, m)
+	return m, nil
 }
 
 // takeShellTags moves the surface tags BuildSculptShellScene put in the vertex colours of sc's one part into sc.sculptShellTags. A sculpt with shells must come from BuildSculptShellScene.
