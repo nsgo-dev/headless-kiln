@@ -99,7 +99,7 @@ const (
 	// closer is how the distance between locks falls with their width where the hair is short, as a power of it: locks as much shorter as they are narrower would leave the more skin bare the shorter they are.
 	closer = 1.65
 	// shortest is the length, as a share of the longest, below which the short fur does without locks, and half of it more they grow as close as elsewhere.
-	shortest = 0.045
+	shortest = 0.02
 	// patchShare is the part of the locks, one in so many, that go where the others leave the skin bare.
 	patchShare = 8
 	// hairShine is how much less colour a lock has than the hair it is made of.
@@ -924,6 +924,8 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	}
 	long *= 1 + o.Variation*(2*rnd(i, 10)-1)
 	half := 0.5 * h.width() * fine * (0.75 + 0.5*rnd(i, 26))
+	// near is how near to an eye it may come, whatever its width.
+	near := 1.2 * half
 	if h.body {
 		half *= bodyFine
 	} else {
@@ -1039,7 +1041,7 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	} else {
 		path, lit = h.fall(p, way, m, long, loose*layer, turn, curl)
 	}
-	if k := h.stop(path, 1.2*half); k < hangSteps && far == 0 {
+	if k := h.stop(path, near); k < hangSteps && far == 0 {
 		short := max(0.9*float64(k)/hangSteps, 0.15)
 		// A stub as wide as a whole lock would be a plate.
 		long, half = long*short, half*math.Sqrt(short)

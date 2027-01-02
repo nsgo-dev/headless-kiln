@@ -24,7 +24,7 @@ const (
 	// lockPull is how much of the way to its tuft a strand goes: closed all the way, tufts are feathers.
 	lockPull = 0.7
 	// combed is how much less the strands of a mane, a tail or a beard close into tips, and combedDeep lockDeep for them.
-	combed     = 0.25
+	combed     = 0.5
 	combedDeep = 0.7
 	// combedStrands is how many strands their locks have at least, and combedThick half their width at the most.
 	combedStrands = 240
@@ -106,10 +106,10 @@ func drawLocks(h *hide, pale float64) lockMaps {
 	n := int(math.Round(min(max(h.width()/h.strand(), leastStrands), mostStrands)))
 	thick := 0.014 * math.Sqrt(lockStrands/float64(n))
 	// Shaggier hair closes into tighter tufts.
-	pull, deep, round := lockPull*min(0.45+0.6*o.Clump, 0.95), lockDeep, 0.2
+	pull, deep, round, even := lockPull*min(0.45+0.6*o.Clump, 0.95), lockDeep, 0.2, 0.25
 	if !h.body {
 		// Combed hair lies strand by strand: it frays at its ends rather than close into points.
-		pull, deep, round = combed*pull, combedDeep, 0.14
+		pull, deep, round, even = combed*pull, combedDeep, 0.14, 0.5
 		n = max(n, combedStrands)
 		thick = combedThick
 	}
@@ -230,7 +230,7 @@ func drawLocks(h *hide, pale float64) lockMaps {
 	tint := func(v float64) byte { return byte(math.Round(255 * encode(min(v, 1)))) }
 	for i := range light {
 		// Light that has gone deeper into a lock has taken on more of its colour.
-		b := 1 - (1-min(float64(light[i])/top, 1))*(1-0.5*math.Sqrt(pale))
+		b := 1 - (1-min(float64(light[i])/top, 1))*(1-even*math.Sqrt(pale))
 		w := float64(warm[i]) * (1 - pale)
 		if !h.body {
 			w *= 1.6
@@ -250,7 +250,7 @@ func drawLocks(h *hide, pale float64) lockMaps {
 	return lockMaps{colour, normal}
 }
 
-// drawStrands are the n strands of a lock of so many tufts, half as wide as thick, a share of them straying. Combed ones lie denser in the middle of the lock than at its edges, so that it has no outline, and end each at a length of its own.
+// drawStrands are the n strands of a lock of so many tufts, half as wide as thick, a share of them straying. They lie denser in the middle of the lock than at its edges, so that it has no outline, and end each at a length of its own. Combed ones are all as thick.
 func drawStrands(n, tufts int, thick, share float64, combed bool, rnd func(i int, ch uint64) float64) []strand {
 	round := func(i int, ch uint64) (x, z float64) {
 		a, r := 2*math.Pi*rnd(i, ch), math.Sqrt(rnd(i, ch+1))
@@ -262,13 +262,13 @@ func drawStrands(n, tufts int, thick, share float64, combed bool, rnd func(i int
 	out := make([]strand, n)
 	for i := range out {
 		s := &out[i]
-		s.x, s.z = round(i, 1)
+		a, r := 2*math.Pi*rnd(i, 1), 1.1*math.Pow(rnd(i, 2), 0.95)
+		s.x, s.z = r*math.Cos(a), r*math.Sin(a)
 		tuft := min(int(rnd(i, 3)*float64(tufts)), tufts-1)
 		s.tuftX, s.tuftZ = round(tuft, 4)
 		s.tuftX, s.tuftZ = 0.65*s.tuftX, 0.65*s.tuftZ
 		s.sway = [2]float64{2 * math.Pi * rnd(tuft, 20), 2 * math.Pi * rnd(tuft, 21)}
-		// Those at the edges end first, which gives the lock its point.
-		s.long = (1 - 0.45*math.Pow(rnd(i, 6), 1.4)) * (1 - 0.22*s.x*s.x)
+		s.long = 1 - 0.6*rnd(i, 6)
 		s.pull = 0.6 + 0.5*rnd(i, 22)
 		s.from = lockStart * math.Pow(rnd(i, 7), 1.3)
 		// A few thick ones among many fine ones still show as hair from afar.
@@ -280,9 +280,6 @@ func drawStrands(n, tufts int, thick, share float64, combed bool, rnd func(i int
 		s.turn = [2]float64{2 * math.Pi * rnd(i, 12), 2 * math.Pi * rnd(i, 13)}
 		s.bright, s.warm = math.Exp(0.18*bell(i, 14)), 0.1*bell(i, 17)
 		if combed {
-			a, r := 2*math.Pi*rnd(i, 1), 1.1*math.Pow(rnd(i, 2), 0.95)
-			s.x, s.z = r*math.Cos(a), r*math.Sin(a)
-			s.long = 1 - 0.6*rnd(i, 6)
 			s.half = thick * (0.8 + 0.6*rnd(i, 8))
 			s.bright = math.Exp(0.14 * bell(i, 14))
 		}
