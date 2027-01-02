@@ -681,7 +681,7 @@ func (c *coverSolid) bind(bones []scenesculpt.InternalSculptBone, p [3]float64) 
 	}
 	cp := &c.f.Prims[at]
 	if cp.Tube != nil && cp.Tube.Chain != nil {
-		t := c.f.tubeParam(int(at), p[0], p[1], p[2])
+		t := c.f.boneParam(int(at), p[0], p[1], p[2])
 		r := scenesculpt.PlateRide{}
 		r.B0, r.B1, r.W = cp.Tube.Chain.Weights(t, false)
 		r.M0, r.M1, _ = cp.Tube.Chain.Weights(t, true)

@@ -11,9 +11,11 @@ import (
 
 // How a relaxed arm hangs, in degrees from straight down: the upper arm at least hangMin out, and at most hangMax on a model whose arms were built farther out than that. The forearm hangs up to hangKink closer to straight down than the upper arm, as an elbow lets it, so a stout body does not hold its hands far from its sides.
 const (
-	hangMin  = 8.0
-	hangMax  = 60.0
-	hangKink = 22.0
+	hangMin = 8.0
+	// hangStill is hangMin for an arm at rest.
+	hangStill = 5.0
+	hangMax   = 60.0
+	hangKink  = 22.0
 )
 
 // armPoint is a point of an arm's skin at rest, fore when it moves with the forearm or the hand and hand when with the hand.
@@ -260,10 +262,14 @@ type armHang struct {
 }
 
 // relaxArms sets how each arm hangs at ease: brought down from the T-pose or A-pose it was modelled in until it hangs beside the body, as close as the body and what it wears let it through a stride, and never farther out than it was built. Arms that come out nearly alike hang alike, both like the wider one. S is the leg length.
-func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.GaitArm, S float64, skip func(node, prim int) bool) {
+func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.GaitArm, S float64, still bool, skip func(node, prim int) bool) {
 	body, points := restParts(doc, rp, arms, false, skip)
 	deg := math.Pi / 180
-	margin := 0.025 * S
+	margin, closest, swings := 0.025*S, hangMin, []float64{-18, 0, 18}
+	if still {
+		// An arm at rest all but touches the body, and above the elbow lies pressed against it.
+		margin, closest, swings = 0.008*S, hangStill, []float64{0}
+	}
 	for _, chain := range RigChains(rp.Rig) {
 		if chain.kind == "Skirt" {
 			// Cloth swings.
@@ -287,10 +293,20 @@ func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 			continue
 		}
 		built := math.Acos(min(1, max(-1, -float64(dir.Norm().Y)))) / deg
-		if built <= hangMin {
+		if built <= closest {
 			continue
 		}
 		field := newSideField(body, a.Side, 0.02*S)
+		// press is how deep the upper arm gives way to the body, by how thick it is.
+		press, above := 0.0, 0
+		for _, p := range points[i] {
+			if !p.fore {
+				at := p.at.Sub(shoulder)
+				press += 0.4 * float64(at.Sub(dir.Scale(at.Dot(dir)/dir.LenSq())).Len())
+				above++
+			}
+		}
+		press /= float64(max(above, 1))
 		hang := func(tilt float64) math3d.Quat {
 			return animcore.QuatFromTo(dir, math3d.Vec3{X: float32(a.Side * math.Sin(tilt*deg)), Y: float32(-math.Cos(tilt * deg))})
 		}
@@ -299,9 +315,12 @@ func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 			if len(field.out) == 0 {
 				return true
 			}
-			total, near := 0, 0
+			total, near, margin := 0, 0, margin
+			if still && !fore {
+				margin = -press
+			}
 			bend := h.Inverse().Mul(animcore.RotX(-14 * deg)).Mul(kink).Mul(h)
-			for _, swing := range [3]float64{-18, 0, 18} {
+			for _, swing := range swings {
 				q := animcore.RotX(swing * deg).Mul(h)
 				for _, p := range points[i] {
 					if p.fore != fore {
@@ -326,7 +345,7 @@ func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 		}
 		// When nothing closer clears, an A-pose arm keeps the angle it was modelled at, beside the body it was modelled on.
 	search:
-		for tilt := hangMin; tilt <= most; tilt++ {
+		for tilt := closest; tilt <= most; tilt++ {
 			h := hang(tilt)
 			if !clear(h, math3d.QuatIdentity(), false) {
 				continue
@@ -342,7 +361,11 @@ func relaxArms(doc *gltf.Document, rp *animclipedit.RigPose, arms []animcore.Gai
 				}
 				return animcore.RotZ(a.Side * turn * deg)
 			}
-			for fore := max(hangMin, tilt-hangKink); fore <= tilt+8; fore++ {
+			kink := hangKink
+			if still {
+				kink = hangKink / 2
+			}
+			for fore := max(closest, tilt-kink); fore <= tilt+8; fore++ {
 				if clear(h, kinked(h, fore), true) {
 					hangs[i] = armHang{tilt, fore, most, func(tilt, fore float64) {
 						a.Hang = hang(tilt)

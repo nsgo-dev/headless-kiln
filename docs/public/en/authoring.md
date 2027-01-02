@@ -2011,6 +2011,8 @@ kiln animconcat rig.glb -clips walk,run_in_place -anchor hips -blend-sec 0.2 -na
 
 A list of clips goes into the model in one call, with one `-sheet` picture each (`clips-idle.png`). A model without a skeleton is rigged first, as `kiln rig` does it, by the clips asked for; `-rig quadruped` or another template names the skeleton and `-rig none` refuses to add one. `-equip sword.glb` puts a weapon in the right hand first, `-equip shield.glb:LeftHand` in another bone, as `kiln socket -attach` does, and the generated clips close the fingers round what a hand holds. A name means the clip of the rig's own body: `walk` on a quadruped is `clip quadruped -gait walk`, and `sway` moves a body of any other bones. A flag that only some of the listed clips take goes to those. Nothing is written when one of them fails.
 
+`kiln clip stand` is the pose to show a figure in: the weight on one leg (`-side`, right when absent), that hip out and the shoulder over it down, the other knee loose and its foot ahead, and two breaths a loop.
+
 The arms of a walk, run, idle and guard hang from the shoulders by their own weight, elbows a little bent, whatever pose the figure was modelled in: each upper arm comes as close to the body as the skin and the clothes on it let the arm, hand and what it holds swing past. A hand that holds a weapon carries it by the middle of its reach, turned where neither end meets the body, the legs or the ground at any moment of the clip.
 
 An attack is planned from the weapon out. `kiln clip attack` finds the weapon in the hand, a model hung from it with `kiln socket -attach` or skinned to it alone, and takes the hand that holds one. From the `guard` stance it winds up behind the shoulder, steps into a lunge with the front foot, lands the blade with the arm straight and the edge leading, cuts through and returns to the guard; `kiln clip guard` writes that stance as a breathing loop to play between attacks. `-style` is `slash` (the default), `horizontal`, `backhand`, `overhead`, `thrust` or `combo`, three strikes with a `hit` event each; `attack1` is a horizontal cut and `attack2` an overhead one. `-weapon two-hand` or `spear` puts the other hand on the grip, `dagger` and `unarmed` strike faster, and `auto` tells them apart by the weapon's length and where it is held; an empty hand swings as if it held a sword, for a weapon the game attaches later. The blade is kept clear of the body and the ground on any figure, and the report's `strike` gives the lunge, the reach and elbow at the hit, the tip's speed, the least gaps and how far the edge is off the cut. `-sheet file.png` renders the attack's moments, or eight of any other generated clip, as labelled tiles from the side, the front and three quarters.
@@ -2262,6 +2264,7 @@ Each primitive has a `shape` and the keys that shape reads:
 | `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
 | `tube` | `points`, 2 to 256, each a `pos` the centre line passes through, a `radius`, a `width` (0 when absent), a `twist` in radians (0 when absent) and an optional `frame` the point is written in; or instead `from`, then `to` or `dir` and `length`, with `radius`, `width` and `twist` as numbers or `[t, value]` keys, `bend`, `segments` and `profile`; `section`, `edge`, `up` and `closed` are optional; see [Tubes and ribbons](#tubes-and-ribbons) |
 | `hand` | `a` the wrist and `b` the tip of the middle finger, `style`, `radius`, `up` and `hand`; see [Hands](#hands) |
+| `body` | `style` and `body`; see [Bodies](#bodies) |
 
 - `name` is an optional identifier for the primitive, made of letters, digits, `_`, `.` and `-` and unique in the file. Diagnostics and `-json` print it after the primitive's path, `primitives[3](wing.l)`, and a repeat's copy j is `name#j`, `primitives[3]#2(wing.l#2)`; a diagnostic's `field` stays the bare path. A primitive without a name is labelled in diagnostics and `-preview-by` legends by its group's name, else its frame's, and its shape, `primitives[2](crest.ellipsoid)`, `primitives[4](head.sphere)` or `primitives[0](sphere)` (characters a name cannot hold become `_`), so a message still says what it is about; `-json`'s `field` keys print only real names.
 - `op` is `union` (the default), `subtract`, `intersect` or `paint`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract`, `intersect` or `paint`. A `paint` colours the surface inside its shape without moving it; see [Paint](#paint).
@@ -2807,6 +2810,40 @@ primitives:
 - Without a `group` each garment becomes a surface of its own, so its edges stay crisp, and without a `material` it is cloth in its `color`.
 - A garment written after another lies over it: a shirt, then trousers, then a waistcoat.
 - It moves with the body under it in every clip, and `kiln rig` tells it from the body by its name, which is its style unless you give one.
+
+### Bodies
+
+`shape: body` is a whole person in one line, standing on y = 0 and facing +z, with hands, clothes, shoes and a skeleton:
+
+<!-- kiln: walker.sculpt.yaml -->
+```yaml
+version: 1
+name: walker
+resolution: 96
+triangles: 24000
+color: '#e0ac8c'
+primitives:
+  - {name: person, shape: body, style: woman, body: {build: average, shirt: '#a65a4a', trousers: '#39404f', shoes: '#5a4332', sole: '#e8e2d6'}}
+  - {name: skull, shape: ellipsoid, frame: head, pos: [0, 0.34, -0.03], radii: [0.33, 0.37, 0.41]}
+  - {name: jaw, shape: ellipsoid, frame: head, pos: [0, -0.06, 0.12], radii: [0.22, 0.22, 0.24], k: 0.03}
+```
+
+Trunk, neck, arms and legs run into each other as muscle does under skin, in the proportions measured of adults. The head is yours to shape: the body ends in a neck and sets the frame `head`, whose origin is between the corners of the jaw, +y up and +z ahead, one unit from the chin at y = -0.3 to the crown at 0.7, so a head written in it fits a body of any height.
+
+| Key | Meaning |
+| --- | --- |
+| `style` | `woman` (the default), `man`, `child` of about eight years, or `dwarf`, broad and short-legged. |
+| `body: {height}` | Metres from the ground to the crown, 1.7 for a woman, 1.84 for a man and 1.28 for a child and a dwarf when absent. |
+| `body: {heads}` | How many heads tall the figure is, 3 to 10; fewer makes a larger head on a smaller body. |
+| `body: {build}` | `slim` (the default), `average`, `broad`, `stout` or `heroic`, with broad shoulders and a small head. |
+| `body: {shirt, trousers, shoes, sole}` | A hex colour, for plain cloth, or the name of one of `materials`. What is absent is not worn, and the sole is the shoe's. |
+| `body: {sleeves}` | How much of the arm the shirt covers, 0 to 1. |
+| `body: {legs}` | How much of the leg the trousers cover, 0 to 1, 1 when absent. |
+
+- The skeleton is a humanoid's, bound part by part, so `kiln clip` and `kiln retarget` move the figure as it is; do not run `kiln rig` on it. `kiln clip stand` takes it out of the modelling pose. A file with `bones` of its own keeps those.
+- What is in the frame `head` moves with the head; give everything else a `bone`, such as `Chest` or `RightHand`.
+- The body stands on x = 0 and mirrors across it, and your own primitives stay as written unless the file sets `mirror: x`.
+- A file has one body. Build each person in a file of their own and place them in a scene.
 
 ### Hands
 

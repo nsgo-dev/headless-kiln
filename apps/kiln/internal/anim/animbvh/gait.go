@@ -134,7 +134,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		}
 		return false
 	}
-	relaxArms(doc, rp, arms, S, weapon)
+	relaxArms(doc, rp, arms, S, o.Kind == GaitStand, weapon)
 	if (o.Kind == GaitWave || o.Kind == GaitGuardSalute) && o.Side == "" && held[1] != nil && held[0] == nil && slices.ContainsFunc(arms, func(a animcore.GaitArm) bool { return a.Side > 0 }) {
 		// The free hand waves or salutes.
 		o.Side = "left"
@@ -175,7 +175,7 @@ func PrepareGait(doc *gltf.Document, o animcore.GaitOptions) (*gaitPose, []float
 		p = heldParams(o.Kind, S, o.Load)
 	}
 	if p == nil {
-		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, guard, jump, hit, stagger, knockdown, getup, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy, swim, tread, crawl, prone, carry, push or pull)", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, stand, attack, attack1, attack2, guard, jump, hit, stagger, knockdown, getup, stun, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy, swim, tread, crawl, prone, carry, push or pull)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64

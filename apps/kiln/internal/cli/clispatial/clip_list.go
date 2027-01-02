@@ -39,7 +39,7 @@ func (s ClipStep) Label() string {
 
 // clipSynonyms are other words for a clip, by the word asked for.
 var clipSynonyms = map[string]string{
-	"die": "death", "dead": "death", "dying": "death", "swing": "attack", "slash": "attack", "strike": "attack", "stab": "attack", "punch": "attack", "sprint": "run", "jog": "run", "stand": "idle", "standing": "idle", "breathe": "idle", "breathing": "idle",
+	"die": "death", "dead": "death", "dying": "death", "swing": "attack", "slash": "attack", "strike": "attack", "stab": "attack", "punch": "attack", "sprint": "run", "jog": "run", "standing": "stand", "contrapposto": "stand", "breathe": "idle", "breathing": "idle",
 	"rest": "idle", "sneak": "crouch", "roll": "dodge", "evade": "dodge", "greet": "wave", "greeting": "wave", "hurt": "hit", "damage": "hit", "flinch": "hit", "spell": "cast", "magic": "cast", "parry": "block", "strafe": "strafe_l", "pickup": "pickup_ground",
 	"grab": "pickup_ground", "speak": "talk", "victory": "cheer", "celebrate": "cheer", "fall": "knockdown", "dizzy": "stun", "fly": "flap", "flying": "flap", "slither": "undulate", "float": "sway", "tentacles": "sway", "salute": "guard_salute", "lie": "sleep", "look": "patrol_look",
 }
@@ -208,7 +208,7 @@ func StepTakes(s ClipStep, name string) bool {
 // ClipLoop is whether the generated clip op is a cycle, which plays again from its start; known is false for an edit, whose clip decides.
 func ClipLoop(s string) (loop, known bool) {
 	switch s {
-	case ClipQuadruped, ClipCreature, animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animbvh.GaitGuard, animbvh.GaitCrouch, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitClimb, animbvh.GaitStun, animbvh.GaitSit, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitShimmy, animbvh.GaitSwim, animbvh.GaitTread, animbvh.GaitCrawl, animbvh.GaitProne, animbvh.GaitCarry, animbvh.GaitPush, animbvh.GaitPull:
+	case ClipQuadruped, ClipCreature, animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animbvh.GaitGuard, animbvh.GaitCrouch, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitClimb, animbvh.GaitStun, animbvh.GaitStand, animbvh.GaitSit, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitShimmy, animbvh.GaitSwim, animbvh.GaitTread, animbvh.GaitCrawl, animbvh.GaitProne, animbvh.GaitCarry, animbvh.GaitPush, animbvh.GaitPull:
 		return true, true
 	}
 	return false, clipMakes(s)

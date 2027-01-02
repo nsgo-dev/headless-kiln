@@ -249,6 +249,10 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedi
 			continue
 		}
 		i := fr.Owner
+		if f.Laid(i) {
+			// The skin that shows between a body's clothes is in pieces.
+			continue
+		}
 		cp := &f.Prims[i]
 		label := f.Tag(f.Paths[i])
 		line, col := scenesculpt.SculptFindField(data, f.Paths[i])
@@ -278,7 +282,7 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *sceneclothedi
 	idle := o.unusedGroups(f)
 	for i := range f.Prims {
 		cp := &f.Prims[i]
-		if cp.Op != "union" || o.Owners[i].Vertices > 0 || idle[cp.Group] {
+		if cp.Op != "union" || o.Owners[i].Vertices > 0 || idle[cp.Group] || f.Laid(i) {
 			continue
 		}
 		line, col := scenesculpt.SculptFindField(data, f.Paths[i])
@@ -436,7 +440,7 @@ func (o *SculptOwnership) unusedCuts(file string, data []byte, f *sceneclothedit
 		}
 	}
 	for i := range f.Prims {
-		used[f.Srcs[i]] = used[f.Srcs[i]] || o.shapes[i] || cuts(f, i) && told(diag.CodeSculptThinFeature, f.Paths[i])
+		used[f.Srcs[i]] = used[f.Srcs[i]] || o.shapes[i] || f.Laid(i) || cuts(f, i) && told(diag.CodeSculptThinFeature, f.Paths[i])
 	}
 	var out []diag.Diagnostic
 	warn := func(field, tag, op string) {

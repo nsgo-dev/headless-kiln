@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/glassdepth"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenebody"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneglass"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenehand"
@@ -62,6 +63,8 @@ type SculptField struct {
 	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
 	Paths []string `json:"-" yaml:"-" xml:"-"`
 	Srcs  []int    `json:"-" yaml:"-" xml:"-"`
+	// laid marks the primitives, by their place in the document, that kiln laid for a body: its file has no line for them, so nothing is said about them.
+	laid []bool
 	// names is each authored primitive's name, "" for one without, indexed like the file's primitives list; label prints a path with it. tags is the name, or sculptTag's label of a primitive without one, which tag prints a path with for diagnostics and legends.
 	Names []string `json:"-" yaml:"-" xml:"-"`
 	tags  []string
@@ -124,7 +127,7 @@ func CompileSculpt(doc *scenesculpt.SculptDoc, resOverride int) (*SculptField, e
 
 // CompleteSculpt is doc with what its author left unsaid about its eyes, its clothes and its glass, for the field CompileSculpt compiles at resOverride.
 func CompleteSculpt(doc *scenesculpt.SculptDoc, resOverride int) *scenesculpt.SculptDoc {
-	doc, _ = completeGlass(context.Background(), scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc))), resOverride)
+	doc, _ = completeGlass(context.Background(), scenehand.Complete(scenebody.Complete(scenetailor.Complete(scenefeather.Complete(doc)))), resOverride)
 	return doc
 }
 
@@ -251,7 +254,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, scenesculpt.SculptFieldErr("primitives", "the sculpt has no primitives")
 	}
-	doc, done := completeGlass(ctx, scenehand.Complete(scenetailor.Complete(scenefeather.Complete(doc))), resOverride)
+	doc, done := completeGlass(ctx, scenehand.Complete(scenebody.Complete(scenetailor.Complete(scenefeather.Complete(doc)))), resOverride)
 	if done != nil {
 		return done, nil
 	}
@@ -360,6 +363,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 		return nil, err
 	}
 
+	if expanded, err = scenebody.Expand(doc, expanded); err != nil {
+		return nil, err
+	}
 	if expanded, err = scenehand.Expand(expanded); err != nil {
 		return nil, err
 	}
@@ -900,6 +906,8 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			}
 		case "hand":
 			return nil, scenesculpt.SculptFieldErr(field("shape"), "a hand cannot stand here")
+		case "body":
+			return nil, scenesculpt.SculptFieldErr(field("shape"), "a body cannot stand here")
 		default:
 			msg, fix := scenesculpt.UnknownShapeError(p.Shape)
 			return nil, scenesculpt.SculptFieldErrFix(field("shape"), fix, "%s", msg)
@@ -1104,7 +1112,10 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{Prims: prims, Groups: groups, order: order, Materials: surfaces, MirAx: mirAx, Res: res, Bones: bones, SkinBlend: skinBlend, snaps: snaps, notes: notes, frames: frames.List, Paths: paths, Srcs: srcs, Names: names, tags: scenesculpt.SculptPrimitiveTags(doc, names), NoMain: noMain, Detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings, CoverPlans: coverPlans}
+	f := &SculptField{Prims: prims, Groups: groups, order: order, Materials: surfaces, MirAx: mirAx, Res: res, Bones: bones, SkinBlend: skinBlend, snaps: snaps, notes: notes, frames: frames.List, Paths: paths, Srcs: srcs, Names: names, tags: scenesculpt.SculptPrimitiveTags(doc, names), NoMain: noMain, Detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings, CoverPlans: coverPlans, laid: make([]bool, len(doc.Primitives))}
+	for i := range doc.Primitives {
+		f.laid[i] = doc.Primitives[i].Laid
+	}
 	for k := range f.snaps {
 		f.snaps[k].Field = scenesculpt.LabelSculptPath(f.snaps[k].Field, names)
 	}
@@ -1127,6 +1138,9 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 	}
 	return f, nil
 }
+
+// Laid reports whether kiln laid primitive i for a body, rather than the file.
+func (f *SculptField) Laid(i int) bool { return f.Srcs[i] < len(f.laid) && f.laid[f.Srcs[i]] }
 
 // setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel: a shell's grid has its own.
 func (f *SculptField) setGrid(d scenesculpt.SculptGridDims) {
@@ -1163,7 +1177,7 @@ func SculptThinDiagnosticsCtx(ctx context.Context, file string, data []byte, f *
 			return nil, err
 		}
 		cp := &f.Prims[i]
-		if cp.Op == "paint" {
+		if cp.Op == "paint" || f.Laid(i) {
 			// A paint adds no geometry, so the grid has nothing of it to keep.
 			continue
 		}

@@ -9,6 +9,7 @@ import (
 
 // Ambient, social and emote procedural humanoid clip kinds.
 const (
+	GaitStand        = "stand"
 	GaitSit          = "sit"
 	GaitWave         = "wave"
 	GaitCheer        = "cheer"
@@ -22,7 +23,7 @@ const (
 // isAmbientAction reports whether kind is one of the ambient/social/emote action clips.
 func isAmbientAction(kind string) bool {
 	switch kind {
-	case GaitSit, GaitWave, GaitCheer, GaitTalk, GaitSleep, GaitPatrolLook, GaitGuardSalute, GaitPickupGround:
+	case GaitStand, GaitSit, GaitWave, GaitCheer, GaitTalk, GaitSleep, GaitPatrolLook, GaitGuardSalute, GaitPickupGround:
 		return true
 	}
 	return false
@@ -31,7 +32,7 @@ func isAmbientAction(kind string) bool {
 // isAmbientPose reports whether kind uses custom foot/body kinematics in poseAmbient rather than the default planted action.pose.
 func isAmbientPose(kind string) bool {
 	switch kind {
-	case GaitSit, GaitSleep:
+	case GaitStand, GaitSit, GaitSleep:
 		return true
 	}
 	return false
@@ -39,6 +40,7 @@ func isAmbientPose(kind string) bool {
 
 // Default loop durations in seconds for ambient looping clips.
 const (
+	standDuration      = 4.0
 	sitDuration        = 4.0
 	talkDuration       = 3.6
 	sleepDuration      = 4.4
@@ -48,6 +50,29 @@ const (
 // newAmbientAction configures one of the ambient/social/emote action clips on a.
 func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions, S, froude float64, arms []animcore.GaitArm, legs [2]animcore.GaitLeg) (*action, *animcore.GaitParams, error) {
 	switch o.Kind {
+	case GaitStand:
+		// The weight rests on one leg: the hip on that side is out and up, the shoulder over it down, the other knee loose, and two breaths pass.
+		if err := setActionSide(a, o.Kind, o.Side, "right"); err != nil {
+			return nil, nil, err
+		}
+		a.loop = true
+		p.Reach = 1
+		s := a.side
+		out := actionKey{flex: -5, abd: 2, elbow: 1, oflex: -2, oabd: 2, oelbow: 6, hipsYaw: 3 * s, yaw: -2 * s, roll: 3 * s, bend: -2 * s, lean: -1, headYaw: 4 * s, headRoll: 2.5 * s}
+		in := out
+		in.lean, in.bend, in.headPitch, in.abd, in.oabd = -2.2, -2.4*s, 0.8, 2.6, 2.6
+		for i, k := range []actionKey{out, in, out, in, out} {
+			k.t = float64(i) / 4
+			if i == 3 {
+				k.blink = 1
+			}
+			a.keys = append(a.keys, k)
+		}
+		a.duration = o.Duration
+		if a.duration <= 0 {
+			a.duration = standDuration
+		}
+
 	case GaitSit:
 		// Seamless looping seated idle: hips lowered to seat height with ~90 deg thigh/knee bend, relaxed torso breathing, and hands resting on knees/lap.
 		a.loop = true
@@ -219,12 +244,83 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 // poseAmbient poses ambient clips that need custom grounded floor/seat foot kinematics (sit, sleep).
 func (a *action) poseAmbient(g *gaitPose, t, drop float64) (animcore.BodyPose, [2]animcore.FootPose) {
 	switch a.kind {
+	case GaitStand:
+		return a.poseStand(g, t, drop)
 	case GaitSit:
 		return a.poseSit(g, t, drop)
 	case GaitSleep:
 		return a.poseSleep(g, t, drop)
 	}
 	return animcore.BodyPose{}, [2]animcore.FootPose{}
+}
+
+// The stance of a stand, in leg lengths: how far to its own side of the hips' middle the ankle under the weight stays, the least and the most the hips go over to it, how far forward the other foot is put and how little when its knee would be straight, and how far out; and how far in degrees from straight ahead each foot points out, the one it was built with counted in.
+const (
+	standAnkle    = 0.05
+	standSwayMin  = 0.03
+	standSwayMax  = 0.09
+	standAhead    = 0.12
+	standAheadMin = 0.05
+	standApart    = 0.045
+	standToe      = 7.0
+	standToeFree  = 10.0
+	// standBroad is how far apart the hip joints are at most for the hips to tip fully.
+	standBroad = 0.25
+	// standLoose is how far the leg that carries nothing reaches at most, as a share of its length: a knee bent by 12 degrees.
+	standLoose = 0.9945
+)
+
+// poseStand puts the hips over the foot on the action's side, as high as that leg held straight carries them, and sets the other foot down ahead, turned out, with its knee over its toes.
+func (a *action) poseStand(g *gaitPose, t, drop float64) (animcore.BodyPose, [2]animcore.FootPose) {
+	b, feet := a.poseKeyedBody(g, t)
+	k := a.At(t)
+	hips0 := g.rp.RestG[g.hips].Pos
+	share := min(a.intensity, 1.5)
+	sway := 0.0
+	for i, l := range g.legs {
+		turn, off := standToe, math3d.Vec3{}
+		if l.Side == a.side {
+			sway = l.Side * min(standSwayMax*a.S, max(standSwayMin*a.S, l.Side*float64(l.Ankle.X-hips0.X)-standAnkle*a.S)) * share
+		} else {
+			turn, off = standToeFree, math3d.Vec3{X: float32(l.Side * standApart * a.S * share), Z: float32(standAhead * a.S * share)}
+		}
+		for j, parent := range g.rp.Parents {
+			if parent == l.Foot {
+				ahead := g.rp.RestG[j].Pos.Sub(g.rp.RestG[l.Foot].Pos)
+				turn = max(0, turn-max(0, l.Side*math.Atan2(float64(ahead.X), float64(ahead.Z))*180/math.Pi))
+				break
+			}
+		}
+		yaw := l.Side * turn * share * math.Pi / 180
+		at := l.Ankle.Add(off)
+		feet[i] = animcore.FootPose{Ankle: at, Yaw: yaw, Down: true, Contact: at, Knee: animcore.RotY(yaw).RotateVec3(math3d.Vec3{Z: 1})}
+	}
+	b.HipsPos = hips0.Add(math3d.Vec3{X: float32(sway), Y: float32(-drop)})
+	// Hips broad for the length of the legs tip less, or one leg would fold.
+	broad := float64(g.rp.RestG[g.legs[0].Upper].Pos.Sub(g.rp.RestG[g.legs[1].Upper].Pos).Len())
+	b.HipsRot = animcore.RotY(k.hipsYaw).Mul(animcore.RotZ(k.roll * min(1, standBroad*a.S/max(broad, 1e-6))))
+	rise := math.Inf(1)
+	for i, hip := range g.upperJoints(b) {
+		l := g.legs[i]
+		d := feet[i].Ankle.Sub(hip)
+		span := float64(l.Ankle.Sub(g.rp.RestG[l.Upper].Pos).Len()) / l.Length
+		reach := min(standReach, span+standReach-straightRest) * l.Length
+		rise = min(rise, float64(d.Y)+math.Sqrt(max(0, reach*reach-float64(d.X)*float64(d.X)-float64(d.Z)*float64(d.Z))))
+	}
+	b.HipsPos.Y += float32(rise)
+	for i, hip := range g.upperJoints(b) {
+		if l := g.legs[i]; l.Side != a.side {
+			// Narrow hips drop too little for a knee to bend over the whole step, which is then shorter.
+			d := feet[i].Ankle.Sub(hip)
+			reach := standLoose * l.Length
+			step := math.Sqrt(max(0, reach*reach-float64(d.X)*float64(d.X)-float64(d.Y)*float64(d.Y)))
+			if over := float64(d.Z) - step; over > 0 {
+				feet[i].Ankle.Z -= float32(min(over, (standAhead-standAheadMin)*a.S*share))
+				feet[i].Contact = feet[i].Ankle
+			}
+		}
+	}
+	return b, feet
 }
 
 // poseSit places the hips at seat height with feet planted forward on the floor so thighs and knees hold a ~90 deg seated bend.

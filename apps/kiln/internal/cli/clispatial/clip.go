@@ -45,6 +45,7 @@ var ClipFlags = map[string][]string{
 	animbvh.GaitDeath:        {"map", "duration", "intensity"},
 	animbvh.GaitInteract:     {"map", "duration", "intensity", "side"},
 	animbvh.GaitClimb:        {"map", "duration", "intensity"},
+	animbvh.GaitStand:        {"map", "duration", "intensity", "side"},
 	animbvh.GaitSit:          {"map", "duration", "intensity"},
 	animbvh.GaitWave:         {"map", "duration", "intensity", "side"},
 	animbvh.GaitCheer:        {"map", "duration", "intensity"},
@@ -67,7 +68,7 @@ var ClipGenerated = []string{
 	animbvh.GaitGuard, animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast,
 	animbvh.GaitStagger, animbvh.GaitKnockdown, animbvh.GaitGetup, animbvh.GaitStun,
 	animbvh.GaitCrouch, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitClimb,
-	animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround,
+	animbvh.GaitStand, animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround,
 }
 
 func init() {

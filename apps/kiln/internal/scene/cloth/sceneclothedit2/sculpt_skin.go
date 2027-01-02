@@ -28,8 +28,12 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 		if wi == 0 {
 			continue
 		}
+		if t := f.Prims[i].Tube; t != nil && t.Chain != nil && t.Chain.Even && f.Prims[i].MirrorAxis != "" {
+			f.evenWeights(i, [3]float64{x, y, z}, wi, s.Bone)
+			continue
+		}
 		if t := f.Prims[i].Tube; t != nil && t.Chain != nil {
-			b0, b1, w1 := t.Chain.Weights(f.tubeParam(i, x, y, z), s.Mirrored[i])
+			b0, b1, w1 := t.Chain.Weights(f.boneParam(i, x, y, z), s.Mirrored[i])
 			s.Bone[b0] += wi * (1 - w1)
 			s.Bone[b1] += wi * w1
 			continue
@@ -76,6 +80,28 @@ func (f *SculptField) BoneWeightsOf(keep *scenesculpt.SculptKeep, x, y, z float6
 	}
 	scale := 1 / top[0]
 	return idx, render3d.NormalizeSkinWeights(math3d.Vec4{X: float32(top[0] * scale), Y: float32(top[1] * scale), Z: float32(top[2] * scale), W: float32(top[3] * scale)})
+}
+
+// evenWeights adds primitive i's share w to the bones of it and of its reflection, by how near the surface of each is. Where the two meet, as thighs do, they share the surface, which would tear if it went with one a step this side of the plane and with the other a step beyond.
+func (f *SculptField) evenWeights(i int, p [3]float64, w float64, bones []float64) {
+	t := f.Prims[i].Tube
+	q := p
+	ax := scenesculpt.AxisIdx(f.Prims[i].MirrorAxis)
+	q[ax] = -q[ax]
+	t0, _ := t.BoneAt(p[0], p[1], p[2])
+	t1, _ := t.BoneAt(q[0], q[1], q[2])
+	_, d0 := t.ParamAt(p[0], p[1], p[2])
+	_, d1 := t.ParamAt(q[0], q[1], q[2])
+	h := min(max(0.5+(d0-d1)/(1.2*max(f.SkinBlend, 1e-9)), 0), 1)
+	h = h * h * (3 - 2*h)
+	for side, share := range [2]float64{1 - h, h} {
+		if share == 0 {
+			continue
+		}
+		b0, b1, w1 := t.Chain.Weights([2]float64{t0, t1}[side], side == 1)
+		bones[b0] += w * share * (1 - w1)
+		bones[b1] += w * share * w1
+	}
 }
 
 // cutsAcross reports whether p lies on the far side of the mirror plane from a mirrored cut. Its reflection is the one that belongs there, yet a cut wide enough to reach over the plane, such as the box that flattens both soles, is as near as its reflection and would give one foot's sole to the other.
@@ -167,7 +193,7 @@ func (f *SculptField) boneUnder(s *scenesculpt.SculptWeightScratch, i int, p [3]
 		b := &f.Prims[q.m]
 		switch {
 		case b.Tube != nil && b.Tube.Chain != nil:
-			b0, b1, w1 := b.Tube.Chain.Weights(f.tubeParam(int(q.m), p[0], p[1], p[2]), q.mirrored)
+			b0, b1, w1 := b.Tube.Chain.Weights(f.boneParam(int(q.m), p[0], p[1], p[2]), q.mirrored)
 			s.Bone[b0] += wi * (1 - w1)
 			s.Bone[b1] += wi * w1
 		case q.mirrored && b.MirrorBone >= 0:

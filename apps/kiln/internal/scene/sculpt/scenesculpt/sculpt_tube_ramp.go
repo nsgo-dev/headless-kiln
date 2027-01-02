@@ -81,6 +81,8 @@ type tubeChain struct {
 	bone []int
 	// mirror are the bones the reflection of a mirrored tube follows, one for each of bone.
 	mirror []int
+	// Even takes t from the nearest place on the centre line alone, not from the nearest section, which on the sloping side of a wide tube stays at one place and then jumps to the next.
+	Even bool
 }
 
 // Weights are the bones and their weights at t, on the tube or on its reflection: one bone, or the two keys around t.
@@ -220,7 +222,7 @@ func CompileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 		return nil
 	}
 	if len(p.Bones) > 0 {
-		c := &tubeChain{}
+		c := &tubeChain{Even: p.Laid}
 		for k, key := range p.Bones {
 			b, err := bone(field("bones", k), key.V)
 			if err != nil {
@@ -299,6 +301,25 @@ func (t *compiledTube) ParamAt(x, y, z float64) (float64, float64) {
 		h = ClampF64(((x-s.A[0])*s.Ba[0]+(y-s.A[1])*s.Ba[1]+(z-s.A[2])*s.Ba[2])/s.B2, 0, 1)
 	}
 	return s.ta + (s.tb-s.ta)*h, bd
+}
+
+// BoneAt is the place of (x, y, z) along the tube for its bones, and its distance from the tube or from the centre line, by which one of its reflections is compared.
+func (t *compiledTube) BoneAt(x, y, z float64) (float64, float64) {
+	if t.Chain == nil || !t.Chain.Even {
+		return t.ParamAt(x, y, z)
+	}
+	at, bd := 0.0, math.Inf(1)
+	for i := range t.Segs {
+		s := &t.Segs[i]
+		p, h := [3]float64{x - s.A[0], y - s.A[1], z - s.A[2]}, 0.0
+		if s.B2 > 1e-12 {
+			h = ClampF64(scenecore3.Dot3(p, s.Ba)/s.B2, 0, 1)
+		}
+		if d := math.Hypot(math.Hypot(p[0]-h*s.Ba[0], p[1]-h*s.Ba[1]), p[2]-h*s.Ba[2]); d < bd {
+			at, bd = s.ta+(s.tb-s.ta)*h, d
+		}
+	}
+	return at, bd
 }
 
 // nearest is the sub-segment nearest (x, y, z), -1 when none is finite, and its distance.
