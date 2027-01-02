@@ -64,7 +64,7 @@ Nothing may stretch, feet stay on the ground; end with `kiln check` on the rigge
 - **Silhouette first**: the points and radii of the `trunk` tube, tail to skull. A head 1/4 of the body and short thick legs look young, 1/7 and long thin ones old.
 - **Head**: a short snout and a small dark nose make a bear or cat, a long one a wolf or horse. Ears: round, an ellipsoid [.048,.052,.025]; pointed, the fox's tube; both `k: .015`. `bone: Head` on all its parts when the file has joints.
 - **Fur**: a material named `fur` grows short fur; `fur: .04` (m) is the file's own; a group's (a mane) or material's `fur` overrides it (`none`: skin). Eyes, nose, horns stay bare. White plush: `color: '#ffffff'`, `fur: {length: .02, clump: 0, comb: [0,0,0]}`; shaggy: `clump: .9`. Slimy: `surface: skin`, `roughness: .3`, no `clearcoat`. Socks, mask, bib, tail tip: `op: paint` ellipsoids.
-- **Legs**: `{shape: leg, style: cat, a: <shoulder or hip>, b: <ground>}`, foot and all: `paw` (dog, fox), `bear`, `cloven`, `hoof`, `hare`, `bird`, `lizard`. An insect's: the crab's four tubes, each thin where it leaves the one before, knee above the hip; `repeat: &fan` copies them. Claw: an ellipsoid and two tubes.
+- **Legs**: `{shape: leg, style: cat, a: <shoulder or hip>, b: <ground>}`, foot and all: `paw` (a dog), `bear`, `cloven`, `hoof`, `hare`, `bird`, `lizard`. An insect's: the crab's four tubes, each thin where it leaves the one before, knee above the hip; `repeat: &fan` copies them. Claw: an ellipsoid and two tubes.
 - **Another bird**: the `body` tube, head to tail; the legs, toes at y = 0: the joint you see is the heel and bends back; the wing's `pos`, the shoulder, and `length`. Each separate neck or thigh takes its own `plumage`. `style: plate` with a metal `material`: a robot bird.
 - **Scales of a reptile**: a `plumage` with `style: scale` on each tube, as on the drake, small on face and legs; `count: 1`, `around: [2.15,4.13]`: the plates of a belly. Under them, and on toes, `surface: scaly-hide`; else `hide`, `horn`.
 - **Plates**: one `panel` with `cover: {on: shell, size: .2, jitter: .2, colors: [...]}` lays them in overlapping rows, `thickness` a fifth of `size`. `surface: separate, shells: member` on their group keeps each apart. Rock: `surface: stone`, `surfaceRelief: .5`. Moss: `shape: layer, on: <the plates>` over the joints, its own group with `fur: {length: .036}`.
@@ -76,7 +76,7 @@ Nothing may stretch, feet stay on the ground; end with `kiln check` on the rigge
 - **Old bronze**: `coats: [patina]`; its stone base `coats: [weather, {where: patina, from: bronze}]`.
 - **Stone, wood or overgrown beings**: `surface: mossy-stone`, `cracked-stone` or `bark` on the body, `coats: [moss]` on what is old. A crack or rune that glows: a thin `op: paint` tube with an `emissive` material.
 - **One arm unlike the other**: `mirror: false` on its parts; bones for both sides come from one side's with `mirror: true`.
-- **Horns, claws, plates, teeth**: group `hard`; for a blade's edge add `sharp: true, k: 0`.
+- **Horns, claws, teeth**: group `hard`; for a blade's edge add `sharp: true, k: 0`.
 - **Wing of skin**: the group's `deform` of type billow hangs it between `ribs`, the paths of the fingers from `pos`; move them with the fingers. The outline curves in from tip to tip.
 - **Wings and legs without joints**: `kiln rig -template quadruped` finds wings that leave the back; the drake's commands work on them.
 
