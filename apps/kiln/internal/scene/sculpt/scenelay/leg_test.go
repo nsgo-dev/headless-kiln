@@ -186,7 +186,9 @@ func TestLegJoints(t *testing.T) {
 			}
 		}
 	}
-	if j := LegJoints("bird", false, nil, standing(t)); j != nil {
-		t.Errorf("a bird's leg has a quadruped's joints: %v", j)
+	for i, j := range LegJoints("bird", false, nil, standing(t)) {
+		if want := BirdJoint + []string{"hip", "knee", "hock", "ball", "toe"}[i]; j.Name != want {
+			t.Errorf("joint %d of a bird's leg is %s, want %s", i, j.Name, want)
+		}
 	}
 }

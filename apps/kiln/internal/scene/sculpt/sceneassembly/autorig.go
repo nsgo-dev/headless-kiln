@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/toon/scenetoonmaterial"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -186,10 +187,11 @@ func AutoRig(sc *sceneclothedit1.Scene, root string, o sceneautorig.AutoRigOptio
 	for name, p := range o.Landmarks {
 		over[name] = sceneautorig.Turn(r, p)
 	}
-	// The joints a sculpt knows of its legs are a quadruped's, and one the caller places comes before them.
-	if template == autorig.TemplateQuadruped {
+	// The joints a sculpt knows of its legs are a quadruped's or a bird's, and one the caller places comes before them.
+	if template == autorig.TemplateQuadruped || template == autorig.TemplateBird {
 		for name, p := range o.PartNames.JointsIn(mesh, func(p [3]float64) [3]float64 { return sceneautorig.Turn(r, p) }) {
-			if _, ok := over[name]; !ok && slices.Contains(autorig.QuadrupedLandmarkNames, name) {
+			name, bird := strings.CutPrefix(name, scenelay.BirdJoint)
+			if _, ok := over[name]; !ok && bird == (template == autorig.TemplateBird) && slices.Contains(autorig.TemplateLandmarks(template), name) {
 				over[name] = p
 			}
 		}

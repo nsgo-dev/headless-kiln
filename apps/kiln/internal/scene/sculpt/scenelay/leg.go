@@ -57,10 +57,10 @@ var legShapes = map[string][2]legShape{
 			{-.185, .81, .08, .075, .042, -.022}, {-.15, .71, .145, .095, .078, -.004}, {-.125, .61, .155, .105, .084, 0}, {-.108, .51, .13, .118, .074, 0}, {-.105, .43, .096, .098, .058, 0}, {-.125, .365, .076, .073, .046, 0}, {-.15, .31, .058, .058, .0375, 0}, {-.162, .265, .048, .053, .034, 0}, {-.157, .215, .041, .047, .0315, 0}, {-.142, .165, .036, .038, .03, 0}, {-.118, .115, .036, .039, .031, 0}, {-.095, .078, .036, .037, .034, 0}, {-.074, .05, .03, .036, .034, 0}, {-.066, .035, .015, .02, .021, 0}}},
 	},
 	"bear": {
-		{joint: .72, lean: -.03, split: .20, at: .055, elbow: [3]float64{-.11, .49, .035}, joints: [4][3]float64{{.050, .66, 0}, {-.080, .49, 0}, {.005, .14, 0}, {.060, .060, 0}}, sections: []legSection{
-			{.0, .80, .100, .120, .075, -.01}, {.04, .69, .130, .175, .112, 0}, {.02, .59, .115, .155, .105, 0}, {-.012, .48, .100, .115, .090, 0}, {-.008, .39, .094, .092, .083, 0}, {0, .30, .082, .080, .075, 0}, {.005, .21, .070, .070, .069, 0}, {.010, .15, .062, .067, .068, 0}, {.018, .11, .056, .070, .070, 0}, {.028, .08, .047, .077, .071, 0}, {.032, .045, .042, .083, .072, 0}, {.034, .025, .030, .066, .058, 0}}},
-		{joint: .78, lean: 0, split: .20, at: .01, joints: [4][3]float64{{0, .76, 0}, {.100, .50, 0}, {-.035, .10, 0}, {.070, .045, 0}}, sections: []legSection{
-			{-.005, .87, .120, .120, .080, -.01}, {.02, .72, .185, .165, .118, 0}, {.055, .58, .170, .150, .115, 0}, {.08, .46, .118, .130, .099, 0}, {.055, .37, .093, .098, .085, 0}, {.012, .28, .073, .077, .071, 0}, {-.020, .19, .063, .070, .064, 0}, {-.028, .12, .062, .074, .067, 0}, {-.022, .08, .055, .086, .068, 0}, {-.018, .045, .050, .097, .067, 0}, {-.016, .025, .038, .080, .052, 0}}},
+		{joint: .72, lean: 0, split: .2, at: .055, elbow: [3]float64{-.095, .45, .035}, joints: [4][3]float64{{.045, .66, 0}, {-.05, .44, 0}, {-.013, .088, 0}, {.06, .045, 0}}, sections: []legSection{
+			{0, .8, .1, .12, .075, -.01}, {.04, .69, .13, .165, .112, 0}, {.02, .59, .115, .15, .105, 0}, {-.007, .48, .105, .115, .09, 0}, {-.015, .39, .092, .094, .083, 0}, {-.017, .29, .08, .08, .075, 0}, {-.013, .2, .066, .067, .067, 0}, {-.012, .14, .058, .061, .063, 0}, {-.007, .1, .054, .064, .066, 0}, {.01, .07, .048, .07, .07, 0}, {.027, .045, .042, .077, .071, 0}, {.034, .025, .03, .064, .058, 0}}},
+		{joint: .78, lean: 0, split: .2, at: .01, joints: [4][3]float64{{0, .76, 0}, {.065, .46, 0}, {-.068, .095, 0}, {.06, .045, 0}}, sections: []legSection{
+			{0, .87, .12, .12, .08, -.01}, {.01, .72, .175, .175, .118, 0}, {.02, .58, .165, .165, .115, 0}, {.018, .47, .135, .14, .1, 0}, {-.005, .38, .106, .108, .088, 0}, {-.035, .29, .087, .089, .076, 0}, {-.056, .2, .076, .076, .068, 0}, {-.06, .13, .073, .075, .067, 0}, {-.056, .085, .067, .082, .068, 0}, {-.048, .045, .058, .088, .067, 0}, {-.044, .025, .044, .074, .052, 0}}},
 	},
 	"cloven": {
 		{joint: .72, lean: -.02, split: .15, at: .035, elbow: [3]float64{-.083, .552, .021}, joints: [4][3]float64{{.085, .665, 0}, {-.075, .55, 0}, {-.001, .291, 0}, {0, .105, 0}}, sections: []legSection{
@@ -88,7 +88,7 @@ var hareStanding = legShape{joint: .62, lean: -.10, split: .15, at: .03, heel: [
 
 // A bird and a lizard have one leg for both ends.
 func init() {
-	bird := legShape{joint: .84, lean: .03, split: .13, at: .02, sections: []legSection{
+	bird := legShape{joint: .84, lean: .03, split: .13, at: .02, joints: [4][3]float64{{.055, .82, 0}, {.085, .58, 0}, {-.040, .29, 0}, {.030, .040, 0}}, sections: []legSection{
 		{.04, .92, .085, .095, .062, 0}, {.065, .79, .12, .125, .088, 0}, {.065, .66, .112, .118, .082, 0}, {.045, .54, .094, .094, .068, 0}, {.012, .44, .085, .083, .061, 0}, {-.018, .37, .066, .065, .049, 0}, {-.036, .32, .043, .044, .036, 0}, {-.04, .285, .033, .038, .0315, 0}, {-.033, .24, .0285, .0315, .0275, 0}, {-.018, .17, .0265, .0285, .0255, 0}, {0, .1, .0275, .03, .0265, 0}, {.012, .065, .028, .032, .029, 0}, {.02, .047, .022, .026, .027, 0}}}
 	legShapes["bird"] = [2]legShape{bird, bird}
 	lizard := func(knee float64) legShape {
@@ -318,19 +318,21 @@ func (m *legMaker) oval(kind LegKind, up [3]float64, points ...[5]float64) {
 	m.parts[len(m.parts)-1].Oval = true
 }
 
+// BirdJoint comes before the name of a joint of a bird's leg, which are the bird template's landmarks.
+const BirdJoint = "bird."
+
 // LegJoint is a joint of a leg and where it is, named as kiln rig names a quadruped's landmarks, without the side.
 type LegJoint struct {
 	Name string
 	Pos  [3]float64
 }
 
-// LegJoints are the joints of a leg of a style, standing as p does, from the body down to the tips of the toes; none for a leg that is not a quadruped's.
+// LegJoints are the joints of a leg of a style, standing as p does, from the body down to the tips of the toes.
 func LegJoints(style string, hind bool, o *LegSpec, p LegPose) []LegJoint {
 	m, names := newLegMaker(style, hind, o, p), [5]string{"shoulder", "elbow", "wrist", "frontPaw", "frontToe"}
-	if m.joints[0][1] == 0 {
-		return nil
-	}
-	if hind {
+	if style == "bird" {
+		names = [5]string{BirdJoint + "hip", BirdJoint + "knee", BirdJoint + "hock", BirdJoint + "ball", BirdJoint + "toe"}
+	} else if hind {
 		names = [5]string{"hip", "knee", "hock", "hindPaw", "hindToe"}
 	}
 	out := make([]LegJoint, 0, len(names))
