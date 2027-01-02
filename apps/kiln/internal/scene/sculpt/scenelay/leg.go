@@ -411,7 +411,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	m.limb(LegFoot, m.split+dip, 0)
 	switch style {
 	case "paw":
-		m.paw(hind, 1, .122)
+		m.paw(hind)
 	case "cat":
 		if hind {
 			m.toes(-.056, .98, 1.14, 0)
@@ -420,11 +420,11 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 		}
 	case "hare":
 		if hind && o != nil && o.Stand {
-			m.sole(4, -.085, .135, .046, .040, .012, .0036, false)
+			m.sole(4, -.085, .135, .039, .040, .012, .0036, false)
 		} else if hind {
 			m.sole(4, -.215, .265, .050, .043, .013, .0036, false)
 		} else {
-			m.paw(false, .88, .186)
+			m.toes(-.046, 1.10, .84, .0038)
 		}
 	case "bear":
 		if hind {
@@ -447,15 +447,17 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 	return m.parts
 }
 
-// paw adds a dog's foot: a cat's, drawn out long and narrow, with blunt claws that show, and the small fifth toe on the inside of a foreleg, which grows at the height thumb.
-func (m *legMaker) paw(hind bool, slim, thumb float64) {
-	m.toes(-.046, 1.10, .96*slim, .0052)
+// paw adds a dog's foot: a cat's, drawn out long and narrow, with blunt claws that show, and the small fifth toe on the inside of a foreleg.
+func (m *legMaker) paw(hind bool) {
+	m.toes(-.046, 1.10, .96, .0052)
 	if side := m.p.Aside; !hind {
+		const thumb = .122
 		o := m.line(thumb) - .009
 		m.put(LegFoot, .006, side, [5]float64{o, thumb, -.017, .0100, 0}, [5]float64{o + .006, thumb - .023, -.0300, .0088, 0})
 		m.put(LegClaw, 0, side, [5]float64{o + .010, thumb - .028, -.0340, .0046, 0}, [5]float64{o + .017, thumb - .037, -.0360, .0034, 0}, [5]float64{o + .018, thumb - .046, -.0355, .0008, 0})
+		// The stopper pad behind the wrist.
+		m.put(LegPad, 0, side, [5]float64{m.line(.146) - .033, .146, .004, .0085, 0}, [5]float64{m.line(.134) - .033, .134, .004, .0080, 0})
 	}
-
 }
 
 // toes adds the front of a paw, back from the middle of the foot: four round toes close together, the outer two a little back, long times a cat's length and size times its width and height, with claws of a radius that come out of their tips, or none where they are drawn in.
