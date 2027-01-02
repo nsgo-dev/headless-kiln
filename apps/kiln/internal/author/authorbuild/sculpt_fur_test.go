@@ -178,7 +178,8 @@ func TestNamedFur(t *testing.T) {
 	for v := range n {
 		root := coat.Mesh.Positions[v]
 		stands := coat.Mesh.Positions[len(coat.Mesh.Positions)-n+v].Sub(root).Len()
-		arm = arm || root.Sub(vec(.35, .48, 0)).Len() < .07
+		// The corners of so coarse a coat stand well off the arm, whose radius is 5 cm, for the sides between them to clear it.
+		arm = arm || root.Sub(vec(.35, .48, 0)).Len() < .09 && stands > .01
 		if root.Sub(vec(0, .88, .22)).Len() < .03 && stands > .006 {
 			t.Fatalf("fur of %.3f m stands on the painted nose", stands)
 		}
