@@ -671,6 +671,10 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		if d.Code == diag.CodeCADJointsBare {
 			lines = append(lines, d.Message+"; "+d.Fix)
 		}
+		if built && d.Code == diag.CodeSculptResolutionLowered {
+			// The surfaces are not as they were asked for, which the questions further down would bury.
+			lines = append(lines, d.String())
+		}
 		if d.Severity != diag.Error {
 			continue
 		}
@@ -760,12 +764,12 @@ func reviewPlain(plain []review.Finding) []string {
 	return lines
 }
 
-// reviewWarnings are the warnings of ds in at most n lines, one of each code, and how many more there are like it.
+// reviewWarnings are the warnings of ds in at most n lines, one of each code, and how many more there are like it, but for those reviewText says further up.
 func reviewWarnings(ds []diag.Diagnostic, n int) []string {
 	count := map[string]int{}
 	var first []diag.Diagnostic
 	for _, d := range ds {
-		if d.Severity != diag.Warning || diag.IsNote(d) {
+		if d.Severity != diag.Warning || diag.IsNote(d) || d.Code == diag.CodeSculptResolutionLowered {
 			continue
 		}
 		if count[d.Code]++; count[d.Code] == 1 {
