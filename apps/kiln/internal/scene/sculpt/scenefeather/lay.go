@@ -326,7 +326,7 @@ func (l *placer) wing(bodies []Body) (*sceneplume.Plumage, error) {
 				sum = add(sum, n)
 			}
 		}
-		at.Face = off(add(scenesculpt.Unit3(sum), scale(off(vec{0, 1, 0}, at.Back, side), .5)), at.Back, side)
+		at.Face = off(add(scenesculpt.Unit3(sum), scale(off(vec{0, 1, 0}, at.Back, side), .3)), at.Back, side)
 	}
 	if p.Rot != (vec{}) {
 		r := scenesculpt.SculptRotation(p.Rot)
