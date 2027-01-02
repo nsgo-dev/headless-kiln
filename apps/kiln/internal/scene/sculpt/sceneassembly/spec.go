@@ -82,6 +82,7 @@ func buildFormats() {
 		{Name: "fan", Params: []formspec.Param{formspec.PReq("pos"), formspec.PReq("length")}, Doc: "tail"},
 		{Name: "plume", Params: []formspec.Param{formspec.P("points", ""), formspec.P("up", "")}, Doc: "crest"},
 		{Name: "plumage", Params: []formspec.Param{formspec.PReq("on")}},
+		{Name: "crystals", Params: []formspec.Param{formspec.PReq("on"), formspec.PReq("length"), formspec.P("pos", ""), formspec.P("radius", ""), formspec.P("dir", "")}, Doc: "within radius of pos; <=20k triangles"},
 		{Name: "hand", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "style", Default: scenelay.HandStyles[0], Type: formspec.Enum(scenelay.HandStyles...)}, formspec.P("hand", "")}, Doc: "wrist to tips"},
 	}
 	scenemarina.InternalSculptFormat = &formspec.Format{

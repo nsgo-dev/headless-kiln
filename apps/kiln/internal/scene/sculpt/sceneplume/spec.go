@@ -40,8 +40,8 @@ type Spec struct {
 	grow float64
 }
 
-// Shapes are the sculpt shapes made of feathers.
-var Shapes = []string{"wing", "fan", "plume", "plumage"}
+// Shapes are the sculpt shapes made of feathers, and Crystals.
+var Shapes = []string{"wing", "fan", "plume", "plumage", Crystals}
 
 // Error is a mistake at Key, a key of the feathers or of the primitive itself when Own, and the change that resolves it.
 type Error struct {
