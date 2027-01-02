@@ -32,7 +32,7 @@ func sculptFlags(maps int, device string, draft bool) []string {
 // draftUnsaid are the findings of kiln check about a mesh itself, which a draft leaves to the full build: its own mesh is not handed in.
 var draftUnsaid = []string{diag.CodeAssetTopology, diag.CodeAssetNotWatertight}
 
-// blurred reports whether a close-up of spots, tile pixels wide, would stretch a texel of the maps of the draft b over more than draftBlur pixels.
+// blurred reports whether a close-up of a place among spots, tile pixels wide, would stretch a texel of the maps of the draft b over more than draftBlur pixels. The other spots show a part of the model that the draft sized its maps for.
 func blurred(b *scenemodel.Built, spots []review.Spot, tile int) bool {
 	type patch struct{ area, texels float64 }
 	near := make([]patch, len(spots))
@@ -61,7 +61,7 @@ func blurred(b *scenemodel.Built, spots []review.Spot, tile int) bool {
 				mid := at[0].Add(at[1]).Add(at[2]).Scale(1. / 3)
 				reach := max(at[0].Sub(mid).Len(), at[1].Sub(mid).Len(), at[2].Sub(mid).Len())
 				for s := range spots {
-					if mid.Sub(spots[s].At).Len() > spots[s].Radius+reach {
+					if spots[s].Place == 0 || mid.Sub(spots[s].At).Len() > spots[s].Radius+reach {
 						continue
 					}
 					near[s].area += float64(at[1].Sub(at[0]).Cross(at[2].Sub(at[0])).Len()) / 2

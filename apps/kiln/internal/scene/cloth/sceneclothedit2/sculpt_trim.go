@@ -1,7 +1,10 @@
 package sceneclothedit2
 
 import (
+	"fmt"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenelay"
@@ -51,6 +54,83 @@ func (f *SculptField) fineDensity() float64 {
 		}
 	}
 	return need
+}
+
+// StripeWidth is the width of the narrowest stripe of colour that a trim, a painted band or an ornament draws on a surface, or 0 without one: under a few texels its edges fray.
+func (f *SculptField) StripeWidth() float64 {
+	width := math.Inf(1)
+	for i := range f.Prims {
+		cp := &f.Prims[i]
+		if tr := cp.Trim; tr != nil && tr.Striped() {
+			width = min(width, tr.Width())
+		}
+		if in := cp.Inlay(); in != nil {
+			width = min(width, in.Stroke())
+		}
+		if b, ok := cp.Lay.(*scenelay.Band); ok && cp.Op == "paint" {
+			width = min(width, b.Width)
+		}
+	}
+	if math.IsInf(width, 1) {
+		return 0
+	}
+	return width
+}
+
+// LostDetail names the fine detail that maps of texels this wide leave out and ones of texels full wide show, such as "the weave of shirt and tunic". Layers are how finely the normal map among them samples the detail layers.
+func (f *SculptField) LostDetail(texel, full float64, layers []scenesculpt.SculptNormalLayer) []string {
+	var order []string
+	of := map[string][]string{}
+	add := func(what, name string) {
+		if of[what] == nil {
+			order = append(order, what)
+		}
+		if name != "" && !slices.Contains(of[what], name) {
+			of[what] = append(of[what], name)
+		}
+	}
+	for _, m := range f.UsedMaterials() {
+		if l := f.Materials[m].Look; l != nil {
+			if p := l.Lost(texel, full); p != "" {
+				add(p, f.Materials[m].Name)
+			}
+		}
+	}
+	for i := range f.Prims {
+		cp := &f.Prims[i]
+		if tr := cp.Trim; tr != nil && tr.Stitch != nil && tr.Stitch.Width < texel && tr.Stitch.Width >= full {
+			add("stitches", f.Names[f.Srcs[i]])
+		}
+		if in := cp.Inlay(); in != nil && in.Stroke() < texel && in.Stroke() >= full {
+			add("ornament", f.Names[f.Srcs[i]])
+		}
+	}
+	for _, l := range layers {
+		if l.Texels >= l.Need || l.Texels*texel/full < l.Need {
+			continue
+		}
+		name, i := l.Path, 0
+		if n, _ := fmt.Sscanf(l.Path, "primitives[%d]", &i); n == 1 && i < len(f.Names) && f.Names[i] != "" {
+			name = f.Names[i]
+		}
+		add("detail", name)
+	}
+	said := make([]string, len(order))
+	for i, what := range order {
+		said[i] = "the " + what
+		if names := of[what]; len(names) > 0 {
+			said[i] += " of " + listed(names)
+		}
+	}
+	return said
+}
+
+// listed is names as a sentence lists them.
+func listed(names []string) string {
+	if n := len(names); n > 1 {
+		return strings.Join(names[:n-1], ", ") + " and " + names[n-1]
+	}
+	return names[0]
 }
 
 // shaftTexels is how many texels auto wants across the shaft of a feather.

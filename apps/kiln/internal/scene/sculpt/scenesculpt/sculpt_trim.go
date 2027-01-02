@@ -41,6 +41,9 @@ type compiledTrim struct {
 // Striped reports whether the trim colours a band rather than only stitching.
 func (tr *compiledTrim) Striped() bool { return tr.out > tr.in }
 
+// Width is how wide the band is that the trim colours.
+func (tr *compiledTrim) Width() float64 { return tr.out - tr.in }
+
 // compileTrim validates trim on the tube, panel or band cp, whose shape and colour are already compiled.
 func CompileTrim(field func(parts ...any) string, tr *SculptTrim, cp *CompiledPrim) (*compiledTrim, error) {
 	if tr == nil {

@@ -4,8 +4,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"image"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/review"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -22,7 +25,7 @@ func TestBlurredCloseUps(t *testing.T) {
 	}}
 	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Node: scene3d.NewNode("square"), Parts: []scenemodel.Part{part}}}}
 	// 270 pixels over 0.05 m are 5.3 times the 1024 texels of a metre, and over 1.4 m fewer than them.
-	near, far := []review.Spot{{At: math3d.Vec3{X: 0.9, Y: 0.1}, Radius: 0.025}}, []review.Spot{{At: math3d.Vec3{X: 0.5, Y: 0.5}, Radius: 0.7}}
+	near, far := []review.Spot{{Place: 1, At: math3d.Vec3{X: 0.9, Y: 0.1}, Radius: 0.025}}, []review.Spot{{Place: 1, At: math3d.Vec3{X: 0.5, Y: 0.5}, Radius: 0.7}}
 	set := func(side int) {
 		b.Drawables[0].Parts[0].Material.BaseColorTexture = &scenemodel.Texture{Image: image.NewRGBA(image.Rect(0, 0, side, side))}
 	}
@@ -66,5 +69,19 @@ func TestBodyHash(t *testing.T) {
 	}
 	if got := bodyHash(glb("a small image", "0123456789ac", "0.5")); got == was {
 		t.Error("another mesh has the name of the first")
+	}
+}
+
+// TestReviewSaysWhatADraftLacks checks that the review of a draft says in a line which fine detail its maps do not show, and no other one does.
+func TestReviewSaysWhatADraftLacks(t *testing.T) {
+	doc := &ReviewResult{Draft: true}
+	doc.Diagnostics = []diag.Diagnostic{{Severity: diag.Info, Code: diag.CodeSculptDraftDetail, Message: "the draft's maps are too coarse for the weave of tunic, which the full build shows"}}
+	const want = "not a fault: the draft's maps are too coarse for the weave of tunic, which the full build shows"
+	if lines := reviewText(doc, &review.Report{}, nil, false); !slices.Contains(lines, want) {
+		t.Errorf("the review does not say %q:\n%s", want, strings.Join(lines, "\n"))
+	}
+	doc.Draft = false
+	if lines := reviewText(doc, &review.Report{}, nil, false); slices.Contains(lines, want) {
+		t.Error("the review of a full build speaks of a draft")
 	}
 }

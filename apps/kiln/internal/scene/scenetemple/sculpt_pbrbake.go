@@ -80,6 +80,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *sceneclothedit1.Scene, f *scenecl
 	needAO := opts.BakeAO || (opts.ModulateBaseColor && f.HasAODarken())
 	needBlend := opts.BakeORM || opts.ModulateBaseColor
 	shader := f.NewSurfaceShader(meshes, inv, size)
+	res.Texel = sceneclothedit2.MapTexel(meshes, inv, size)
 	if shader != nil {
 		// A surface reads the sky it is open to and its curvature whichever maps bake.
 		needAO, needBlend = true, true

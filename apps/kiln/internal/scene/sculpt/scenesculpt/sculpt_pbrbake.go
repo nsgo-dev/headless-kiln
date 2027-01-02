@@ -74,6 +74,8 @@ type SculptPBRBakeResult struct {
 	ORM          *SculptORMMap
 	ColorTexture *SculptColorTexture
 	Normal       *SculptNormalMap
+	// Texel is the side in sculpt units of a texel of the maps.
+	Texel float64
 	// Texels counts who baked the covered texels, nil for a field without a GPU.
 	Texels *SculptBakeTexels
 }

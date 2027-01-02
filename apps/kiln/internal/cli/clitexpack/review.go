@@ -614,6 +614,11 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 	}
 	if doc.Draft {
 		lines = append(lines, "draft: sculpts have half the grid and smaller maps, and these are its figures; -glb builds in full and checks the mesh")
+		for _, d := range doc.Diagnostics {
+			if d.Code == diag.CodeSculptDraftDetail {
+				lines = append(lines, "not a fault: "+d.Message)
+			}
+		}
 	}
 	if doc.StudioLit {
 		lines[1] += ", without a light of its own, so shown in a studio"

@@ -293,6 +293,7 @@ const (
 	CodeSculptSharpUnused         = "sculpt-sharp-unused"
 	CodeSculptDetailUndersampled  = "sculpt-detail-undersampled"
 	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
+	CodeSculptDraftDetail         = "sculpt-draft-detail"
 	CodeSculptNormalMapMiss       = "sculpt-normal-map-miss"
 	CodeSculptNormalMapCoarse     = "sculpt-normal-map-coarse"
 	CodeSculptShapeNoEffect       = "sculpt-shape-no-effect"
