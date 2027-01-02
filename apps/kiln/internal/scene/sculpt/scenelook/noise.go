@@ -164,5 +164,27 @@ func step(a, b, v float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
+// noiseRMS is the root mean square of noise.
+const noiseRMS = 0.269
+
+// blurred is step(a, b, v) where v lacks noise of root mean square rms that the texels cannot hold: as wide as leaves as much on either side of the threshold as that noise would.
+func blurred(a, b, v, rms float64) float64 {
+	if rms == 0 {
+		return step(a, b, v)
+	}
+	// The variance of a smooth step of width w is w*w/20.
+	half := math.Copysign(math.Sqrt((b-a)*(b-a)+20*rms*rms)/2, b-a)
+	mid := (a + b) / 2
+	return step(mid-half, mid+half, v)
+}
+
+// above is max(0, v) where v lacks noise of root mean square rms, as if that were spread evenly.
+func above(v, rms float64) float64 {
+	if w := math.Sqrt(3) * rms; math.Abs(v) < w {
+		return (v + w) * (v + w) / (4 * w)
+	}
+	return max(0, v)
+}
+
 // scaled is p times s.
 func scaled(p [3]float64, s float64) [3]float64 { return [3]float64{p[0] * s, p[1] * s, p[2] * s} }

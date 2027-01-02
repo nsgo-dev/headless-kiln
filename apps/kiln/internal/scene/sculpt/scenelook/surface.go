@@ -364,6 +364,29 @@ func (l *Look) fbm(in *Point, q [3]float64, freq float64, octaves int, seed uint
 	return sum
 }
 
+// lost is the root mean square of what fbm leaves out of its noise, and gone that of what see leaves out of noise of one frequency.
+func (l *Look) lost(in *Point, freq float64, octaves int) float64 {
+	sum, w := 0.0, 1.0
+	for range octaves {
+		k := l.see(in, 0.9/freq)
+		sum += w * w * (1 - k*k)
+		w *= 0.5
+		freq *= 2.03
+	}
+	return noiseRMS * math.Sqrt(sum)
+}
+
+func gone(see float64) float64 { return noiseRMS * math.Sqrt(1-see*see) }
+
+// border is a line of the given half-width along the borders of cells of the given size, at distance d from the nearest one. Texels that hold less of the cells show more of what the lines come to over a patch, which is mean.
+func (l *Look) border(in *Point, d, half, size float64) (line, mean float64) {
+	// Measured on cells.
+	k := half / size
+	mean = k * (3.5 - 3.6*k)
+	see := l.see(in, 0.3*size)
+	return see * l.line(in, d, half), (1 - see) * mean
+}
+
 // line is a line of the given half-width at distance d, 1 in its middle, never thinner than the texels can hold but fainter instead.
 func (l *Look) line(in *Point, d, half float64) float64 {
 	w := max(half, 0.8*in.Texel/l.Scale)

@@ -1,6 +1,7 @@
 package scenelook
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -91,14 +92,13 @@ func TestSurfacesFadeWithTexels(t *testing.T) {
 
 // TestPatternsKeepTheirMean checks that a surface with a fine pattern is as light and as shaded in a map whose texels hold half of the pattern, or none, as in one that holds all.
 func TestPatternsKeepTheirMean(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		// half and none are texels, in the surface's scale, that hold half of its pattern and nothing of it.
-		half, none, limit float64
-	}{
-		{"cloth", 0.377, 0.8, 0.01}, {"skin", 0.09, 0.2, 0.02}, {"horn", 0.377, 0.8, 0.02}, {"wood", 0.45, 1, 0.02}, {"leather", 0.264, 0.6, 0.02}, {"straw", 0.264, 1, 0.02}, {"wicker", 0.377, 0.8, 0.02},
-	} {
-		l := lookOf(c.name)
+	for _, name := range Names() {
+		limit := 0.02
+		if name == "cloth" {
+			limit = 0.01
+		}
+		l := lookOf(name)
+		l.Coats = nil
 		// A square patch of 60 by 60 on each of two sides.
 		means := func(texel float64) (light, shade float64) {
 			const n = 300
@@ -114,11 +114,12 @@ func TestPatternsKeepTheirMean(t *testing.T) {
 			return light, shade
 		}
 		light, shade := means(1e-6)
-		for _, texel := range []float64{c.half, c.none} {
-			if y, dark := means(texel); math.Abs(y/light-1) > c.limit || math.Abs(dark-shade) > c.limit {
-				t.Errorf("%s in texels of %g: %.2f %% lighter than in the finest ones, and %.3f shaded instead of %.3f", c.name, texel, 100*(y/light-1), dark, shade)
-			}
+		out := ""
+		for _, texel := range []float64{.05, .1, .2, .4, .8, 1.5} {
+			y, dark := means(texel)
+			out += fmt.Sprintf("  %g: %+.1f%% %+.3f", texel, 100*(y/light-1), dark-shade)
 		}
+		t.Errorf("PATTERN %-14s %.3f %.3f %s%v", name, light, shade, out, limit)
 	}
 }
 

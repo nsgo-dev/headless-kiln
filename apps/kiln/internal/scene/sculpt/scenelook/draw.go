@@ -33,22 +33,26 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	if cracked {
 		h += tilt(c, 0.085)
 		open := step(-0.40, 0.20, noise(scaled(q, 0.9), l.Seed+4))
-		crack = l.line(in, c.edge, 0.022+0.026*open) * lerp(0.45, 1, open)
-		if l.see(in, 0.07) > 0 {
-			if some := step(-0.10, 0.22, noise(scaled(q, 1.1), l.Seed+7)); some > 0 {
-				f := cells(l.bend(scaled(q, 2.5), 1.7, 0.26, 5), l.Seed+6)
-				crack = max(crack, 0.85*some*l.line(in, f.edge/2.5, 0.018))
-			}
+		line, mean := l.border(in, c.edge, 0.022+0.026*open, 1)
+		crack, mean = line*lerp(0.45, 1, open), mean*lerp(0.45, 1, open)
+		if some := step(-0.10, 0.22, noise(scaled(q, 1.1), l.Seed+7)); some > 0 {
+			f := cells(l.bend(scaled(q, 2.5), 1.7, 0.26, 5), l.Seed+6)
+			fine, rest := l.border(in, f.edge/2.5, 0.018, 1/2.5)
+			crack, mean = max(crack, 0.85*some*fine), mean+0.85*some*rest
 		}
+		crack = min(1, crack+mean)
 		h -= 0.060 * crack
 	} else {
 		h += tilt(c, 0.085) * step(0, 0.30, c.edge)
 	}
 	grit := l.fbm(in, q, 8, 4, 8)
-	pit := step(0.40, 0.68, l.see(in, 0.06)*noise(scaled(q, 10), l.Seed+9)-0.5*grit)
+	lost := l.lost(in, 8, 4)
+	see := l.see(in, 0.06)
+	pit := blurred(0.40, 0.68, see*noise(scaled(q, 10), l.Seed+9)-0.5*grit, math.Hypot(gone(see), 0.5*lost))
 	if !cracked {
 		// Sound stone has finer pits, and they gather in some places.
-		pit = 0.8 * step(0.30, 0.62, l.see(in, 0.035)*noise(scaled(q, 17), l.Seed+9)-0.5*grit+0.25*big-0.08)
+		see = l.see(in, 0.035)
+		pit = 0.8 * blurred(0.30, 0.62, see*noise(scaled(q, 17), l.Seed+9)-0.5*grit+0.25*big-0.08, math.Hypot(gone(see), 0.5*lost))
 	}
 	h += 0.022*grit - 0.018*pit
 	s.Height += h * l.Scale
@@ -72,10 +76,10 @@ func drawStone(s *Sample, in *Point, q [3]float64, l *Look) {
 	col = col.toward(col.mul(RGB{0.78, 0.92, 1.05}), 0.7*stain*step(0.0, 0.5, -hue))
 	col = col.toward(col.dark(0.45), 0.7*pit)
 	// Water has run down and left dark streaks.
-	wet := step(0.05, 0.45, l.fbm(in, [3]float64{q[0] * 1.6, q[1] * 0.45, q[2] * 1.6}, 1.1, 3, 12))
+	wet := blurred(0.05, 0.45, l.fbm(in, [3]float64{q[0] * 1.6, q[1] * 0.45, q[2] * 1.6}, 1.1, 3, 12), l.lost(in, 1.1, 3))
 	col = col.toward(col.dark(0.5), 0.5*stain*wet)
 	// Broken edges are fresh and pale, creases hold dirt.
-	col = col.toward(s.Color.times(1.75), 0.45*clamp01(1.6*in.Curv+0.4*grit))
+	col = col.toward(s.Color.times(1.75), 0.45*min(1, above(1.6*in.Curv+0.4*grit, 0.4*lost)))
 	if cracked {
 		halo := step(0.20, 0.02, c.edge)
 		col = col.toward(col.dark(0.45), 0.6*halo*step(-0.4, 0.2, noise(scaled(q, 2.3), l.Seed+11)))
@@ -94,7 +98,7 @@ func drawHide(s *Sample, in *Point, q [3]float64, l *Look) {
 	depth := step(-0.35, 0.40, l.fbm(in, q, 0.5, 2, 28)-0.8*in.Curv)
 	crease := lerp(0.15, 1, depth) * (1 - step(0, 0.15, c.edge))
 	// Texels too coarse for the small creases keep their mean shade.
-	small := (1 - 0.5*depth) * lerp(0.36, 1-step(0, 0.20, f.edge), l.see(in, 0.16))
+	small := (1 - 0.5*depth) * held(1-step(0, 0.20, f.edge), 0.454, l.see(in, 0.16))
 	h := 0.15*lerp(0.4, 1, depth)*math.Sqrt(clamp01(c.edge*2.6)) - 0.08*crease + 0.06*math.Sqrt(clamp01(f.edge*2.6))*l.see(in, 0.3) + 0.18*fold
 	deep := clamp01(0.95*crease + 0.5*small)
 	s.Height += h * l.Scale
@@ -120,7 +124,8 @@ func drawScales(s *Sample, in *Point, q [3]float64, l *Look) {
 	c := cells(l.bend(q, 0.6, 0.18, 31), l.Seed+32)
 	big := l.fbm(in, q, 0.14, 3, 33)
 	dome := clamp01(c.edge * 2.4)
-	seam := l.line(in, c.edge, 0.085)
+	seam, rest := l.border(in, c.edge, 0.085, 1)
+	seam += rest
 	rib := l.fbm(in, q, 4.5, 2, 34)
 	h := 0.24*math.Sqrt(dome*(2-dome)) - 0.05*seam + tilt(c, 0.10) + 0.022*rib
 	s.Height += h * l.Scale
@@ -208,7 +213,7 @@ func drawBone(s *Sample, in *Point, q [3]float64, l *Look) {
 		return
 	}
 	col := s.Color.times(1 + 0.06*big + 0.03*fibre)
-	stain := clamp01(0.35*step(-0.1, 0.7, big) + 1.3*(1-in.Open) - 0.6*in.Curv)
+	stain := clamp01(0.35*blurred(-0.1, 0.7, big, l.lost(in, 0.8, 3)) + 1.3*(1-in.Open) - 0.6*in.Curv)
 	if in.Along >= 0 {
 		// Teeth, claws and bones are stained where they leave the flesh.
 		stain = clamp01(stain + 0.8*step(0.45, 0.0, in.Along))
@@ -225,7 +230,8 @@ func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
 	big := l.fbm(in, q, 0.45, 3, 74)
 	// Plates stand proud with rounded, frayed shoulders; the fissures between them are wide and deep.
 	e := c.edge + 0.07*fibre
-	plate := step(-0.01, 0.17, e)
+	frayed := 0.07 * l.lost(in, 3.0, 4)
+	plate := blurred(-0.01, 0.17, e, frayed)
 	flake := l.fbm(in, [3]float64{q[0], q[1], q[2] * 0.8}, 2.2, 2, 75)
 	h := 0.30*plate + 0.085*fibre*lerp(0.5, 1, plate) + 0.05*math.Abs(flake) + tilt(c, 0.10)
 	s.Height += h * l.Scale
@@ -235,8 +241,8 @@ func drawBark(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	col := s.Color.times(max(0.3, 1+0.40*big+0.22*cellTone(c.id)+0.75*fibre))
 	// Weathered plates turn grey, sheltered ones stay brown.
-	col = col.toward(RGB{1.05, 1, 0.93}.times(1.35*col.luma()), 0.55*step(-0.2, 0.4, big+0.3*in.Curv))
-	col = col.toward(col.times(1.45), 0.5*step(0.30, 0.5, e))
+	col = col.toward(RGB{1.05, 1, 0.93}.times(1.35*col.luma()), 0.55*blurred(-0.2, 0.4, big+0.3*in.Curv, l.lost(in, 0.45, 3)))
+	col = col.toward(col.times(1.45), 0.5*blurred(0.30, 0.5, e, frayed))
 	s.Color = col.toward(s.Color.dark(0.16), 0.88*(1-plate))
 	s.Rough += 0.05*(1-plate) + 0.05*fibre
 }
@@ -286,7 +292,7 @@ func drawMoss(s *Sample, in *Point, q [3]float64, l *Look) {
 	}
 	col := s.Color.times(max(0.25, 0.55+0.85*tuft+0.8*leaf+0.4*big))
 	col = col.toward(col.mul(RGB{1.55, 1.22, 0.85}), 0.6*step(0.0, 0.45, big+0.12*cellTone(c.id)))
-	col = col.toward(col.mul(RGB{1.8, 1.6, 1.3}), 0.5*step(0.12, 0.5, leaf))
+	col = col.toward(col.mul(RGB{1.8, 1.6, 1.3}), 0.5*blurred(0.12, 0.5, leaf, l.lost(in, 5, 3)))
 	s.Color = col.toward(col.dark(0.3), 0.6*step(0.45, 0.05, tuft))
 	s.Rough += 0.03 * leaf
 }
@@ -368,15 +374,18 @@ func drawCloth(s *Sample, in *Point, q [3]float64, l *Look) {
 	s.Rough += 0.04 * lint
 }
 
+// scratched is what scratches come to over a patch.
+const scratched = 0.046
+
 // scratches are fine straight strokes in a few directions, from 0 to 1.
 func (l *Look) scratches(in *Point, q [3]float64, seed uint64) float64 {
 	a := l.see(in, 0.035)
 	if a == 0 {
-		return 0
+		return scratched
 	}
 	x := noise([3]float64{q[0]*14 + q[1]*9, q[1]*1.1 - q[0]*0.7, q[2] * 13}, l.Seed+seed)
 	y := noise([3]float64{q[0]*1.2 + q[2]*0.8, q[1]*15 - q[2]*6, q[2]*1.3 + q[0]}, l.Seed+seed+1)
-	return a * max(step(0.42, 0.62, x), step(0.42, 0.62, y))
+	return held(max(step(0.42, 0.62, x), step(0.42, 0.62, y)), scratched, a)
 }
 
 func drawMetal(s *Sample, in *Point, q [3]float64, l *Look) {
@@ -389,7 +398,7 @@ func drawMetal(s *Sample, in *Point, q [3]float64, l *Look) {
 	if s.heightOnly {
 		return
 	}
-	dull := step(-0.05, 0.40, big)
+	dull := blurred(-0.05, 0.40, big, l.lost(in, 1.3, 4))
 	edge := clamp01(1.8 * in.Curv)
 	grime := clamp01(1.5*(1-in.Open)-0.5*in.Curv) * step(-0.5, 0.3, big+0.3)
 	col := s.Color.times(1 + 0.12*fine - 0.22*dull)
@@ -432,8 +441,9 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	// It has crept over the steel from the hollows, thin and freckled at its edges, and has worn off where things rub.
 	w := l.soft(in, 0.60)
 	m := 0.75*big + 0.45*fine + 1.1*(1-in.Open) - 1.2*max(0, in.Curv) + 0.66
-	rust := step(0.0, w, m)
-	thick := step(0.28, 0.62, m)
+	lost := math.Hypot(0.75*l.lost(in, 1.9, 4), 0.45*l.lost(in, 7, 4))
+	rust := blurred(0, w, m, lost)
+	thick := blurred(0.28, 0.62, m, lost)
 	h := rust*(0.010*fine+0.004) + 0.010*thick*(1+fine) - 0.0025*(1-rust)*l.scratches(in, q, 143)
 	s.Height += h * l.Scale
 	s.Shade = 0.12 * thick
@@ -443,8 +453,8 @@ func drawRusty(s *Sample, in *Point, q [3]float64, l *Look) {
 	tone := clamp01(0.45 + 0.9*fine + 0.5*big + 0.4*noise(scaled(q, 3.1), l.Seed+144))
 	col := RGB{0.105, 0.030, 0.011}.toward(RGB{0.30, 0.105, 0.030}, tone)
 	col = col.toward(RGB{0.045, 0.020, 0.013}, 0.65*thick*(1-tone))
-	bare := s.Color.times(1+0.14*fine-0.25*step(-0.5, 0, m)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*step(-0.35, 0, m))
+	bare := s.Color.times(1+0.14*fine-0.25*blurred(-0.5, 0, m, lost)).toward(s.Color.mul(RGB{0.62, 0.42, 0.28}), 0.6*blurred(-0.35, 0, m, lost))
 	s.Color = bare.toward(col, rust)
-	s.Rough = lerp(s.Rough+0.15*fine+0.2*step(-0.4, 0, m), 0.95-0.08*tone, rust)
+	s.Rough = lerp(s.Rough+0.15*fine+0.2*blurred(-0.4, 0, m, lost), 0.95-0.08*tone, rust)
 	s.Metal = lerp(s.Metal, 0.05, rust)
 }
