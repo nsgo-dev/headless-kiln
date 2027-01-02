@@ -258,7 +258,7 @@ func Hand(style string, o *HandSpec, p HandPose, radius, arm float64) []HandPart
 			l.put(HandPalm, .03, row...)
 			// Under the tip of the index finger, behind the thumb.
 			b := bent[0]
-			under := hv{b.tip[0] - .8*b.r, b.tip[1] - .6*b.r, in[0][2], .75 * b.r * full}
+			under := hv{b.tip[0] - .8*b.r, b.tip[1] - .9*b.r, in[0][2] + .2*b.r, .95 * b.r * full}
 			next := under
 			next[2] = .5 * (in[0][2] + in[1][2])
 			l.put(HandPalm, .012, under, next)

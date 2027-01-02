@@ -163,16 +163,21 @@ func (f *fitter) runsAlong(pts [][3]float64) bool {
 	return float64(in) >= 0.95*float64(all)
 }
 
-// wristAt finds the wrist along arm between 58% and 88% of its length, arc its arc lengths and n the points whose cross-section is the arm's own: where a sleeve ends and the bare hand comes out of it, or else where the arm is narrowest between a wider forearm and a wider palm, or else where a palm no wider than the forearm flattens. It reports false when the arm shows none of them.
+// wristAt finds the wrist along arm, arc its arc lengths and n the points whose cross-section is the arm's own (see wristIn). It reports false when the arm shows none.
 func (f *fitter) wristAt(arm [][3]float64, arc, depth []float64, n int) (float64, bool) {
-	total := arc[len(arc)-1]
-	if total <= 0 || len(arm) < 8 {
+	if arc[len(arc)-1] <= 0 || len(arm) < 8 {
 		return 0, false
 	}
 	width := make([]float64, len(arm))
 	for i := range arm {
 		width[i] = f.widthAt(arm, i, depth[i])
 	}
+	return wristIn(arc, width, depth, n)
+}
+
+// wristIn finds the wrist between 58% and 88% of the way along an arm half width wide and depth thick at the lengths arc, whose first n points' cross-sections are the arm's own: where a sleeve ends and the bare hand comes out of it, or else where the arm is narrowest between a wider forearm and a wider palm, or else where a palm no wider than the forearm flattens.
+func wristIn(arc, width, depth []float64, n int) (float64, bool) {
+	total := arc[len(arc)-1]
 	mean := func(t0, t1 float64) float64 {
 		var sum float64
 		c := 0
@@ -246,17 +251,18 @@ func (f *fitter) wristAt(arm [][3]float64, arc, depth []float64, n int) (float64
 			at = x.t
 		}
 	}
-	if at > 0 {
-		return at, true
-	}
 	// A slim palm is no wider than the forearm, but flatter: the steepest thinning of the arm.
-	best, at = 0.8, -1
+	flat, best := -1.0, 0.8
 	for t := 0.62; t <= 0.86; t += 0.01 {
 		if r := thick(t+0.02, t+0.07) / thick(t-0.09, t-0.02); r > 0 && r < best {
-			best, at = r, t
+			best, flat = r, t
 		}
 	}
-	return at, at > 0
+	// A forearm in a narrow sleeve is narrowest short of the cuff, and the hand comes out of that little wider: there too it is where the arm flattens.
+	if at > 0 && (flat < at+0.04 || mean(flat-0.015, flat+0.015) > 1.15*narrowest) {
+		return at, true
+	}
+	return flat, flat > 0
 }
 
 // widthAt is half the width, in voxels, of the body across arm at its point i: how far from that point its cross-section there reaches, over the voxels joined to it within the section, up to three times the arm's depth.
