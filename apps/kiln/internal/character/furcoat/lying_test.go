@@ -26,8 +26,8 @@ func TestLyingFurIsWhole(t *testing.T) {
 			continue
 		}
 		toU, toV := scale(sub(scale(e1, v2), scale(e2, v1)), 1/d), scale(sub(scale(e2, u1), scale(e1, u2)), 1/d)
-		// The last step of a strand, from the last but one shell to the last.
-		last := sub(array(pos[(st.Shells-1)*n+int(v[0])]), array(pos[(st.Shells-2)*n+int(v[0])]))
+		// The upper half of a strand, from the even shell in the middle to the last.
+		last := sub(array(pos[(st.Shells-1)*n+int(v[0])]), array(pos[st.Shells/2*n+int(v[0])]))
 		out := unit(p0)
 		last = sub(last, scale(out, dot(last, out)))
 		area := norm(cross(e1, e2))
@@ -36,7 +36,7 @@ func TestLyingFurIsWhole(t *testing.T) {
 		longest += area * norm(last) / o.cell()
 	}
 	if along < 0.65*longest || across > 0.35*longest {
-		t.Errorf("of steps of %.3f the strands go %.3f along the pattern and %.3f across it", longest, along, across)
+		t.Errorf("of %.3f the strands go %.3f along the pattern and %.3f across it", longest, along, across)
 	}
 	wide, long := runs(newPattern(o, 0))
 	if r := long / wide; r < 0.8 || r > 1.25 {
