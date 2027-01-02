@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"os"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -41,7 +42,7 @@ const (
 
 // traceBeside starts to trace b through cam where device is a GPU and b stands in the studio, whose shaders are the same for every model; nil says that it does not. id is the model's content for the cache, empty for none. b keeps its pose until wait has returned.
 func traceBeside(id string, b *scenemodel.Built, cam *scene3d.Camera, size image.Point, device rendercore.DeviceInfo) *tracedPicture {
-	if device.Device != rendercore.DeviceGPU || !scenecore7.StudioLit(b) {
+	if os.Getenv("KILN_NOTRACE") != "" || device.Device != rendercore.DeviceGPU || !scenecore7.StudioLit(b) {
 		return nil
 	}
 	t := &tracedPicture{done: make(chan *image.RGBA, 1)}
