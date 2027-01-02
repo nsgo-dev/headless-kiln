@@ -1,8 +1,23 @@
-// Command kiln renders NSGo Game scene files to images without a window or GPU, and reports what it built so an agent can check its work.
+// Command kiln, with a stopwatch and a profile for measuring.
 package main
 
-import "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kilncli"
+import (
+	"os"
+	"runtime/pprof"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kilncli"
+)
 
 func main() {
+	if p := os.Getenv("KPROF"); p != "" {
+		f, _ := os.Create(p)
+		_ = pprof.StartCPUProfile(f)
+		code := kilncli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+		phase.Mark("end")
+		pprof.StopCPUProfile()
+		f.Close()
+		os.Exit(code)
+	}
 	kilncli.Main()
 }

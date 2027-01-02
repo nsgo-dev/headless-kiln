@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
 	"math"
 	"slices"
 	"strconv"
@@ -261,6 +262,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 
 	sdoc.Pose = o.Pose
 	doc.Pose = o.Pose
+	phase.Mark("sc parse")
 	field, err := sceneclothedit2.CompileSculptCtx(ctx, &sdoc, o.Resolution)
 	if err != nil {
 		if isCanceled(err) {
@@ -315,6 +317,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	doc.Snaps = field.Snaps()
 	doc.Frames = field.Frames()
+	phase.Mark("sc compile")
 	thin, err := sceneclothedit2.SculptThinDiagnosticsCtx(ctx, inPath, raw, field)
 	if err != nil {
 		return nil, err
@@ -334,6 +337,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	if targetTris == 0 && decimate == 0 {
 		targetTris = sdoc.Triangles
 	}
+	phase.Mark("sc thin")
 	surf, err := extractSculpt(ctx, &sdoc, field, o, info, decimate, targetTris)
 	if err != nil {
 		if isCanceled(err) {
@@ -460,6 +464,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	}
 
+	phase.Mark("sc extract")
 	rep, err := scenemeshops.ApplyMeshModifiersCtx(ctx, sc.Built, scenemesh.MeshProcessOptions{
 		// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. The triangles budget has decimated the mesh by now, so the charts are cut on the triangles that ship.
 		UnwrapUV:                o.UnwrapUV || explicitSize > 0 || bakeSize > 0,
@@ -506,6 +511,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	b.Process = rep
 	// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Formats that keep several materials split the mesh into one part per material, as .glb does; .obj, kept for printing and other tools that need a mesh watertight by index, stays one welded mesh like the formats that keep no materials.
+	phase.Mark("sc unwrap")
 	paint, err := sceneclinic.PaintSculptCtx(ctx, sc, field, rep.Transform, sceneexportmesh.FormatKeepsMaterials(format) && format != "obj")
 	if err != nil {
 		return nil, err
@@ -540,6 +546,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		if surf.name != "" {
 			keptTexels, keptLooks = o.Kept(fmt.Sprintf("texels %d", rep.UVAtlasSize)), o.Kept(fmt.Sprintf("looks %d", rep.UVAtlasSize))
 		}
+		phase.Mark("sc paint")
 		pbrRes, err := scenetemple.BakeSculptPBRCtx(ctx, sc, field, rep.Transform, scenesculpt.SculptPBRBakeOptions{
 			Size:              rep.UVAtlasSize,
 			BakeAO:            bakeAO,
@@ -607,6 +614,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	glassdepth.Apply(sc.Built)
 	// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
 	if field.HasBones() {
+		phase.Mark("sc maps")
 		skin, err := scenesubway.SkinSculptCtx(ctx, sc, field, rep.Transform)
 		if err != nil {
 			return nil, err
@@ -620,6 +628,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	}
 	// The shapes' morph targets follow the final vertices, as the colours and weights do.
 	if len(shapes) > 0 {
+		phase.Mark("sc skin")
 		if b.Morphs, err = scenestable.MorphSculptCtx(ctx, sc, field, shapes, rep.Transform, raw); err != nil {
 			return nil, err
 		}
@@ -639,9 +648,11 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	}
 	// Ownership is read on the final mesh, so a fragment or a buried primitive is what the file holds.
+	phase.Mark("sc morphs")
 	if b.Own, err = scenewrinkle.AnalyzeSculptOwnersCtx(ctx, sc, field, rep.Transform, raw); err != nil {
 		return nil, err
 	}
+	phase.Mark("sc owners")
 	if err := UseSculptShapes(ctx, b.Own, sc, field, shapes, b.Morphs, rep.Transform); err != nil {
 		return nil, err
 	}
@@ -653,9 +664,11 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.UVCharts = rep.UVCharts
 	// The fur comes last: the counts and the owners above are the surface's own.
 	var fds []diag.Diagnostic
+	phase.Mark("sc shapes")
 	if doc.Fur, fds, err = growSculptFur(ctx, sc, field, rep.Transform, format, inPath, sdoc.Name, o.Kept); err != nil {
 		return nil, err
 	}
+	phase.Mark("sc fur")
 	doc.Diagnostics = append(doc.Diagnostics, fds...)
 	if o.Draft {
 		doc.Diagnostics = slices.DeleteFunc(doc.Diagnostics, func(d diag.Diagnostic) bool { return slices.Contains(fullOnly, d.Code) })
