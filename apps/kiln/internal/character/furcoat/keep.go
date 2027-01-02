@@ -33,7 +33,7 @@ func (s *source) plant() {
 }
 
 // name names all that laid depends on: every surface as it stands, what of it is furry and how long the fur is to be.
-func (s *source) name(tris int, length float64) string {
+func (s *source) name(tris int, o Options) string {
 	h := sha256.New()
 	var buf []byte
 	word := func(v uint64) {
@@ -53,7 +53,19 @@ func (s *source) name(tris int, length float64) string {
 		}
 	}
 	ints(tris, len(s.places), len(s.d.Parts))
-	floats(length, s.floor)
+	floats(o.Length, s.floor)
+	if o.Flat > 0 || s.pieces() != nil {
+		// How long flat fur is, and fur inside another piece, goes by the way it lies.
+		floats(o.Flat, o.Clump)
+		floats(o.Comb[:]...)
+		ints(int(o.Seed), len(o.Strokes))
+		for _, stroke := range o.Strokes {
+			ints(len(stroke))
+			for _, p := range stroke {
+				floats(p[:]...)
+			}
+		}
+	}
 	for _, p := range s.places {
 		floats(p[:]...)
 	}
