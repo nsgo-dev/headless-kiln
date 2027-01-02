@@ -224,6 +224,7 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 			m.Positions = append(m.Positions, vec3(add(c.local[i], c.toLocal[i].vector(c.stand(i, lie[i], h)))))
 			m.Normals = append(m.Normals, vec3(unit(c.toLocal[i].vector(c.nrm[i]))))
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(c.uv[i][0]), Y: float32(c.uv[i][1])})
+			m.UV2s = append(m.UV2s, math3d.Vec2{X: float32(luminance(c.tip[i])), Y: float32(reach)})
 			col := shade(c.root[i], c.tip[i], reach)
 			if colours != nil {
 				// The map has the colour itself, so the corner keeps what the height does to it.
@@ -272,7 +273,9 @@ func (c *coarse) part(s *source, shells int, o Options, stride float64, colours 
 		AlphaCutoff: patternCutoff,
 		// The pattern's alpha is a height, so its mips average to shorter, denser fur instead of thinning it to nothing as a mask's would.
 		BaseColorTexture: &scenemodel.Texture{Name: PartName, Image: colours, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true},
-		Sheen:            render3d.SheenFeature{Color: [3]float32{float32(0.25 * mean[0]), float32(0.25 * mean[1]), float32(0.25 * mean[2])}, Roughness: 0.6},
+		OcclusionTexture: depthMap(), OcclusionStrength: 1,
+		SlotUVs: render3d.MaterialSlotUVs{Occlusion: render3d.TextureUV{UVSet: 1}},
+		Sheen:   render3d.SheenFeature{Color: [3]float32{float32(0.25 * mean[0]), float32(0.25 * mean[1]), float32(0.25 * mean[2])}, Roughness: 0.6},
 	}
 	id := uint32(0)
 	for _, d := range s.b.Drawables {
