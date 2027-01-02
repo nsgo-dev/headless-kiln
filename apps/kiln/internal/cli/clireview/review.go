@@ -1,4 +1,4 @@
-package clitexpack
+package clireview
 
 import (
 	"cmp"
@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
@@ -50,7 +51,7 @@ var ReviewCommand = &cliassemble2.Command{
 
 const (
 	// reviewLines is how many lines kiln review prints at most.
-	reviewLines = 15
+	reviewLines = 18
 	// reviewFindings is how many findings it names, two lines each; -json lists them all.
 	reviewFindings = 5
 	// reviewMaps is how many texels across the maps of a sculpt are in a model that is handed in.
@@ -110,6 +111,8 @@ type ReviewResult struct {
 	Findings []review.Finding `json:"findings"`
 	// Plainest are the places with the least to look at, where a second pass shows most.
 	Plainest []review.Finding `json:"plainest,omitempty"`
+	// Questions are what is left to judge, asked of this model, the weightiest first.
+	Questions []review.Question `json:"questions,omitempty"`
 	clicore.DeviceDoc
 	GOARCH      string `json:"goarch"`
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
@@ -334,6 +337,17 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			defer scenecore8.PreviewDefaultStudio(sc.Built)()
 			opts.Source, opts.SourcePath = sc.Built, source
 		}
+		written := sync.OnceValue(func() []reviewPart {
+			if build == nil {
+				return sculptParts(path, c.Vars, 0)
+			}
+			var out []reviewPart
+			for _, in := range inputs {
+				out = append(out, sculptParts(in.file, build.vars, in.raised)...)
+			}
+			return out
+		})
+		opts.Named = namedThings(b, slices.Concat(parts, written()))
 		var labels []string
 		posed, still := ats.posed()
 		if len(posed) > 0 && (in.Clip != nil || !clispatial.IsModelFile(shown)) {
@@ -345,16 +359,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			var ds []diag.Diagnostic
-			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), func() []reviewPart {
-				if build == nil {
-					return sculptParts(path, c.Vars, 0)
-				}
-				var out []reviewPart
-				for _, in := range inputs {
-					out = append(out, sculptParts(in.file, build.vars, in.raised)...)
-				}
-				return out
-			}, bounds)
+			opts.Places, labels, ds = still.places(name, parts, bonesOf(b), written, bounds)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 		}
 		rep, err := review.Look(b, opts)
@@ -412,6 +417,7 @@ func defineReview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
 		doc.TileWidth, doc.TileHeight = c.Size.W, c.Size.H
+		doc.Questions = reviewAsked(b, rep, sheet, image.Pt(2*c.Size.W+reviewGap, 2*c.Size.H+reviewGap), moments)
 		if err := climesh.WritePNGFile(out, sheet); err != nil {
 			return err
 		}
@@ -656,11 +662,7 @@ func reviewText(doc *ReviewResult, rep *review.Report, unseen []string, built bo
 		lines = append(lines, fmt.Sprintf("%d. %s: %s", i+1, f.Code, f.Message), "   fix: "+f.Fix)
 	}
 	if len(doc.Findings) == 0 && errs == 0 {
-		said := "no measurable fault, so judge it before you hand it in: look with -at at the face or main feature and wherever two things join, and at the outline; write down the three things a strict judge would mark down in likeness, feeling, detail, wear or light, fix them in one edit and look once more"
-		if doc.Model != "" {
-			said = "no measurable fault; hand it in once the three things a strict judge would mark down are fixed"
-		}
-		lines = append(lines, said)
+		lines = append(append(lines, "no measurable fault"), reviewAskedLines(doc.Questions)...)
 	}
 	if errs == 0 {
 		lines = append(lines, reviewPlain(doc.Plainest)...)
@@ -939,6 +941,8 @@ func reviewSheet(a *cliassemble2.App, c *clicore.Common, b *scenemodel.Built, id
 			text = fmt.Sprintf("FINDING %d", spot.Finding)
 		} else if spot.Place > 0 {
 			text = labels[spot.Place-1]
+		} else if spot.Tile != "" {
+			text = spot.Tile
 		}
 		if err := put(near, spotCamera(spot, aspect), i%reviewCols, 2+i/reviewCols, text); err != nil {
 			return nil, err

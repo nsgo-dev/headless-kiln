@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clireview"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/review"
 )
 
@@ -75,7 +75,7 @@ func TestReviewNamesTheFaults(t *testing.T) {
 		t.Fatalf("review: exit %d, stderr=%s", code, stderr)
 	}
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
-	if len(lines) > 15 || lines[0] != sheet || !strings.Contains(stdout, "1. sharp-edges") || !strings.Contains(stdout, "op: bevel") {
+	if len(lines) > 18 || lines[0] != sheet || !strings.Contains(stdout, "1. sharp-edges") || !strings.Contains(stdout, "op: bevel") {
 		t.Errorf("review of a sharp steel gear printed\n%s", stdout)
 	}
 	img := clitest1.ReadPNG(t, sheet)
@@ -91,7 +91,7 @@ materials:
 parts:
   - {name: egg, material: plain, primitive: sphere, radius: 0.5}
 `)
-	var doc clitexpack.ReviewResult
+	var doc clireview.ReviewResult
 	code, stdout, stderr = clitest1.RunCapture(t, "review", white, "-o", filepath.Join(dir, "white.png"), "-size", "32", "-device", "cpu", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("review white: exit %d, stderr=%s", code, stderr)
@@ -136,7 +136,7 @@ func TestViewsShowSteelAndFillTheTile(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("views of two models: exit %d, stderr=%s", code, stderr)
 	}
-	var doc clitexpack.ViewsRowsResult
+	var doc clireview.ViewsRowsResult
 	clitest1.DecodeOne(t, stdout, &doc)
 	if len(doc.Rows) != 2 || len(doc.Rows[0].Views) != 2 {
 		t.Errorf("rows %+v", doc.Rows)
@@ -161,7 +161,7 @@ func TestViewsShowSteelAndFillTheTile(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("review of an .stl: exit %d, stderr=%s", code, stderr)
 	}
-	var found clitexpack.ReviewResult
+	var found clireview.ReviewResult
 	clitest1.DecodeOne(t, stdout, &found)
 	if len(found.Findings) != 0 {
 		t.Errorf("review of an .stl without a material found %+v", found.Findings)
@@ -196,14 +196,14 @@ parts:
 	}
 	args := []string{"review", wall, "-o", filepath.Join(dir, "look.png"), "-size", "40", "-device", "cpu"}
 	code, stdout, stderr := clitest1.RunCapture(t, args...)
-	if code != clicore.ExitOK || !strings.Contains(stdout, "plainest") || !strings.Contains(stdout, "three things a strict judge would mark down") || !strings.Contains(stdout, "- bare-side: ") || !strings.Contains(stdout, "of the back, mostly plaster, is bare") || !strings.Contains(stdout, wall) {
+	if code != clicore.ExitOK || !strings.Contains(stdout, "plainest") || !strings.Contains(stdout, "\na. BARE: ") || !strings.Contains(stdout, "what else would a strict judge mark down first?") || !strings.Contains(stdout, "- bare-side: ") || !strings.Contains(stdout, "of the back, mostly plaster, is bare") || !strings.Contains(stdout, wall) {
 		t.Errorf("exit %d\n%s%s", code, stdout, stderr)
 	}
 	code, stdout, stderr = clitest1.RunCapture(t, append(args, "-json")...)
 	if code != clicore.ExitOK {
 		t.Fatal(stdout, stderr)
 	}
-	var doc clitexpack.ReviewResult
+	var doc clireview.ReviewResult
 	clitest1.DecodeOne(t, stdout, &doc)
 	if len(doc.Findings) != 0 || len(doc.Plainest) == 0 || doc.Plainest[0].Code != review.PlainSide || doc.Plainest[0].Fix == "" {
 		t.Errorf("findings %+v, plainest %+v", doc.Findings, doc.Plainest)

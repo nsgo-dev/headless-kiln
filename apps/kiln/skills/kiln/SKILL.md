@@ -40,8 +40,8 @@ It builds, textures and joins the files and draws one sheet: large, four sides, 
 4. **Repair**: list everything that is wrong, in the picture and in the text, change all of it in one edit, and review again with `-at` on what you changed.
 5. **Judge it**, once a review shows no fault: two minutes that decide the result.
    - Review with `-at` on the face or main feature and on every place where two things join, which the `joints` key of a CAD file fastens; follow the outline in the four sides.
-   - Write down the three things a strict judge would mark down: sleepy eyes, a head like a plain ball, growth in lumps, a part in the air, a bare side, what `plainest` in the text names.
-   - Fix all three in one edit, review the same places again, repair what that broke.
+   - Write one sentence of answer to each question of the text, from its tile, as someone who only has the request would, and note what `plainest` names.
+   - Fix every answer that is not plainly good in one edit, review the same places again, repair what that broke.
 6. **Hand in**: the same call with `-glb thing.glb` builds in full and checks the mesh; read its text, its picture only if the text names something new. After an error `thing.glb` is the older one. Rig and clips come after the shape; `kiln review rigged.glb -o look.png` then shows every clip and says whether it loops, `-at 'clip=walk t=0.3 on=knee'` one moment from close by.
 
 The recipes are `recipes/<recipe>.md` beside this file, in MCP `kiln://skill/recipes/<recipe>.md`.
