@@ -21,7 +21,8 @@ func (b *body) crease(name string, s solid, at func(t float64) (p, front, side v
 		p := s.out(middle, way, far)
 		full := .32 + .68*math.Sin(math.Pi*t)
 		r := size * full
-		in := r - .0019*b.u*full
+		// Both ends sink into the cloth, so that the fold rises out of it slowly.
+		in := r - (.0027*math.Sin(math.Pi*t)-.0008)*b.u
 		nodes = append(nodes, node{p: vec{p[0] - in*way[0], p[1] - in*way[1], p[2] - in*way[2]}, r: r})
 	}
 	b.parts = append(b.parts, part{name: b.on.name + name + "Fold", nodes: nodes, k: 2 * size, group: b.on.group, material: b.on.material, bone: bone, single: single})
