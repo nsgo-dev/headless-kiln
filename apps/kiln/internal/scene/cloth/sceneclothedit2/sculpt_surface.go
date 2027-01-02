@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefeather"
@@ -63,6 +64,8 @@ type SurfaceShader struct {
 	sees    [][]int
 	// grooved holds for each material whether a coat of it sits in seams and grooves.
 	grooved []bool
+	// points holds the looks' points between texels, which would otherwise each be one more for the garbage collector.
+	points sync.Pool
 }
 
 // NewSurfaceShader is the shader of a size x size bake over the meshes' UVs, positioned in sculpt space by inv, or nil when no used material has a surface.
@@ -303,10 +306,14 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 		}
 		out.Rough, out.Metal = t*plainR/plainW, t*plainM/plainW
 	}
+	in, _ := sh.points.Get().(*scenelook.Point)
+	if in == nil {
+		in = new(scenelook.Point)
+	}
 	for k := range count {
 		l := &looks[k]
 		surf := &f.Materials[l.mat]
-		in := scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Waters: wets, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
+		*in = scenelook.Point{P: p, Up: n[1], Open: ao, Curv: curv, Around: around, Waters: wets, Side: n, Along: -1, Low: -1, Foot: sh.foot, Top: sh.top, Member: l.member / l.w, Rough: float64(surf.Mat.Roughness), Metal: float64(surf.Mat.Metallic), Texel: sh.texel, Own: l.mark.Frame, Joint: l.mark.Joint, Lean: l.mark.Lean}
 		for a := range 3 {
 			in.Base[a] = tinted(l.base[a]/l.w, tint[a], tintW, share)
 		}
@@ -347,7 +354,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 				in.Along = -1
 			}
 		}
-		s, d := surf.Look.At(&in)
+		s, d := surf.Look.At(in)
 		if framed {
 			var v [3]float64
 			for a := range 3 {
@@ -371,6 +378,7 @@ func (sh *SurfaceShader) Shade(w, ground []float64, p, n [3]float64, ao, curv fl
 		out.Metal += t * s.Metal
 		shade += t * s.Shade
 	}
+	sh.points.Put(in)
 	for _, i := range sh.fine {
 		wi := ground[i]
 		if f.Prims[i].Tints {
