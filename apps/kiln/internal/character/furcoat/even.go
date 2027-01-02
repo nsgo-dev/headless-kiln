@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
@@ -100,13 +101,13 @@ func flipSlivers(pos [][3]float64, idx []uint32) bool {
 // follow turns the edges of m, a simplified copy of the furry surface, that cut across a bend of it, as round the rim of an ear: a step stays there that the shells show as a dark slit.
 func (s *source) follow(m *render3d.Mesh) {
 	pos, out := make([][3]float64, len(m.Positions)), make([][3]float64, len(m.Positions))
-	for i, p := range m.Positions {
-		pos[i] = array(p)
+	scenesculpt.Parallel(len(m.Positions), func(i int) {
+		pos[i] = array(m.Positions[i])
 		ti, bc, _ := s.nearest(pos[i])
 		for k, v := range s.tris[ti].v {
 			out[i] = add(out[i], scale(s.normals[s.tris[ti].part][v], bc[k]))
 		}
-	}
+	})
 	flipBends(pos, out, m.Indices)
 }
 
