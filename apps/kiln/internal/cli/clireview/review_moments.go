@@ -40,6 +40,8 @@ type reviewClip struct {
 
 // reviewMoment is a tile of the model posed by a clip, below the close-ups: its column and row there, and the camera, which is asked for once the model is posed.
 type reviewMoment struct {
+	// name is the clip's, by which another copy of the model has it too.
+	name     string
 	clip     *animimport.Clip
 	at       time.Duration
 	label    string
@@ -82,7 +84,7 @@ func clipMoments(b *scenemodel.Built, clips []reviewClip) []reviewMoment {
 		cam := cl.camera(b, times)
 		for k, at := range times {
 			col, row := place(i, k)
-			out = append(out, reviewMoment{clip: cl.clip, at: at, label: momentLabel(cl.name, at), col: col, row: row, camera: cam})
+			out = append(out, reviewMoment{name: cl.name, clip: cl.clip, at: at, label: momentLabel(cl.name, at), col: col, row: row, camera: cam})
 		}
 		cl.clip.Reset()
 	}
@@ -338,7 +340,7 @@ func (l reviewAts) moments(path, name string, in *climesh.RenderInputs, c *clico
 			continue
 		}
 		k := len(out)
-		out = append(out, reviewMoment{clip: cl.clip, at: at, label: label, col: k % reviewCols, row: k / reviewCols, camera: func(aspect float32) (*scene3d.Camera, error) {
+		out = append(out, reviewMoment{name: cl.name, clip: cl.clip, at: at, label: label, col: k % reviewCols, row: k / reviewCols, camera: func(aspect float32) (*scene3d.Camera, error) {
 			bounds, _, err := scenecore8.TargetBounds(b, "")
 			if err != nil {
 				return nil, err
