@@ -177,8 +177,8 @@ func (c *coarse) neighbours() [][]uint32 {
 	return out
 }
 
-// dropBare drops the triangles at the edge of the fur that carry none to speak of, and the vertices left over. Among the fur a place too tight for any keeps its shells, which lie on the skin in the colour of the fur round it.
-func (c *coarse) dropBare() {
+// dropBare drops the triangles at the edge of the fur that carry none to speak of, and the vertices left over: with cut those that are bare altogether, as a colour map cuts the rest along the edge itself, and otherwise those with any bare corner. Among the fur a place too tight for any keeps its shells, which lie on the skin in the colour of the fur round it.
+func (c *coarse) dropBare(cut bool) {
 	longest := 0.0
 	for _, l := range c.len {
 		longest = max(longest, l)
@@ -186,7 +186,11 @@ func (c *coarse) dropBare() {
 	var idx []uint32
 	for t := 0; t < len(c.idx); t += 3 {
 		i, j, k := c.idx[t], c.idx[t+1], c.idx[t+2]
-		if max(c.len[i], c.len[j], c.len[k]) > 0.03*longest || max(c.bare[i], c.bare[j], c.bare[k]) < 0.1 {
+		furry := max(c.bare[i], c.bare[j], c.bare[k]) < edgeBare
+		if cut {
+			furry = min(c.bare[i], c.bare[j], c.bare[k]) < bareFade
+		}
+		if furry || max(c.len[i], c.len[j], c.len[k]) > 0.03*longest {
 			idx = append(idx, c.idx[t:t+3]...)
 		}
 	}
@@ -208,7 +212,7 @@ func (c *coarse) dropBare() {
 func (c *coarse) pick(from []uint32) {
 	c.pos, c.local, c.toLocal, c.nrm, c.root, c.tip = taken(c.pos, from), taken(c.local, from), taken(c.toLocal, from), taken(c.nrm, from), taken(c.root, from), taken(c.tip, from)
 	c.len, c.bare, c.line, c.lift, c.uv, c.joints, c.weights = taken(c.len, from), taken(c.bare, from), taken(c.line, from), taken(c.lift, from), taken(c.uv, from), taken(c.joints, from), taken(c.weights, from)
-	c.way = taken(c.way, from)
+	c.way, c.axis, c.stride = taken(c.way, from), taken(c.axis, from), taken(c.stride, from)
 	for t := range c.morphPos {
 		c.morphPos[t], c.morphNrm[t] = taken(c.morphPos[t], from), taken(c.morphNrm[t], from)
 	}
@@ -273,6 +277,7 @@ func (c *coarse) unfold(sided bool) {
 	at := map[corner]uint32{}
 	var from []uint32
 	var uv [][2]float64
+	var axes []int
 	for t := range tris {
 		back := false
 		if sided {
@@ -286,11 +291,11 @@ func (c *coarse) unfold(sided bool) {
 				to = uint32(len(from))
 				p := c.pos[key.v]
 				at[key], from = to, append(from, key.v)
-				uv = append(uv, [2]float64{p[(key.axis+1)%3], p[(key.axis+2)%3]})
+				uv, axes = append(uv, [2]float64{p[(key.axis+1)%3], p[(key.axis+2)%3]}), append(axes, key.axis)
 			}
 			c.idx[3*t+k] = to
 		}
 	}
 	c.pick(from)
-	c.uv = uv
+	c.uv, c.axis = uv, axes
 }
