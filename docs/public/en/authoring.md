@@ -4730,7 +4730,7 @@ ior: 1.5
 - For a still or a film, path trace it: `kiln frames out/dam.glb -clip liquidsim -fps 24 -renderer pathtrace -bounces 8` bends light through the water as water does.
 - `-volume out/dam-vdb` also writes the surface of each frame as an OpenVDB level set, `surface`, in metres and Z up, closed at the walls of the domain, for programs that mesh or render the liquid themselves: in Blender, a Volume to Mesh modifier on the imported sequence at a threshold of 0 gives the surface before smoothing.
 - Build things at their real size: water in a 16 cm glass moves and foams as it does in one, and a wall thinner than a cell lets it through.
-- Real-time renderers, kiln's included, leave water out behind glass that transmits light, so `-scene` and the picture write such obstacles as blended glass.
+- Many real-time renderers, though not kiln's, leave water out behind glass that transmits light, so `-scene` and the picture write such obstacles as blended glass.
 
 Obstacles push the liquid as they move. `kiln liquidsim tank.scene.yaml -anim stir.cutscene.yaml -o out/tank.glb` drives a paddle through a tank:
 
