@@ -222,20 +222,21 @@ func mixSections(a, b legSection, t float64) legSection {
 	return legSection{mix(a.f, b.f), mix(a.y, b.y), mix(a.front, b.front), mix(a.back, b.back), mix(a.half, b.half), mix(a.out, b.out)}
 }
 
-// A leg and its foot are two surfaces of different fineness. Over the stretch lap below the split both follow the same sections, so they are one surface there, and beyond it each dives by sunk into the other over the height dip.
+// A leg and its foot are two surfaces of different fineness. Over the stretch lap below the split both follow the same sections, so that they are one surface where they cross in its middle; from there each lies deeper than the other, by hair at the stretch's end, where its own end then does not show, and beyond it dives by sunk over the height dip.
 const (
-	lap  = .030
+	lap  = .032
+	hair = .0008
 	dip  = .014
 	sunk = .022
 )
 
 // dive is how deep the leg, or else its foot, lies under the surface the two share at the height y.
 func (m *legMaker) dive(y float64, foot bool) float64 {
-	beyond := m.split - lap - y
+	past := m.split - lap/2 - y
 	if foot {
-		beyond = y - m.split
+		past = -past
 	}
-	return sunk * max(beyond, 0) / dip
+	return hair*min(max(past, 0)/(lap/2), 1) + sunk*max(past-lap/2, 0)/dip
 }
 
 // limb adds the leg's own tube between two heights, as the part of a kind.
@@ -267,7 +268,7 @@ func (m *legMaker) limb(kind LegKind, from, to float64) {
 	rows := smoothSections(m.sections)
 	// The leg is cut at its ends and where it leaves its foot.
 	var cuts []float64
-	for _, y := range []float64{m.split + dip, m.split, m.split - lap, m.split - lap - dip} {
+	for _, y := range []float64{m.split + dip, m.split, m.split - lap/2, m.split - lap, m.split - lap - dip} {
 		if y <= from+same && y >= to-same {
 			cuts = append(cuts, y)
 		}
@@ -374,7 +375,7 @@ func Leg(style string, hind bool, o *LegSpec, p LegPose) []LegPart {
 		for _, s := range smoothSections([]legSection{{f: h[0], y: h[1], half: .85 * h[2]}, {f: h[0] + .018, y: h[1] + .040, half: m.cord}, {f: (h[0]+c[0])/2 + .024, y: (h[1]+c[1])/2 + .014, half: 1.1 * m.cord}, {f: c[0] + .012, y: c[1], half: .9 * c[2]}, {f: c[0] + .030, y: c[1] + .05, half: .6 * c[2]}}) {
 			cord = append(cord, [5]float64{s.f, s.y, 0, s.half * b, 0})
 		}
-		m.put(LegSkin, .012, side, cord...)
+		m.put(LegSkin, .018, side, cord...)
 		m.put(LegSkin, .012, side, [5]float64{h[0] + .024, h[1], 0, .6 * m.cord, .016}, [5]float64{h[0] + .042, h[1] + .05, 0, .6 * m.cord, .022}, [5]float64{h[0] + .075, h[1] + .10, 0, .7 * m.cord, .024})
 	}
 	m.limb(LegFoot, m.split+dip, 0)
