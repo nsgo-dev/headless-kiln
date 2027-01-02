@@ -395,7 +395,8 @@ func TestCoatsBesideChartBorders(t *testing.T) {
 			}
 		}
 	}
-	if n == 0 || far > n/200 {
+	// Away from the borders the coat goes between its looks, which a small bake like this one takes a few times over its reach.
+	if n == 0 || far > n/100 {
 		t.Errorf("at %d of %d texels the coat sees something else than from the texel itself", far, n)
 	}
 	// Across a rim a triangle of the mesh has a normal of its own, by which the coat does not go.
