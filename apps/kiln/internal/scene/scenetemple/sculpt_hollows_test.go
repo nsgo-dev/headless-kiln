@@ -352,3 +352,53 @@ func coatReaches(f *sceneclothedit2.SculptField) []float64 {
 	}
 	return out
 }
+
+// TestCoatsBesideChartBorders checks that what a coat sees beside the border of a chart, where part of the grid it looks from lies on other charts, is near what it would see from the texel itself.
+func TestCoatsBesideChartBorders(t *testing.T) {
+	const size = 256
+	f := compilePBRSculpt(t, strings.Replace(hollowSrc, "aoRadius: 0.08", "aoRadius: 0.2", 1))
+	sc, xf := prepSculptForBake(t, f, size)
+	inv, _ := xf.Inverse()
+	var meshes []render3d.Mesh
+	for i := range sc.Built.Drawables[0].Parts {
+		meshes = append(meshes, sc.Built.Drawables[0].Parts[i].Mesh)
+	}
+	at, err := scenepagoda.NewAtlasBake(context.Background(), f, meshes, sc.SculptShellTags, xf, inv, size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := newHollows(context.Background(), f, at, nil, nil, f.NewSurfaceShader(meshes, inv, size), f.AORadius())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.finer() == nil {
+		t.Fatalf("a bake that looks round at every %dth texel has no closer looks", h.step)
+	}
+	fine, coarse := h.view(), h.view()
+	coarse.fine = nil
+	s := scenepagoda.Samplers().Get().(*scenepagoda.Sampler)
+	ground := make([]float64, 16)
+	n, was, is := 0, 0.0, 0.0
+	for y := range size {
+		for x := range size {
+			b, ok := at.Place(x, y)
+			if !ok {
+				continue
+			}
+			at.Settle(s, &b)
+			normal := at.ShadingAt(s, &b)
+			c, g := coarse.at(x, y, &b, normal, 1, ground), 0.0
+			if len(c) != 1 {
+				t.Fatalf("the coat looks %d ways", len(c))
+			}
+			g = c[0].Open
+			if d := fine.at(x, y, &b, normal, 1, ground)[0].Open; d != g {
+				want := float64(fine.look(0, &b, normal).others)
+				n, was, is = n+1, was+math.Abs(g-want), is+math.Abs(d-want)
+			}
+		}
+	}
+	if n == 0 || is > 0.6*was {
+		t.Errorf("at %d texels beside borders the coat is off by %.4f on average, and by %.4f without the closer looks", n, is/float64(max(n, 1)), was/float64(max(n, 1)))
+	}
+}
