@@ -899,9 +899,14 @@ primitives:
 			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), ws.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
 				t.Fatal(err)
 			}
-			mean, worst := off(f.SweepTube(&pieces[1], tris))
+			mine := sceneclothedit2.WrapSculptAsScene("lock", []scenemodel.Part{{Mesh: pieces[1].Mesh}})
+			if _, err := scenemeshops.ApplyMeshModifiersCtx(t.Context(), mine.Built, scenemesh.MeshProcessOptions{TargetTriangles: tris}); err != nil {
+				t.Fatal(err)
+			}
+			mean, worst := off(mine.Built.Drawables[0].Parts[0].Mesh)
+			sweptMean, sweptWorst := off(f.SweepTube(&pieces[1], tris))
 			gridMean, gridWorst := off(ws.Built.Drawables[0].Parts[0].Mesh)
-			t.Errorf("%s in %d triangles: swept %.2g m off, %.2g at most; the grid's %.2g and %.2g", c.name, tris, mean, worst, gridMean, gridWorst)
+			t.Errorf("%s in %d triangles: %.2g m off, %.2g at most; the grid's %.2g and %.2g, swept %.2g and %.2g", c.name, tris, mean, worst, gridMean, gridWorst, sweptMean, sweptWorst)
 		}
 	}
 }

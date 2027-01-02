@@ -61,9 +61,6 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	if err != nil {
 		return nil, rep, err
 	}
-	for k := range pieces {
-		swept[k] = swept[k] || pieces[k].Gridded > 0
-	}
 	// The triangles of the surfaces that ship as they are come off the budget the others share.
 	shared, budget := slices.Clone(tris), opts.TargetTriangles
 	if budget > 0 {
@@ -99,19 +96,26 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 				}
 			}
 			pc.Mesh = f.SweepTube(pc, target)
-			if pc.Gridded > 0 {
-				// It was never in more triangles than these.
-				tris[k] = len(pc.Mesh.Indices) / 3
-			}
 			return
 		}
-		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && opts.DecimateRatio <= 0 {
+		ratio := opts.DecimateRatio
+		if pc.Gridded > 0 {
+			// There are no steps of a grid to smooth, and a share of the triangles is one of those the grid would have taken.
+			iters = 0
+			if target <= 0 && ratio > 0 {
+				target = max(int(ratio*float32(pc.Gridded)), scenesculpt.SculptMinShellTriangles)
+			}
+			if ratio, tris[k] = 0, len(pc.Mesh.Indices)/3; target >= tris[k] {
+				target = 0
+			}
+		}
+		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && ratio <= 0 {
 			return
 		}
 		ws := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.Mesh}})
 		// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 		organic := scenemesh.OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.SurfaceField(pc.Tag).HasSharp()}
-		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); errs[k] == nil {
+		if _, errs[k] = scenemeshops.ApplyMeshModifiersCtx(ctx, ws.Built, scenemesh.MeshProcessOptions{DecimateRatio: ratio, TargetTriangles: target, Organic: organic}); errs[k] == nil {
 			pc.Mesh = ws.Built.Drawables[0].Parts[0].Mesh
 		}
 	}); err != nil {
