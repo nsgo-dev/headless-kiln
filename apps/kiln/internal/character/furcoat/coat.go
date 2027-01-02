@@ -4,6 +4,7 @@ package furcoat
 import (
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
 	"image"
 	"math"
 
@@ -130,10 +131,12 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if err := o.Validate(); err != nil {
 		return Stats{}, err
 	}
+	phase.Mark("fur shares")
 	s, err := gather(b, d, cover)
 	if err != nil {
 		return Stats{}, err
 	}
+	phase.Mark("fur gather")
 	s.gain = 1 + o.Mottle
 	budget := o.Triangles
 	if budget == 0 {
@@ -151,10 +154,12 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if !known {
 		s.plant()
 	}
+	phase.Mark("fur plant")
 	c, err := s.skin(each, o.Length, l)
 	if err != nil {
 		return Stats{}, err
 	}
+	phase.Mark("fur skin")
 	near := c.neighbours()
 	c.keepColours(near)
 	c.calm(near)
@@ -166,11 +171,13 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 			o.keep(name, l)
 		}
 	}
+	phase.Mark("fur lengths")
 	if o.From != nil {
 		c.way = c.flow(*o.From)
 	}
 	c.untangle(o)
 	c.dropBare(true)
+	phase.Mark("fur untangle")
 	marked := len(c.idx) > 0 && s.blurs(c, o)
 	if !marked {
 		c.dropBare(false)
@@ -178,8 +185,10 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if len(c.idx) == 0 {
 		return Stats{}, ErrBare
 	}
+	phase.Mark("fur blurs")
 	c.unfold(marked)
 	stride := c.comb(o, shells)
+	phase.Mark("fur unfold+comb")
 	var colours image.Image
 	if marked {
 		s.plant()
@@ -193,6 +202,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 			c.uv[i] = [2]float64{c.uv[i][0] / tile, c.uv[i][1] / tile}
 		}
 	}
+	phase.Mark("fur colours")
 	st := Stats{Shells: shells, SkinTriangles: len(c.idx) / 3, SourceTriangles: len(s.tris), Density: 1e-4 / (o.cell() * o.cell())}
 	for t := 0; t < len(c.idx); t += 3 {
 		i, j, k := c.idx[t], c.idx[t+1], c.idx[t+2]
@@ -216,6 +226,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 			return Stats{}, err
 		}
 	}
+	phase.Mark("fur part")
 	return st, nil
 }
 

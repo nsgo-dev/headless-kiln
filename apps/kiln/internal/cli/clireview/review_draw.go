@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/parallel"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/phase"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -82,6 +83,7 @@ func (p *reviewPainter) view(s *reviewShot) *reviewView {
 
 // draw draws s, posing the model when it shows a moment.
 func (p *reviewPainter) draw(s *reviewShot, opts rendercore.Options, device rendercore.DeviceInfo) {
+	defer phase.Span("view " + s.text)()
 	v := p.view(s)
 	if s.moment != nil {
 		c, err := p.clip(s.moment)
