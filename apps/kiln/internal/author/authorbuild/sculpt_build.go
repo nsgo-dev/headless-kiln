@@ -423,7 +423,16 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	case o.Draft && explicitSize == draftAtlas:
 		bakeSize, bakeMax, bakeSpill = explicitSize, 2*explicitSize, scenecore3.MaxTextureSize
-		minDensity = draftTexels / float64(field.Bounds().Size().Len())
+		across := float64(field.Bounds().Size().Len())
+		minDensity = draftTexels / across
+		if !field.OnGPU() {
+			// A stripe of colour whose edges the smaller maps would fray keeps the larger ones, for it reads as a fault of the model.
+			least := draftTexelsCPU / across
+			if width := field.StripeWidth(); width > 0 {
+				least = max(least, stripeTexels/width)
+			}
+			minDensity = min(minDensity, least)
+		}
 	case explicitSize > 0:
 		bakeSize, bakeMax, bakeSpill = explicitSize, explicitSize, scenecore3.MaxTextureSize
 	case bakeNormals:
@@ -550,6 +559,9 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 		if pbrRes.Normal != nil {
 			nm = *pbrRes.Normal
+		}
+		if o.Draft {
+			doc.Diagnostics = append(doc.Diagnostics, draftDetail(field, &nm, pbrRes.Texel, rep.UVAtlasSize, inPath, sdoc.Name)...)
 		}
 	}
 	switch {
@@ -681,11 +693,36 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	return b, nil
 }
 
-// draftAtlas is the explicit texture size that a Draft build doubles where its charts would leave fewer than draftTexels texels along the model's diagonal: a close-up of kiln review, 270 pixels across an eighth of it on each side, then shows a texel on two pixels at most.
+// draftAtlas is the explicit texture size that a Draft build doubles where its charts would leave fewer than draftTexels texels along the model's diagonal: a close-up of kiln review, 270 pixels across an eighth of it on each side, then shows a texel on two pixels at most. Without a GPU, where the larger maps take a minute rather than a second, its close-ups are 200 pixels across and draftTexelsCPU is enough.
 const (
-	draftAtlas  = 1024
-	draftTexels = 576
+	draftAtlas     = 1024
+	draftTexels    = 576.0
+	draftTexelsCPU = 440.0
+	// stripeTexels is how many texels the narrowest stripe of a trim keeps in such a draft.
+	stripeTexels = 4
 )
+
+// draftFull is the size the maps of a full build grow to for fine detail.
+const draftFull = 2048
+
+// draftDetail says which fine detail the maps of a draft, size texels wide and each texel of them texel wide on the sculpt, leave out and a full build shows, so that nobody takes it for missing.
+func draftDetail(field *sceneclothedit2.SculptField, nm *scenesculpt.SculptNormalMap, texel float64, size int, inPath, name string) []diag.Diagnostic {
+	if size <= 0 || size >= draftFull || texel <= 0 {
+		return nil
+	}
+	lost := field.LostDetail(texel, texel*float64(size)/draftFull, nm.Layers)
+	if len(lost) == 0 {
+		return nil
+	}
+	return []diag.Diagnostic{{
+		Severity: diag.Info,
+		Code:     diag.CodeSculptDraftDetail,
+		Stage:    diag.StageExport,
+		File:     inPath,
+		Object:   name,
+		Message:  fmt.Sprintf("the draft's maps are too coarse for %s, which the full build shows", strings.Join(lost, ", and ")),
+	}}
+}
 
 // fullOnly are the findings of a build that only its full grid and maps of their full size can answer, which a Draft one leaves out.
 var fullOnly = []string{diag.CodeSculptSharpUnused, diag.CodeSculptNormalMapMiss, diag.CodeSculptNormalMapCoarse, diag.CodeSculptColorTextureSize}
