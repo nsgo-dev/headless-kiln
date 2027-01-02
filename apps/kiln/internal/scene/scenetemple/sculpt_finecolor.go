@@ -3,6 +3,7 @@ package scenetemple
 import (
 	"context"
 	"math"
+	"os"
 	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
@@ -96,7 +97,7 @@ func (b *colorBake) fineColors(ctx context.Context, size int, base []float32, sp
 					lo[a], hi[a] = min(lo[a], q.shown[a]), max(hi[a], q.shown[a])
 				}
 			}
-			if sum > 0 && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
+			if sum > 0 && os.Getenv("KILN_DM") != "all" && hi[0]-lo[0] <= colorStep && hi[1]-lo[1] <= colorStep && hi[2]-lo[2] <= colorStep {
 				for a := range 3 {
 					out[3*o+a] = float32(c[a] / sum)
 				}
