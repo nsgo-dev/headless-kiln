@@ -435,6 +435,60 @@ func (f *SculptField) PolygonizeFittedShellsCtx(ctx context.Context, maxTris int
 	return nil, ext, err
 }
 
+// BrokenTubesCtx tells which of pieces are tubes that thin out to an end, such as the locks of a head of hair, in a group where the grid was too coarse for one of them: where a tube gets thinner than a cell it has holes or comes apart into crumbs. SweepTube gives such a piece its surface without a grid.
+func (f *SculptField) BrokenTubesCtx(ctx context.Context, pieces []scenesculpt.SculptPiece) ([]bool, error) {
+	broken := make([]bool, len(pieces))
+	if f.Draft || f.Detail != nil || f.deform != nil {
+		return broken, nil
+	}
+	tips, faulty := make([]bool, len(pieces)), make([]bool, len(pieces))
+	if err := scenesculpt.ParallelCtx(ctx, len(pieces), func(k int) {
+		pc := &pieces[k]
+		if pc.Tag == 0 || pc.Fixed || len(pc.Mesh.Indices) == 0 {
+			return
+		}
+		sh := &f.Shells[pc.Tag-1]
+		if g := &f.Groups[sh.Group]; sh.Member < 0 || len(sh.members) != 1 || g.Blend || g.Detail != nil || g.Deform != nil {
+			return
+		}
+		least, ok := f.Prims[sh.Member].Thinnest()
+		if tips[k] = ok; !ok || least >= sh.Field.InternalVoxel {
+			return
+		}
+		surfaces := 1
+		if sh.Mirror >= 0 || sh.Field.MirAx >= 0 {
+			surfaces = 2
+		}
+		faulty[k] = meshFaults(pc.Mesh, surfaces) > 0
+	}); err != nil {
+		return nil, err
+	}
+	// The ends of a broken tube's siblings are to look like its own.
+	groups := map[int]bool{}
+	for k, bad := range faulty {
+		if bad {
+			groups[f.Shells[pieces[k].Tag-1].Group] = true
+		}
+	}
+	for k := range pieces {
+		broken[k] = tips[k] && groups[f.Shells[pieces[k].Tag-1].Group]
+	}
+	return broken, nil
+}
+
+// SweepTube is the surface of the tube of pc, a piece BrokenTubesCtx told of, and of its mirror image, in about tris triangles.
+func (f *SculptField) SweepTube(pc *scenesculpt.SculptPiece, tris int) render3d.Mesh {
+	sh := &f.Shells[pc.Tag-1]
+	across := sh.Mirror
+	if across < 0 {
+		across = sh.Field.MirAx
+	}
+	if across < 0 {
+		return f.Prims[sh.Member].Sweep(tris)
+	}
+	return scenesculpt.WithReflection(f.Prims[sh.Member].Sweep(tris/2), across)
+}
+
 // Lowered reports whether extracting f's shells sampled one at less than its resolution.
 func (f *SculptField) Lowered() bool { return len(f.lowered) > 0 }
 

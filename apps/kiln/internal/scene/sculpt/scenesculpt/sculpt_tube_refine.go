@@ -4,6 +4,8 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // TubeStation is one place along a compiled tube's centre line: its point, the cross-section's radius, half-width and unit side vector there, and the fraction of the tube's length.
@@ -180,4 +182,155 @@ func (t *compiledTube) Smoothed(maxPieces int) *compiledTube {
 	nt := t.Through(out)
 	nt.fine = true
 	return nt
+}
+
+// tipShare is how thin the last end of a tube is at most, as a share of its widest place, for it to be a lock that runs out to a point, and tipRun how many times its half-width there the point is long.
+const tipShare, tipRun = 0.4, 10
+
+// Thinnest is the least radius of a tube that Sweep can follow, and whether p is one: a tube that thins towards its last end, such as a lock of hair. One with a blunt end, such as a ribbon, is none: it has no tip to draw out.
+func (p *CompiledPrim) Thinnest() (float64, bool) {
+	t := p.Tube
+	if t == nil || t.Closed || t.Gather != nil || t.lobes != nil || len(t.Segs) == 0 {
+		return 0, false
+	}
+	least, widest, last := math.Inf(1), 0.0, 0.0
+	for _, st := range t.Stations(0) {
+		last = st.R + st.W
+		least, widest = min(least, st.R), max(widest, last)
+	}
+	return least, last <= tipShare*widest
+}
+
+// Sweep is the surface of p, a tube Thinnest knows, as rings of its cross-section along the centre line with closed ends, of about tris triangles and no more where that is enough for it. Each part of it is there however thin it is, which a grid does not say, and its last end runs out to a rounded point.
+func (p *CompiledPrim) Sweep(tris int) render3d.Mesh {
+	t := p.Tube
+	sts := t.Stations(0)
+	at := make([]float64, len(sts))
+	for i := 1; i < len(sts); i++ {
+		at[i] = at[i-1] + Dist3(sts[i].Pos, sts[i-1].Pos)
+	}
+	long := at[len(at)-1]
+	place := func(x float64) TubeStation {
+		i := 0
+		for i < len(at)-2 && at[i+1] < x {
+			i++
+		}
+		h := ClampF64((x-at[i])/max(at[i+1]-at[i], 1e-12), 0, 1)
+		a, b := &sts[i], &sts[i+1]
+		q := TubeStation{R: a.R + (b.R-a.R)*h, W: a.W + (b.W-a.W)*h}
+		for c := range 3 {
+			q.Pos[c], q.Side[c] = a.Pos[c]+(b.Pos[c]-a.Pos[c])*h, a.Side[c]+(b.Side[c]-a.Side[c])*h
+		}
+		return q
+	}
+	// A bend is as round as the lock is wide, or the rings would cross on its inside.
+	eased := func(x float64) TubeStation {
+		q := place(x)
+		for range 2 {
+			d := min((q.R+q.W)/2, x, long-x)
+			a, b := place(x-d), place(x+d)
+			q.R, q.W = q.R/2+(a.R+b.R)/4, q.W/2+(a.W+b.W)/4
+			for c := range 3 {
+				q.Pos[c], q.Side[c] = q.Pos[c]/2+(a.Pos[c]+b.Pos[c])/4, q.Side[c]/2+(a.Side[c]+b.Side[c])/4
+			}
+		}
+		return q
+	}
+	// A lock of few triangles needs them along it. One of many takes rounder rings too, for flat sides would let the lock beneath show through.
+	around := 6
+	for _, n := range [][2]int{{200, 8}, {400, 12}, {1200, 16}, {3000, 24}, {8000, 32}} {
+		if tris >= n[0] {
+			around = n[1]
+		}
+	}
+	// The first end is round, as the field has it: the rings beyond it, as shares of the radius.
+	domes := []float64{0.6, 0.95}
+	last := &sts[len(sts)-1]
+	run := ClampF64(tipRun*(last.R+last.W), long/50, long/5)
+	points := []float64{0.75, 0.5, 0.3, 0.14, 0.04}
+	ends := len(domes) + len(points)
+	// Each ring but the last starts two triangles a side, and the closing fans are one each.
+	between := max(tris/(2*around)-ends, 4)
+	var rings []TubeStation
+	dome := func(end TubeStation, way [3]float64, share float64) TubeStation {
+		end.Pos = scenecore3.Sub3(end.Pos, Scale3(way, -share*end.R))
+		end.R *= math.Sqrt(1 - share*share)
+		return end
+	}
+	out := Unit3(scenecore3.Sub3(sts[0].Pos, place(long/50).Pos))
+	for i := len(domes) - 1; i >= 0; i-- {
+		rings = append(rings, dome(place(0), out, domes[i]))
+	}
+	for i := range between {
+		rings = append(rings, eased((long-run)*float64(i)/float64(between-1)))
+	}
+	for _, left := range points {
+		q := eased(long - left*run)
+		keep := math.Sqrt(1 - (1-left)*(1-left))
+		q.R, q.W = q.R*keep, q.W*keep
+		rings = append(rings, q)
+	}
+	m := render3d.Mesh{}
+	vertex := func(v [3]float64) uint32 {
+		m.Positions = append(m.Positions, math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])})
+		return uint32(len(m.Positions) - 1)
+	}
+	root := vertex(rings[0].Pos)
+	curl := tubeSeg{curl: t.curl}
+	for i := range rings {
+		q := &rings[i]
+		tan := Unit3(scenecore3.Sub3(rings[min(i+1, len(rings)-1)].Pos, rings[max(i-1, 0)].Pos))
+		side := Unit3(scenecore3.Sub3(q.Side, Scale3(tan, scenecore3.Dot3(q.Side, tan))))
+		down := scenecore3.Cross3(tan, side)
+		for k := range around {
+			sin, cos := math.Sincos(2 * math.Pi * float64(k) / float64(around))
+			u := (q.R + q.W) * cos
+			v := math.Copysign(t.stands(q, math.Abs(u)), sin)
+			if k == 0 || 2*k == around {
+				v = 0
+			}
+			if t.curl > 0 && math.Abs(u) > 1e-12 {
+				v += curl.sheet(math.Abs(u), q.W, q.R)
+			}
+			vertex([3]float64{q.Pos[0] + u*side[0] + v*down[0], q.Pos[1] + u*side[1] + v*down[1], q.Pos[2] + u*side[2] + v*down[2]})
+		}
+	}
+	end := vertex(last.Pos)
+	n := uint32(around)
+	for k := range n {
+		next := (k + 1) % n
+		m.Indices = append(m.Indices, root, 1+next, 1+k)
+		for i := range uint32(len(rings) - 1) {
+			a, b := 1+i*n, 1+(i+1)*n
+			m.Indices = append(m.Indices, a+k, a+next, b+k, a+next, b+next, b+k)
+		}
+		top := 1 + uint32(len(rings)-1)*n
+		m.Indices = append(m.Indices, end, top+k, top+next)
+	}
+	m.Normals = make([]math3d.Vec3, len(m.Positions))
+	for i := 0; i < len(m.Indices); i += 3 {
+		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		f := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
+		for _, v := range [3]uint32{a, b, c} {
+			m.Normals[v] = m.Normals[v].Add(f)
+		}
+	}
+	for i := range m.Normals {
+		m.Normals[i] = m.Normals[i].Norm()
+	}
+	return m
+}
+
+// stands is how far the surface of a cross-section like q stands off its middle sheet, u from the centre line along the side.
+func (t *compiledTube) stands(q *TubeStation, u float64) float64 {
+	if t.Section == tubeStadium {
+		e := max(u-q.W, 0)
+		return math.Sqrt(max(q.R*q.R-e*e, 0))
+	}
+	x := max(1-Sq(u/max(q.R+q.W, 1e-12)), 0)
+	if t.Section == tubeEllipse {
+		return q.R * math.Sqrt(x)
+	}
+	// A lens bulges between rims as thick as its edge.
+	return q.R * ((1-t.Edge)*x + t.Edge*math.Sqrt(x))
 }
