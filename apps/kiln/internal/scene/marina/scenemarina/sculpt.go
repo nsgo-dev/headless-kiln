@@ -36,7 +36,7 @@ func CompileSculptGroups(doc *scenesculpt.SculptDoc, defaultK float64, docCB *fl
 		if err != nil {
 			return nil, nil, err
 		}
-		cg := scenesculpt.CompiledGroup{Name: name, Op: op, K: defaultK, Hand: g.Hand}
+		cg := scenesculpt.CompiledGroup{Name: name, Op: op, K: defaultK, Hand: g.Hand, Foot: g.Foot}
 		// A group's detail is evaluated in sculpt space, or in the group's frame when it sets one, so a pose that moves the members carries the pattern with them; the point is folded first onto the frame's side of the document's mirror plane, so a mirrored sculpt stays symmetric.
 		fr := scenesculpt.DetailFrame{S: 1, Fold: -1}
 		if gx != nil {

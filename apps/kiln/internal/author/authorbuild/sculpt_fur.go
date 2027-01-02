@@ -146,16 +146,18 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 				q := inv.TransformPoint(p.Mesh.Positions[v])
 				x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
 				tag := sc.ShellTag(pi, v)
+				// A foot kiln makes (shape: leg) is a surface of its own that wears the coat of its leg.
+				body := tag == 0 || field.Groups[field.Shells[tag-1].Group].Foot
 				sf, keep := near.At(tag, x, y, z)
 				sf.BlendOf(keep, x, y, z, 0, w, nil, mode)
 				laid[pi][v] = layerAt(tag, sf.Prims, keep.Prims, w, [3]float64{x, y, z})
 				wear := func(m, g int, share float64) {
 					// Fur would close the gaps between the fingers of a hand, so only a key grows it there.
-					if i := wearer(m, g); i >= 0 && g >= 0 && field.Groups[g].Hand != nil && wearers[i].fur.Named {
+					if i := wearer(m, g); i >= 0 && g >= 0 && field.Groups[g].Hand != nil && !field.Groups[g].Foot && wearers[i].fur.Named {
 						return
 					}
 					// The document's fur covers the fused solid; a separate group, such as an eye, a hat or a collar, has fur only where it or a material of its own says so.
-					if i := wearer(m, g); i >= 0 && (tag == 0 || !wearers[i].main && (!wearers[i].fur.Kin || g >= 0 && look.furry[g])) {
+					if i := wearer(m, g); i >= 0 && (body || !wearers[i].main && (!wearers[i].fur.Kin || g >= 0 && look.furry[g])) {
 						shares[pi][v*n+i] += float32(share)
 					}
 				}
@@ -260,6 +262,19 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 					c.Share = -1
 				}
 			}
+			if c.Share > 0 && len(field.Limbs) > 0 {
+				tag, q := sc.ShellTag(pi, v), inv.TransformPoint(d.Parts[pi].Mesh.Positions[v])
+				onFoot, length, full := tag > 0 && field.Groups[field.Shells[tag-1].Group].Foot, c.Share*longest[at]/scale, longest[at]/scale
+				for i := range field.Limbs {
+					var tucked bool
+					length, tucked = furOnLimb(&field.Limbs[i], [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}, length, onFoot)
+					c.Under = c.Under || tucked
+					if length < 0 {
+						break
+					}
+				}
+				c.Share = max(length/full, -1)
+			}
 			switch laid[pi][v] {
 			case laidOver:
 				c.Laid = true
@@ -273,6 +288,9 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 			seed := o.Seed
 			o = short
 			o.Seed = seed
+		}
+		if len(field.Limbs) > 0 && o.Triangles == 0 {
+			o.Triangles = leggedTriangles
 		}
 		if kept != nil {
 			o.Kept = kept(fmt.Sprintf("fur %d", at))
@@ -305,6 +323,51 @@ func growSculptFur(ctx context.Context, sc *sceneclothedit1.Scene, field *scenec
 		return nil, dropped("nothing that shows wears the sculpt's fur, so the file has none", "put fur on a material the sculpt's primitives use, or on the document for the fused solid"), nil
 	}
 	return out, nil, nil
+}
+
+// The fur of an animal's leg (shape: leg) gets shorter from the elbow or the knee down, to wristFur at the wrist or the hock and toeFur at the toes, shares of the height at the withers, since a longer one would hide the shape of the foot.
+const (
+	wristFur = .012
+	toeFur   = .005
+)
+
+// leggedTriangles is the budget of a coat that also covers such legs, whose toes would take the triangles of the ears.
+const leggedTriangles = furcoat.DefaultTriangles * 4 / 3
+
+// furOnLimb is how long fur of a length is at p on or near the leg l, below 0 on skin deep under the leg's or its foot's other surface and tucked where it runs out under that. onFoot is whether p is on the foot's own.
+func furOnLimb(l *scenesculpt.Limb, p [3]float64, length float64, onFoot bool) (long float64, tucked bool) {
+	sub := func(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+	dot := func(a, b [3]float64) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+	near, along := math.Inf(1), 0.0
+	for i, a := range l.Line[:len(l.Line)-1] {
+		d, q := sub(l.Line[i+1], a), sub(p, a)
+		t := 0.0
+		if n := dot(d, d); n > 0 {
+			t = min(max(dot(q, d)/n, 0), 1)
+		}
+		q = sub(q, [3]float64{t * d[0], t * d[1], t * d[2]})
+		if far := math.Sqrt(dot(q, q)) / l.Size; far < near {
+			near, along = far, float64(i)+t
+		}
+	}
+	// Leg and foot both wear fur where they meet, and each coat runs out under the other's, over tuck, on the skin that lies under it.
+	const tuck, hidden = .016, .04
+	under := dot(sub(p, l.Seam), l.Down) / l.Size
+	if onFoot {
+		under = -under
+	}
+	if near > .07 || under < 0 || !onFoot && under > hidden {
+		under = 0
+	}
+	if under >= tuck {
+		return -1, true
+	}
+	short := (wristFur + (toeFur-wristFur)*min(max(along-1, 0), 1)) * l.Size
+	ease := func(t float64) float64 { t = min(max(t, 0), 1); return t * t * (3 - 2*t) }
+	if short < length {
+		length += (short - length) * ease(along) * ease((.2-near)/.1)
+	}
+	return length * (1 - under/tuck), under > 0
 }
 
 // strokesIn are the strokes of a comb in the space of the written model, with their reflections when the sculpt is mirrored across axis, below 0 for none.
