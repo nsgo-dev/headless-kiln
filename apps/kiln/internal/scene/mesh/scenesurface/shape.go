@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 )
@@ -26,6 +25,7 @@ type shape struct {
 	// ledge is how far from its foot each piece gathers dirt, and deep the most any does.
 	ledge []float64
 	deep  float64
+	bound []bound
 }
 
 // form is what the shape does at a point: how sharp the convex edge beside it is, the slope of that per metre, and how deep it lies in a crevice.
@@ -39,7 +39,7 @@ func wearReach(e float64) float64 { return 0.012 * math.Pow(e, 0.75) }
 
 // newShape measures the pieces of the triangles tris, whose corners wind anticlockwise seen from outside. finest is the shortest reach worth measuring, a few texels of the maps.
 func newShape(tris [][3]vec, reach, finest float64) *shape {
-	s := &shape{bvh: scenecore8.NewSurfaceBVH(tris), normal: make([]vec, len(tris)), piece: make([]int32, len(tris)), deep: max(2.2*reach, finest)}
+	s := &shape{bvh: scenecore8.NewSurfaceBVH(tris), normal: make([]vec, len(tris)), piece: make([]int32, len(tris)), deep: max(2.2*reach, finest), bound: make([]bound, len(tris))}
 	pos := make([]vec, 0, 3*len(tris))
 	for _, t := range tris {
 		pos = append(pos, t[0], t[1], t[2])
@@ -48,6 +48,7 @@ func newShape(tris [][3]vec, reach, finest float64) *shape {
 	for t := range tris {
 		s.normal[t] = unit(cross(sub(tris[t][1], tris[t][0]), sub(tris[t][2], tris[t][0])))
 		s.piece[t] = int32(piece[t])
+		s.bound[t] = newBound(&tris[t], s.normal[t])
 	}
 	s.reach, s.hold, s.ledge = make([]float64, n), make([]float64, n), make([]float64, n)
 	half := halfWidths(pos, s.normal, piece, n)
@@ -122,110 +123,3 @@ func along(v, n vec) vec {
 
 // joint is how deep two sides of a crevice shelter a point.
 func (at *pair) joint() float64 { return min(1, at[0].weight+0.5*at[1].weight) }
-
-// creviceAt is the crevice of at alone, for a fraction of the work where the surface is made of many small faces: most of those around a point lie behind it or face away, which shows without the distance to them.
-func (s *shape) creviceAt(t int32, p vec) float64 {
-	n, piece, reach := s.normal[t], s.piece[t], s.reach[s.piece[t]]
-	limit := max(reach, s.deep)
-	var joints pair
-	s.bvh.Within(p, s.deep, func(ti int32) {
-		o := s.normal[ti]
-		c := dot(n, o)
-		if ti == t || c > 0.95 {
-			return
-		}
-		tri := &s.bvh.Tris[ti]
-		// A face shelters only what lies in front of it, or in the face itself.
-		a := sub(tri[0], p)
-		if behind := dot(a, o); behind > 2e-6 || behind < -s.deep {
-			return
-		}
-		if max(dot(a, n), dot(sub(tri[1], p), n), dot(sub(tri[2], p), n)) < -1e-3*limit {
-			return
-		}
-		deep := s.ledge[s.piece[ti]]
-		q, _, _ := scenecore4.ClosestPointOnTri(p, tri[0], tri[1], tri[2])
-		away := sub(q, p)
-		d := length(away)
-		if d >= deep {
-			return
-		}
-		up := dot(away, n)
-		if up < -1e-3*limit || s.piece[ti] == piece && d < reach && c > -0.6 && up <= 1e-3*reach && dot(away, o) >= -1e-3*reach {
-			return
-		}
-		facing := 1.0
-		if d > 1e-6 {
-			facing = max(0, -dot(away, o)/d)
-		}
-		joints.add(facing*(1-d/deep), d, along(away, n))
-	})
-	return joints.joint()
-}
-
-// at measures the shape at the point p of the triangle t.
-func (s *shape) at(t int32, p vec) form {
-	n, piece, reach := s.normal[t], s.piece[t], s.reach[s.piece[t]]
-	var edges, joints pair
-	var walls []side // of other parts, whose far is less by the gap they shelter
-	limit := max(reach, s.deep)
-	s.bvh.Within(p, limit, func(ti int32) {
-		if ti == t {
-			return
-		}
-		tri := &s.bvh.Tris[ti]
-		o := s.normal[ti]
-		c := dot(n, o)
-		if c > 0.95 {
-			return
-		}
-		q, _, _ := scenecore4.ClosestPointOnTri(p, tri[0], tri[1], tri[2])
-		away := sub(q, p)
-		d := length(away)
-		if d >= limit {
-			return
-		}
-		up := dot(away, n)
-		if s.piece[ti] == piece && d < reach && c > -0.6 && up <= 1e-3*reach && dot(away, o) >= -1e-3*reach {
-			turn := math.Acos(min(1, max(-1, c)))
-			edges.add(ease(dullTurn, sharpTurn, turn)*(1-d/reach), d, along(o, n))
-			return
-		}
-		if up < -1e-3*limit {
-			return
-		}
-		facing := 1.0 // for a point in the joint itself
-		if d > 1e-6 {
-			facing = max(0, -dot(away, o)/d)
-		}
-		if deep := s.ledge[s.piece[ti]]; d < deep {
-			joints.add(facing*(1-d/deep), d, along(away, n))
-		}
-		if s.piece[ti] != piece && facing > 0 {
-			rise := max(dot(sub(tri[0], p), n), dot(sub(tri[1], p), n), dot(sub(tri[2], p), n))
-			walls = append(walls, side{facing, d - 0.3*reach*ease(0, 0.03, rise/reach), along(away, n)})
-		}
-	})
-	for i := range edges {
-		// An edge below another part, or right beside one that stands higher, is out of the way of use: the rim of a hole a knob or a frame sits in.
-		e, open := &edges[i], s.hold[piece]
-		for _, w := range walls {
-			if e.weight > 0 && w.far < e.far-0.02*reach {
-				open = min(open, s.hold[piece]*(1-ease(0.2, 0.6, w.weight*dot(e.toward, w.toward))))
-			}
-		}
-		e.weight *= open
-	}
-	f := form{edge: min(1, edges[0].weight+edges[1].weight), crevice: joints.joint()}
-	for _, e := range edges {
-		for k := range f.slope {
-			f.slope[k] += e.toward[k] * e.weight
-		}
-	}
-	if l := length(f.slope); l > 0 {
-		for k := range f.slope {
-			f.slope[k] *= 1 / (l * reach)
-		}
-	}
-	return f
-}

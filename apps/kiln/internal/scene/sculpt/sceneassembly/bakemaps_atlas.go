@@ -213,6 +213,47 @@ func FinishEmissiveAtlasPair(size int, lin []float32, owner []int32, passes int,
 	return e.finish(passes, want16)
 }
 
+// AtlasMap is how DrawAtlas stores one of the maps it draws.
+type AtlasMap struct {
+	enc      atlasEncoding
+	fallback [3]float64
+}
+
+// SRGBMap stores linear colours in sRGB, NormalMap unit vectors, and LinearMap values in [0, 1], for which fallback stands where no texel is covered.
+func SRGBMap() AtlasMap { return AtlasMap{encodeSRGB, [3]float64{1, 1, 1}} }
+
+func NormalMap() AtlasMap { return AtlasMap{enc: encodeNormal} }
+
+func LinearMap(fallback [3]float64) AtlasMap { return AtlasMap{encodeLinear, fallback} }
+
+// DrawAtlas draws maps of size texels a side over the texels owner marks covered and grows their charts by margin texels. draw fills the covered texels of the rows from up to end, three values each, in one buffer per map. It is called band after band, so the floats held at a time do not grow with the atlas, and the images do not depend on the bands.
+func DrawAtlas(size int, owner []int32, margin int, maps []AtlasMap, draw func(from, end int, rows [][]float32) error) ([]*image.NRGBA, error) {
+	band := bakeBandRows(size)
+	sinks, held := make([]*atlasSink, len(maps)), make([][]float32, len(maps))
+	for i, m := range maps {
+		sinks[i] = newAtlasSink(size, owner, m.enc, m.fallback, margin, false)
+		held[i] = make([]float32, 3*size*band)
+	}
+	rows := make([][]float32, len(maps))
+	for from := 0; from < size; from += band {
+		end := min(from+band, size)
+		for i := range rows {
+			rows[i] = held[i][:3*size*(end-from)]
+		}
+		if err := draw(from, end, rows); err != nil {
+			return nil, err
+		}
+		for i, s := range sinks {
+			s.push(rows[i])
+		}
+	}
+	out := make([]*image.NRGBA, len(maps))
+	for i, s := range sinks {
+		out[i], _ = s.finish()
+	}
+	return out, nil
+}
+
 // emissiveRows holds the rows of an emissive map until the brightest texel, which scales them all, is known. Rows without light take no room.
 type emissiveRows struct {
 	size  int

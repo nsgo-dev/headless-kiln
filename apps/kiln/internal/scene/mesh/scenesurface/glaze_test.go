@@ -123,6 +123,7 @@ func TestCreviceAlone(t *testing.T) {
 	}
 	s := newShape(tris, 0.01, 0.001)
 	deep, open := 0, 0
+	around := &near{s: s}
 	for i := range tris {
 		for _, bw := range []vec{{1. / 3, 1. / 3, 1. / 3}, {0.98, 0.01, 0.01}, {0.1, 0.8, 0.1}} {
 			var p vec
@@ -131,7 +132,8 @@ func TestCreviceAlone(t *testing.T) {
 					p[a] += bw[k] * tris[i][k][a]
 				}
 			}
-			want, got := s.at(int32(i), p).crevice, s.creviceAt(int32(i), p)
+			around.look(int32(i), p, p)
+			want, got := around.at(p).crevice, around.creviceAt(p)
 			if math.Abs(got-want) > 1e-9 {
 				t.Fatalf("triangle %d at %v: a crevice of %g, at says %g", i, p, got, want)
 			}
