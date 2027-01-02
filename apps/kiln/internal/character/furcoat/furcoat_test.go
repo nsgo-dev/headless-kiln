@@ -353,7 +353,7 @@ func TestFurInsideAnotherPiece(t *testing.T) {
 			out++
 		}
 		if root.Y < -0.7 {
-			long = max(long, tip.Sub(root).Len())
+			long = max(long, float64(tip.Sub(root).Len()))
 		}
 	}
 	if out > 0 || long < 0.05 {

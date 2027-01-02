@@ -39,11 +39,11 @@ kiln review lamp.cad.yaml bird.sculpt.yaml -o look.png -at shade -at 0,1.2,.1,.1
 It builds, textures and joins the files and draws one sheet: large, four sides, close-ups of each `-at` (a part, material, file or place x,y,z,radius) and the clips. Sculpts are built as a draft.
 
 4. **Repair**: list everything that is wrong, in the picture and in the text, change all of it in one edit, and review again with `-at` on what you changed.
-5. **Judge it**, once a review shows no fault: two minutes that decide the result.
-   - Review with `-at` on the face or main feature and on every place where two things join, which the `joints` key of a CAD file fastens; follow the outline in the four sides.
+5. **Judge it**, once a review shows no fault: it decides the result.
+   - Review with `-at` on the face or main feature and on every place where two things join, which `joints` fastens in a CAD file (`handmade` for what hands made); follow the outline in the four sides.
    - Write one sentence of answer to each question of the text, from its tile, as someone who only has the request would, and note what `plainest` names.
    - Fix every answer that is not plainly good in one edit, review the same places again, repair what that broke.
-6. **Hand in**: the same call with `-glb thing.glb` builds in full and checks the mesh; read its text, its picture only if the text names something new. After an error `thing.glb` is the older one. Rig and clips come after the shape; `kiln review rigged.glb -o look.png` then shows every clip and says whether it loops, `-at 'clip=walk t=0.3 on=knee'` one moment from close by.
+6. **Hand in**: the same call with `-glb thing.glb` builds in full and checks the mesh; read its text, its picture only if that names something new. After an error `thing.glb` is the old one. Rig and clips come after the shape; `kiln review rigged.glb -o look.png` then shows every clip and says whether it loops, `-at 'clip=walk t=0.3 on=knee'` one moment close by.
 
 The recipes are `recipes/<recipe>.md` beside this file, in MCP `kiln://skill/recipes/<recipe>.md`.
 

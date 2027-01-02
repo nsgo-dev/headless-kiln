@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/partnodes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -161,6 +162,25 @@ func BuildCADSceneNamed(asm *cadcompile.CompiledAssembly) (*sceneclothedit1.Scen
 	return &sceneclothedit1.Scene{Path: asm.Name + ".cad.yaml", Built: b, MaterialNames: names}, names, surfaces
 }
 
+// CADPartNames names the solids of sc, a scene BuildCADSceneNamed made, after their parts and the groups those are in, for kiln rig to tell a figure's plates from its body by; nil for a model that is no figure.
+func CADPartNames(sc *sceneclothedit1.Scene) *autorig.PartNames {
+	var m autorig.Mesh
+	var owner []string
+	for _, d := range sc.Built.Drawables {
+		for _, p := range d.Parts {
+			at := int32(len(m.Positions))
+			for _, q := range p.Mesh.Positions {
+				m.Positions = append(m.Positions, [3]float64{float64(q.X), float64(q.Y), float64(q.Z)})
+				owner = append(owner, d.Object)
+			}
+			for t := 0; t+2 < len(p.Mesh.Indices); t += 3 {
+				m.Triangles = append(m.Triangles, [3]int32{at + int32(p.Mesh.Indices[t]), at + int32(p.Mesh.Indices[t+1]), at + int32(p.Mesh.Indices[t+2])})
+			}
+		}
+	}
+	return autorig.NameNested(m, func(v int) []string { return strings.Split(owner[v], ".") })
+}
+
 // cadDrawableSurfaces lists the distinct curved surfaces of one part's triangulated material groups and which one each triangle lies on. Every CAD part gets an entry, so that STEP export takes its provenance, even of no curved surface, over recognising features on its facets.
 func cadDrawableSurfaces(tris []cadcore.TriangulatedPart) scenecore.DrawableSurfaces {
 	var ds scenecore.DrawableSurfaces
@@ -226,5 +246,6 @@ func CompileCAD(doc *cadcore.Doc) (*cadcompile.CompiledAssembly, []diag.Diagnost
 		LoadMesh:          sceneclothedit3.LoadMeshTriangles,
 		SynthesizeTexture: authorbuild.SynthesizeCADTexture(0),
 		Stuff:             authorbuild.JointStuff,
+		Planks:            authorbuild.JointPlanks,
 	})
 }

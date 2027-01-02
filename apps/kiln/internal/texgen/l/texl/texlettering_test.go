@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface/typefacetest"
 )
 
 func TestTexLettering(t *testing.T) {
@@ -55,7 +57,28 @@ func TestTexLettering(t *testing.T) {
 	if !bytes.Equal(one, two) {
 		t.Error("the same words gave different bytes")
 	}
+	font := filepath.Join(dir, "small.ttf")
+	if err := os.WriteFile(font, typefacetest.Collect(typefacetest.Letters)[0], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if clean := write("font.png", "-text", "口々", "-font", font, "-dry", "0"); clean.Width < clean.Height {
+		t.Errorf("two letters of a font are %dx%d", clean.Width, clean.Height)
+	}
+	if dry := write("both.png", "-text", "お口", "-font", "brush:"+font); dry.Width < dry.Height {
+		t.Errorf("a letter of the brush and one of a font are %dx%d", dry.Width, dry.Height)
+	}
+	was := typeface.Dirs
+	typeface.Dirs = func() []string { return []string{dir} }
+	defer func() { typeface.Dirs = was }()
+	if found := write("none.png", "-text", "口 々", "-fonts").Fonts; len(found) != 1 || found[0].Ref != font {
+		t.Errorf("found %+v", found)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "none.png")); err == nil {
+		t.Error("-fonts wrote a picture")
+	}
 	for _, c := range []struct{ want, flag, value string }{
+		{"-font must be", "-font", "bold"},
+		{"has no T", "-font", font},
 		{"the brush has no strokes for 鬱", "-text", "鬱"},
 		{"-ink must be #RRGGBB", "-ink", "red"},
 		{"-align must be", "-align", "top"},

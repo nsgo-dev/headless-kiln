@@ -24,6 +24,10 @@ func (s *source) tuck(c *coarse, o Options) {
 		return unit(add(scale(n, 1-0.3*min(norm(lie), 1)), lie))
 	}
 	scenesculpt.Parallel(len(c.pos), func(i int) {
+		// What lies on another surface, as moss does, is made to grow out of it.
+		if c.laid[i] {
+			return
+		}
 		// What lies above a place inside another piece is the inner side of that piece.
 		depth, in, skin := math.Inf(1), false, [3]float64{}
 		s.all.Walk(c.pos[i], c.nrm[i], 0, math.Inf(1), func(ti int32) bool {
@@ -47,7 +51,7 @@ func (s *source) tuck(c *coarse, o Options) {
 	})
 }
 
-// pieces numbers the connected pieces of the mesh by place, nil when it is a single one.
+// pieces numbers the connected pieces of the mesh by place, nil when only one of them has fur.
 func (s *source) pieces() []uint32 {
 	up := make([]uint32, len(s.places))
 	for i := range up {
@@ -68,14 +72,11 @@ func (s *source) pieces() []uint32 {
 			a = min(a, b)
 		}
 	}
-	if len(s.allPlaces) == 0 {
-		return nil
+	furry := map[uint32]bool{}
+	for _, t := range s.tris {
+		furry[root(s.weld[t.part][t.v[0]])] = true
 	}
-	first, several := root(s.allPlaces[0][0]), false
-	for _, t := range s.allPlaces {
-		several = several || root(t[0]) != first
-	}
-	if !several {
+	if len(furry) < 2 {
 		return nil
 	}
 	for i := range up {

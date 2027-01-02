@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -43,7 +44,7 @@ func defineText3D(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON             bool
 	)
 	fs.StringVar(&text, "text", "", "UTF-8 `text` to build, with \\n for a line break and \\\\ for a backslash (required)")
-	fs.StringVar(&fontArg, "font", "regular", "TrueType or OpenType font `file`, or an embedded Go font: "+strings.Join(cadcore.TextFontNames(), ", "))
+	fs.StringVar(&fontArg, "font", "regular", "TrueType or OpenType font `file`, fonts.ttc#2 for font 2 of a collection, or an embedded Go font: "+strings.Join(cadcore.TextFontNames(), ", "))
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/text3d.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.Float64Var(&o.Size, "size", o.Size, "em `size` in metres")
@@ -81,11 +82,11 @@ func defineText3D(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if slices.Contains(cadcore.TextFontNames(), fontArg) {
 			o.Font, _ = cadcore.TextFont(fontArg)
 		} else {
-			data, err := os.ReadFile(fontArg)
+			face, err := typeface.Load(fontArg, "")
 			if err != nil {
 				return clicore.Usagef("-font: %v", err)
 			}
-			o.Font = data
+			o.Face = face.Font()
 		}
 
 		built, rep, err := authorglb.BuildText3D(o)
@@ -132,7 +133,7 @@ func defineText3D(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d glyphs on %d lines, %d tris, %d bytes)\n", out, rep.Glyphs, rep.Lines, rep.Triangles, doc.Bytes)
 			if len(rep.MissingGlyphs) > 0 {
-				fmt.Fprintf(a.Stdout, "missing glyphs in %s: %s\n", rep.Font, strings.Join(rep.MissingGlyphs, " "))
+				fmt.Fprintf(a.Stdout, "missing glyphs in %s: %s\n", rep.Font, strings.Join(rep.MissingGlyphs, " ")+typeface.Hint(o.Text, false))
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

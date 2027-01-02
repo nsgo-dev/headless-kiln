@@ -74,7 +74,7 @@ func TestFlat(t *testing.T) {
 
 // TestFlatFurShortensEarly checks that flat fur is short well before the place it leans over is, and as long as other fur on the far side of it.
 func TestFlatFurShortensEarly(t *testing.T) {
-	c := &coarse{pos: [][3]float64{{0, 0, 0}, {0, 0, -0.01}, {0, 0, 0.01}}, nrm: [][3]float64{{0, 1, 0}, {0, 1, 0}, {0, 1, 0}}}
+	c := &coarse{pos: [][3]float64{{0, 0, 0}, {0, 0, -0.01}, {0, 0, 0.01}}, laid: make([]bool, 3), nrm: [][3]float64{{0, 1, 0}, {0, 1, 0}, {0, 1, 0}}}
 	near := [][]uint32{{1, 2}, {0}, {0}}
 	o := Options{Length: 0.05, Comb: [3]float64{0, 0, -1}}
 	if s := c.slopes(near, o); s(0, 0) != growSlope || s(0, 1) != growSlope {

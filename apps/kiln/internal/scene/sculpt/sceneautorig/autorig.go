@@ -40,7 +40,7 @@ type AutoRigOptions struct {
 	Rigid string
 	// Bind gives pieces of the model wholly to one bone each: a piece's number in AutoRigReport.Pieces, or the name of a node or material whose pieces it takes, to the bone.
 	Bind map[string]string
-	// PartNames are the names of the model's connected solids kiln sculpt left in the file (see ReadPartNames), nil for none.
+	// PartNames are the names of the model's connected solids kiln sculpt or kiln cad left in the file (see ReadPartNames), nil for none.
 	PartNames *autorig.PartNames
 	// Store, when it is not nil, keeps the fit for later runs that change only Fingers and Bind.
 	Store autorig.Store

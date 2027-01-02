@@ -445,6 +445,8 @@ type groundSolid struct {
 func groundOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup, src int, srcs []int, groupByName map[string]int, names, what, field string, skip func(m int32) bool) (*groundSolid, error) {
 	f := &SculptField{Prims: prims[:len(prims):len(prims)], Groups: slices.Clone(groups), noDetail: true}
 	var tags []int32
+	// plates are those of the covers of the main solid that are named; those of a separate group are part of its ground.
+	var plates []int32
 	if strings.TrimSpace(names) == "" {
 		tags = []int32{-1}
 	} else {
@@ -455,7 +457,9 @@ func groundOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, grou
 			}
 			tag := int32(g)
 			if g < 0 {
-				tag = surfaceOf(prims, groups, on[0])
+				if tag = surfaceOf(prims, groups, on[0]); tag < 0 {
+					plates = append(plates, slices.DeleteFunc(slices.Clone(on), func(m int32) bool { return !prims[m].Plate })...)
+				}
 			} else if !groups[g].Separate {
 				tag = -1
 			}
@@ -470,7 +474,14 @@ func groundOf(doc *scenesculpt.SculptDoc, prims []scenesculpt.CompiledPrim, grou
 		if tag < 0 {
 			steps, _ = mainSteps(f, nil, -1)
 		} else {
-			for _, m := range solidMembers(f, tag) {
+			for _, m := range groups[tag].Members {
+				if prims[m].Op != "paint" {
+					steps = append(steps, coverTerm{[]int32{m}, prims[m].Op, prims[m].K})
+				}
+			}
+		}
+		if tag < 0 {
+			for _, m := range plates {
 				steps = append(steps, coverTerm{[]int32{m}, prims[m].Op, prims[m].K})
 			}
 		}
@@ -721,29 +732,22 @@ func layCoat(cp *scenesculpt.CompiledPrim, doc *scenesculpt.SculptDoc, p *scenes
 	return nil
 }
 
-// coatFringe is the paint that draws the fringe of the layer cp on what it lies on, one for each solid with a surface of its own.
-func coatFringe(cp *scenesculpt.CompiledPrim, prims []scenesculpt.CompiledPrim, groups []scenesculpt.CompiledGroup) []*scenesculpt.CompiledPrim {
+// coatFringe is the paint that draws the fringe of the layer cp on what it lies on, or nil without one. It is in no group, as a paint outside the groups colours the separate ones too.
+func coatFringe(cp *scenesculpt.CompiledPrim) *scenesculpt.CompiledPrim {
 	coat, ok := cp.Lay.(*scenelay.Coat)
 	if !ok || coat.Fringe() == nil {
 		return nil
 	}
 	fringe := coat.Fringe()
-	var on []int32
-	for _, m := range cp.Under {
-		if tag := surfaceOf(prims, groups, m); !slices.Contains(on, tag) {
-			on = append(on, tag)
-		}
+	paint := *cp
+	paint.Op, paint.Group, paint.Lay, paint.Cb, paint.K = "paint", -1, fringe, fringe.Soft(), 0
+	paint.Paints, paint.Kept, paint.Weighs, paint.Bone, paint.MirrorBone = true, true, false, -1, -1
+	paint.OwnCB, paint.Detail, paint.Pairs = false, nil, nil
+	relay := cp.Relay
+	paint.Relay = func(prims []scenesculpt.CompiledPrim) scenelay.Layer {
+		return relay(prims).(*scenelay.Coat).Fringe()
 	}
-	out := make([]*scenesculpt.CompiledPrim, len(on))
-	for k, tag := range on {
-		paint := *cp
-		paint.Op, paint.Group, paint.Lay, paint.Cb, paint.K = "paint", tag, fringe, fringe.Soft(), 0
-		paint.Paints, paint.Kept, paint.Weighs, paint.Bone, paint.MirrorBone = true, true, false, -1, -1
-		paint.OwnCB, paint.Detail, paint.Pairs = false, nil, nil
-		paint.Relay = func([]scenesculpt.CompiledPrim) scenelay.Layer { return fringe }
-		out[k] = &paint
-	}
-	return out
+	return &paint
 }
 
 // A small upright part that stands on something.

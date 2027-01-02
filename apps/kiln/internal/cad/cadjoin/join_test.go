@@ -221,3 +221,71 @@ func TestRow(t *testing.T) {
 		t.Errorf("bottom: %d joints", len(got))
 	}
 }
+
+// middles are the places of the heads of g, each of which has as many vertices as the others.
+func middles(g Joint) []cadcore.Vec3 {
+	out := make([]cadcore.Vec3, g.Heads)
+	n := len(g.Mesh.Verts) / g.Heads
+	for h := range out {
+		box := cadcore.EmptyBBox()
+		for _, v := range g.Mesh.Verts[h*n : (h+1)*n] {
+			box.Expand(v)
+		}
+		out[h] = box.Min.Lerp(box.Max, .5)
+	}
+	return out
+}
+
+// TestPlanks checks that no head stands on the seam between two of the boards a broad piece is drawn as: each is in the middle of one, and none on a sliver, while a number that is asked for only keeps clear of the seams.
+func TestPlanks(t *testing.T) {
+	const wide = .11
+	for _, c := range []struct {
+		name string
+		at   float64
+		want *Want
+	}{{"a seam in the middle", 0, nil}, {"a board in the middle", wide / 2, nil}, {"a sliver at an edge", .295, nil}, {"two asked for", .2, &Want{Kind: Nail, Count: 2}}} {
+		top := Part{Mesh: box(t, 1, .02, .6, 0, .01, 0), Stuff: Wood, Want: c.want, Planks: &Planks{Across: cadcore.Vec3{Z: 1}, At: c.at, Width: wide}}
+		got := Join([]Part{{Mesh: box(t, 1, .2, .6, 0, -.1, 0), Stuff: Wood}, top}, Options{All: true, Metal: true})
+		if len(got) != 1 || got[0].Heads < 2 || c.want != nil && got[0].Heads != 2 {
+			t.Errorf("%s: %+v", c.name, got)
+			continue
+		}
+		for _, p := range middles(got[0]) {
+			seam := c.at + wide*math.Floor((p.Z-c.at)/wide)
+			lo, hi := max(seam, -.3), min(seam+wide, .3)
+			if off := math.Abs(p.Z - (lo+hi)/2); c.want == nil && off > .002 || p.Z-lo < .008 || hi-p.Z < .008 {
+				t.Errorf("%s: a nail at %.3f on the board from %.3f to %.3f", c.name, p.Z, lo, hi)
+			}
+		}
+	}
+}
+
+// TestRoundNails checks that nails of brass and tacks have round heads, and that leather held by a row along the edge gets no more of them.
+func TestRoundNails(t *testing.T) {
+	hide := Part{Mesh: box(t, 1, .1, .5, 0, -.05, 0), Stuff: Soft}
+	board := func(w *Want) Part {
+		m := box(t, .9, .02, .1, 0, .01, 0)
+		return Part{Mesh: m, Stuff: Wood, Want: w, Edges: cadlay.Outlines(m, "sides")}
+	}
+	wood := Part{Mesh: hide.Mesh, Stuff: Wood}
+	dome, cone := len(headMesh(stud, .01, .004, 0, 0).Verts), len(headMesh(Nail, .01, .004, 0, 0).Verts)
+	for _, c := range []struct {
+		name  string
+		parts []Part
+		opts  Options
+		verts int
+	}{
+		{"iron", []Part{wood, board(nil)}, Options{All: true, Metal: true}, cone},
+		{"brass", []Part{wood, board(nil)}, Options{All: true, Metal: true, Round: true}, dome},
+		{"one of brass", []Part{wood, board(&Want{Kind: Nail, Round: true})}, Options{Metal: true}, dome},
+		{"leather", []Part{hide, board(nil)}, Options{All: true, Metal: true}, dome},
+	} {
+		if got := Join(c.parts, c.opts); len(got) != 1 || got[0].Kind != Nail || len(got[0].Mesh.Verts) != c.verts*got[0].Heads {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+	}
+	got := Join([]Part{hide, board(&Want{Along: true, Size: .01, Gap: .05})}, Options{All: true, Metal: true})
+	if len(got) != 1 || got[0].A != got[0].B {
+		t.Errorf("a board with a row of its own: %d joints", len(got))
+	}
+}

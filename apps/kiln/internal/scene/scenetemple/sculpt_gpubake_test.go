@@ -57,7 +57,7 @@ func mapDifference(a, b []byte, most int) (over float64, worst int) {
 	return float64(n) / float64(len(a)/4), worst
 }
 
-// TestBakeSculptPBRGPU holds the maps a hardware GPU bakes to the CPU's, for plain and detailed materials, a bent tube, whose normals come from finer pieces, a separate shell, a named surface and bands over solids, one of them painted.
+// TestBakeSculptPBRGPU holds the maps a hardware GPU bakes to the CPU's, for plain and detailed materials, a bent tube, whose normals come from finer pieces, a separate shell, hands reflected across the mirror plane, a named surface and bands over solids, one of them painted.
 func TestBakeSculptPBRGPU(t *testing.T) {
 	g := openBakeGPU(t)
 	const body = `version: 1
@@ -83,7 +83,15 @@ primitives:
   - {shape: band, on: arm, pos: [0.45, -0.01, 0.07], rot: [0, 0, 0.9], width: 0.06, thickness: 0.012, color: "#ccaa33"}
   - {shape: band, op: paint, on: trunk, pos: [0, 0.15, 0], width: 0.05, thickness: 0.01, color: "#dddddd", colorBlend: 0.01}
 `
-	for name, src := range map[string]string{"plain": fmt.Sprintf(body, ""), "surface": fmt.Sprintf(body, ", surface: scaly-hide"), "bands": bands} {
+	const hands = `version: 1
+resolution: 48
+mirror: x
+primitives:
+  - {name: torso, shape: ellipsoid, pos: [0, 1, 0], radii: [0.15, 0.2, 0.1], color: "#8a5a3a"}
+  - {name: arm, shape: capsule, a: [0.14, 1.1, 0], b: [0.5, 1.1, 0], radius: 0.03, color: "#8a5a3a"}
+  - {shape: hand, a: [0.49, 1.1, 0], b: [0.66, 1.1, 0], color: "#8a5a3a"}
+`
+	for name, src := range map[string]string{"hands": hands, "plain": fmt.Sprintf(body, ""), "surface": fmt.Sprintf(body, ", surface: scaly-hide"), "bands": bands} {
 		f := compilePBRSculpt(t, src)
 		cpu, res := bakeMaps(t, f, nil, 512)
 		if res.Texels != nil {

@@ -41,7 +41,7 @@ type QuadrupedOptions struct {
 	Gait string
 	// Map maps NSGo Game's quadruped roles, and its Tail chain, to the rig's bones; nil guesses them from the bone names.
 	Map *anim3d.BoneMap
-	// FPS is the key rate; a cycle or an idle is rounded to whole frames of it, so the clip loops on a frame.
+	// FPS is the key rate; a cycle or an idle is rounded to whole frames of it, so the clip loops on a frame. 0 takes 30, or for a small animal's quick gait as many times 30 as give every swing swingKeys keys.
 	FPS int
 	// Cycles is how many gait cycles (one footfall of each foot) the clip holds.
 	Cycles int
@@ -91,6 +91,13 @@ type QuadrupedReport struct {
 	Unmapped []string             `json:"unmapped,omitempty"`
 	Events   []animcore.GaitEvent `json:"events,omitempty"`
 }
+
+// swingKeys is the fewest keys a swing gets when no key rate is asked for, in steps of gaitFPS up to maxGaitFPS: between keys the joints turn evenly and the paw leaves its path, which with four keys sinks a cat's paw 5 mm into the ground.
+const (
+	swingKeys  = 8
+	gaitFPS    = 30
+	maxGaitFPS = 240
+)
 
 // quadGait is the shape of a gait. phase holds when each foot lands as a share of the cycle, in QuadrupedFeet order, with the right side leading; froude is the default speed. Lengths are in leg lengths and angles in degrees: pitch rocks the body nose up during the hind stance, flex rounds the back as the hind legs land and arches it half a cycle later, nod drops the neck over the fore stance, tail swings the tail up and down, and yaw and lateral bend and sway the body side to side once a cycle. waves is how many times the body bounces and the neck nods per cycle; peel is how far a paw pitches as it leaves the ground and curl how far further it folds in the swing.
 type quadGait struct {
@@ -182,8 +189,8 @@ func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimat
 func quadrupedClip(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimation, QuadrupedReport, error) {
 	var none scenecore4.GLBNodeAnimation
 	rep := QuadrupedReport{Gait: o.Gait}
-	if o.FPS <= 0 {
-		return none, rep, errors.New("clip quadruped: fps must be positive")
+	if o.FPS < 0 {
+		return none, rep, errors.New("clip quadruped: fps must not be negative")
 	}
 	if o.Cycles <= 0 {
 		o.Cycles = 1
@@ -209,6 +216,10 @@ func quadrupedClip(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAn
 		return none, rep, err
 	}
 	S := q.S
+	auto := o.FPS == 0
+	if auto {
+		o.FPS = gaitFPS
+	}
 	fps := float64(o.FPS)
 	var total float64
 	if o.Gait == QuadIdle {
@@ -245,6 +256,12 @@ func quadrupedClip(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAn
 		stride := 2.3 * S * math.Pow(v*v/(grav*S), 0.3)
 		if o.Stride > 0 {
 			stride = o.Stride
+		}
+		if auto {
+			for (1-g.duty)*stride/v*fps < swingKeys && fps < maxGaitFPS {
+				fps += gaitFPS
+			}
+			o.FPS = int(fps)
 		}
 		frames := max(4, int(math.Round(stride/v*fps)))
 		q.T = float64(frames) / fps

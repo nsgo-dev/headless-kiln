@@ -673,6 +673,7 @@ func runBatchJob(
 			runDevice.PinDevice(info)
 			a.WarnDevice(info)
 		}
+		c.HostClock = a.HostClock()
 		c.DeviceChanged = func(changed rendercore.DeviceInfo) {
 			info = changed
 			a.WarnDevice(changed)

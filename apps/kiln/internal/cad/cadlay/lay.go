@@ -97,7 +97,7 @@ func Lay(solids []Solid, sp Spec) ([]Piece, error) {
 		}
 	}
 	if len(l.charts) == 0 {
-		return nil, fmt.Errorf("the surface of %q is no wall, slope or round side a cover can follow", sp.OnName)
+		return nil, fmt.Errorf("the surface of %q is no wall, slope or round side a cover can follow; the cover of a *.sculpt.yaml lies on a body of any shape", sp.OnName)
 	}
 	if l.long, l.high = sp.Long, sp.High; l.long == 0 {
 		if l.long = l.f.long * min(across, 2*up); l.high > 0 {

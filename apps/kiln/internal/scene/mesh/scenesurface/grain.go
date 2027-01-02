@@ -68,7 +68,10 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 	if turn == "" && s != Bark && !coursed(s) {
 		for t, n := range face {
 			o := &shells[tri[t]]
-			out.put(pos, t, o, repeat, n)
+			out.put(pos, t, o, repeat, n, s == planks)
+		}
+		if unfolds(s) {
+			out.unfold(pos, tri, shells, repeat)
 		}
 		return out
 	}
@@ -90,12 +93,16 @@ func lay(pos []vec, tri []int, shells []shell, s Surface, turn Grain, repeat flo
 	return out
 }
 
-// put lays the triangle t boxed: from the side of the shell it faces most.
-func (l *laid) put(pos []vec, t int, o *shell, repeat float64, n vec) {
+// put lays the triangle t boxed: from the side of the shell it faces most. Boards set the seams of planks out from its middle.
+func (l *laid) put(pos []vec, t int, o *shell, repeat float64, n vec, boards bool) {
 	u, v := o.side(n)
+	off := o.offset
+	if boards {
+		off[0] = o.seamed(u, repeat)
+	}
 	l.u[t], l.v[t] = u, v
 	for k := range 3 {
-		l.uv[3*t+k] = [2]float64{dot(pos[3*t+k], u)/repeat + o.offset[0], dot(pos[3*t+k], v)/repeat + o.offset[1]}
+		l.uv[3*t+k] = [2]float64{dot(pos[3*t+k], u)/repeat + off[0], dot(pos[3*t+k], v)/repeat + off[1]}
 	}
 }
 
@@ -257,6 +264,12 @@ func flat(v, a vec) vec {
 	return unit(vec{v[0] - a[0]*d, v[1] - a[1]*d, v[2] - a[2]*d})
 }
 
+// flatLength is the length of v across the axis a.
+func flatLength(v, a vec) float64 {
+	d := dot(v, a)
+	return length(vec{v[0] - a[0]*d, v[1] - a[1]*d, v[2] - a[2]*d})
+}
+
 // lay places every face of the shell.
 func (w *wrap) lay() {
 	a := w.axis
@@ -377,6 +390,9 @@ const leastRoof = 0.2
 // meridian is the way up the outside of a round shell, for each height along its axis that has corners, lowest first. On a cone or a dome the courses are laid by it, so that they meet from face to face.
 type meridian []struct{ height, radius, length float64 }
 
+// ringed is a corner of a round shell: how high along its axis it lies and how far from it.
+type ringed struct{ height, radius float64 }
+
 // length is how far up the height h lies.
 func (m meridian) length(h float64) float64 {
 	i := sort.Search(len(m), func(i int) bool { return m[i].height >= h })
@@ -393,22 +409,39 @@ func (m meridian) length(h float64) float64 {
 // meridian returns the way up the faces sides of the shell about centre, or nil where they are upright and heights say it.
 func (w *wrap) meridian(sides []int, centre vec) meridian {
 	leans := false
-	type corner struct{ height, radius float64 }
-	var cs []corner
+	var cs []ringed
+	// long is the way up by the areas of the faces: a ring of them as far out as d covers 2 pi d times its width.
+	long := 0.0
 	for _, t := range sides {
+		if d := flatLength(sub(w.middle(t), centre), w.axis); d > 0 {
+			long += length(cross(sub(w.pos[3*t+1], w.pos[3*t]), sub(w.pos[3*t+2], w.pos[3*t]))) / (4 * math.Pi * d)
+		}
 		leans = leans || math.Abs(dot(unit(w.face[t]), w.axis)) > 0.35
 		for _, p := range w.pos[3*t : 3*t+3] {
-			d := sub(p, centre)
-			k := dot(d, w.axis)
-			cs = append(cs, corner{dot(p, w.axis), length(vec{d[0] - w.axis[0]*k, d[1] - w.axis[1]*k, d[2] - w.axis[2]*k})})
+			cs = append(cs, ringed{dot(p, w.axis), flatLength(sub(p, centre), w.axis)})
 		}
 	}
 	if !leans {
 		return nil
 	}
-	slices.SortFunc(cs, func(a, b corner) int { return cmp.Or(cmp.Compare(a.height, b.height), cmp.Compare(a.radius, b.radius)) })
+	slices.SortFunc(cs, func(a, b ringed) int { return cmp.Or(cmp.Compare(a.height, b.height), cmp.Compare(a.radius, b.radius)) })
+	// The corners of one ring lie at one height, or about it on what is made by hand: taken one by one those would lead in and out over and over.
+	var first meridian
+	for near := 1e-4; near < 0.1; near *= 3 {
+		m := upBy(cs, near*w.o.size[2])
+		if m[len(m)-1].length-m[0].length < 1.2*long {
+			return m
+		}
+		if first == nil {
+			first = m
+		}
+	}
+	return first
+}
+
+// upBy is the meridian through the corners cs, lowest first, of which those within near of the lowest of them make one ring.
+func upBy(cs []ringed, near float64) meridian {
 	var m meridian
-	near := 1e-4 * w.o.size[2]
 	for i := 0; i < len(cs); {
 		j, r := i, 0.0
 		for ; j < len(cs) && cs[j].height-cs[i].height <= near; j++ {

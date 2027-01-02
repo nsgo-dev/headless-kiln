@@ -523,7 +523,7 @@ func ApplyProjectedUV(m render3d.Mesh, cornerUV [][2]float64, triChart []int) (o
 		out.Normals = make([]math3d.Vec3, len(out.Positions))
 		for i := 0; i+2 < len(out.Positions); i += 3 {
 			n := out.Positions[i+1].Sub(out.Positions[i]).Cross(out.Positions[i+2].Sub(out.Positions[i]))
-			if n.LenSq() > 1e-12 {
+			if n.LenSq() > 0 {
 				n = n.Norm()
 			} else {
 				n = math3d.Vec3{Y: 1}

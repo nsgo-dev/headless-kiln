@@ -86,6 +86,9 @@ func (s *source) name(tris int, o Options) string {
 			floats(covers[v].Share, covers[v].Bare, covers[v].Line)
 			floats(s.normals[pi][v][:]...)
 			ints(int(s.weld[pi][v]))
+			if covers[v].Laid {
+				ints(1)
+			}
 		}
 	}
 	h.Write(buf)

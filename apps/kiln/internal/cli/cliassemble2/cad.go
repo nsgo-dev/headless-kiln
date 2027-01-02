@@ -40,6 +40,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
 )
 
 var CadCommand = &Command{
@@ -252,7 +253,14 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			if unwrapUV {
 				if err := authorbuild.SurfaceCAD(sc, 0); err != nil {
-					return err
+					d, ok := diag.FromLoadErr(err, diag.StageSchema)
+					if !ok {
+						return err
+					}
+					d.File = inPath
+					d.Line, d.Column = diag.FindField(raw, d.Field)
+					doc.Diagnostics = append(doc.Diagnostics, d)
+					return a.Finish(asJSON, &doc, &doc.JSONResult)
 				}
 			}
 		}
@@ -317,6 +325,9 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 				doc.Nodes = &count
+				if outBytes, err = sceneautorig.SetPartNames(outBytes, clicore.CADPartNames(sc)); err != nil {
+					return err
+				}
 			}
 			if colMode != nil {
 				col, err := clicore.FitCollision(sc, *colMode, parsed.Name)

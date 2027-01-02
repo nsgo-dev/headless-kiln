@@ -73,16 +73,16 @@ func newAmbientAction(a *action, p *animcore.GaitParams, o animcore.GaitOptions,
 			return nil, nil, err
 		}
 		s := a.side
-		a.keys = []actionKey{
-			{t: 0, elbow: restElbow, oelbow: restElbow},
-			{t: waveUp, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2.5 * s, lean: -2, bend: 5 * s, drop: 0.01, sway: -0.03 * s, headYaw: 3 * s, headPitch: 3, headRoll: 6 * s, hand: -0.45, jaw: 2},
-			// The hand is farthest out.
-			{t: waveUp - 0.03 + (waveDown-waveUp+0.03)/waveSwings, elbow: restElbow, oabd: 2, oelbow: 13, yaw: -3 * s, roll: -3 * s, lean: -2, bend: 6 * s, drop: 0.012, sway: -0.034 * s, headYaw: 3 * s, headPitch: 4, headRoll: 8 * s, hand: -0.45, jaw: 3, flow: true},
-			{t: waveDown - 0.04, elbow: restElbow, oabd: 2, oelbow: 12, yaw: -3 * s, roll: -2.5 * s, lean: -2, bend: 5 * s, drop: 0.01, sway: -0.03 * s, headYaw: 3 * s, headPitch: 3, headRoll: 6 * s, hand: -0.45, jaw: 2},
-			{t: 1, elbow: restElbow, oelbow: restElbow},
+		a.keys = []actionKey{{t: 0, elbow: restElbow, oelbow: restElbow}}
+		// The shoulders and the head go a little with the hand, from where it is farthest out to where it is nearest the head, which gives way to it.
+		for k := range 2*waveSwings + 1 {
+			out := 1.0 - 2*float64(k%2)
+			a.keys = append(a.keys, actionKey{t: waveUp - 0.03 + float64(k)*(waveDown-waveUp+0.03)/(2*waveSwings), elbow: restElbow, oabd: 2, oelbow: 12, yaw: -(3 + out) * s, roll: -(2.5 + 0.5*out) * s, lean: -2, bend: (5 - out) * s, drop: 0.01, sway: -(0.03 + 0.004*out) * s, headYaw: 3 * s, headPitch: 3, headRoll: (waveTilt - 2*out) * s, hand: -0.45, jaw: 2, flow: k > 0 && k < 2*waveSwings})
 		}
+		a.keys = append(a.keys, actionKey{t: 1, elbow: restElbow, oelbow: restElbow})
 		a.eventSpecs = []actionEvent{
-			{key: 2, name: "wave_peak", payload: a.sideName},
+			// The hand is farthest out after its first swing.
+			{key: 3, name: "wave_peak", payload: a.sideName},
 		}
 		a.duration = o.Duration
 		if a.duration <= 0 {
