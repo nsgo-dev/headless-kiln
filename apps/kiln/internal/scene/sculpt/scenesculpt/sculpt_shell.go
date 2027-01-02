@@ -224,8 +224,18 @@ type SculptSurfaces struct {
 	SampledTriangles int
 	Main             *SculptSurfaceInfo
 	Shells           []SculptShellInfo
+	// Strays are the parts a triangles budget was too small for.
+	Strays []SculptStray
 	// Extraction is what dual contouring did across every surface, for kiln sculpt's featureVertices and SculptSharpDiagnostics.
 	Extraction SculptExtraction
+}
+
+// SculptStray is a part that decimating the surface Tag to Target triangles would have lost: the point At lay By metres off what was left. Triangles is what the surface was given so that it stays, and Left how far off it still is, 0 when it stayed.
+type SculptStray struct {
+	Tag               int32
+	At                [3]float64
+	By, Left          float64
+	Target, Triangles int
 }
 
 // SculptSurfaceInfo reports the main solid's surface of a sculpt with separate shells: the triangles it extracted and kept, and its extracted area in square metres.

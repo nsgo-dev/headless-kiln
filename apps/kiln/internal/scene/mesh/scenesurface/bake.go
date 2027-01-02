@@ -252,11 +252,13 @@ func bakeWear(ctx context.Context, b *scenemodel.Built, o Options, pick *picker,
 		if tiles[key] != nil {
 			continue
 		}
-		t, err := draw(ctx, key, Options{Seed: o.Seed, Strength: o.Strength})
+		t, err := tileOf(ctx, key, Options{Seed: o.Seed, Strength: o.Strength, Kept: o.Kept})
 		if err != nil {
 			return err
 		}
-		tiles[key] = newTileMips(t, facets[i].skin.base)
+		if tiles[key], err = newTileMips(t, facets[i].skin.base); err != nil {
+			return err
+		}
 	}
 	for _, f := range facets {
 		if coats == nil && f.skin.bodies[f.tile] == nil {

@@ -289,3 +289,46 @@ func TestRoundNails(t *testing.T) {
 		t.Errorf("a board with a row of its own: %d joints", len(got))
 	}
 }
+
+// TestJoinInWideFile checks that two parts at the end of a wide file get the heads and the bead they get by themselves, in metres and in centimetres, and that parts 4 cm apart do not count as touching there.
+func TestJoinInWideFile(t *testing.T) {
+	laid := func(wide, gap, metre float64) []Joint {
+		at := func(m *cadcore.PolyMesh) *cadcore.PolyMesh {
+			m.Transform(cadcore.Mat4Scale(cadcore.Vec3{X: metre, Y: metre, Z: metre}))
+			return m
+		}
+		parts := []Part{
+			{Mesh: at(box(t, .4, .3, .4, 0, 0, 0)), Stuff: Steel},
+			{Mesh: at(box(t, .3, .01, .3, 0, .155+gap, 0)), Stuff: Steel},
+			{Mesh: at(box(t, .4, .3, .4, 1, 0, 0)), Stuff: Steel},
+			{Mesh: at(rod(t, .03, .6, cadcore.Mat4Identity(), 1, .3, 0)), Stuff: Steel},
+			{Mesh: at(box(t, .1, .1, .1, wide, 0, 0)), Stuff: Steel},
+		}
+		return Join(parts, Options{All: true, Metal: true, Metre: metre})
+	}
+	// The sizes of heads go by steps of the file's unit (snap), so each unit has its own.
+	wants := map[float64][]Joint{1: laid(2, 0, 1), 100: laid(2, 0, 100)}
+	for metre, want := range wants {
+		if len(want) != 2 || want[0].Kind != Rivet || want[1].Kind != Weld {
+			t.Fatalf("%g units to the metre: the plate and the rod get %v", metre, want)
+		}
+	}
+	for _, wide := range []float64{10, 50, 250} {
+		for _, metre := range []float64{1, 100} {
+			got, want := laid(wide, 0, metre), wants[metre]
+			if len(got) != len(want) {
+				t.Errorf("%g m wide, %g units to the metre: %d joints, want %d", wide, metre, len(got), len(want))
+				continue
+			}
+			for i, g := range got {
+				size, full := g.Mesh.Bounds().Size().Len()/metre, want[i].Mesh.Bounds().Size().Len()/metre
+				if g.Kind != want[i].Kind || g.Heads != want[i].Heads || math.Abs(size-full) > .01*full {
+					t.Errorf("%g m wide, %g units to the metre: %d %s over %.3f m, want %d %s over %.3f", wide, metre, g.Heads, g.Kind, size, want[i].Heads, want[i].Kind, full)
+				}
+			}
+		}
+		if got := laid(wide, .04, 1); len(got) != 1 {
+			t.Errorf("%g m wide: a plate 4 cm over the block is held by %d joints", wide, len(got)-1)
+		}
+	}
+}

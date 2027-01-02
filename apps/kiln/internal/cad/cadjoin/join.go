@@ -103,9 +103,11 @@ type Options struct {
 	All bool
 	// Metal is whether the file has a metal for nails, and Round whether that is brass.
 	Metal, Round bool
+	// Metre is how many of the parts' units make a metre, 0 for 1.
+	Metre float64
 }
 
-// The least and the largest head, as shares of the model's diagonal: a face with no room for the least gets none, and a larger one is a knob.
+// The least and the largest head, as shares of the model's scale (joiner.scale): a face with no room for the least gets none, and a larger one is a knob.
 const (
 	leastHead = .002
 	// seenHead is how wide a head is at least where its face has the room.
@@ -118,8 +120,8 @@ const (
 type joiner struct {
 	parts []Part
 	opts  Options
+	// diag is the model's diagonal.
 	diag  float64
-	eps   float64
 	trees []*cadcore.TriBVH
 	boxes []cadcore.BBox
 	faces map[int][]region
@@ -147,9 +149,23 @@ func newJoiner(parts []Part, opts Options) *joiner {
 		return nil
 	}
 	j.diag = all.Size().Len()
-	j.eps = bearGap * j.diag
 	return j
 }
+
+// roomy is the diagonal in metres up to which a model is looked at as a whole, so that its joints are sized by all of it.
+const roomy = 5
+
+// scale is what the joints of the given parts take their sizes from: the model's diagonal, but in a wide model no more than roomy or the smallest part, whichever is more. A street is not looked at from so far that the nails of a door have to be as large as a hand.
+func (j *joiner) scale(parts ...int) float64 {
+	least := math.Inf(1)
+	for _, i := range parts {
+		least = min(least, j.boxes[i].Size().Len())
+	}
+	return min(j.diag, max(roomy*cmp.Or(j.opts.Metre, 1), least))
+}
+
+// eps is how far apart parts a and b may be and still bear on each other.
+func (j *joiner) eps(a, b int) float64 { return bearGap * j.scale(a, b) }
 
 // First looks for what holds parts together in some pairs of them only, one for each part before the second of any, and says how many it worked out: tries at most, and none after the one whose joint enough says is the last it needs. It passes over the pairs skip reports.
 func First(parts []Part, opts Options, tries int, skip func(a, b int) bool, enough func(Joint) bool) int {
@@ -223,10 +239,10 @@ func (j *joiner) pairs() [][2]int {
 	var out [][2]int
 	for k, a := range order {
 		for _, b := range order[k+1:] {
-			if j.boxes[b].Min.X > j.boxes[a].Max.X+j.eps {
+			if j.boxes[b].Min.X > j.boxes[a].Max.X+bearGap*j.diag {
 				break
 			}
-			if cadcore.BoxesOverlap(j.boxes[a], j.boxes[b], j.eps) && j.may(a, b) {
+			if cadcore.BoxesOverlap(j.boxes[a], j.boxes[b], j.eps(a, b)) && j.may(a, b) {
 				out = append(out, [2]int{min(a, b), max(a, b)})
 			}
 		}
