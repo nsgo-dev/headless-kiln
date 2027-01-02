@@ -35,7 +35,8 @@ func (b *body) cloth(name, material string, grow float64) {
 func (b *body) trousers(material string, top, cuff float64) {
 	u := b.u
 	b.cloth("trousers", material, 0)
-	var nodes []node
+	nodes := []node{b.seatEnd()}
+	nodes[0].r += .002
 	for _, r := range b.stations() {
 		if r[0] < top-.02*u {
 			n := section3(b, r[0])
@@ -48,9 +49,11 @@ func (b *body) trousers(material string, top, cuff float64) {
 		n.r += .002
 		nodes = append(nodes, n)
 	}
-	b.put("hips", part{nodes: nodes, up: &vec{0, 0, 1}, flat: true, edge: .45, single: true, k: .012}).follow(b.trunkAt)
+	b.put("hips", part{nodes: nodes, up: &vec{0, 0, 1}, flat: true, single: true, k: .012}).follow(b.trunkAt)
 	g := b.glute
 	b.put("hipsBack", part{pos: vec{.86 * b.hip[0], b.hip[1] - .018*u, b.seat()}, radii: vec{g[0] + .003, g[1] + .003, g[2] + .003}, k: .03 * u, bone: hips})
+	b.on.grow = .0022
+	b.pelvis()
 	b.on.grow = .003
 	b.saddle()
 	b.on.grow = 0
