@@ -583,39 +583,24 @@ func (cv *compiledCover) mapBody(b *CoverBody) *coverlay.Map {
 // traceMeridian is the line of points the stations' rays at azimuth phi meet. A tube's rays run from its centre line out, so that they stop at its own wall and not at its next bend; any other body's run in from outside, so that they meet its outer surface.
 func traceMeridian(b *CoverBody, st []coverStation, phi, reach float64) coverlay.Meridian {
 	var m coverlay.Meridian
-	h := 1e-5 * reach
-	flat := true
+	// The rows start at the edge of the flat underside of a cut, which ends past the station last, where there is one.
+	flat, last := true, -1
 	for k := range st {
 		s := &st[k]
-		d := scenecore1.Add3(Scale3(s.u, s.cos*math.Cos(phi)), Scale3(s.v, s.cos*math.Sin(phi)))
-		d = Unit3(scenecore1.Add3(d, Scale3(s.t, s.sin)))
-		var p [3]float64
-		ok := false
-		if len(b.Line) > 1 {
-			if b.Dist(s.c) < 0 {
-				p, ok = coverTrace(b.Dist, s.c, d, reach)
-			}
-		} else {
-			p, ok = coverTrace(b.Dist, scenecore1.Add3(s.c, Scale3(d, reach)), Scale3(d, -1), 1.5*reach)
-		}
+		p, ok := s.meets(b, phi, reach)
 		if !ok {
 			continue
 		}
-		p = b.seat(p)
 		if s.lower && flat {
-			var g [3]float64
-			for c := range 3 {
-				q, r := p, p
-				q[c] += h
-				r[c] -= h
-				g[c] = b.Dist(q) - b.Dist(r)
-			}
-			if scenecore3.Dot3(Unit3(g), s.t) < -coverFlat {
-				// Still on the flat underside of a cut: the rows start at its edge.
+			if b.cutAt(p, s.t, reach) {
+				last = k
 				m.P, m.Cum = append(m.P[:0], p), append(m.Cum[:0], 0)
 				continue
 			}
 			flat = false
+			if last >= 0 {
+				m.P[0] = b.cutEdge(st[last], *s, m.P[0], phi, reach)
+			}
 		}
 		l := 0.0
 		if n := len(m.P); n > 0 {
@@ -628,6 +613,56 @@ func traceMeridian(b *CoverBody, st []coverStation, phi, reach float64) coverlay
 		m.P, m.Cum = append(m.P, p), append(m.Cum, l)
 	}
 	return m
+}
+
+// meets is where the station's ray at azimuth phi meets the body.
+func (s *coverStation) meets(b *CoverBody, phi, reach float64) (p [3]float64, ok bool) {
+	d := scenecore1.Add3(Scale3(s.u, s.cos*math.Cos(phi)), Scale3(s.v, s.cos*math.Sin(phi)))
+	d = Unit3(scenecore1.Add3(d, Scale3(s.t, s.sin)))
+	if len(b.Line) > 1 {
+		if b.Dist(s.c) < 0 {
+			p, ok = coverTrace(b.Dist, s.c, d, reach)
+		}
+	} else {
+		p, ok = coverTrace(b.Dist, scenecore1.Add3(s.c, Scale3(d, reach)), Scale3(d, -1), 1.5*reach)
+	}
+	if !ok {
+		return p, false
+	}
+	return b.seat(p), true
+}
+
+// cutAt is whether the body's surface at p is the flat underside of a cut across the axis t.
+func (b *CoverBody) cutAt(p, t [3]float64, reach float64) bool {
+	h := 1e-5 * reach
+	var g [3]float64
+	for c := range 3 {
+		q, r := p, p
+		q[c] += h
+		r[c] -= h
+		g[c] = b.Dist(q) - b.Dist(r)
+	}
+	return scenecore3.Dot3(Unit3(g), t) < -coverFlat
+}
+
+// cutEdge is the edge of a flat underside that the ray of station in still meets, at p, and that of the next one, out, does not. Started from p itself, one row's plates would reach under the body by more at one azimuth than at the next.
+func (b *CoverBody) cutEdge(in, out coverStation, p [3]float64, phi, reach float64) [3]float64 {
+	if !out.lower || in.c != out.c {
+		return p
+	}
+	lo, hi := math.Atan2(in.sin, in.cos), math.Atan2(out.sin, out.cos)
+	for range 16 {
+		s := in
+		a := (lo + hi) / 2
+		s.cos, s.sin = math.Cos(a), math.Sin(a)
+		q, ok := s.meets(b, phi, reach)
+		if !ok || !b.cutAt(q, s.t, reach) {
+			hi = a
+			continue
+		}
+		lo, p = a, q
+	}
+	return p
 }
 
 // coverRows is how the rows lie on one body: n rows a pitch apart from start, in metres along the mean meridian, their plates length long and width wide, and whether one more plate caps the top.
@@ -824,7 +859,7 @@ func (cv *compiledCover) layBody(b *CoverBody, bi int, plan *CoverPlan) ([]cover
 				pl.w += math.Min(2*off*math.Tan(math.Acos(ClampF64(turn, 0, 1))/2), .6*w)
 			}
 			raise := .5 * jt * h * cv.rnd(bi, &pl, 2)
-			if j%2 == 1 && cv.overlap >= 0 {
+			if j%2 == 1 && cv.overlap > 0 {
 				// Every other plate stands a little prouder, so neighbours in one plane still read as two.
 				raise += .4 * h
 			}
@@ -1055,7 +1090,7 @@ func LayCover(doc *SculptDoc, e *expandedPrim, bodies []CoverBody, plans []Cover
 			}
 			j := len(out)
 			xf := &RepeatXform{Geom: true, S: cv.scale, Rotated: true, R: pl.r, Off: pl.origin()}
-			out = append(out, expandedPrim{P: p, Path: e.Path + "#" + strconv.Itoa(j), Src: e.Src, J: j, Xf: xf, frame: e.frame, Plate: true, Skirt: pl.skirt / cv.scale})
+			out = append(out, expandedPrim{P: p, Path: e.Path + "#" + strconv.Itoa(j), Src: e.Src, J: j, Xf: xf, frame: e.frame, Plate: true, Edge: cv.overlap <= 0 && cv.shape == "panel", Skirt: pl.skirt / cv.scale})
 			out[j].bindPlate(doc, b, pl)
 		}
 	}

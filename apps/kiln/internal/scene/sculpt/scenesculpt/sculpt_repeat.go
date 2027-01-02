@@ -237,6 +237,8 @@ type expandedPrim struct {
 	On string `json:"-" yaml:"-" xml:"-"`
 	// Plate is whether a cover laid the primitive (LayCover), and Ride the bones of the chain it then follows, nil for none.
 	Plate bool `json:"-" yaml:"-" xml:"-"`
+	// Edge is whether the plates of its cover lie edge to edge, with no row over the next, and are cut where they meet (scenepiece.CutJoints).
+	Edge bool `json:"-" yaml:"-" xml:"-"`
 	// Skirt is how far under a plate its solid goes on, to close the space down to its body (compiledCover.closeUnder), in the primitive's own units.
 	Skirt float64    `json:"-" yaml:"-" xml:"-"`
 	Ride  *PlateRide `json:"-" yaml:"-" xml:"-"`

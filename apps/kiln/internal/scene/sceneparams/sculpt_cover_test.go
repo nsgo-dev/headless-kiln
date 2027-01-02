@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -319,6 +320,22 @@ func TestSculptCoverKeys(t *testing.T) {
 			t.Errorf("%s lies at %v, outside the quarter from +z to +x", quarter.Paths[i], c)
 		}
 	}
+	// One plate a row, each in the middle of the stretch, or a quarter of a plate to either side of it.
+	column := func(stagger string) []float64 {
+		f := compile(panel, "rows: 3, size: .9, from: .2, to: .8, around: [1.2, 1.9415926]"+stagger)
+		var at []float64
+		for _, i := range first(plates(f)) {
+			c := scenesculpt.PlateFace(&f.Prims[i])
+			at = append(at, math.Atan2(c[0], c[2])-math.Pi/2)
+		}
+		return at
+	}
+	if at := column(", stagger: 0"); len(at) != 3 || slices.ContainsFunc(at, func(a float64) bool { return math.Abs(a) > 1e-3 }) {
+		t.Errorf("without a stagger the plates of a column lie %v off its middle", at)
+	}
+	if at := column(""); len(at) != 3 || at[0]*at[1] >= 0 || math.Abs(at[0]) < .1 {
+		t.Errorf("the plates of a column lie %v off its middle, want either side in turn", at)
+	}
 	studs := compile("shape: ellipsoid, radii: [.02, .02, .01]", "overlap: -1")
 	for _, i := range first(plates(studs)) {
 		if r := studs.Prims[i].Radii; scenesculpt.Dist3(r, [3]float64{.02, .02, .01}) > 1e-12 {
@@ -417,5 +434,27 @@ primitives:
 		if last := size(list[len(list)-1]); last > largest {
 			t.Errorf("%s: the plate at the pole is %.3f m across and the largest of the others %.3f m", form, last, largest)
 		}
+	}
+}
+
+// TestSculptCoverCutEdge checks that the first row hangs as low all round a body cut flat below: it starts at the edge of the cut, not at the last step of the map before it.
+func TestSculptCoverCutEdge(t *testing.T) {
+	f := compileSculptYAML(t, `version: 1
+smoothness: .03
+groups: [{name: dome}, {name: plates, surface: separate, shells: member}]
+primitives:
+- {group: dome, shape: ellipsoid, pos: [0, .12, 0], radii: [.33, .42, .425]}
+- {group: dome, shape: ellipsoid, pos: [0, .115, 0], radii: [.36, .07, .455], k: .06}
+- {group: dome, shape: box, op: subtract, pos: [0, -.375, 0], size: [2, 1, 2]}
+- {group: plates, shape: panel, thickness: .03, k: 0, outline: [[-1, -1], [1, -1], [1, 1], [-1, 1]], cover: {on: dome, size: .1, rows: 1, from: 0, to: .3, lift: 0, overlap: 0}}
+`)
+	list, _ := plates(f)
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, i := range list {
+		b, _ := scenesculpt.PrimBounds(&f.Prims[i])
+		lo, hi = min(lo, b[1]), max(hi, b[1])
+	}
+	if len(list) < 16 || hi-lo > .012 {
+		t.Errorf("%d plates reach down to between %.4f and %.4f", len(list), lo, hi)
 	}
 }

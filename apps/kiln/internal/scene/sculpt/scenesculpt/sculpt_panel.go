@@ -221,6 +221,17 @@ func (pn *compiledPanel) outline(u, v float64) float64 {
 	return d
 }
 
+// Inset is how far in metres the point p lies in from the outline of a plate cut from one, negative outside it, and how far off its sheet's middle, or 0 and 0 for any other primitive.
+func (cp *CompiledPrim) Inset(p [3]float64) (in, off float64) {
+	if cp.Panel == nil {
+		return 0, 0
+	}
+	pn := cp.Panel
+	lx, ly, lz := cp.Local(p[0], p[1], p[2])
+	u, v, n := pn.Local(Scale3([3]float64{lx, ly, lz}, 1/pn.Scale))
+	return -pn.outline(u, v) * pn.Scale, n * pn.Scale
+}
+
 // meridian is the place of (rho, y) relative to the wrap: v, the distance along it from its first point, n, the signed distance off it (outward positive), and r, the radius of the nearest point. Beyond either end the meridian runs on straight along its end segment.
 func (pn *compiledPanel) meridian(rho, y float64) (v, n, r float64) {
 	w := pn.Wrap
