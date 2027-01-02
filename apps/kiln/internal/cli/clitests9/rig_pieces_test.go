@@ -409,6 +409,94 @@ primitives:
 - {name: belt, group: cloth, shape: panel, thickness: .022, aspect: .82, wrap: [[.172,.95],[.172,.9]], outline: [[-.6,0],[.6,0],[.6,.045],[-.6,.045]]}
 `
 
+// guardCAD is a body of mail in one skin under plates that stand in groups by the limb they cover.
+const guardCAD = `version: 1
+name: guard
+units: m
+materials: {steel: {color: '#b4bcc6', metallic: 1, roughness: .3}, mail: {color: '#3d4249', roughness: .6}}
+parts:
+- name: body
+  material: mail
+  primitive: revolve
+  scale: [1, 1, .74]
+  profile: [[0, .78], [.1, .78], {smooth: [[.14, .85], [.12, .96], [.15, 1.12], [.12, 1.2], [.07, 1.25], [.07, 1.32]]}, [0, 1.32]]
+  ops:
+  - {op: union, parts: [{name: sleeve, primitive: cylinder, radius: .047, from: [.14, 1.19, 0], to: [.485, .79, 0], pattern: {kind: mirror}}, {name: hose, primitive: cone, radiusBottom: .05, radiusTop: .08, from: [.131, .05, 0], to: [.095, .86, 0], pattern: {kind: mirror}}]}
+  - {op: remesh, resolution: 60}
+- {name: head, material: steel, parts: [{name: helmet, primitive: sphere, radius: .13, move: [0, 1.43, 0]}]}
+- {name: torso, material: steel, parts: [{name: cuirass, primitive: pipe, outerRadius: .175, innerRadius: .165, height: .28, scale: [1, 1, .8], move: [0, 1.06, 0]}]}
+- name: arm
+  material: steel
+  move: [.14, 1.19, 0]
+  rotDeg: [0, 0, 40.8]
+  pattern: {kind: mirror}
+  parts:
+  - {name: rerebrace, primitive: pipe, outerRadius: .062, innerRadius: .054, height: .14, move: [0, -.13, 0]}
+  - {name: vambrace, primitive: pipe, outerRadius: .058, innerRadius: .05, height: .15, move: [0, -.38, 0]}
+  - {name: gauntlet, primitive: box, size: [.05, .1, .09], move: [0, -.55, 0]}
+- name: leg
+  material: steel
+  move: [.1, 0, 0]
+  pattern: {kind: mirror}
+  parts:
+  - {name: cuisse, primitive: pipe, outerRadius: .092, innerRadius: .084, height: .2, move: [.005, .62, 0]}
+  - {name: greave, primitive: pipe, outerRadius: .075, innerRadius: .067, height: .24, move: [.02, .26, 0]}
+  - {name: sabaton, primitive: box, size: [.1, .07, .24], move: [.03, .035, .04]}
+`
+
+// TestRigCADPlates rigs a figure of a CAD file whose plates are parts of a group a limb: the .glb keeps the parts' own names, so each plate turns with its one bone while the mail bends.
+func TestRigCADPlates(t *testing.T) {
+	dir := t.TempDir()
+	src, model, rigged := filepath.Join(dir, "guard.cad.yaml"), filepath.Join(dir, "guard.glb"), filepath.Join(dir, "rigged.glb")
+	if err := os.WriteFile(src, []byte(guardCAD), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln %s: exit %d\n%s%s", strings.Join(args, " "), code, stdout, stderr)
+		}
+		return stdout
+	}
+	run("cad", src, "-o", model)
+	var rep sceneautorig.AutoRigReport
+	if err := json.Unmarshal([]byte(run("rig", model, "-o", rigged, "-json")), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Jointed {
+		t.Error("taken for a jointed figure")
+	}
+	bones := map[string]string{"head": "Head", "cuirass": "Chest", "rerebrace": "UpperArm", "vambrace": "LowerArm", "gauntlet": "Hand", "cuisse": "UpperLeg", "greave": "LowerLeg", "sabaton": "Foot"}
+	found := 0
+	for _, p := range rep.Pieces {
+		name, _, two := strings.Cut(p.Name, "_")
+		want := bones[name]
+		if two {
+			side := "Left"
+			if p.Min[0]+p.Max[0] < 0 {
+				side = "Right"
+			}
+			want = side + want
+		}
+		switch {
+		case name == "body" && len(p.Bones) == 1:
+			t.Errorf("the mail is stiff on %v", p.Bones)
+		case bones[name] != "":
+			found++
+			if !slices.Equal(p.Bones, []string{want}) {
+				t.Errorf("%s follows %v, want %s", p.Name, p.Bones, want)
+			}
+		}
+	}
+	if found != 14 {
+		t.Errorf("%d plates are known by name: %+v", found, rep.Pieces)
+	}
+	if _, codes := rigCheckIssues(t, rigged); len(codes) > 0 {
+		t.Errorf("rigcheck: errors %v", codes)
+	}
+}
+
 // pageSculpt is a body in a coat to the knee with a cord round its hem.
 const pageSculpt = `version: 1
 name: page

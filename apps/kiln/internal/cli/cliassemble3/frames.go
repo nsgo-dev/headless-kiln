@@ -259,6 +259,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			defer c.Tracer.Close()
 			c.PinDevice(info)
+			c.HostClock = a.HostClock()
 			c.DeviceChanged = func(info rendercore.DeviceInfo) {
 				m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
 				a.WarnDevice(info)

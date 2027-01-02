@@ -414,7 +414,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 
 	// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, and bakeSpill the largest an explicit size gives way to where they do not.
 	bakeSize, bakeMax, bakeSpill := 0, 0, 0
-	// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
+	// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave, or the narrowest stripe its edges, when 2048 allows.
 	minDensity := 0.0
 	switch {
 	case !bakeColors && !bakeNormals && !bakeAO && !bakeORM && !bakeLight:
@@ -442,6 +442,10 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		bakeSize, bakeMax = 1024, 2048
 	default:
 		bakeSize, bakeMax = 512, 2048
+		// Whether the charts fit says nothing of what the maps must show: a mesh of fewer, larger charts would get the smaller texture, and its stripes would blur.
+		if width := field.StripeWidth(); width > 0 {
+			minDensity = stripeTexels / width
+		}
 	}
 
 	// The triangles those paints colour get more texels than the rest of the surface, so a face is sharp without a texture that is large for all of it.
@@ -664,7 +668,7 @@ const (
 	draftAtlas     = 1024
 	draftTexels    = 576.0
 	draftTexelsCPU = 440.0
-	// stripeTexels is how many texels the narrowest stripe of a trim keeps in such a draft.
+	// stripeTexels is how many texels the narrowest stripe of a trim keeps in such a draft, and in maps of colour and shade alone whose size is auto.
 	stripeTexels = 4
 )
 

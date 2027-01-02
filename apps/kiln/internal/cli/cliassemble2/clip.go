@@ -116,7 +116,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&importEngines, "engine", "", "import-settings: "+clibakemaps.ImportEnginesUsage+"; events: write the clips' events for an engine's importer to -o instead of editing them: unity (a ModelImporter clipAnimations fragment for the model's .meta), unreal (a sidecar JSON and the editor Python script that applies it) or godot (an AnimationLibrary .tres), for every clip or the -clip one; aimoffset: the one engine the clips and blend space are written for: nsgo (default, <stem>.aimoffset.animgraph.yaml), unreal (<stem>.aimoffset.py, building an Aim Offset), unity (<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D)")
 	fs.StringVar(&ikTarget, "ikrig-target", "", "import-settings -engine unreal: the target IK Rig `asset` the IK Retargeter maps a humanoid or quadruped onto (default "+animimport.UnrealMannequinIKRig+", the UE5 mannequin's, for a humanoid; a quadruped gets no retargeter without one)")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones (quadruped: NSGo Game's quadruped roles and Tail chain, with profile: quadruped; creature: the bird, serpent, hexapod or spider profile kiln rig -map-out writes)")
-	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
+	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame; quadruped: a multiple of 30 that gives a small animal's quick swings 8 keys when unset")
 	fs.StringVar(&cyclesStr, "cycles", "", "walk, run, carry, push, pull: `N` cycles of two steps (default 1); swim, crawl, prone: N stroke or crawl cycles (default 1); quadruped: N gait cycles, one footfall of each paw (default 1); creature: N wavelengths, steps of every leg, wingbeats or hops (default 1)")
 	fs.StringVar(&platformAnim, "platform-anim", "", "walk, run: timeline cutscene `file` carrying the rig with the rigid motion of -ground")
 	fs.BoolVar(&g.Stairs, "stairs", false, "walk, run: fit footfalls to level treads and clear risers on -ground")
@@ -575,8 +575,13 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 				summary += fmt.Sprintf(", %s: %s", layer, strings.Join(rep.States[layer], " > "))
 			}
 		case quad:
+			// 0 keys a small animal's quick gait finer.
+			rate := 0
+			if fpsSet {
+				rate = fps
+			}
 			var rep animclipedit.QuadrupedReport
-			an, rep, err = animclipedit.Quadruped(model, animclipedit.QuadrupedOptions{Gait: lf.gait, Map: bm, FPS: fps, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration, Lead: g.Side})
+			an, rep, err = animclipedit.Quadruped(model, animclipedit.QuadrupedOptions{Gait: lf.gait, Map: bm, FPS: rate, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration, Lead: g.Side})
 			if err != nil {
 				return fail(err)
 			}

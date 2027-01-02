@@ -395,7 +395,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			if err != nil {
 				return err
 			}
-			c.PathDevice, c.Tracer, c.DeviceChanged = hw, new(rendercore.Tracer), setDevice
+			c.PathDevice, c.Tracer, c.DeviceChanged, c.HostClock = hw, new(rendercore.Tracer), setDevice, a.HostClock()
 			if hw != nil {
 				defer hw.Close()
 			}

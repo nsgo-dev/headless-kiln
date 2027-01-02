@@ -16,7 +16,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		fn  string
 		obj *formspec.Object
 	}{
-		{"Parse", cadDocObj}, {"parseEdges", cadEdgesObj}, {"parseFasten", cadFastenObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", CadPartObj},
+		{"Parse", cadDocObj}, {"parseEdges", cadEdgesObj}, {"parseFasten", cadFastenObj}, {"parseHand", cadHandObj}, {"parseFolds", cadFoldsObj}, {"parseHem", cadHemObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", CadPartObj},
 		{"parseOn", cadOnObj}, {"parseSheen", cadSheenObj}, {"parseSubsurface", cadSubsurfaceObj}, {"parseTexture", cadTextureObj}, {"parseCoats", cadCoatObj}, {"parseAlign", cadAlignObj}, {"parseAxisAlign", cadAxisAlignObj}, {"parsePattern", cadPatternObj}, {"parseJitter", cadJitterObj}, {"parseCover", cadCoverObj}, {"parseHeap", cadHeapObj}, {"parseCurve", cadCurveObj},
 		{"parseOp", cadOpObj}, {"parseRegion", cadRegionObj}, {"parseEdgeSelector", cadEdgeSelObj}, {"parseFaceSelector", cadFaceSelObj},
 		{"parseProfileEntry", cadSegObj}, {"parseProfileShape", cadShapeObj}, {"parseMotion", cadMotionObj}, {"parseTrack", cadTrackObj},

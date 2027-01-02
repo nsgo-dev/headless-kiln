@@ -436,10 +436,15 @@ func TestRigGoblin(t *testing.T) {
 		t.Skip("sculpts the goblin")
 	}
 	dir := t.TempDir()
-	obj := filepath.Join(dir, "goblin.obj")
-	if code, st, stderr := clitest1.RunCapture(t, "sculpt", filepath.Join("..", "..", "examples", "goblin", "goblin_body.sculpt.yaml"), "-resolution", "64", "-target-tris", "6000", "-color-texture", "off", "-ao-map", "off", "-orm-map", "off", "-normal-map", "off", "-o", obj, "-json"); code != clicore.ExitOK {
-		t.Fatalf("sculpt: exit %d\n%s\n%s", code, st, stderr)
+	sculpt := func(resolution string) string {
+		t.Helper()
+		obj := filepath.Join(dir, "goblin"+resolution+".obj")
+		if code, st, stderr := clitest1.RunCapture(t, "sculpt", filepath.Join("..", "..", "examples", "goblin", "goblin_body.sculpt.yaml"), "-resolution", resolution, "-target-tris", "6000", "-color-texture", "off", "-ao-map", "off", "-orm-map", "off", "-normal-map", "off", "-o", obj, "-json"); code != clicore.ExitOK {
+			t.Fatalf("sculpt: exit %d\n%s\n%s", code, st, stderr)
+		}
+		return obj
 	}
+	obj := sculpt("64")
 	rigged, rr := clitest4.RigModel(t, dir, obj)
 	for _, d := range rr.Diagnostics {
 		if d.Severity != diag.Info {
@@ -503,9 +508,15 @@ func TestRigGoblin(t *testing.T) {
 		t.Errorf("sampled %d face vertices", face)
 	}
 
-	// The goblin is bald: its big ears and the jowls under its chin, outside the skull's core, are not hair.
-	if _, cr := clitest4.RigModel(t, dir, obj, "-chains", "hair"); len(cr.Chains) != 0 {
-		t.Errorf("-chains hair on the bald goblin fits %+v", cr.Chains)
+	// The goblin is bald: its big ears and the jowls under its chin, outside the skull's core, are not hair, whether or not the chin touches the chest on the grid it was sculpted on.
+	for _, resolution := range []string{"58", "64", "80", "96"} {
+		bald := obj
+		if resolution != "64" {
+			bald = sculpt(resolution)
+		}
+		if _, cr := clitest4.RigModel(t, dir, bald, "-chains", "hair"); len(cr.Chains) != 0 {
+			t.Errorf("-chains hair on the bald goblin sculpted at %s fits %+v", resolution, cr.Chains)
+		}
 	}
 }
 

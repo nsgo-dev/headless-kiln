@@ -79,3 +79,17 @@ func TestSculptDraftDetail(t *testing.T) {
 		}
 	}
 }
+
+// TestSculptStripeAtlas checks that maps of colour and shade alone grow for a hem too narrow for them, however few the charts, and not for a wide one.
+func TestSculptStripeAtlas(t *testing.T) {
+	for _, c := range []struct {
+		width string
+		want  int
+	}{{"0.06", 512}, {"0.004", 1024}, {"0.002", 2048}} {
+		src := "version: 1\nname: flag\nresolution: 32\nmaterials: [{name: cloth, color: '#406080', aoDarken: 0.2}]\nprimitives:\n- {shape: panel, material: cloth, thickness: .02, wrap: [[.3, 1.2], [.3, .9]], outline: [[-.5,0],[.5,0],[.5,.25],[-.5,.25]], trim: {width: " + c.width + ", color: '#d9a441'}}\n"
+		b, _ := buildGlow(t, src, DefaultSculptOptions())
+		if b.Process.UVAtlasSize != c.want {
+			t.Errorf("a hem of %s: maps of %d texels, want %d", c.width, b.Process.UVAtlasSize, c.want)
+		}
+	}
+}

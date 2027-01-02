@@ -312,6 +312,25 @@ func TestPartNames(t *testing.T) {
 	}
 }
 
+func TestNameNested(t *testing.T) {
+	m, names := gnome()
+	pm := splitPieces(m)
+	path := func(v int) []string { return []string{"figure", names[pm.of[v]], "panel"} }
+	if n := NameNested(m, path); n == nil || len(n.Solids) != len(names) {
+		t.Fatalf("named %v", n)
+	}
+	if n := NameNested(m, func(int) []string { return []string{"table", "leg"} }); n != nil {
+		t.Errorf("a table keeps names for kiln rig: %v", n)
+	}
+	for in, want := range map[string]string{
+		"leg/cuisse/rim": "cuisse/rim/leg", "leg/mail": "leg/mail", "leg/rim": "leg/rim", "body/arm/couter_1": "couter_1/body/arm", "head/helmet": "head/helmet", "torso/belt": "belt/torso", "leg/sabaton/plate": "sabaton/plate/leg", "leg": "leg",
+	} {
+		if got := strings.Join(whatFirst(strings.Split(in, "/")), "/"); got != want {
+			t.Errorf("%s is %s, want %s", in, got, want)
+		}
+	}
+}
+
 func TestKindOfNames(t *testing.T) {
 	for name, want := range map[string]partKind{
 		"cap": partHead, "mushroom_hat": partHead, "Eyebrows": partHead, "tunic/forearm": partTorso, "robeBody": partTorso,

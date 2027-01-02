@@ -1,6 +1,8 @@
 package scenesurface
 
 import (
+	"math"
+
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
@@ -26,6 +28,53 @@ func (o *Options) suits(s Surface, quarried bool, e float64, pos []vec, tri []in
 		}
 	}
 	return out
+}
+
+// The boards across the tile of planks, and where in each of them the seam to the next is.
+const (
+	tileBoards = 8
+	tileSeam   = 0.97
+)
+
+// seamed is the offset across the tile of planks at which the seams on the side of o whose boards lie side by side along u are set out from its middle: with a seam there or the middle of a board, whichever leaves the wider boards at the edges. Which of the tile's boards are there stays random.
+func (o *shell) seamed(u vec, repeat float64) float64 {
+	width, mid := 0.0, 0.0
+	for k, a := range o.axes {
+		if d := dot(a, u); math.Abs(d) > 0.9 {
+			width, mid = o.size[k], o.mid[k]*d
+		}
+	}
+	edge := func(boards float64) float64 {
+		if f := boards - math.Floor(boards); f > 1e-3 {
+			return f
+		}
+		return 1
+	}
+	half := width / repeat * tileBoards / 2
+	at := tileSeam
+	if edge(half+0.5) >= edge(half) {
+		at -= 0.5
+	}
+	return (math.Floor(o.offset[0]*tileBoards)+at)/tileBoards - mid/repeat
+}
+
+// Seams tells where the planks meet that Dress draws on a piece of wood with the triangle corners pos, in metres, in a model whose longest side is extent: wherever across·p is at plus a whole number of widths. It is not ok for what is narrow enough to be one board and for what is not in one piece.
+func Seams(pos [][3]float64, extent float64) (across [3]float64, at, width float64, ok bool) {
+	tri, n := pieces(pos)
+	if n != 1 {
+		return across, 0, 0, false
+	}
+	o := &layOut(pos, tri, n, 0)[0]
+	if !o.broad() {
+		return across, 0, 0, false
+	}
+	k := 0
+	if o.size[1] > o.size[0] {
+		k = 1
+	}
+	across = o.axes[k]
+	repeat := (&Options{}).repeat(planks, extent)
+	return across, (tileSeam/tileBoards - o.seamed(across, repeat)) * repeat, repeat / tileBoards, true
 }
 
 // mixed reports whether the pieces of a material of s can need two surfaces, and built is the one of them that is made of many boards or stones.

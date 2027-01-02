@@ -72,6 +72,8 @@ type SculptField struct {
 	ResKey    string `json:"-" yaml:"-" xml:"-"`
 	// clip is, for a blend shell, 1 + the index of the group whose shell it is: the field is then the fused sculpt's cut to where that group's field is within the group's k, the fillet's reach (sculpt_shell.go). 0 for every other field.
 	Clip int `json:"-" yaml:"-" xml:"-"`
+	// clipAx is, for a blend shell sampled on one side of the mirror plane and reflected, 1 + the axis it is reflected across: its grid then bounds the reflection too, for what reads the field there, as the bake of its maps does. 0 for every other field.
+	clipAx int
 	// sharp lists every sharp primitive of the sculpt in file order with the boxes their gate tests a cell against, sized for this field's voxel; only those this field's fold visits gate its cells (sculpt_sharp.go).
 	Sharp []scenesculpt.SculptSharpPrim `json:"-" yaml:"-" xml:"-"`
 	// detail is the document's surface detail, applied to the whole folded field in sculpt space; nil for none.
@@ -425,9 +427,6 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 			expanded = slices.Replace(expanded, i, i+1, ribs...)
 		}
 		if w := expanded[i].Worn; w != nil {
-			if w.Group >= 0 {
-				groups[w.Group].Members = append(groups[w.Group].Members, int32(i))
-			}
 			prims, paths, srcs = append(prims, *w), append(paths, expanded[i].Path), append(srcs, expanded[i].Src)
 			continue
 		}
@@ -957,7 +956,7 @@ func CompileSculptCtx(ctx context.Context, doc *scenesculpt.SculptDoc, resOverri
 				return nil, err
 			}
 		}
-		for _, paint := range coatFringe(&cp, prims, groups) {
+		if paint := coatFringe(&cp); paint != nil {
 			carried = append(carried, e.WornBy(paint)...)
 		}
 		lo, hi := scenesculpt.PrimBounds(&cp)

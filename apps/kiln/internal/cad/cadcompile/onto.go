@@ -3,7 +3,9 @@ package cadcompile
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadwrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/draw/typeface"
 )
 
 // paintDepth is how thick letters laid on a surface are by themselves, as a share of their size: a coat of paint, clear of the surface it lies on at any distance.
@@ -45,6 +48,28 @@ func (c *compiler) ontoSurface(pd *cadcore.PartDecl, vars map[string]float64, sc
 	return s, true
 }
 
+// face reads the font file of a text, nil when it names none.
+func (c *compiler) face(pd cadcore.PartDecl, obj string) (*typeface.Face, bool) {
+	if pd.FontFile == "" || c.faces[pd.FontFile] != nil {
+		return c.faces[pd.FontFile], true
+	}
+	f, err := typeface.Load(pd.FontFile, filepath.Dir(c.doc.File))
+	if err != nil {
+		code := diag.CodeCADGeometry
+		if errors.Is(err, fs.ErrNotExist) {
+			code = diag.CodeMissingAsset
+		}
+		fix := ""
+		if found := typeface.Find(pd.Text, pd.Font == cadcore.BrushFont); len(found) > 0 {
+			fix = fmt.Sprintf("name a font file relative to this file, or one of this machine that draws the text, such as %q", found[0].Ref)
+		}
+		c.err(code, pd.Span, "font", obj, err.Error(), fix)
+		return nil, false
+	}
+	c.faces[pd.FontFile] = f
+	return f, true
+}
+
 // fitOnto checks what places pd beside its onto, and gives a text without a size the one that fills the surface as a sign's lettering does.
 func (c *compiler) fitOnto(pd *cadcore.PartDecl, vars map[string]float64, scope map[string]placed, obj string) bool {
 	for _, k := range []struct {
@@ -67,7 +92,11 @@ func (c *compiler) fitOnto(pd *cadcore.PartDecl, vars map[string]float64, scope 
 	if !ok {
 		return false
 	}
-	m, err := cadcore.Text(cadcore.TextOptions{Text: pd.Text, Font: pd.Font, Size: 1, Depth: 1, Align: pd.TextAlign, Segs: 1, Vertical: pd.Vertical})
+	face, ok := c.face(*pd, obj)
+	if !ok {
+		return false
+	}
+	m, err := cadcore.Text(cadcore.TextOptions{Text: pd.Text, Font: pd.Font, Face: face, Size: 1, Depth: 1, Align: pd.TextAlign, Segs: 1, Vertical: pd.Vertical})
 	if err != nil {
 		// The text says what is wrong with it when it is built.
 		return true

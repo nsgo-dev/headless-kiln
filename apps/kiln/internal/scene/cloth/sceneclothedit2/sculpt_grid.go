@@ -386,11 +386,14 @@ func (f *SculptField) clipTo(d, gd, bd float64) float64 {
 	return math.Max(d, math.Max(gd-f.Groups[f.Clip-1].K, bd))
 }
 
-// clipBox is the box distance from (x, y, z) to the grid shrunk by 1.5 voxels: negative inside, and at least 1.5 voxels on every corner of the grid's faces, so no surface of a blend shell reaches them. It changes by at most 1 per metre.
+// clipBox is the box distance from (x, y, z) to the grid shrunk by 1.5 voxels: negative inside, and at least 1.5 voxels on every corner of the grid's faces, so no surface of a blend shell reaches them. A reflected shell's box is the grid's on the grid's side of the mirror plane and its mirror image on the other. It changes by at most 1 per metre.
 func (f *SculptField) clipBox(x, y, z float64) float64 {
 	p := [3]float64{x, y, z}
 	n := [3]int{f.Nx, f.Ny, f.Nz}
 	m := 1.5 * f.InternalVoxel
+	if c := f.clipAx - 1; c >= 0 && (p[c] < 0) != (f.MinB[c] < 0) {
+		p[c] = -p[c]
+	}
 	d := math.Inf(-1)
 	for c := range 3 {
 		d = max(d, f.GridCoord(c, 0)+m-p[c], p[c]-f.GridCoord(c, n[c])+m)

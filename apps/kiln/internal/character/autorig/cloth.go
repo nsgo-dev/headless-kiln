@@ -345,10 +345,11 @@ func (c *clothing) fitSkirtChains(f *fitter, compact bool) {
 	}
 }
 
-// hairHang is how far below the head's pivot a sector's hair must reach for fitHair to give it a chain, and lockHang how far once the hair at the back reaches hairHang, both as shares of the pivot's depth under the top of the head. Ears, jowls and other parts sticking out of a bald head beside the skull's core reach at most a little below the pivot, about as far as a bob's locks beside the face, but not at the back, where hair hangs down the nape; once the back says it is hair, a bob ending at the jaw gives every sector it covers a chain.
+// hairHang is how far below the head's pivot a sector's hair must reach for fitHair to give it a chain, and lockHang how far once the hair at the back reaches hairHang, both as shares of the pivot's depth under the top of the head. Ears, jowls and other parts sticking out of a bald head beside the skull's core reach at most a little below the pivot, about as far as a bob's locks beside the face, but not at the back, where hair hangs down the nape; once the back says it is hair, a bob ending at the jaw gives every sector it covers a chain. neckHang is how far below the joint the head turns about hair must reach as well, in voxels, over most of the sector (see hangs): the height of the jaw is a guess on a face whose chin hangs over its neck, and where it comes out too high the jaw's own corners hang below it.
 const (
 	hairHang = 0.25
 	lockHang = 0.08
+	neckHang = 1.2
 )
 
 // lockReach is how far out from the skull's core, in voxels, hair stands at a lock fitHair gives a chain of its own: farther than the hair lying on the scalp, as an ahoge or a swept-up fringe stands.
@@ -402,13 +403,13 @@ func (c *clothing) fitHair(f *fitter, region []int8, m Mesh, compact bool) {
 	}
 	margin := math.Max(2*g.h, hairHang*headLen)
 	back := math.Min(lows[3], math.Min(lows[4], lows[5]))
-	long := back < pivot[1]-margin
+	long := back < pivot[1]-margin && (c.hangs(f, hairAngles[3], half) || c.hangs(f, hairAngles[4], half) || c.hangs(f, hairAngles[5], half))
 	if long {
 		margin = math.Max(g.h, lockHang*headLen)
 	}
 	for i, a := range hairAngles {
 		lowY := lows[i]
-		if i == 0 || ((compact || !c.face) && (i == 1 || i == 7)) || counts[i] < 20 || !(lowY < pivot[1]-margin) {
+		if i == 0 || ((compact || !c.face) && (i == 1 || i == 7)) || counts[i] < 20 || !(lowY < pivot[1]-margin) || !long && !c.hangs(f, a, half) {
 			continue
 		}
 		var pts [3][3]float64
@@ -430,6 +431,31 @@ func (c *clothing) fitHair(f *fitter, region []int8, m Mesh, compact bool) {
 	if !compact && (long || slices.ContainsFunc(c.chains, func(ch chainFit) bool { return ch.kind == ChainHair })) {
 		c.fitLock(f, skull, rootY, headLen)
 	}
+}
+
+// hangs reports whether the hair within half of the direction a from the head's axis hangs past the joint of the neck (see neckHang) in most slices of that sector. A jaw's corner that looks round the sector's side does so in one or two. Without a neck to tell it by it does.
+func (c *clothing) hangs(f *fitter, a, half float64) bool {
+	if f.neck == nil {
+		return true
+	}
+	var low [5]bool
+	for v, k := range c.class {
+		if (k != clothHair || f.neck.disc[v]) && (f.neck.over == nil || !f.neck.over[v]) {
+			continue
+		}
+		p := f.g.center(v)
+		d := math.Remainder(angleOf(p, c.hairAxis)-a, 2*math.Pi)
+		if p[1] < f.neck.joint[1]-float64(neckHang*f.g.h) && math.Abs(d) < half {
+			low[min(int((d+half)/(2*half)*float64(len(low))), len(low)-1)] = true
+		}
+	}
+	n := 0
+	for _, on := range low {
+		if on {
+			n++
+		}
+	}
+	return 2*n > len(low)
 }
 
 // fitLock marks the largest lock of hair standing lockReach voxels or more out from the skull above rootY, at least three voxels tall and topping out in the upper half of the head above it, as clothLock, and fits lockChain to it: root at its foot, middle at its centre, tip at its top.

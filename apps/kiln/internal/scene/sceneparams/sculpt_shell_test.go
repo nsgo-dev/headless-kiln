@@ -1,9 +1,11 @@
 package sceneparams
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenefloristry"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -759,4 +762,87 @@ func TestSculptBlendShell(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestSweptTubes checks that a lock whose end is thinner than its group's grid comes out in one piece with no holes, out to a point at its end and close to the tube's surface all along, and that a tube the grid holds and a ribbon that stays wide to its end stay as they were.
+func TestSweptTubes(t *testing.T) {
+	f := compileSculptYAML(t, `version: 1
+resolution: 32
+groups:
+  - {name: hair, surface: separate, shells: member, resolution: 48}
+  - {name: rope, surface: separate, shells: member, resolution: 48}
+  - {name: bow, surface: separate, shells: member, resolution: 48}
+primitives:
+  - {shape: sphere, radius: 0.1}
+  - {name: thin, shape: tube, group: hair, points: [{pos: [0.3, 0.5, 0], radius: 0.02, width: 0.03}, {pos: [0.34, 0.2, 0.03], radius: 0.012, width: 0.02}, {pos: [0.4, 0, 0.1], radius: 0.002, width: 0.004}]}
+  - {name: thick, shape: tube, group: rope, points: [{pos: [-0.3, 0.5, 0], radius: 0.03}, {pos: [-0.3, 0, 0], radius: 0.03}]}
+  - {name: ribbon, shape: tube, group: bow, points: [{pos: [0, 0.5, 0.3], radius: 0.002, width: 0.03}, {pos: [0.03, 0, 0.33], radius: 0.002, width: 0.03}]}
+`)
+	pieces, _, err := f.PolygonizeFittedShellsCtx(t.Context(), scenesculpt.SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(m render3d.Mesh) (shells, euler int, low float32) {
+		ids := map[math3d.Vec3]int32{}
+		var pos [][3]float64
+		var tris [][3]int32
+		low = 1
+		for i := 0; i < len(m.Indices); i += 3 {
+			var tri [3]int32
+			for k := range 3 {
+				p := m.Positions[m.Indices[i+k]]
+				id, ok := ids[p]
+				if !ok {
+					id = int32(len(pos))
+					ids[p], pos = id, append(pos, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
+				}
+				tri[k], low = id, min(low, p.Y)
+			}
+			tris = append(tris, tri)
+		}
+		all, _ := scenetopology.WeldShells(pos, tris)
+		return len(all), len(pos) - len(tris)/2, low
+	}
+	if n, e, _ := count(pieces[1].Mesh); n == 1 && e == 2 {
+		t.Fatal("the thin end does not break at the group's resolution, so this tests nothing")
+	}
+	swept, err := f.BrokenTubesCtx(t.Context(), pieces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(swept, []bool{false, true, false, false}) {
+		t.Fatalf("the broken tubes are %v, want the thin one", swept)
+	}
+	for _, tris := range []int{150, 300, 1000} {
+		m := f.SweepTube(&pieces[1], tris)
+		if got := len(m.Indices) / 3; got > tris || got < tris/2 {
+			t.Errorf("%d triangles for %d", got, tris)
+		}
+		if n, e, low := count(m); n != 1 || e != 2 || low > 0.005 {
+			t.Errorf("the thin tube has %d pieces and Euler number %d and ends at height %.3f, want one whole piece to 0", n, e, low)
+		}
+		if scenesculpt.MeshArea(m) <= 0 || volume(m) <= 0 {
+			t.Error("the thin tube is inside out")
+		}
+		// Its end is a point, not a peg.
+		lowest := slices.MinFunc(m.Positions, func(a, b math3d.Vec3) int { return cmp.Compare(a.Y, b.Y) })
+		tube := &f.Prims[f.Shells[pieces[1].Tag-1].Member]
+		for _, p := range m.Positions {
+			if d := p.Sub(lowest); d.Y < 0.0005 && d.X*d.X+d.Z*d.Z > 0.003*0.003 {
+				t.Errorf("the thin tube is %.4f m wide at its very end", math.Hypot(float64(d.X), float64(d.Z)))
+			}
+			if d := scenesculpt.EvalPrim(tube, float64(p.X), float64(p.Y), float64(p.Z)); d > 0.002 || d < -0.002 && p.Y > 0.15 {
+				t.Errorf("a corner of the thin tube at %v lies %.4f m off its surface", p, d)
+			}
+		}
+	}
+}
+
+// volume is six times the signed volume of m.
+func volume(m render3d.Mesh) float64 {
+	v := 0.0
+	for i := 0; i < len(m.Indices); i += 3 {
+		v += float64(m.Positions[m.Indices[i]].Dot(m.Positions[m.Indices[i+1]].Cross(m.Positions[m.Indices[i+2]])))
+	}
+	return v
 }

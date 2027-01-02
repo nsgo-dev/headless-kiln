@@ -24,6 +24,10 @@ func (s *source) tuck(c *coarse, o Options) {
 		return unit(add(scale(n, 1-0.3*min(norm(lie), 1)), lie))
 	}
 	scenesculpt.Parallel(len(c.pos), func(i int) {
+		// What lies on another surface, as moss does, is made to grow out of it.
+		if c.laid[i] {
+			return
+		}
 		// What lies above a place inside another piece is the inner side of that piece.
 		depth, in, skin := math.Inf(1), false, [3]float64{}
 		s.all.Walk(c.pos[i], c.nrm[i], 0, math.Inf(1), func(ti int32) bool {

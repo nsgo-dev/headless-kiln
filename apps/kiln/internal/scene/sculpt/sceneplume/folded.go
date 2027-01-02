@@ -118,7 +118,8 @@ func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed 
 		f.part = 1
 		f.off = .7 * clear * float64(np-1-j)
 		f.roll = [5]float64{.05, .05, .05, .05, .05}
-		put(f, func(float64) float64 { return thick })
+		// Their ends lie on the plumage of the rump.
+		put(f, func(s float64) float64 { return thick + clear*smooth(.4, .8, s) })
 	}
 	over := .7*clear*float64(np) + 1.5*clear
 
