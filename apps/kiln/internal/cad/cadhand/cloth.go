@@ -252,7 +252,7 @@ func Fold(ss []*Sheet, o Folds) {
 			s.front.Verts[k] = lay(p, level[k])
 		}
 		split(s.front)
-		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, .13*depth
+		s.across, s.pitch, s.tall, s.rise = side, pitch, tall, .16*depth
 		s.bend = func(q, u cadcore.Vec3) (cadcore.Vec3, cadcore.Vec3) {
 			const near = 1e-3
 			a := side.Sub(u.Scale(side.Dot(u))).Norm().Scale(near * pitch)
