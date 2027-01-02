@@ -56,6 +56,11 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 	}); err != nil {
 		return nil, rep, err
 	}
+	// A tube the grid was too coarse for is swept instead, in the triangles it has here.
+	swept, err := f.BrokenTubesCtx(ctx, pieces)
+	if err != nil {
+		return nil, rep, err
+	}
 	for _, n := range tris {
 		rep.SampledTriangles += n
 	}
@@ -85,6 +90,16 @@ func BuildSculptShellSceneCtx(ctx context.Context, name string, f *sceneclothedi
 		iters, target := opts.Smooth, targets[k]
 		if pc.Tag > 0 {
 			iters = f.Shells[pc.Tag-1].Smooth
+		}
+		if swept[k] {
+			if target <= 0 {
+				target = tris[k]
+				if opts.DecimateRatio > 0 {
+					target = int(float64(opts.DecimateRatio) * float64(target))
+				}
+			}
+			pc.Mesh = f.SweepTube(pc, target)
+			return
 		}
 		if tris[k] == 0 || pc.Fixed || iters <= 0 && target <= 0 && opts.DecimateRatio <= 0 {
 			return

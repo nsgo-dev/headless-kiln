@@ -178,3 +178,67 @@ func AnalyzeTopology(s *sceneclothedit1.Scene) map[string]scenetopology.Topology
 	}
 	return out
 }
+
+// weldedTriangles are the triangles of m over its places, each once, but one for each fan of triangles where several meet in no more than that point, and how many such pinches there are.
+func weldedTriangles(m render3d.Mesh) (pos [][3]float64, tris [][3]int32, pinches int) {
+	ids := map[math3d.Vec3]int32{}
+	weld := make([]int32, len(m.Positions))
+	for v, p := range m.Positions {
+		id, ok := ids[p]
+		if !ok {
+			id = int32(len(ids))
+			ids[p] = id
+		}
+		weld[v] = id
+	}
+	// The corners of two triangles at the same end of an edge they share are one.
+	same := make([]int32, len(m.Indices))
+	for i := range same {
+		same[i] = int32(i)
+	}
+	find := func(i int32) int32 {
+		for same[i] != i {
+			same[i] = same[same[i]]
+			i = same[i]
+		}
+		return i
+	}
+	edges := make(map[[2]int32][2]int32, len(m.Indices)/2)
+	for i := range m.Indices {
+		a, b := int32(i), int32(i-i%3+(i+1)%3)
+		va, vb := weld[m.Indices[a]], weld[m.Indices[b]]
+		if va > vb {
+			a, b, va, vb = b, a, vb, va
+		}
+		if with, ok := edges[[2]int32{va, vb}]; ok {
+			same[find(a)], same[find(b)] = find(with[0]), find(with[1])
+		} else {
+			edges[[2]int32{va, vb}] = [2]int32{a, b}
+		}
+	}
+	fan := make([]int32, len(m.Indices))
+	used := make([]bool, len(ids))
+	tris = make([][3]int32, len(m.Indices)/3)
+	for i, v := range m.Indices {
+		if r := find(int32(i)); fan[r] == 0 {
+			p := m.Positions[v]
+			pos = append(pos, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
+			fan[r] = int32(len(pos))
+			if used[weld[v]] {
+				pinches++
+			}
+			used[weld[v]] = true
+		}
+		tris[i/3][i%3] = fan[find(int32(i))] - 1
+	}
+	return pos, tris, pinches
+}
+
+// meshFaults counts what keeps m, a closed mesh, from being at most surfaces balls: its pieces beyond those, the holes through them and the places where it is pinched to a point.
+func meshFaults(m render3d.Mesh, surfaces int) int {
+	pos, tris, pinches := weldedTriangles(m)
+	shells, _ := scenetopology.WeldShells(pos, tris)
+	// A closed surface has three edges for every two triangles, so vertices less half the triangles are two for each piece less two for each hole through it.
+	holes := len(shells) - (len(pos)-len(tris)/2)/2
+	return max(len(shells)-surfaces, 0) + max(holes, 0) + pinches
+}
