@@ -29,9 +29,11 @@ const (
 	// tiedShare is underShare for hair drawn to a tie, tiedWidth how wide its locks are for their length and tiedLie how far they stand off for the same.
 	tiedShare = 0.004
 	tiedWidth = 0.045
-	tiedLie   = 0.055
+	tiedLie   = 0.1
 	// tiedLeast is the share of tiedLie it stands off everywhere, so that the short fur does not come through it.
-	tiedLeast = 0.2
+	tiedLeast = 0.1
+	// tiedLevel is how much of tiedLie it stands off where the head does not face up.
+	tiedLevel = 0.3
 	// tiedSpan is lockSpan and tiedTurn archTurn for the same, which lies flat.
 	tiedSpan = 1.7
 	tiedTurn = 20 * math.Pi / 180
@@ -40,7 +42,7 @@ const (
 	// tiedFrom is how much of a lock drawn to a tie lies before the place it grows from.
 	tiedFrom = 0.05
 	// tiedFront is the share of the locks that start at the hairline, where there are none from farther back to cover the scalp.
-	tiedFront = 0.55
+	tiedFront = 0.85
 	// tiedStart is where in the texture such a lock starts.
 	tiedStart = 0.04
 	// cardLayers is how many layers the locks are shared over, each of them a thin coat of its own, so a distant model can wear fewer.
@@ -53,6 +55,12 @@ const (
 	// lockAcross is how many places a lock has from edge to edge, over which it turns archTurn to both sides of its middle: a round lock always has a side in the light, where a flat one is all bright or all black.
 	lockAcross = 3
 	archTurn   = 65 * math.Pi / 180
+	// combedBroad is half the width a lock of combed hair has at most for its length.
+	combedBroad = 0.03
+	// strayShare is the part of the locks of a mane, a tail or a beard that cross the others, and strayLean how far they lean aside as they fall, for a lean of 1 at 45 degrees; the rest lean as far as evenLean on average.
+	strayShare = 0.15
+	strayLean  = 0.35
+	evenLean   = 0.05
 	// combedFine is how much narrower than the distance between them asks for the locks of combed hair are, and bodyFine those of a whole coat.
 	bodyFine   = 0.85
 	combedFine = 0.68
@@ -923,6 +931,14 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 		long, fine = long+b*h.long[ids[k]], fine+b*h.fine[ids[k]]
 	}
 	long *= 1 + o.Variation*(2*rnd(i, 10)-1)
+	lean := 0.0
+	if !h.body {
+		// No two locks end level or hang side by side all the way.
+		long *= 1 - 0.25*rnd(i, 43)
+		if lean = evenLean * bell(i, 44); rnd(i, 47) < strayShare {
+			lean = math.Copysign(strayLean*(0.5+0.5*rnd(i, 48)), lean)
+		}
+	}
 	half := 0.5 * h.width() * fine * (0.75 + 0.5*rnd(i, 26))
 	// near is how near to an eye it may come, whatever its width.
 	near := 1.2 * half
@@ -1033,19 +1049,23 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	layer, turn, curl := 0.5+rnd(i, 23), 2*math.Pi*rnd(i, 28), 0.25*bell(i, 36)/hangSteps
 	var path, lit [][3]float64
 	narrow := func(float64) float64 { return 1 }
+	if !h.body {
+		// It thins out to single hairs.
+		narrow = func(t float64) float64 { return 1 - 0.55*ease((t-0.5)/0.5) }
+	}
 	tie, far := o.tie(p)
 	if far > 0 {
 		path, lit = h.draw(p, m, tie, long, layer, 0.35*curl, turn)
 		// The locks close up where they meet.
 		narrow = func(t float64) float64 { return 0.3 + 0.7*math.Sqrt(1-t) }
 	} else {
-		path, lit = h.fall(p, way, m, long, loose*layer, turn, curl)
+		path, lit = h.fall(p, way, m, long, loose*layer, turn, curl, lean)
 	}
 	if k := h.stop(path, near); k < hangSteps && far == 0 {
 		short := max(0.9*float64(k)/hangSteps, 0.15)
 		// A stub as wide as a whole lock would be a plate.
 		long, half = long*short, half*math.Sqrt(short)
-		path, lit = h.fall(p, way, m, long, loose*layer, turn, curl)
+		path, lit = h.fall(p, way, m, long, loose*layer, turn, curl, lean)
 	}
 	if !h.body && far == 0 {
 		top := 0.0
@@ -1062,7 +1082,11 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	}
 	if far == 0 {
 		// A short lock is a small one, not a plate.
-		half = min(half, lockBroad*long)
+		broad := lockBroad
+		if !h.body {
+			broad = combedBroad
+		}
+		half = min(half, broad*long)
 	}
 	path = h.relax(path, clear)
 	rows := rowsAt(path)
@@ -1120,6 +1144,9 @@ func (h *hide) hang(i int, r root, skinned bool, from float64, rnd, bell func(in
 	l.spine, l.half, l.rows = spine, half, rows
 	// A lock never turns so far that its back shows from the side: that is lit as the inside of the coat, which is black.
 	roll := min(max(0.1*loose*bell(i, 27), -0.2), 0.2)
+	if !h.body && far == 0 {
+		roll = min(max(0.2*bell(i, 27), -0.4), 0.4)
+	}
 	l.hue = scale(add(first, last), 0.5)
 	// The strands of dark hair are drawn dark against its tips and lie in each other's shade. White hair scatters the light until there is hardly any, and a path tracer would take shade baked into it again at every bounce.
 	dark := 1 - pale(l.hue)
@@ -1281,15 +1308,19 @@ func (h *hide) above(long float64) float64 {
 	return 0.01 * h.o.Length
 }
 
-// fall is the way a lock of length long hangs from p, whose surface faces m, when it starts off towards way: its middle step by step and the way the coat faces there. It stands off the body by loose, and its curl turns on from turn.
-func (h *hide) fall(p, way, m [3]float64, long, loose, turn, curl float64) (path, lit [][3]float64) {
+// fall is the way a lock of length long hangs from p, whose surface faces m, when it starts off towards way: its middle step by step and the way the coat faces there. It stands off the body by loose, its curl turns on from turn, and it leans aside by lean.
+func (h *hide) fall(p, way, m [3]float64, long, loose, turn, curl, lean float64) (path, lit [][3]float64) {
 	path, lit = [][3]float64{sub(p, scale(m, 0.01*h.o.Length))}, [][3]float64{m}
 	step := long / hangSteps
 	// air is how far a lock hangs clear of the body, where nothing holds it up.
 	air := 0.0
 	for k := 1; k <= hangSteps; k++ {
 		t := float64(k) / hangSteps
-		way = unit(add(way, [3]float64{0, -h.falls * (1 + 1.5*t) * (1 + air) * (1.15 - min(max(-way[1], 0), 1)) / hangSteps, 0}))
+		weight := h.falls * (1 + 1.5*t) * (1 + air) * (1.15 - min(max(-way[1], 0), 1)) / hangSteps
+		way = unit(add(way, [3]float64{0, -weight, 0}))
+		if aside := cross([3]float64{0, -1, 0}, m); lean != 0 && norm(aside) > 0.1 {
+			way = unit(add(way, scale(unit(aside), lean/hangSteps*2)))
+		}
 		way = unit(add(way, scale(cross(way, m), curl*math.Sin(turn+5*t))))
 		q := add(p, scale(way, step))
 		// A lock arches over its root and comes down on the locks below it.
@@ -1338,7 +1369,7 @@ func (h *hide) draw(p, m, tie [3]float64, long, layer, sway, turn float64) (path
 		q := add(p, scale(left, step))
 		q = add(q, scale(unit(cross(left, m)), 6*sway*norm(left)*step*math.Sin(turn+5*t)))
 		d, n := h.over(q)
-		lift := (tiedShare + tiedLie*max(tiedLeast, (0.2+0.9*(layer-0.5))*math.Min(1, 3*t))) * h.o.Length
+		lift := (tiedShare + tiedLie*max(tiedLeast, (0.6+0.4*(layer-0.5))*math.Sqrt(min(t/0.25, 1))*min((1-t)/0.3, 1)*(tiedLevel+(1-tiedLevel)*max(n[1], 0)))) * h.o.Length
 		if t < 0.85 || d < lift {
 			q = add(q, scale(n, lift-d))
 		}
