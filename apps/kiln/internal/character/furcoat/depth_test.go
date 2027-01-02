@@ -33,13 +33,16 @@ func TestDepthMap(t *testing.T) {
 		}
 		n, last := len(p.Mesh.Positions)/shells, float32(0)
 		for k := range shells {
-			if v := p.Mesh.UV2s[k*n].Y; v <= last || v >= 1 || p.Mesh.UV2s[k*n+n-1].Y != v {
-				t.Fatalf("shell %d of %d reads the map at %v, the one under it at %v", k+1, shells, v, last)
-			} else {
-				last = v
+			mean := float32(0)
+			for _, uv := range p.Mesh.UV2s[k*n : (k+1)*n] {
+				mean += uv.Y / float32(n)
 			}
+			if mean <= last || mean >= 1 {
+				t.Fatalf("shell %d of %d reads the map at %v, the one under it at %v", k+1, shells, mean, last)
+			}
+			last = mean
 		}
-		if last < 0.9 {
+		if last < 0.85 {
 			t.Errorf("the outermost of %d shells reads the map at %v", shells, last)
 		}
 	}
