@@ -672,6 +672,7 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 			keep(first + i*around + k)
 		}
 	}
+	fitRings(out.Positions[first:], m.Positions[first:first+rings*around], cell, keptRings, keptLines)
 	corner := func(i, k int) uint32 { return uint32(first + i*n + k%n) }
 	for r := range len(keptRings) - 1 {
 		i, j := keptRings[r], keptRings[r+1]
@@ -722,6 +723,80 @@ func (p *CompiledPrim) Coarse(m render3d.Mesh, tris int) render3d.Mesh {
 		}
 	}
 	return out
+}
+
+// fitRings moves the corners in kept, of the rings and lines of fine that were kept, so that the faces between them lie as close to fine as they can: with every corner on a round surface each face cuts a slice off it. The first and the last ring stay, for they close the ends.
+func fitRings(kept, fine []math3d.Vec3, cell []float64, rings, lines []int) {
+	around, n := len(cell)/(rings[len(rings)-1]+1), len(lines)
+	at := func(i, k int) math3d.Vec3 { return fine[i*around+k%around] }
+	// along and across are the places of the fine rings and lines between the kept ones: the one before, and how far on to the next.
+	type place struct {
+		before int
+		share  float32
+	}
+	across := make([]place, around)
+	for c, k := range lines {
+		next := lines[(c+1)%n]
+		if next == 0 {
+			next = around
+		}
+		wide := make([]float32, next-k+1)
+		for j := k; j < next; j++ {
+			sum := float32(0)
+			for i := 0; i <= rings[len(rings)-1]; i++ {
+				sum += at(i, j+1).Sub(at(i, j)).Len()
+			}
+			wide[j-k+1] = wide[j-k] + sum
+		}
+		for j := k; j < next; j++ {
+			across[j] = place{c, wide[j-k] / max(wide[next-k], 1e-12)}
+		}
+	}
+	along := make([]place, rings[len(rings)-1]+1)
+	for r := range len(rings) - 1 {
+		a, b := rings[r], rings[r+1]
+		long := make([]float32, b-a+1)
+		for i := a; i < b; i++ {
+			sum := float32(0)
+			for k := range around {
+				sum += at(i+1, k).Sub(at(i, k)).Len()
+			}
+			long[i-a+1] = long[i-a] + sum
+		}
+		for i := a; i < b; i++ {
+			along[i] = place{r, long[i-a] / max(long[b-a], 1e-12)}
+		}
+	}
+	along[len(along)-1] = place{len(rings) - 2, 1}
+	move, mass := make([]math3d.Vec3, len(kept)), make([]float32, len(kept))
+	for range 6 {
+		clear(move)
+		clear(mass)
+		for i, l := range along {
+			for k, w := range across {
+				var on [4]int
+				var by [4]float32
+				var v math3d.Vec3
+				for j := range 4 {
+					up, side := j>>1, j&1
+					on[j] = (l.before+up)*n + (w.before+side)%n
+					by[j] = (1 - l.share) + float32(up)*(2*l.share-1)
+					by[j] *= (1 - w.share) + float32(side)*(2*w.share-1)
+					v = v.Add(kept[on[j]].Scale(by[j]))
+				}
+				off := at(i, k).Sub(v)
+				for j, c := range on {
+					part := by[j] * float32(cell[i*around+k])
+					move[c], mass[c] = move[c].Add(off.Scale(part)), mass[c]+part
+				}
+			}
+		}
+		for c := n; c < len(rings)*n-n; c++ {
+			if mass[c] > 0 {
+				kept[c] = kept[c].Add(move[c].Scale(1 / mass[c]))
+			}
+		}
+	}
 }
 
 // steps are the best ways from place 0 to place n-1 in so many steps: sum[s*n+i] is the least loss to place i in s+1 of them, and from[s*n+i] the place before it.
