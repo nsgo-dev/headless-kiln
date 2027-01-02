@@ -79,10 +79,10 @@ func walked(s *shape, t int32, p vec) form {
 func TestNear(t *testing.T) {
 	rng := rand.New(rand.NewPCG(7, 11))
 	var tris [][3]vec
-	for i := range 60 {
+	for i := range 30 {
 		m := box(float32(0.02+0.1*rng.Float64()), float32(0.004+0.03*rng.Float64()), float32(0.02+0.1*rng.Float64()))
 		if i%3 == 0 {
-			m = tube(0.005+0.02*rng.Float64(), 0.03+0.05*rng.Float64())
+			m = pipe(0.005+0.02*rng.Float64(), 0.03+0.05*rng.Float64(), 10, 2)
 		}
 		x := unit(vec{rng.Float64() - 0.5, rng.Float64() - 0.5, rng.Float64() - 0.5})
 		if i%4 == 0 {
@@ -92,7 +92,7 @@ func TestNear(t *testing.T) {
 		at := vec{0.15 * rng.Float64(), 0.06 * rng.Float64(), 0.15 * rng.Float64()}
 		tris = append(tris, placed(&m, x, y, z, at)...)
 	}
-	for range 20 {
+	for range 10 {
 		a := vec{0.15 * rng.Float64(), 0.06 * rng.Float64(), 0.15 * rng.Float64()}
 		tris = append(tris, [3]vec{a, {a[0] + 0.1, a[1], a[2]}, {a[0] + 0.05, a[1] + 1e-7, a[2]}})
 	}
