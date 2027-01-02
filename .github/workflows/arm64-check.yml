@@ -1,0 +1,20 @@
+name: arm64 check
+on:
+  push:
+    branches: ["tmp/arm64-735ab6db-5667"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache: false
+      - working-directory: apps/kiln
+        run: go test -vet=off -timeout 50m ./internal/scene/mesh/scenesurface
