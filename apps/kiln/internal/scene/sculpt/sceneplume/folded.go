@@ -109,9 +109,9 @@ func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed 
 	pointed := or(s.Pointed, 0)
 	for j := range np {
 		t := float64(j) / float64(np-1)
-		// The outer ones are longer and lie lower, next to the body.
-		tip := lerp(.70-.05*pointed, 1, math.Pow(t, .9))
-		f := between(c.at(.34, lerp(.55, .86, t)), c.at(tip, lerp(.62, .5, t)), 300+j)
+		// The outer ones are longer and lie lower, next to the body, and the outer edge of each shows below the one before it all the way from the coverts.
+		tip := lerp(.78-.05*pointed, 1, math.Pow(t, .9))
+		f := between(c.at(.22, lerp(.58, .93, t)), c.at(tip, lerp(.66, .5, t)), 300+j)
 		w := .03 * l * lerp(1, .8, t)
 		f.half = [2]float64{.55 * w, w}
 		f.tip, f.blunt, f.camber = .17, 1.9, .08*w
@@ -129,11 +129,12 @@ func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed 
 		w := .5 * 1.9 * .2 * l / float64(max(ns, 8))
 		if k < nt {
 			t := (float64(k) + .5) / float64(nt)
-			f, part = between(c.at(.26, lerp(.05, .16, t)), c.at(lerp(.66, .80, t), lerp(.09, .2, t)), 200+k), .6
+			f, part = between(c.at(.2, lerp(.05, .14, t)), c.at(lerp(.66, .82, t), lerp(.09, .18, t)), 200+k), .6
 			w *= 1.35
 		} else {
 			t := (float64(k-nt) + .5) / float64(ns)
-			f = between(c.at(.28, lerp(.16, .95, t)), c.at(lerp(.82, .71, t), lerp(.2, .9, t)), 200+k)
+			// They cover the upper half and a little more: below them lie the primaries.
+			f = between(c.at(.2, lerp(.14, .62, t)), c.at(lerp(.87, .74, t), lerp(.18, .66, t)), 200+k)
 		}
 		f.half = [2]float64{.9 * w, w}
 		f.tip, f.blunt, f.camber, f.lid = .1, 2.3, .1*w, true
@@ -148,11 +149,11 @@ func (p *Plumage) closedWing(s *Spec, at WingPlace, sh *sheet, front vec2, seed 
 
 	// Each row of coverts lies over the roots of the one behind it.
 	type covert struct{ u, len, wide, part, z, rise float64 }
-	rows := []covert{{.27, .165, .34, .45, over + 2.6*clear, .4}, {.24, .105, .5, .25, over + 4.6*clear, .6}}
+	rows := []covert{{.17, .155, .32, .45, over + 2.6*clear, .4}, {.145, .1, .46, .25, over + 4.6*clear, .6}}
 	const small = 6
 	for k := range small {
 		t := float64(k) / (small - 1)
-		rows = append(rows, covert{lerp(.215, 0, t), lerp(.085, .055, t), .66, .12 * (1 - t), over + (4.7-4.5*t)*clear, 5})
+		rows = append(rows, covert{lerp(.13, 0, t), lerp(.08, .05, t), .66, .12 * (1 - t), over + (4.7-4.5*t)*clear, 5})
 	}
 	for k, r := range rows {
 		top, bottom := c.edges(r.u)

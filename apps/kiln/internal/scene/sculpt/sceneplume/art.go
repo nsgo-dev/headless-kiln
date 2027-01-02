@@ -92,7 +92,7 @@ func (p *Plumage) Color(q Vec) RGB {
 		// They lean less than the barbs, so that those of feathers side by side meet.
 		x := (s - .2*math.Abs(y)/f.length) * max(math.Round(float64(p.art.Bars)*f.length/p.longest), 1)
 		x -= math.Floor(x)
-		c = blend(c, *p.art.Bar, smooth(.56, .63, x)*(1-smooth(.93, 1, x)))
+		c = blend(c, *p.art.Bar, smooth(.62, .69, x)*(1-smooth(.93, 1, x)))
 	}
 	if p.art.Tip != nil && !plain {
 		from := 1 - clamp(1.2*f.half[1]/f.length, .05, .22)
