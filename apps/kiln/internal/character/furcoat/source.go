@@ -168,6 +168,10 @@ type coarse struct {
 	// line is how near a painted line is, as in Cover.
 	line []float64
 	uv   [][2]float64
+	// axis is the world axis along which unfold sees each vertex.
+	axis []int
+	// stride is how far the strands step sideways from shell to shell, as comb measures it.
+	stride []float64
 	// way is the way the fur flows, nil where Options.Comb says it.
 	way      [][3]float64
 	joints   [][4]uint16

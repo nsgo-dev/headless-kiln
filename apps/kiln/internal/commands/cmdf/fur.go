@@ -211,7 +211,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := FurResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "fur", Diagnostics: []diag.Diagnostic{}}, Input: in, Object: object, Format: format, Output: out, Budget: budget}
-		co := furCoatOptions{Options: furcoat.Options{Length: length, Density: density, Clump: clump, Variation: o.LengthVariation, Comb: o.Comb, Shells: shells, Triangles: budget, Seed: o.Seed}, materials: names(materials), bones: names(bones), bare: names(bare), lengthMap: lengthMap}
+		co := furCoatOptions{Options: furcoat.Options{Length: length, Density: density, Clump: clump, Variation: o.LengthVariation, Mottle: furcoat.TuftMottle * clump, Comb: o.Comb, Shells: shells, Triangles: budget, Seed: o.Seed}, materials: names(materials), bones: names(bones), bare: names(bare), lengthMap: lengthMap}
 		if coat {
 			co.Comb[1] -= o.Gravity
 			check := co.Options

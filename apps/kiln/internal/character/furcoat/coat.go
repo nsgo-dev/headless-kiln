@@ -23,6 +23,8 @@ const (
 	DefaultClump     = 0.5
 	DefaultVariation = 0.25
 	MaxComb          = 2
+	// TuftMottle is the Mottle of shaggy fur, whose tufts would melt into felt from across a room; an even plush needs none.
+	TuftMottle = 0.15
 	// minSkin is the fewest triangles a shell is simplified to.
 	minSkin = 200
 )
@@ -142,15 +144,21 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 		c.way = c.flow(*o.From)
 	}
 	c.untangle(o)
-	c.dropBare()
+	c.dropBare(true)
+	marked := len(c.idx) > 0 && s.blurs(c, o)
+	if !marked {
+		c.dropBare(false)
+	}
 	if len(c.idx) == 0 {
 		return Stats{}, ErrBare
 	}
-	marked := s.blurs(c, o)
 	c.unfold(marked)
+	stride := c.comb(o, shells)
 	var colours image.Image
 	if marked {
-		colours = s.colourMap(c, o)
+		if colours = s.colourMap(c, o); colours == nil {
+			c.dropBare(false)
+		}
 	}
 	if colours == nil {
 		tile := patternCells * o.cell()
@@ -169,7 +177,7 @@ func Grow(b *scenemodel.Built, d *scenemodel.Drawable, cover func(pi, v int) Cov
 	if colours != nil {
 		st.MapWidth, st.MapHeight = colours.Bounds().Dx(), colours.Bounds().Dy()
 	}
-	part, targets := c.part(s, shells, o, colours)
+	part, targets := c.part(s, shells, o, stride, colours)
 	st.Vertices, st.Triangles = len(part.Mesh.Positions), len(part.Mesh.Indices)/3
 	weights := d.MorphWeights()
 	d.Parts = append(d.Parts, part)
@@ -196,8 +204,8 @@ func split(asked, budget, source int) (shells, each int) {
 	return shells, min(max(budget/shells, minSkin), source)
 }
 
-// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern under the colours of the corners.
-func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
+// part stacks the shells over c. Shell k of n stands k/n of the fur's length above the skin. Its vertex alpha makes the strands' heights, which the pattern keeps in its own alpha, pass the one cutoff only where they reach the shell, so the shells share a material. colours is the coat's colour map, nil for the seamless pattern, of strands with the one stride, under the colours of the corners.
+func (c *coarse) part(s *source, shells int, o Options, stride float64, colours image.Image) (scenemodel.Part, []scenemodel.MorphTarget) {
 	n := len(c.pos)
 	m := render3d.Mesh{}
 	var colors []math3d.Vec4
@@ -254,7 +262,7 @@ func (c *coarse) part(s *source, shells int, o Options, colours image.Image) (sc
 		mean = add(mean, scale(c.tip[i], 1/float64(n)))
 	}
 	if colours == nil {
-		colours = pattern(o, mean)
+		colours = newPattern(o, stride).tile(mean)
 	}
 	mat := scenemodel.Material{
 		Name:        PartName,
