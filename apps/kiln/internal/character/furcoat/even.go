@@ -44,8 +44,8 @@ func edgeTris(idx []uint32) (map[[2]uint32][]int, [][2]uint32) {
 	return at, order
 }
 
-// flipEdges turns every edge that better says is better turned, and reports whether any was. The two triangles at an edge are a-b-c and b-a-d; turned they are c-d-b and d-c-a.
-func flipEdges(idx []uint32, better func(a, b, c, d uint32) bool) bool {
+// flipEdges turns every edge that better says is better turned, and reports whether any was. The two triangles at an edge are a-b-c and b-a-d; turned they are c-d-b and d-c-a. beside is the third triangle at an edge of theirs, -1 for none, and false where this pass has turned it already.
+func flipEdges(idx []uint32, better func(a, b, c, d uint32, beside func(u, v uint32) (int, bool)) bool) bool {
 	at, order := edgeTris(idx)
 	touched := make([]bool, len(idx)/3)
 	turned := false
@@ -72,7 +72,15 @@ func flipEdges(idx []uint32, better func(a, b, c, d uint32) bool) bool {
 		if !along {
 			c, d = d, c
 		}
-		if !better(a, b, c, d) {
+		beside := func(u, v uint32) (int, bool) {
+			for _, t := range at[[2]uint32{min(u, v), max(u, v)}] {
+				if t != ts[0] && t != ts[1] {
+					return t, !touched[t]
+				}
+			}
+			return -1, true
+		}
+		if !better(a, b, c, d, beside) {
 			continue
 		}
 		copy(idx[3*ts[0]:], []uint32{c, d, b})
@@ -88,7 +96,7 @@ func flipSlivers(pos [][3]float64, idx []uint32) bool {
 	normal := func(a, b, c uint32) [3]float64 {
 		return cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]))
 	}
-	return flipEdges(idx, func(a, b, c, d uint32) bool {
+	return flipEdges(idx, func(a, b, c, d uint32, _ func(u, v uint32) (int, bool)) bool {
 		whole := unit(add(normal(a, b, c), normal(b, a, d)))
 		if dot(unit(normal(c, d, b)), whole) < 0.85 || dot(unit(normal(d, c, a)), whole) < 0.85 {
 			return false
@@ -97,28 +105,40 @@ func flipSlivers(pos [][3]float64, idx []uint32) bool {
 	})
 }
 
-// follow turns the edges of m, a simplified copy of the furry surface, that cut across a bend of it, as round the rim of an ear: a step stays there that the shells show as a dark slit.
-func (s *source) follow(m *render3d.Mesh) {
-	pos, out := make([][3]float64, len(m.Positions)), make([][3]float64, len(m.Positions))
+// unfold turns the edges of m, a simplified copy of the furry surface, that leave a fold in it, as one that cuts across the rim of an ear does: the shells show it as a dark slit.
+func unfold(m *render3d.Mesh) {
+	pos := make([][3]float64, len(m.Positions))
 	for i, p := range m.Positions {
 		pos[i] = array(p)
-		ti, bc, _ := s.nearest(pos[i])
-		for k, v := range s.tris[ti].v {
-			out[i] = add(out[i], scale(s.normals[s.tris[ti].part][v], bc[k]))
-		}
 	}
-	flipBends(pos, out, m.Indices)
+	flipFolds(pos, m.Indices)
 }
 
-// flipBends turns the edges whose two triangles face more as the surface does, whose normals at their corners are in out, with them turned.
-func flipBends(pos, out [][3]float64, idx []uint32) {
-	faces := func(a, b, c uint32) float64 {
-		return dot(unit(cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]))), unit(add(add(out[a], out[b]), out[c])))
-	}
-	for range 5 {
-		if !flipEdges(idx, func(a, b, c, d uint32) bool {
-			was := min(faces(a, b, c), faces(b, a, d))
-			return was < 0.9 && min(faces(c, d, b), faces(d, c, a)) > was+0.05
+// flipFolds turns the edges of sharp folds wherever the sharpest fold in and round their two triangles gets flatter by it.
+func flipFolds(pos [][3]float64, idx []uint32) {
+	out := func(a, b, c uint32) [3]float64 { return unit(cross(sub(pos[b], pos[a]), sub(pos[c], pos[a]))) }
+	for range 10 {
+		if !flipEdges(idx, func(a, b, c, d uint32, beside func(u, v uint32) (int, bool)) bool {
+			abc, bad := out(a, b, c), out(b, a, d)
+			if dot(abc, bad) > 0.5 {
+				return false
+			}
+			cdb, dca := out(c, d, b), out(d, c, a)
+			was, now := dot(abc, bad), dot(cdb, dca)
+			for _, e := range []struct {
+				u, v        uint32
+				before, now [3]float64
+			}{{a, c, abc, dca}, {b, c, abc, cdb}, {b, d, bad, cdb}, {a, d, bad, dca}} {
+				t, same := beside(e.u, e.v)
+				if !same {
+					return false
+				}
+				if t >= 0 {
+					n := out(idx[3*t], idx[3*t+1], idx[3*t+2])
+					was, now = min(was, dot(n, e.before)), min(now, dot(n, e.now))
+				}
+			}
+			return now > was+0.05
 		}) {
 			return
 		}
