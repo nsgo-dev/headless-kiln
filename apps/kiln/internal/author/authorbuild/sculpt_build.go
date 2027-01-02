@@ -462,6 +462,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		UnwrapAtlasSize:         bakeSize,
 		UnwrapAtlasMax:          bakeMax,
 		UnwrapAtlasSpill:        bakeSpill,
+		UnwrapAtlasGap:          field.AtlasGap(),
 		UnwrapMinTexelsPerUnit:  minDensity,
 		UnwrapOptional:          bakePaint,
 		UnwrapFine:              fine,

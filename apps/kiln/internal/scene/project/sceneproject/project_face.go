@@ -231,7 +231,7 @@ func BakeProjectFace(ctx context.Context, parts []ProjectPart, faceMats map[uint
 		for v, q := range pp.Pos {
 			src.Positions[v] = math3d.Vec3{X: float32(q[0]), Y: float32(q[1]), Z: float32(q[2])}
 		}
-		ures, _, err := scenemesh.UnwrapForAtlas(src, math3d.Mat4Identity(), projectFaceMinSize, 8192, 0, true)
+		ures, _, err := scenemesh.UnwrapForAtlas(src, math3d.Mat4Identity(), projectFaceMinSize, 8192, 0, 0, true)
 		if err != nil {
 			return res, fmt.Errorf("project: face texture: unwrap %s: %w", pp.D.Object, err)
 		}

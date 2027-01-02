@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -83,6 +84,38 @@ func TestSculptFeathers(t *testing.T) {
 	again, _ := buildFledgling(t, "", "")
 	if second, err := authorglb.EncodeSculptGLB(again.Scene, nil); err != nil || !bytes.Equal(first, second) {
 		t.Errorf("a second build has other bytes: %v", err)
+	}
+}
+
+// TestFeatherMaps covers the maps of a bird feathered all over: its thousands of charts fill the texture instead of the gaps between them, and its eyes get several times the texels of its feathers.
+func TestFeatherMaps(t *testing.T) {
+	b, _ := buildFledgling(t, "on: body, feathers: {fold: 1}, ", "")
+	var uv, area [2]float64
+	for _, p := range b.Scene.Built.Drawables[0].Parts {
+		m := p.Mesh
+		if len(m.UVs) != len(m.Positions) {
+			t.Fatal("a part has no UVs")
+		}
+		for c := 0; c+2 < len(m.Indices); c += 3 {
+			i, j, k := m.Indices[c], m.Indices[c+1], m.Indices[c+2]
+			eye := 1
+			for _, v := range []uint32{i, j, k} {
+				q := m.Positions[v]
+				q.X = max(q.X, -q.X)
+				if q.Sub(math3d.Vec3{X: .03, Y: .02, Z: .19}).Len() > .009 {
+					eye = 0
+				}
+			}
+			a, u, w := m.Positions[i], m.UVs[i], m.UVs[j]
+			area[eye] += float64(m.Positions[j].Sub(a).Cross(m.Positions[k].Sub(a)).Len()) / 2
+			uv[eye] += math.Abs(float64((w.X-u.X)*(m.UVs[k].Y-u.Y)-(w.Y-u.Y)*(m.UVs[k].X-u.X))) / 2
+		}
+	}
+	if full := uv[0] + uv[1]; full < .3 {
+		t.Errorf("the charts cover %.0f%% of the maps, want 30%% or more", 100*full)
+	}
+	if finer := math.Sqrt(uv[1] / area[1] * area[0] / uv[0]); !(finer > 2.5) {
+		t.Errorf("the eyes get %.2f times the texels of the feathers along a side, want 2.5 or more", finer)
 	}
 }
 

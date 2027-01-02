@@ -32,7 +32,7 @@ func TestUnwrapForAtlasFine(t *testing.T) {
 		}
 	}
 	world := math3d.Mat4Identity()
-	res, size, err := UnwrapForAtlasFine(m, world, 512, 512, 0, 0, false, fine)
+	res, size, err := UnwrapForAtlasFine(m, world, 512, 512, 0, 0, 0, false, fine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestUnwrapForAtlasFine(t *testing.T) {
 	if ratio := math.Sqrt(texels[1] / area[1] * area[0] / texels[0]); ratio < 5 || ratio > 7 {
 		t.Errorf("the %d marked triangles get %.2f times the texels along a side, want about 6", marked, ratio)
 	}
-	plain, _, err := UnwrapForAtlas(m, world, 512, 512, 0, false)
+	plain, _, err := UnwrapForAtlas(m, world, 512, 512, 0, 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestUnwrapForAtlasFine(t *testing.T) {
 		for i := range all {
 			all[i] = mark
 		}
-		got, _, err := UnwrapForAtlasFine(m, world, 512, 512, 0, 0, false, all)
+		got, _, err := UnwrapForAtlasFine(m, world, 512, 512, 0, 0, 0, false, all)
 		if err != nil {
 			t.Fatal(err)
 		}

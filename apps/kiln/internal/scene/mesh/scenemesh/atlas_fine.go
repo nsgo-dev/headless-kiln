@@ -18,7 +18,7 @@ const (
 )
 
 // UnwrapForAtlasFine is UnwrapForAtlas giving the triangles fine marks more texels than the others: up to fineAtlasScale times as many along a side, less where they cover much of the surface. fineDensity is the least texels per unit of world length they get while the texture can grow, minDensity what every triangle gets. The two kinds never share a chart. A fineDensity of 0 leaves the texture at the size the triangles need without marks. An atlas too small for the charts the marks add is unwrapped as if there were none.
-func UnwrapForAtlasFine(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDensity, fineDensity float64, unfold bool, fine []bool) (lightbake.UnwrapResult, int, error) {
+func UnwrapForAtlasFine(m render3d.Mesh, world math3d.Mat4, size, maxSize, gap int, minDensity, fineDensity float64, unfold bool, fine []bool) (lightbake.UnwrapResult, int, error) {
 	scale := 1.0
 	if len(fine) > 0 && len(fine) == len(m.Indices)/3 {
 		var marked render3d.Mesh
@@ -37,19 +37,19 @@ func UnwrapForAtlasFine(m render3d.Mesh, world math3d.Mat4, size, maxSize int, m
 	}
 	least := max(minDensity, fineDensity/min(scale, fineAtlasTrade))
 	if scale < 1.25 {
-		return UnwrapForAtlas(m, world, size, maxSize, least, unfold)
+		return UnwrapForAtlas(m, world, size, maxSize, gap, least, unfold)
 	}
 	if fineDensity <= 0 {
-		plain, got, err := UnwrapForAtlas(m, world, size, maxSize, minDensity, unfold)
+		plain, got, err := UnwrapForAtlas(m, world, size, maxSize, gap, minDensity, unfold)
 		if err != nil {
 			return plain, got, err
 		}
 		size, maxSize, least = got, got, 0
 	}
 	spread := spreadFine(m, fine, float32(scale))
-	res, got, err := UnwrapForAtlas(spread, world, size, maxSize, least, unfold)
+	res, got, err := UnwrapForAtlas(spread, world, size, maxSize, gap, least, unfold)
 	if _, small := errors.AsType[*AtlasTooSmallError](err); small {
-		return UnwrapForAtlas(m, world, size, maxSize, max(minDensity, fineDensity), unfold)
+		return UnwrapForAtlas(m, world, size, maxSize, gap, max(minDensity, fineDensity), unfold)
 	}
 	if err != nil || res.PerCorner {
 		return res, got, err
