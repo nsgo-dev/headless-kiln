@@ -22,7 +22,7 @@ func ApplyCavity(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera, full
 	if strength <= 0 {
 		strength = DefaultCavityStrength
 	}
-	gb := RenderGBuffer(b, cam, fullW, fullH, region)
+	gb := renderShape(b, cam, fullW, fullH, region)
 	ApplyCavityFromGBuffer(dst, gb, cam, strength)
 }
 
@@ -54,25 +54,27 @@ func ApplyCavityFromGBuffer(dst image.Image, gb *GBuffer, cam *scene3d.Camera, s
 
 	camRight := cam.Right().Norm()
 	camUp := cam.Up().Norm()
-	camBack := cam.Forward().Scale(-1).Norm()
+	camBack := unit(cam.Forward().Scale(-1))
 
 	// Precompute view-space normals facing the camera.
 	viewNorm := make([]math3d.Vec3, nPix)
-	for i := range nPix {
-		if !gb.Hit[i] {
-			continue
+	eachRange(nPix, 16*w, func(lo, hi int) {
+		for i := lo; i < hi; i++ {
+			if !gb.Hit[i] {
+				continue
+			}
+			n := seenNormal(gb.Normal[i], cam.Pos.Sub(gb.Pos[i]))
+			vn := math3d.Vec3{
+				X: n.Dot(camRight),
+				Y: n.Dot(camUp),
+				Z: n.Dot(camBack),
+			}
+			if lenSq(vn) > 1e-12 {
+				vn = unit(vn)
+			}
+			viewNorm[i] = vn
 		}
-		n := seenNormal(gb.Normal[i], cam.Pos.Sub(gb.Pos[i]))
-		vn := math3d.Vec3{
-			X: n.Dot(camRight),
-			Y: n.Dot(camUp),
-			Z: n.Dot(camBack),
-		}
-		if vn.LenSq() > 1e-12 {
-			vn = vn.Norm()
-		}
-		viewNorm[i] = vn
-	}
+	})
 
 	// Derive a small local world-space valley radius from scene depth scale.
 	var minZ, maxZ float32 = float32(math.Inf(1)), 0
@@ -99,92 +101,94 @@ func ApplyCavityFromGBuffer(dst image.Image, gb *GBuffer, cam *scene3d.Camera, s
 	var tapDY = [numTaps]int{0, 0, 1, -1, 2, 2, -2, -2}
 
 	factors := make([]float64, nPix)
-	for y := range h {
-		for x := range w {
-			idx := y*w + x
-			if !gb.Hit[idx] {
-				factors[idx] = 1.0
-				continue
-			}
-			vz0 := gb.ViewZ[idx]
-			depthThresh := max(float32(0.02), vz0*0.04)
-			vn0 := viewNorm[idx]
-
-			// 1. Screen-space curvature from view-normal finite differences (skipping depth discontinuities).
-			var dxCurv, dyCurv float64
-			if x > 0 && x+1 < w {
-				li, ri := idx-1, idx+1
-				if gb.Hit[li] && gb.Hit[ri] &&
-					float32(math.Abs(float64(gb.ViewZ[li]-vz0))) < depthThresh &&
-					float32(math.Abs(float64(gb.ViewZ[ri]-vz0))) < depthThresh {
-					dxCurv = float64(viewNorm[ri].X - viewNorm[li].X)
-				} else if gb.Hit[ri] && float32(math.Abs(float64(gb.ViewZ[ri]-vz0))) < depthThresh {
-					dxCurv = float64(viewNorm[ri].X-vn0.X) * 2.0
-				} else if gb.Hit[li] && float32(math.Abs(float64(gb.ViewZ[li]-vz0))) < depthThresh {
-					dxCurv = float64(vn0.X-viewNorm[li].X) * 2.0
-				}
-			}
-			if y > 0 && y+1 < h {
-				ui, di := idx-w, idx+w
-				if gb.Hit[ui] && gb.Hit[di] &&
-					float32(math.Abs(float64(gb.ViewZ[ui]-vz0))) < depthThresh &&
-					float32(math.Abs(float64(gb.ViewZ[di]-vz0))) < depthThresh {
-					dyCurv = float64(viewNorm[ui].Y - viewNorm[di].Y)
-				} else if gb.Hit[ui] && float32(math.Abs(float64(gb.ViewZ[ui]-vz0))) < depthThresh {
-					dyCurv = float64(viewNorm[ui].Y-vn0.Y) * 2.0
-				} else if gb.Hit[di] && float32(math.Abs(float64(gb.ViewZ[di]-vz0))) < depthThresh {
-					dyCurv = float64(vn0.Y-viewNorm[di].Y) * 2.0
-				}
-			}
-			curv := (dxCurv + dyCurv) * 0.5
-
-			// 2. Local world-space concave valley occlusion.
-			p0 := gb.Pos[idx]
-			n0 := seenNormal(gb.Normal[idx], cam.Pos.Sub(p0))
-			var valley float64
-			for t := range numTaps {
-				nx, ny := x+tapDX[t], y+tapDY[t]
-				if nx < 0 || nx >= w || ny < 0 || ny >= h {
+	eachRange(h, 16, func(lo, hi int) {
+		for y := lo; y < hi; y++ {
+			for x := range w {
+				idx := y*w + x
+				if !gb.Hit[idx] {
+					factors[idx] = 1.0
 					continue
 				}
-				nIdx := ny*w + nx
-				if !gb.Hit[nIdx] {
-					continue
-				}
-				v := gb.Pos[nIdx].Sub(p0)
-				d2 := v.LenSq()
-				if d2 < 1e-8 {
-					continue
-				}
-				d := float32(math.Sqrt(float64(d2)))
-				if d > valleyRadius {
-					continue
-				}
-				nd := n0.Dot(v.Scale(1/d)) - 0.05
-				if nd > 0 {
-					falloff := float64(1 - d/valleyRadius)
-					valley += float64(nd) * falloff
-				}
-			}
-			valley /= float64(numTaps)
+				vz0 := gb.ViewZ[idx]
+				depthThresh := max(float32(0.02), vz0*0.04)
+				vn0 := viewNorm[idx]
 
-			var ridge, dark float64
-			if curv > 0 {
-				ridge = math.Min(1.0, curv*1.6)
-			} else {
-				dark = math.Min(1.0, -curv*1.6)
-			}
-			dark = math.Min(1.0, dark+valley*2.2)
+				// 1. Screen-space curvature from view-normal finite differences (skipping depth discontinuities).
+				var dxCurv, dyCurv float64
+				if x > 0 && x+1 < w {
+					li, ri := idx-1, idx+1
+					if gb.Hit[li] && gb.Hit[ri] &&
+						float32(math.Abs(float64(gb.ViewZ[li]-vz0))) < depthThresh &&
+						float32(math.Abs(float64(gb.ViewZ[ri]-vz0))) < depthThresh {
+						dxCurv = float64(viewNorm[ri].X - viewNorm[li].X)
+					} else if gb.Hit[ri] && float32(math.Abs(float64(gb.ViewZ[ri]-vz0))) < depthThresh {
+						dxCurv = float64(viewNorm[ri].X-vn0.X) * 2.0
+					} else if gb.Hit[li] && float32(math.Abs(float64(gb.ViewZ[li]-vz0))) < depthThresh {
+						dxCurv = float64(vn0.X-viewNorm[li].X) * 2.0
+					}
+				}
+				if y > 0 && y+1 < h {
+					ui, di := idx-w, idx+w
+					if gb.Hit[ui] && gb.Hit[di] &&
+						float32(math.Abs(float64(gb.ViewZ[ui]-vz0))) < depthThresh &&
+						float32(math.Abs(float64(gb.ViewZ[di]-vz0))) < depthThresh {
+						dyCurv = float64(viewNorm[ui].Y - viewNorm[di].Y)
+					} else if gb.Hit[ui] && float32(math.Abs(float64(gb.ViewZ[ui]-vz0))) < depthThresh {
+						dyCurv = float64(viewNorm[ui].Y-vn0.Y) * 2.0
+					} else if gb.Hit[di] && float32(math.Abs(float64(gb.ViewZ[di]-vz0))) < depthThresh {
+						dyCurv = float64(vn0.Y-viewNorm[di].Y) * 2.0
+					}
+				}
+				curv := (dxCurv + dyCurv) * 0.5
 
-			f := 1.0 + float64(strength)*(ridge*0.35-dark*0.45)
-			if f < 0.30 {
-				f = 0.30
-			} else if f > 1.60 {
-				f = 1.60
+				// 2. Local world-space concave valley occlusion.
+				p0 := gb.Pos[idx]
+				n0 := seenNormal(gb.Normal[idx], cam.Pos.Sub(p0))
+				var valley float64
+				for t := range numTaps {
+					nx, ny := x+tapDX[t], y+tapDY[t]
+					if nx < 0 || nx >= w || ny < 0 || ny >= h {
+						continue
+					}
+					nIdx := ny*w + nx
+					if !gb.Hit[nIdx] {
+						continue
+					}
+					v := gb.Pos[nIdx].Sub(p0)
+					d2 := v.LenSq()
+					if d2 < 1e-8 {
+						continue
+					}
+					d := float32(math.Sqrt(float64(d2)))
+					if d > valleyRadius {
+						continue
+					}
+					nd := n0.Dot(v.Scale(1/d)) - 0.05
+					if nd > 0 {
+						falloff := float64(1 - d/valleyRadius)
+						valley += float64(nd) * falloff
+					}
+				}
+				valley /= float64(numTaps)
+
+				var ridge, dark float64
+				if curv > 0 {
+					ridge = math.Min(1.0, curv*1.6)
+				} else {
+					dark = math.Min(1.0, -curv*1.6)
+				}
+				dark = math.Min(1.0, dark+valley*2.2)
+
+				f := 1.0 + float64(strength)*(ridge*0.35-dark*0.45)
+				if f < 0.30 {
+					f = 0.30
+				} else if f > 1.60 {
+					f = 1.60
+				}
+				factors[idx] = f
 			}
-			factors[idx] = f
 		}
-	}
+	})
 
 	switch im := dst.(type) {
 	case *image.RGBA:
